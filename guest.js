@@ -77,7 +77,7 @@
   function playAttr(t){
     if((t.sid||'').length===22)return 'onclick="playPreview(\''+t.sid+'\',this)"';
     /* not on Spotify (matcher-confirmed) — YouTube search, same as the table's red buttons */
-    var q=encodeURIComponent(primary(t.a)+' '+t.t);
+    var q=encodeURIComponent(primary(t.a)+' '+t.t).replace(/'/g,'%27');
     return 'onclick="window.open(\'https://www.youtube.com/results?search_query='+q+'\',\'_blank\')"';
   }
   /* hand-tuned crops for covers whose subject drowns at card size (framed photos,

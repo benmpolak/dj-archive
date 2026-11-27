@@ -73,10 +73,7 @@ def request_json(url, data=None, token=None):
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                wait = int(e.headers.get('Retry-After', '5'))
-                if wait <= 30 and attempt < 2:
-                    time.sleep(max(1, wait))
-                    continue
+                # Stop at the first 429, never retry: a long block also stops the scheduled sync.
                 raise SyncError('Spotify rate limit reached. Retry later; archive unchanged.') from None
             if e.code >= 500 and attempt < 2:
                 time.sleep(2)

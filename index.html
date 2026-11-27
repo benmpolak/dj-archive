@@ -728,11 +728,12 @@ function pushState(){
   var hash=p.length?'#'+p.join('&'):'';
   if(window.location.hash!==hash)history.replaceState(null,'',window.location.pathname+window.location.search+hash);
 }
-function readState(){
-  var h=window.location.hash.slice(1);if(!h)return false;
+function readState(hash){
+  /* On load init() has already rewritten the hash, so the caller passes the one the page was opened with */
+  var h=(hash!=null?hash:window.location.hash||'').slice(1);if(!h)return false;
   var params={};h.split('&').forEach(function(kv){var parts=kv.split('=');if(parts.length===2)params[parts[0]]=decodeURIComponent(parts[1])});
   var applied=false;
-  if(params.q){F.search=params.q;q('#search').value=params.q;if(q('#mobile-search'))q('#mobile-search').value=params.q;applied=true}
+  if(params.q){F.search=params.q.toLowerCase();q('#search').value=params.q;if(q('#mobile-search'))q('#mobile-search').value=params.q;applied=true}
   if(params.mood){F.mood=params.mood;document.querySelectorAll('.mood-chip[data-mood="'+params.mood+'"]').forEach(function(c){c.classList.add('active-mood')});applied=true}
   if(params.qk){F.quick=params.qk;document.querySelectorAll('[data-q="'+params.qk+'"]').forEach(function(c){c.classList.add('active')});applied=true}
   if(params.days){F.timeDays=parseInt(params.days);document.querySelectorAll('.time-chip[data-days="'+params.days+'"]').forEach(function(c){c.classList.add('active')});applied=true}
@@ -745,6 +746,7 @@ function readState(){
   if(params.sg){params.sg.split(',').forEach(function(s){F.subgenres.add(decodeURIComponent(s));var el=document.querySelector('.sg-chip[data-sg="'+decodeURIComponent(s)+'"]');if(el)el.classList.add('active-sg')});applied=true}
   if(params.vinyl==='1'){_vinylOnly=true;var vt=q('#vinyl-toggle');if(vt)vt.classList.add('active');applied=true}
   if(params.sort){sorted_key=params.sort;document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.toggle('active',b.dataset.s===params.sort)})}
+  if(params.sort&&params.sort!=='recent')sdir=1;
   if(params.asc)sdir=1;
   if(params.desc)sdir=-1;
   return applied;
@@ -1520,7 +1522,7 @@ async function saveNewReleasesToSpotify(){
 }
 async function saveRecentMood(moodName){
   const chip=document.querySelector('.mood-chip[data-mood="'+moodName+'"]');
-  if(chip)chip.click();
+  if(chip&&!chip.classList.contains('active-mood'))chip.click();
   await new Promise(r=>setTimeout(r,300));
   const now=new Date(),threeAgo=new Date(now.getFullYear(),now.getMonth()-3,1);
   const cutoff=threeAgo.getFullYear()*100+(threeAgo.getMonth()+1);
@@ -1570,6 +1572,7 @@ function resetToAZ(){
   q('#tmin').value='0';q('#tmax').value='999';
   document.querySelectorAll('.bpm-zone').forEach(z=>z.classList.remove('active'));
   document.querySelectorAll('.chip.active,.mood-chip.active').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.active-mood,.active-blue,.active-tag,.active-era').forEach(c=>c.classList.remove('active-mood','active-blue','active-tag','active-era'));
   // Switch to artist sort ascending
   sorted_key='artist';sdir=1;
   document.querySelectorAll('.sort-btn').forEach(b=>{b.classList.toggle('active',b.dataset.s==='artist')});
@@ -1878,7 +1881,7 @@ async function matchUnlinkedTracks(){
     if(DATA[i].sid&&DATA[i].sid.startsWith('spotify:local:'))unlinked.push({idx:i,t:DATA[i]});
   }
   if(!unlinked.length){showToast('No unlinked tracks');_matchRunning=false;if(btn)btn.disabled=false;return}
-  var matched=0,failed=0,skipped=0;
+  var matched=0,failed=0,skipped=0,rateLimited=false;
   if(prog){prog.style.display='block';prog.textContent='Matching 0/'+unlinked.length+'…'}
   /* Group by artist+album to batch searches (1 API call per album) */
   var albums={};
@@ -1902,11 +1905,8 @@ async function matchUnlinkedTracks(){
         _spForget();showToast('Spotify session expired — reconnect');break;
       }
       if(resp.status===429){
-        /* Rate limited — wait and retry */
-        var retryAfter=parseInt(resp.headers.get('Retry-After')||'3')*1000;
-        if(prog)prog.textContent='Rate limited, waiting '+Math.ceil(retryAfter/1000)+'s…';
-        await new Promise(function(r){setTimeout(r,retryAfter)});
-        ai--;continue;
+        /* Rate limited: stop at the first 429, never retry (a long block also stops the sync) */
+        rateLimited=true;break;
       }
       if(!resp.ok){failed+=album.tracks.length;continue}
       var data=await resp.json();
@@ -1955,7 +1955,7 @@ async function matchUnlinkedTracks(){
   for(var i=0;i<DATA.length;i++){
     if(DATA[i].sid&&DATA[i].sid.startsWith('spotify:local:'))stillUnlinked.push({idx:i,t:DATA[i]});
   }
-  if(stillUnlinked.length>0&&spToken){
+  if(stillUnlinked.length>0&&spToken&&!rateLimited){
     if(prog)prog.textContent='Second pass: '+stillUnlinked.length+' tracks…';
     for(var si=0;si<stillUnlinked.length;si++){
       var u=stillUnlinked[si];
@@ -1966,17 +1966,19 @@ async function matchUnlinkedTracks(){
           headers:{'Authorization':'Bearer '+spToken}
         });
         if(r2.status===401||r2.status===403){_spForget();break}
-        if(r2.status===429){var ra=parseInt(r2.headers.get('Retry-After')||'3')*1000;await new Promise(function(r){setTimeout(r,ra)});si--;continue}
+        if(r2.status===429){rateLimited=true;break}
         if(!r2.ok)continue;
         var d2=await r2.json();
         var items=(d2.tracks&&d2.tracks.items)||[];
         if(items.length>0){
-          /* Take best match by artist name */
+          /* Only accept a result by the same artist whose title matches */
+          var want=u.t.t.toLowerCase().replace(/[^a-z0-9\s]/g,'').trim();
           var pick=items.find(function(sp){
-            return sp.artists.some(function(a){return a.name.toLowerCase().indexOf(u.t.a.split(';')[0].toLowerCase().trim())>=0});
-          })||items[0];
-          DATA[u.idx].sid=pick.id;
-          matched++;
+            var got=sp.name.toLowerCase().replace(/[^a-z0-9\s]/g,'').trim();
+            var titleOk=want&&got&&(got===want||got.indexOf(want)>=0||want.indexOf(got)>=0);
+            return titleOk&&sp.artists.some(function(a){return a.name.toLowerCase().indexOf(u.t.a.split(';')[0].toLowerCase().trim())>=0});
+          });
+          if(pick){DATA[u.idx].sid=pick.id;matched++}
         }
       }catch(e){console.error('[Match2]',u.t.a,u.t.t,e)}
       if(prog)prog.textContent='Pass 2: '+matched+' matched, '+(si+1)+'/'+stillUnlinked.length;
@@ -1986,23 +1988,26 @@ async function matchUnlinkedTracks(){
   _matchRunning=false;
   if(btn){btn.disabled=false}
   var remaining=DATA.filter(function(t){return t.sid&&t.sid.startsWith('spotify:local:')}).length;
-  if(prog)prog.innerHTML='✅ Matched <b>'+matched+'</b> tracks to Spotify'+(remaining>0?' · '+remaining+' still unlinked':'')+'<br><button onclick="downloadArchive()" style="margin-top:4px;padding:4px 10px;border-radius:6px;background:#1DB954;color:#000;border:none;cursor:pointer;font-size:1em;font-weight:600">💾 Save updated archive</button>';
+  if(prog)prog.innerHTML='✅ Matched <b>'+matched+'</b> tracks to Spotify'+(remaining>0?' · '+remaining+' still unlinked':'')+(rateLimited?' · Spotify rate limit reached, stopped early':'')+'<br><button onclick="downloadArchive()" style="margin-top:4px;padding:4px 10px;border-radius:6px;background:#1DB954;color:#000;border:none;cursor:pointer;font-size:1em;font-weight:600">💾 Save updated archive</button>';
   applyFilters();
   updateSpotifyUI();
   showToast('Matched '+matched+' tracks'+(remaining>0?', '+remaining+' still unlinked':''));
 }
 /* Download the current archive with updated SIDs */
-function downloadArchive(){
-  var html=document.documentElement.outerHTML;
-  /* Update the DATA in the HTML source */
-  var dataJson=JSON.stringify(DATA);
-  html=html.replace(/const DATA=\[[\s\S]*?\];/,'const DATA='+dataJson+';');
-  var blob=new Blob(['<!DOCTYPE html>\n'+html],{type:'text/html'});
+async function downloadArchive(){
+  /* Rebuild from the published source, not the live page, and replace only the DATA line */
+  var src;
+  try{var res=await fetch(location.pathname,{cache:'no-store'});if(!res.ok)throw Error(res.status);src=await res.text()}
+  catch(e){showToast('Could not read the archive source to save it');return}
+  var start=src.indexOf('const DATA=[');var end=start<0?-1:src.indexOf('\n',start);
+  if(start<0||end<0||src.slice(start,end).slice(-2)!=='];'){showToast('Archive source not recognised; nothing saved');return}
+  var html=src.slice(0,start)+'const DATA='+JSON.stringify(DATA).replace(/</g,'\\u003c')+';'+src.slice(end);
+  var blob=new Blob([html],{type:'text/html'});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download='index.html';
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
   showToast('Archive downloaded with updated Spotify links');
 }
 
@@ -2010,7 +2015,7 @@ function downloadArchive(){
 try{['dj-pending-ctx','dj-pending-mood','dj-pending-search','dj-pending-dig'].forEach(k=>sessionStorage.removeItem(k))}catch(e){}
 
 function q(s){return document.querySelector(s)}
-function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/"/g,'&quot;')}
 
 function baseArtist(name){return name.split(';')[0].trim().toLowerCase()}
 function _digCompute(name){
@@ -2225,8 +2230,9 @@ function playSet(){
   _playSetTrack(0);
   showToast('Playing set: '+djSet.length+' tracks');
 }
-function _playSetTrack(idx){
-  /* Find next playable track from idx onwards */
+function _playSetTrack(idx,dir){
+  /* Find the next playable track from idx, backwards when skipping back */
+  if(dir<0){var back=idx;while(back>=0&&!(djSet[back].sid&&djSet[back].sid.length===22)){back--}if(back<0)return;idx=back}
   while(idx<djSet.length&&!(djSet[idx].sid&&djSet[idx].sid.length===22)){idx++}
   if(idx>=djSet.length){_setPlaying=false;_setIndex=-1;_highlightSetTrack(-1);showToast('Set complete');return}
   _setIndex=idx;
@@ -2255,7 +2261,7 @@ function skipTrack(dir){
     var next=_setIndex+dir;
     if(next<0)next=0;
     if(next>=djSet.length){showToast('End of set');return}
-    _playSetTrack(next);
+    _playSetTrack(next,dir);
   }else if(_nowPlayingSid){
     /* Going back — use flow history */
     if(dir<0&&_flowHistory.length>=2){
@@ -3342,7 +3348,7 @@ init();
 
 
 /* Read URL state — if present, apply filters from URL */
-var _hadUrlState=readState();
+var _hadUrlState=readState(window._musicFindHash);
 if(_hadUrlState){
   updateSortHeaders();
   applyFilters();
@@ -5368,7 +5374,7 @@ window.addEventListener('hashchange',go);})();
   function playAttr(t){
     if((t.sid||'').length===22)return 'onclick="playPreview(\''+t.sid+'\',this)"';
     /* not on Spotify (matcher-confirmed) — YouTube search, same as the table's red buttons */
-    var q=encodeURIComponent(primary(t.a)+' '+t.t);
+    var q=encodeURIComponent(primary(t.a)+' '+t.t).replace(/'/g,'%27');
     return 'onclick="window.open(\'https://www.youtube.com/results?search_query='+q+'\',\'_blank\')"';
   }
   /* hand-tuned crops for covers whose subject drowns at card size (framed photos,

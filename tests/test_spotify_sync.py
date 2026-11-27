@@ -104,6 +104,16 @@ class SpotifySyncTests(unittest.TestCase):
             sync.pages(get, sync.API+'test?limit=50')
         self.sleep.assert_not_called()
 
+    def test_rate_limit_stops_at_first_429_without_retrying(self):
+        import email.message, urllib.error
+        headers = email.message.Message(); headers['Retry-After'] = '1'
+        error = urllib.error.HTTPError(sync.API+'me', 429, 'Too Many Requests', headers, None)
+        with patch.object(sync.urllib.request, 'urlopen', side_effect=error) as opener:
+            with self.assertRaisesRegex(sync.SyncError, 'rate limit'):
+                sync.request_json(sync.API+'me', token='t')
+        self.assertEqual(opener.call_count, 1)
+        self.sleep.assert_not_called()
+
     def test_recovered_page_still_requires_stable_playlist_snapshot(self):
         playlist = {'name': 'October 2026', 'id': 'A'*22, 'owner': {'id': 'ben'}, 'snapshot_id': 'before'}
         counts = {'metadata': 0, 'items': 0}
