@@ -55,7 +55,7 @@ class GigPresentationTests(unittest.TestCase):
                 item('2026-11-12', source='RonnieSongkick', title='Different band', checked_at='2026-11-09')]
         for public in [False, True]:
             html = self.render(rows, public)
-            self.assertEqual(html.count('class="row gig-row"'), 1)
+            self.assertEqual(html.count('class="row gig-row'), 1)
             for row in rows:
                 self.assertIn('data-key="'+row['date']+'|Fixture Artist|Fixture Venue"', html)
                 self.assertIn(row['url'], html)

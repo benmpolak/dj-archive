@@ -191,9 +191,9 @@ def artist_score(r):
 
 def badges(r):
     b = []
-    if r['min_da'] >= yyyymm_ago(12) and r['min_da'] < 999999:
+    if r.get('min_da', 999999) >= yyyymm_ago(12) and r.get('min_da', 999999) < 999999:
         b.append(('new', 'New find'))
-    if not b and r['tracks'] == 1:
+    if not b and r.get('tracks') == 1:
         b.append(('deep', 'Deep cut'))
     return b
 
@@ -1020,8 +1020,12 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         bits = [f"{r['tracks']} archive track{'s' if r['tracks'] != 1 else ''}"]
         if not public and r['plays']:
             bits.append(f"{r['plays']} play{'s' if r['plays'] != 1 else ''}")
+        if not public and r.get('p1'):
+            bits.append(f"{r['p1']} this year")
         if r['crate'] and r['crate'].casefold() != 'uncategorized':
             bits.append(r['crate'])
+        if not public and fmt_da(r.get('max_da')):
+            bits.append('added ' + fmt_da(r['max_da']))
         return ' · '.join(bits)
 
     def source_text(m):
@@ -1069,6 +1073,17 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
   <div class="date-actions">{f'<button class="mini-action save-btn date-save" type="button" aria-label="Save {esc(data["artist"])} on {d.strftime("%-d %b")}" aria-pressed="false">Save date</button><a class="tix" href="{esc(m["url"])}" target="_blank" rel="noopener">Tickets for {d.strftime("%-d %b")}</a>' if multiple else ''}<button class="mini-action cal-btn" type="button" aria-label="Add {esc(data['artist'])} on {d.strftime('%-d %b')} to calendar">+ Cal</button></div>
 </li>'''
 
+    def also(m):
+        nm = normalize(m['artist']['name'])
+        names = [x['name'] for x in m['co']] or [clean_name(a) for a in m['all_names'] if normalize(clean_name(a)) != nm]
+        return f'<span class="also">with {esc(", ".join(names[:4]))}</span>' if names else ''
+
+    def badge_html(rows):
+        h = ''.join(f'<span class="bdg" style="background:{BADGE_CSS[k][0]};color:{BADGE_CSS[k][1]}">{esc(lbl)}</span>' for k, lbl in badges(rows[0]['artist']))
+        if any(m['first_seen'] >= fresh_cut for m in rows):
+            h = '<span class="bdg bdg-just">New this week</span>' + h
+        return h
+
     def row(rows, index):
         first = rows[0]
         nm = first['artist']['name']
@@ -1076,17 +1091,37 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         payload = esc(json.dumps(items, ensure_ascii=False, separators=(',', ':')))
         sources = list(dict.fromkeys(x['source'] for x in items if x['source']))
         summary = sources[0] if len(sources) == 1 else 'Source dates vary · see each date below' if sources else ''
-        dates = date.fromisoformat(first['date']).strftime('%-d %b')
-        return f'''<details class="row gig-row" data-members="{payload}" data-v="{esc(first['venue'])}" data-d="{first['date']}" data-key="{esc(items[0]['key'])}" data-artist="{esc(nm)}" data-tracks="{first['artist']['tracks']}">
+        d = date.fromisoformat(first['date'])
+        dates = d.strftime('%-d %b')
+        title = '' if normalize(first['title']) == normalize(nm) else f'<span class="ev-title">{esc(first["title"])}</span><span class="dot">·</span>'
+        single = len(rows) == 1
+        cal = f'<button class="mini-action cal-btn row-cal" type="button" aria-label="Add {esc(nm)} to calendar" title="Add to calendar">+ Cal</button>' if single else ''
+        tix = f'<a class="tix" href="{esc(first["url"])}" target="_blank" rel="noopener">Tickets</a>' if single else f'<button class="tix dates-toggle" type="button" aria-label="Choose tickets for {esc(nm)}">Tickets</button>'
+        return f'''<details class="row gig-row{'' if single else ' multi'}" data-members="{payload}" data-v="{esc(first['venue'])}" data-d="{first['date']}" data-mo="{first['date'][:7]}" data-key="{esc(items[0]['key'])}" data-artist="{esc(nm)}" data-tracks="{first['artist']['tracks']}">
   <summary class="gig-summary" aria-label="Details for {esc(nm)} at {esc(first['venue'])}">
-    <span class="r-date"><span class="date-range">{dates}</span><span class="detail-cue" aria-hidden="true">Details ↓</span></span>
-    <span class="r-artist"><a class="a-link" href="index.html#find={quote(nm)}" onclick="try{{localStorage.setItem('gr_find',this.dataset.a)}}catch(e){{}}" data-a="{esc(nm)}" title="See them in the archive">{esc(nm)}</a></span>
-    <span class="r-venue">{esc(first['venue'])}</span>
-    <span class="why" title="{esc(why(first))}">{esc(why(first))}</span>
-    <span class="source-summary">{esc(summary)}</span>
-  <span class="row-actions"><button class="mini-action save-btn group-save" type="button" aria-label="Save {esc(nm)}" aria-pressed="false" title="Save">☆</button>{f'<button class="tix dates-toggle" type="button" aria-label="Choose tickets for {esc(nm)}">Tickets</button>' if len(rows)>1 else f'<a class="tix" href="{esc(first["url"])}" target="_blank" rel="noopener">Tickets</a>'}</span></summary>
-  <div class="gig-expanded"><div class="expanded-actions"><a class="mini-action hear-link" href="index.html?hear={quote(nm)}">Hear five tracks</a><a class="sp-link" href="https://open.spotify.com/search/{quote(nm)}" target="_blank" rel="noopener" aria-label="Open {esc(nm)} in Spotify">▶</a></div><p class="why-full">{esc(why(first))}</p><ul class="date-details">{''.join(date_details(m,len(rows)>1) for m in rows)}</ul></div>
+    <span class="r-date"><span class="r-dow">{d.strftime('%a').upper()}</span><span class="r-day">{d.day}</span><span class="r-mon">{d.strftime('%b').upper()}</span></span>
+    <span class="r-main">
+      <span class="r-artist"><a class="a-link" href="index.html#find={quote(nm)}" onclick="try{{localStorage.setItem('gr_find',this.dataset.a)}}catch(e){{}}" data-a="{esc(nm)}" title="See them in the archive">{esc(nm)}</a><a class="sp-link" href="https://open.spotify.com/search/{quote(nm)}" target="_blank" rel="noopener" title="Open in Spotify" aria-label="Open {esc(nm)} in Spotify">&#9654;</a><span class="r-type">{esc(TYPE_LABEL[first['etype']])}</span>{also(first)}{badge_html(rows)}</span>
+      <span class="r-sub">{title}<span class="r-venue">{esc(first['venue'])}</span><span class="date-range">{dates}</span></span>
+      <span class="why" title="{esc(why(first))}">{esc(why(first))}</span>
+      <span class="source-summary">{esc(summary)}</span>
+      <span class="detail-cue" aria-hidden="true">{'More dates ↓' if not single else 'Details ↓'}</span>
+    </span>
+    <span class="row-actions"><button class="mini-action save-btn group-save" type="button" aria-label="Save {esc(nm)}" aria-pressed="false" title="Save">☆</button>{cal}<a class="mini-action hear-link" href="index.html?hear={quote(nm)}">Hear five tracks</a>{tix}</span>
+  </summary>
+  <div class="gig-expanded"><p class="why-full">{esc(why(first))}</p><ul class="date-details">{''.join(date_details(m, not single) for m in rows)}</ul></div>
 </details>'''
+
+    def month_rows():
+        out, last = [], None
+        for i, rows in enumerate(groups):
+            ym = rows[0]['date'][:7]
+            if ym != last:
+                n = sum(1 for g in groups if g[0]['date'][:7] == ym)
+                out.append(f'<h2 class="mh" data-mo="{ym}">{date.fromisoformat(ym + "-01").strftime("%B %Y")} <span class="mh-n">{n}</span></h2>')
+                last = ym
+            out.append(row(rows, i))
+        return '\n'.join(out)
 
     month_chips = ''.join(f'<button class="fc fc-mo" data-mo="{ym}" type="button">{date.fromisoformat(ym + "-01").strftime("%b")}{" ’" + ym[2:4] if ym[:4] != str(TODAY.year) else ""}</button>' for ym in months)
     crate_chips = ''.join(f'<button class="fc fc-c" data-c="{esc(c)}" type="button">{esc(c)}</button>' for c in crates)
@@ -1106,6 +1141,7 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 .gig-radar h1{margin:0;color:#f4c17b;font-size:28px;font-weight:700;letter-spacing:.07em}
 .gig-radar .sub{margin:6px 0 0;color:var(--dim);font-size:13px!important;line-height:1.4!important}
 .gig-radar .sub a,.gig-radar .foot a{color:var(--accent)}
+.gig-radar .hero-stats{display:flex;gap:22px;margin:12px 0 0;color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase}.gig-radar .hero-stats b{display:block;color:var(--text);font-size:20px;letter-spacing:0}
 .gig-radar .filters{position:sticky!important;top:0;z-index:20;background:#101014;border-bottom:1px solid var(--border)}
 .gig-radar .f-inner{position:relative}
 .gig-radar .f-primary{display:flex;align-items:center;gap:8px;min-height:62px;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
@@ -1126,26 +1162,46 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 .gig-radar .filter-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;min-height:64px}
 .gig-radar #result-count{color:var(--dim);font-size:12px}
 .gig-radar #scope-toggle{color:#f4c17b}
-.gig-radar .row.gig-row{display:block;position:relative;background:var(--card);border:1px solid var(--border);border-radius:9px;margin:0 0 6px;padding:6px 12px;color:var(--text)}
-.gig-radar .gig-summary{display:block;list-style:none;cursor:pointer;padding-right:90px;min-height:97px}
 .gig-radar .gig-summary::-webkit-details-marker{display:none}
-.gig-radar .r-date{display:flex;align-items:center;gap:12px;color:#f4c17b;font-size:12px;line-height:1.4}
-.gig-radar .detail-cue{font-size:10px;color:var(--dim);margin-left:auto;white-space:nowrap}
-.gig-radar details[open] .detail-cue{font-size:0}.gig-radar details[open] .detail-cue:after{content:'Less ↑';font-size:10px}
-.gig-radar .r-artist{display:block;margin:0;font-size:17px!important;line-height:1.25}
-.gig-radar .a-link{display:flex;align-items:center;min-height:44px;color:var(--text);text-decoration:none;font-weight:650;overflow-wrap:anywhere}
+.gig-radar .row.gig-row{display:block;background:var(--card);border:1px solid var(--border);border-radius:12px;margin:0 0 8px;padding:12px 14px;color:var(--text);transition:border-color .12s}
+.gig-radar .row.gig-row:hover{border-color:#3a3a4c}
+.gig-radar .gig-summary{display:flex;gap:14px;align-items:center;list-style:none;cursor:pointer}
+.gig-radar .r-date{display:flex;flex-direction:column;align-items:center;min-width:46px;color:var(--dim);line-height:1.15}
+.gig-radar .r-dow,.gig-radar .r-mon{font-size:10px;letter-spacing:.1em}
+.gig-radar .r-day{font-size:21px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.gig-radar .r-main{flex:1;min-width:0;display:block}
+.gig-radar .r-artist{display:block;font-weight:700;font-size:16px;line-height:1.35}
+.gig-radar .a-link{color:var(--text);text-decoration:none}
 .gig-radar .a-link:hover{color:#f4c17b}
-.gig-radar .r-venue{display:block;color:var(--dim)!important;font-size:13px!important;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gig-radar .why{display:block;margin:0;color:var(--dim)!important;font-size:12px!important;line-height:1.5!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gig-radar .sp-link{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1DB954;color:#000;text-decoration:none;font-size:9px;margin-left:7px;vertical-align:2px;transition:transform .12s}
+.gig-radar .sp-link:hover{transform:scale(1.12)}
+.gig-radar .r-type{font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);border:1px solid var(--border);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:2px;font-weight:600}
+.gig-radar .also{color:var(--dim);font-weight:400;font-size:.85em;margin-left:6px}
+.gig-radar .bdg{display:inline-block;font-size:10px;font-weight:600;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.gig-radar .bdg-just{background:rgba(96,232,160,.12);color:#60e8a0;border:1px solid rgba(96,232,160,.35)}
+.gig-radar .r-sub{display:block;color:var(--dim);font-size:13px;margin-top:2px;line-height:1.4}
+.gig-radar .ev-title{color:#a6a6bc}.gig-radar .dot{margin:0 6px}
+.gig-radar .r-venue{color:var(--dim)}
+.gig-radar .date-range{display:none}.gig-radar .gig-row.multi .date-range{display:inline;color:#f4c17b;margin-left:8px}
+.gig-radar .why{display:block;margin-top:2px;color:var(--dim);font-size:12px;line-height:1.5}
+.gig-radar .detail-cue{display:inline-block;margin-top:3px;font-size:10px;color:var(--dim)}
+.gig-radar .row-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.gig-radar .row-actions .mini-action,.gig-radar .row-actions .tix{min-height:36px;padding:6px 10px;border-radius:9px;font-size:12px!important;font-weight:600;white-space:nowrap}
+.gig-radar .row-actions .mini-action{color:var(--dim)}
+.gig-radar .row-actions .mini-action:hover,.gig-radar .row-actions .tix:hover{border-color:var(--accent);color:var(--text)}
+.gig-radar .group-save{min-width:36px;font-size:16px!important}
+.gig-radar .mh{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#f4c17b;margin:22px 0 10px}
+.gig-radar .mh-n{color:var(--dim);font-weight:500;margin-left:6px}
+.gig-radar .date-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(min-width:900px){.gig-radar .filter-more.inline{position:static;border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;background:transparent;padding:14px 0;max-height:none!important}}
+@media(max-width:700px){.gig-radar .gig-summary{flex-wrap:wrap;gap:10px}.gig-radar .r-main{flex:1 1 calc(100% - 60px)}.gig-radar .row-actions{margin-left:0;width:100%;flex-wrap:nowrap;justify-content:flex-end}.gig-radar .row-actions .mini-action,.gig-radar .row-actions .tix{min-height:40px}}
+.gig-radar details[open] .detail-cue{font-size:0}.gig-radar details[open] .detail-cue:after{content:'Less ↑';font-size:10px}
+.gig-radar .a-link:hover{color:#f4c17b}
 .gig-radar .source-summary{display:block;margin-top:2px;color:var(--dim);font-size:10px;line-height:1.4}
 .gig-radar .source-summary:empty{display:none}
-.gig-radar .row-actions{position:absolute;top:8px;right:10px;margin:0;width:76px;display:flex;flex-direction:column;align-items:stretch;gap:4px}
 .gig-radar .mini-action,.gig-radar .tix{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--card2);color:var(--text);font:inherit;font-size:12px!important;text-decoration:none;cursor:pointer}
-.gig-radar .group-save{font-size:21px!important;align-self:flex-end;width:44px;padding:0}
 .gig-radar .save-btn.saved{color:#f4c17b;border-color:var(--accent);background:#25211b}
 .gig-radar .gig-expanded{border-top:1px solid var(--border);margin-top:10px;padding:12px 0 6px}
-.gig-radar .expanded-actions,.gig-radar .date-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.gig-radar .sp-link{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#1DB954;color:#000;text-decoration:none;font-size:13px;flex-shrink:0}
 .gig-radar .why-full,.gig-radar .performers{font-size:12px;line-height:1.5;color:var(--dim);margin:8px 0}
 .gig-radar .date-details{padding:0;margin:12px 0 0;list-style:none}
 .gig-radar .gig-date-detail{padding:12px 0;border-top:1px solid var(--border)}
@@ -1155,11 +1211,11 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 .gig-radar .source-check{font-size:12px;line-height:1.5;color:var(--dim);margin:6px 0 10px}
 .gig-radar #none{display:none;color:var(--dim);font-size:14px;padding:28px 0}
 .gig-radar .foot{color:var(--dim);font-size:12px;line-height:1.6;margin:28px 0 0}
-@media(max-width:560px){.gig-radar .mobile-search{display:block;padding-top:10px;padding-bottom:0}.gig-radar .f-primary{gap:6px;justify-content:space-between;overflow:visible}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}.gig-radar #filters-toggle{position:static;box-shadow:none}.gig-radar .wrap,.gig-radar .f-inner{padding-left:12px;padding-right:12px}.gig-radar header.hero{padding:16px 0 12px}.gig-radar .filter-more{left:12px;right:12px}.gig-radar .filter-summary{gap:8px}.gig-radar #scope-toggle{font-size:12px!important;padding:8px}.gig-radar .row.gig-row{padding:6px 10px}.gig-radar .gig-summary{padding-right:78px}.gig-radar .row-actions{right:8px;width:68px}.gig-radar .tix{padding:8px 6px}.gig-radar .r-artist{font-size:16px!important}.gig-radar .detail-cue{margin-left:0}.gig-radar .source-summary{font-size:10px}}
+@media(max-width:560px){.gig-radar .mobile-search{display:block;padding-top:10px;padding-bottom:0}.gig-radar .f-primary{gap:6px;justify-content:space-between;overflow:visible}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}.gig-radar #filters-toggle{position:static;box-shadow:none}.gig-radar .wrap,.gig-radar .f-inner{padding-left:12px;padding-right:12px}.gig-radar header.hero{padding:16px 0 12px}.gig-radar .filter-more{left:12px;right:12px}.gig-radar .filter-summary{gap:8px}.gig-radar #scope-toggle{font-size:12px!important;padding:8px}.gig-radar .row.gig-row{padding:6px 10px}.gig-radar .source-summary{font-size:10px}}
 @media(max-width:360px){.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}.gig-radar .f-primary .fc{padding-left:9px;padding-right:9px}}
 </style></head><body class="gig-radar">
 <nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved">Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/" target="_blank" rel="noopener">The Dial</a></nav>
-<header class="hero"><div class="wrap"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · updated __UPDATED____SHARE__</p></div></header>
+<header class="hero"><div class="wrap"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · updated __UPDATED____SHARE__</p><p class="hero-stats"><span><b>__COUNT__</b> shows</span><span><b>__NEWCOUNT__</b> new this week</span></p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
 <div class="filters"><div class="f-inner"><div class="f-primary"><div class="search-field"><label class="visually-hidden" for="q">Search gigs</label><input id="q" type="search" placeholder="Artist, event, venue…" autocomplete="off"></div><button class="fc fc-range" data-range="weekend" type="button" aria-label="This weekend"><span class="full-label">This weekend</span><span class="compact-label" aria-hidden="true">Weekend</span></button><button class="fc fc-range" data-range="30" type="button" aria-label="Next 30 days"><span class="full-label">Next 30 days</span><span class="compact-label" aria-hidden="true">30 days</span></button><button class="fc" id="fsaved" type="button">Saved</button><button class="fc" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more">Filters</button></div>
 <div class="filter-more" id="filter-more" hidden><div class="f-line"><span class="f-label">Month</span>__MONTHS__</div><div class="f-line"><label class="f-label" for="venue">Venue</label><select id="venue">__VENUES__</select></div><div class="f-line"><span class="f-label">Type</span><button class="fc fc-t" data-t="gig" type="button">Live gigs</button><button class="fc fc-t" data-t="dj" type="button">DJ nights</button><button class="fc fc-t" data-t="day" type="button">Day parties</button><button class="fc" id="fnew" type="button">New this week</button></div><div class="f-line"><span class="f-label">Crate</span>__CRATES__</div><div class="f-line filter-actions"><button class="fc" id="copy-link" type="button">Copy link</button><button class="fc" id="clear" type="button">Clear filters</button><button class="fc" id="filters-close" type="button">Done</button></div></div></div></div>
@@ -1200,12 +1256,15 @@ on('.fc-range','click',function(){F.mo=null;toggle('range',this.dataset.range)})
 on('#fnew','click',function(){F.n=!F.n;apply()});on('#fsaved','click',function(){F.saved=!F.saved;apply()});
 on('#q','input',function(){F.q=this.value.toLowerCase().trim();apply()});on('#venue','change',function(){F.v=this.value;apply()});
 on('#scope-toggle','click',function(){F.all=!F.all;apply()});
-function sizeDrawer(){var panel=document.getElementById('filter-more');if(!panel.hidden)panel.style.maxHeight='min(65vh, '+Math.max(0,innerHeight-panel.getBoundingClientRect().top-12)+'px)'}
+function sizeDrawer(){var panel=document.getElementById('filter-more');if(!panel.hidden&&!panel.classList.contains('inline'))panel.style.maxHeight='min(65vh, '+Math.max(0,innerHeight-panel.getBoundingClientRect().top-12)+'px)'}
 function drawer(open,focus){document.getElementById('filter-more').hidden=!open;document.getElementById('filters-toggle').setAttribute('aria-expanded',String(open));sizeDrawer();if(focus)document.getElementById('filters-toggle').focus()}
 window.addEventListener('scroll',sizeDrawer,{passive:true});window.addEventListener('resize',sizeDrawer);
+var wide=matchMedia('(min-width:900px)'),panel=document.getElementById('filter-more'),panelHome=panel.parentNode;
+function placeFilters(){if(wide.matches){panel.classList.add('inline');document.querySelector('main.wrap').insertBefore(panel,document.querySelector('.filter-summary'));drawer(true)}else{panel.classList.remove('inline');panelHome.appendChild(panel);drawer(false)}}
 on('#filters-toggle','click',function(){drawer(this.getAttribute('aria-expanded')!=='true')});on('#filters-close','click',function(){drawer(false,true)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')drawer(false,true)});
-document.addEventListener('pointerdown',function(e){if(!e.target.closest('.filters'))drawer(false)});
+document.addEventListener('pointerdown',function(e){if(!wide.matches&&!e.target.closest('.filters'))drawer(false)});
+placeFilters();wide.addEventListener('change',placeFilters);
 on('#clear','click',function(){F={q:'',v:'',t:null,mo:null,c:null,n:false,range:null,saved:false,all:false};document.getElementById('q').value='';document.getElementById('venue').value='';apply()});
 on('#copy-link','click',function(){var btn=this;function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy link'},1400)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(done).catch(function(){btn.textContent='Could not copy'});else{var ta=document.createElement('textarea');ta.value=location.href;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}});
 function syncUrl(){var p=new URLSearchParams();['q','v','t','mo','c','range'].forEach(function(k){if(F[k])p.set(k,F[k])});if(F.n)p.set('new','1');if(F.saved)p.set('saved','1');if(F.all)p.set('all','1');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}
@@ -1219,6 +1278,7 @@ function apply(skipUrl){
   var visibleKeys=new Set(row.visible.map(function(x){return x.key}));row.el.querySelectorAll('.gig-date-detail').forEach(function(el){el.hidden=!visibleKeys.has(el.dataset.key)});
   if(!row.visible.length){row.el.open=false;return}
   total+=row.visible.length;count++;row.el.querySelector('.date-range').textContent=dateLabel(row.visible);
+  var first=new Date(row.visible[0].d+'T12:00:00');row.el.querySelector('.r-dow').textContent=first.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase();row.el.querySelector('.r-day').textContent=first.getDate();row.el.querySelector('.r-mon').textContent=first.toLocaleDateString('en-GB',{month:'short'}).toUpperCase();row.el.classList.toggle('multi',row.visible.length>1);
   var sources=Array.from(new Set(row.visible.map(function(x){return x.source}).filter(Boolean)));
   row.el.querySelector('.source-summary').textContent=sources.length===1?sources[0]:sources.length?'Source dates vary · see each date below':'';
   row.el.querySelector('.gig-summary').setAttribute('aria-label','Details for '+row.visible[0].artist+' · '+dateLabel(row.visible)+' · '+row.visible[0].v);
@@ -1226,6 +1286,7 @@ function apply(skipUrl){
  document.getElementById('result-count').textContent=count+' listing'+(count===1?'':'s')+(total!==count?' · '+total+' dates':'')+(!F.all&&!F.q&&!F.saved?' · 3+ archive tracks':'');
  document.getElementById('scope-toggle').textContent=F.all?'Three or more tracks':'Show all '+allDates+' shows';document.getElementById('scope-toggle').setAttribute('aria-pressed',String(F.all));
  document.getElementById('none').style.display=count?'none':'block';
+ document.querySelectorAll('.mh').forEach(function(h){var n=0,el=h.nextElementSibling;while(el&&!el.classList.contains('mh')){if(el.classList.contains('gig-row')&&!el.hidden)n++;el=el.nextElementSibling}h.style.display=n?'':'none';h.querySelector('.mh-n').textContent=n});
  [['.fc-t','t'],['.fc-mo','mo'],['.fc-c','c'],['.fc-range','range']].forEach(function(pair){document.querySelectorAll(pair[0]).forEach(function(b){pressed(b,F[pair[1]]===b.dataset[pair[1]])})});
  pressed(document.getElementById('fnew'),F.n);pressed(document.getElementById('fsaved'),F.saved);
  var filterCount=[F.v,F.t,F.mo,F.c,F.n].filter(Boolean).length;document.getElementById('filters-toggle').textContent='Filters'+(filterCount?' · '+filterCount:'');
@@ -1237,7 +1298,7 @@ on('.group-save','click',function(e){e.preventDefault();e.stopPropagation();var 
 on('.date-save','click',function(e){e.preventDefault();var key=this.closest('.gig-date-detail').dataset.key;if(saved[key])delete saved[key];else saved[key]=1;persist()});
 on('.dates-toggle','click',function(){var row=this.closest('.gig-row');row.open=true;row.querySelector('.gig-date-detail:not([hidden]) .tix')?.focus()});
 function icsEscape(s){return (s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
-on('.cal-btn','click',function(e){e.preventDefault();var box=this.closest('.gig-date-detail'),start=box.dataset.d.replace(/-/g,''),end=nextDay(box.dataset.d).replace(/-/g,''),title=box.dataset.title===box.dataset.artist?box.dataset.artist:box.dataset.artist+' — '+box.dataset.title;var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DJ Archive//Gig Radar//EN','BEGIN:VEVENT','UID:'+start+'-'+encodeURIComponent(box.dataset.key)+'@dj-archive','DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:'+icsEscape(title),'LOCATION:'+icsEscape(box.dataset.v),'DESCRIPTION:'+icsEscape('Tickets: '+box.dataset.url),'URL:'+box.dataset.url,'END:VEVENT','END:VCALENDAR'];var blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(box.dataset.artist+' '+box.dataset.d+'.ics').replace(/[^a-z0-9 ._-]/gi,'');document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},500)});
+on('.cal-btn','click',function(e){e.preventDefault();var box=this.closest('.gig-date-detail')||this.closest('.gig-row').querySelector('.gig-date-detail:not([hidden])'),start=box.dataset.d.replace(/-/g,''),end=nextDay(box.dataset.d).replace(/-/g,''),title=box.dataset.title===box.dataset.artist?box.dataset.artist:box.dataset.artist+' — '+box.dataset.title;var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DJ Archive//Gig Radar//EN','BEGIN:VEVENT','UID:'+start+'-'+encodeURIComponent(box.dataset.key)+'@dj-archive','DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:'+icsEscape(title),'LOCATION:'+icsEscape(box.dataset.v),'DESCRIPTION:'+icsEscape('Tickets: '+box.dataset.url),'URL:'+box.dataset.url,'END:VEVENT','END:VCALENDAR'];var blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(box.dataset.artist+' '+box.dataset.d+'.ics').replace(/[^a-z0-9 ._-]/gi,'');document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},500)});
 window.addEventListener('storage',function(e){if(e.key===SAVED_KEY){try{var value=JSON.parse(e.newValue||'{}');saved=value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(err){saved={}}apply(true)}});
 var p=new URLSearchParams(location.search);F.q=(p.get('q')||'').toLowerCase().trim();F.v=p.get('v')||'';F.t=p.get('t');F.mo=p.get('mo');F.c=p.get('c');F.range=p.get('range');F.n=p.get('new')==='1';F.saved=p.get('saved')==='1';F.all=p.get('all')==='1';document.getElementById('q').value=F.q;document.getElementById('venue').value=F.v;apply(true);
 })();
@@ -1245,7 +1306,7 @@ var p=new URLSearchParams(location.search);F.q=(p.get('q')||'').toLowerCase().tr
     replacements = {'__PAGE__': 'gigs-share.html' if public else 'gigs.html', '__UPDATED__': upd,
                     '__SHARE__': '' if public else ' · <a href="gigs-share.html">Shareable version</a>',
                     '__MONTHS__': month_chips, '__VENUES__': venue_opts, '__CRATES__': crate_chips,
-                    '__COUNT__': str(len(matches)), '__ROWS__': '\n'.join(row(rows, i) for i, rows in enumerate(groups)),
+                    '__COUNT__': str(len(matches)), '__NEWCOUNT__': str(sum(1 for m in matches if m['first_seen'] >= fresh_cut)), '__ROWS__': month_rows(),
                     '__EVENTS__': f'{n_events:,}', '__ARTISTS__': f'{n_artists:,}', '__SOURCES__': sources_note}
     for token, value in replacements.items():
         html = html.replace(token, value)
