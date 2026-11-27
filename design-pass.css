@@ -382,3 +382,22 @@ body.gh-detail-open .main-area{overflow:hidden}
   #btn-dealer{padding:9px 18px !important}
   .sidebar{border-bottom:1px solid var(--border)}
 }
+
+/* Full archive, desktop: same controls, packed tight so the track list starts near the top (27 Nov 2026).
+   Panel title and line on one row; date ranges, tools and Spotify in one wrapping row; stats and sort on one line. */
+@media (min-width:901px){
+body:not(.guest-focus) .stats-bar{flex-wrap:wrap;min-height:0;padding-top:8px;padding-bottom:8px;gap:8px 14px;align-items:center}
+body:not(.guest-focus) .stats-bar .stat{white-space:nowrap}
+body:not(.guest-focus) .stats-bar .sort-controls{margin-left:auto;flex-wrap:wrap}
+body:not(.guest-focus) .stats-bar .sort-btn{padding:4px 9px;font-size:0.72em;white-space:nowrap}
+body:not(.guest-focus) .collection-context{padding-top:10px;padding-bottom:10px}
+body:not(.guest-focus) .collection-context .cc-inner{display:flex;flex-direction:row!important;flex-wrap:wrap;align-items:center!important;justify-content:flex-start!important;text-align:left;gap:6px 8px}
+body:not(.guest-focus) .collection-context .cc-inner > *{flex:0 0 auto;width:auto;max-width:100%}
+body:not(.guest-focus) .collection-context .cc-inner > .cc-welcome{flex:1 1 100%;display:flex;align-items:baseline;gap:12px;min-width:0;margin:0 0 4px}
+body:not(.guest-focus) .collection-context .cc-welcome > *{margin:0!important}
+body:not(.guest-focus) .collection-context .cc-welcome .cc-title{flex:none}
+body:not(.guest-focus) .collection-context .cc-welcome .cc-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:0.8em}
+body:not(.guest-focus) .collection-context .cc-actions,body:not(.guest-focus) .collection-context .cc-time-chips,body:not(.guest-focus) .collection-context .cc-quick-actions,body:not(.guest-focus) .collection-context .cc-spotify-connect,body:not(.guest-focus) .collection-context .cc-footer{margin:0!important;padding:0!important;border:0!important;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+body:not(.guest-focus) .collection-context .cc-inner button,body:not(.guest-focus) .collection-context .time-chip{padding:5px 10px!important;font-size:0.74em!important;min-height:0!important;line-height:1.2}
+body:not(.guest-focus) .collection-context .cc-footer{margin-left:auto!important;font-size:0.72em}
+}
