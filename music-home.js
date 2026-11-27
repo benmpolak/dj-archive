@@ -597,7 +597,8 @@
     nav.innerHTML =
       '<a class="music-brand" href="index.html">DJ Archive</a><a href="index.html" aria-current="page">Discover</a><a href="?view=records">Full archive</a><a href="gigs.html">Gigs</a><a href="?view=saved">Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a>';
     document.body.prepend(nav);
-    mountArchive();
+    // The 9 Nov 2026 toolbar layout (mountArchive) is switched off: Ben wants the
+    // original Full archive back - sidebar browser, tools strip and compact rows.
     const updateNav = () => {
       const inArchive = !document.body.classList.contains("guest-focus");
       nav.querySelectorAll("[aria-current]").forEach(a => a.removeAttribute("aria-current"));
