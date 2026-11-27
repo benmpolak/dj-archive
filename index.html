@@ -4539,6 +4539,19 @@ body.guest-archive-open .gh-back-strip{display:flex}
   color:#c4c4d2;font-size:0.7em}
 .gh-detail-tags small{font-size:0.72em;letter-spacing:0.12em;color:#77778c;margin-right:7px}
 .gh-detail-actions{display:flex;flex-wrap:wrap;gap:9px}
+.gh-detail-panel{max-height:calc(100vh - 48px);overflow-y:auto;overflow-x:hidden}
+.gh-detail-notes{margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.09);font-size:0.74em;color:#b7b7c7}
+.gh-detail-notes .sn-head{font-size:0.8em;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:var(--accent);margin-bottom:9px}
+.gh-detail-notes .sn-facts{font-weight:600;color:var(--text);margin-bottom:3px}
+.gh-detail-notes .sn-sub{color:#88889d;margin-bottom:2px}
+.gh-detail-notes .sn-label{margin:12px 0 5px;font-size:0.86em;font-weight:700;color:#c4c4d2}
+.gh-detail-notes .sn-credits{margin-top:8px}
+.gh-detail-notes .sn-label+.sn-credits,.gh-detail-notes .sn-credits .sn-label:first-child{margin-top:0}
+.gh-detail-notes .sn-row{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:10px;padding:3px 0}
+.gh-detail-notes .sn-role{color:#77778c}
+.gh-detail-notes .sn-more{margin-top:8px;padding:0;border:0;background:none;color:var(--accent);font:600 1em Inter,sans-serif;cursor:pointer}
+.gh-detail-notes .sn-src{margin-top:12px;font-size:0.88em;color:#77778c}
+.gh-detail-notes .sn-src a{color:inherit}
 .gh-detail-action{display:inline-flex;align-items:center;justify-content:center;padding:10px 15px;border-radius:8px;
   border:1px solid var(--border);background:transparent;color:var(--text);font:600 0.75em Inter,sans-serif;
   text-decoration:none;cursor:pointer;transition:border-color 0.15s,background 0.15s,color 0.15s}
@@ -6672,6 +6685,62 @@ window.addEventListener('hashchange',go);})();
     };
   }
 
+  /* Sleeve notes: label, pressing, first pressing and credits from Discogs
+     (enrichment/build_sleeve_notes.py writes sleeve-notes.json). Loaded only
+     when a record is opened. Owned vinyl uses Ben's exact pressing; anything
+     else is the earliest matching pressing and says so. */
+  var SleeveNotes=window.SleeveNotes=(function(){
+    var data=null,loading=null,seq=0;
+    function load(){return loading||(loading=fetch('sleeve-notes.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){data=d;return d}))}
+    function norm(s){return String(s||'').toLowerCase().replace(/\s*[\(\[].*?[\)\]]/g,'').replace(/\s+-\s+.*$/,'').replace(/[^a-z0-9]+/g,' ').trim()}
+    function find(did,sid){
+      if(!data)return null;
+      var key=(did&&data.did[did])||(sid&&data.sid[sid]);
+      var note=key&&data.notes[key];if(!note)return null;
+      var track=null;
+      if(sid&&note.tc&&typeof DATA!=='undefined'){for(var i=0;i<DATA.length;i++){if(DATA[i].sid===sid){track=DATA[i];break}}}
+      var tc=track&&note.tc[norm(track.t)];
+      return {note:note,track:track,tc:tc};
+    }
+    function line(role,names){return '<div class="sn-row"><span class="sn-role">'+E(role)+'</span><span class="sn-names">'+names.map(E).join(', ')+'</span></div>'}
+    function html(f){
+      var n=f.note,out=[],facts=[n.l,n.y,n.co].filter(Boolean).map(E).join(' · ');
+      out.push('<div class="sn-head">Sleeve notes</div>');
+      if(facts)out.push('<div class="sn-facts">'+facts+'</div>');
+      if(n.f)out.push('<div class="sn-sub">'+E(n.f)+'</div>');
+      if(n.o)out.push('<div class="sn-sub">First pressed '+E(n.o.y)+(n.o.l?' on '+E(n.o.l):'')+(n.o.co?' ('+E(n.o.co)+')':'')+'</div>');
+      if(n.st&&n.st.length)out.push('<div class="sn-sub">'+n.st.map(E).join(' · ')+'</div>');
+      var rows=[];
+      if(f.tc&&f.tc.cr)f.tc.cr.forEach(function(c){rows.push(line(c[0],c[1]))});
+      var trackRows=rows.length;
+      (n.cr||[]).forEach(function(c){rows.push(line(c[0],c[1]))});
+      (n.at||[]).forEach(function(c){rows.push(line(c[0]+' at',[c[1]]))});
+      if(rows.length){
+        if(trackRows)out.push('<div class="sn-label">'+E(f.track.t)+(f.tc.p?' · '+E(f.tc.p):'')+'</div>');
+        var shown=rows.slice(0,5),rest=rows.slice(5);
+        if(trackRows&&trackRows<rows.length&&trackRows<5)shown.splice(trackRows,0,'<div class="sn-label">On the record</div>');
+        out.push('<div class="sn-credits">'+shown.join('')+'</div>');
+        if(rest.length){
+          if(trackRows>=5)rest.unshift('<div class="sn-label">On the record</div>');
+          out.push('<button type="button" class="sn-more">All credits ('+(rows.length)+')</button><div class="sn-credits" hidden>'+rest.join('')+'</div>');
+        }
+      }
+      out.push('<div class="sn-src">'+(n.k==='owned'?'Ben’s pressing':'Earliest matching pressing')+' · <a href="https://www.discogs.com/release/'+E(n.u)+'" target="_blank" rel="noopener">Discogs ↗</a></div>');
+      return out.join('');
+    }
+    function render(el,did,sid){
+      if(!el)return;var mine=++seq;el.hidden=true;el.innerHTML='';
+      load().then(function(){
+        if(mine!==seq)return;
+        var f=find(did,sid);if(!f)return;
+        el.innerHTML=html(f);el.hidden=false;
+        var more=el.querySelector('.sn-more');
+        if(more)more.onclick=function(){var x=more.nextElementSibling;x.hidden=!x.hidden;more.textContent=x.hidden?more.textContent.replace('Fewer','All'):more.textContent.replace('All','Fewer')};
+      });
+    }
+    return {load:load,find:find,html:html,render:render};
+  })();
+
   /* Sleeves stay fast to scan; the facts arrive only when a record is chosen.
      This is a lightbox, not a product page: one large sleeve, archive evidence,
      then the useful listening / digging exits. */
@@ -6692,7 +6761,7 @@ window.addEventListener('hashchange',go);})();
       +'<div class="gh-detail-album" id="gh-detail-album"></div>'
       +'<div class="gh-detail-meta"></div>'
       +'<div class="gh-detail-tags"></div>'
-      +'<div class="gh-detail-actions"></div><div class="mh-artist-gigs" hidden></div>'
+      +'<div class="gh-detail-actions"></div><div class="gh-detail-notes" hidden></div><div class="mh-artist-gigs" hidden></div>'
       +'</div></div>';
     document.body.appendChild(viewer);
     var lastFocus=null,currentCards=[],currentIndex=0,touchX=0;
@@ -6731,6 +6800,7 @@ window.addEventListener('hashchange',go);})();
       }
       if(did)actions.appendChild(action('Discogs ↗','',null,'https://www.discogs.com/release/'+did));
       if(url)actions.appendChild(action((card.dataset.service||'Listen')+' ↗','primary',null,url));
+      SleeveNotes.render(viewer.querySelector('.gh-detail-notes'),did,sid);
       if(window.MusicHome)MusicHome.artistGigs(card.dataset.artist,viewer.querySelector('.mh-artist-gigs'));
       var shelf=card.closest('.gh-shelf'),title=shelf&&shelf.querySelector('.gh-shelf-title');
       var shelfName=title&&title.childNodes[0]?title.childNodes[0].textContent.trim():'From Ben’s shelves';
