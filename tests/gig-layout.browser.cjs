@@ -124,6 +124,12 @@ for public in [False,True]:
         await page.locator(visible+' .group-save').click();expectEqual(await page.locator(visible).count(),0);
         expectEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))),{});
       }
+      const room=await page.evaluate(()=>{const b=[...document.querySelectorAll('.room')].find(x=>!x.hidden);return b&&{name:b.dataset.room,names:JSON.parse(b.dataset.names)}});
+      if(room){await page.goto(origin+'/'+file);await page.locator('.room[data-room="'+room.name+'"]').click();
+        const venues=await page.locator(visible).evaluateAll(rows=>rows.flatMap(r=>[...r.querySelectorAll('.gig-date-detail:not([hidden])')].map(x=>x.dataset.v)));
+        assert(venues.length>0&&venues.every(v=>room.names.includes(v)),'room tile shows only that room');
+        assert(await page.locator('#picks-w').isHidden());assert(page.url().includes('room='),'room kept in the link');
+        await page.locator('.room[data-room="'+room.name+'"]').click();expectEqual(await page.locator(visible).count(),measurement.allRows,'room tile toggles off');}
       const pickKey=await page.evaluate(()=>{const c=document.querySelector('.pick');return c&&c.dataset.key});
       if(pickKey){await page.goto(origin+'/'+file);await page.locator('.pick .pick-save').first().click();
         expectEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))),{[pickKey]:1},'Top pick save uses the date key');
@@ -139,7 +145,13 @@ for public in [False,True]:
       await page.goto(origin+'/'+file+'?mo=2026-12');
       expectEqual(await label(page,'Month Artist'),'1–2 Dec','cross-month range narrowed to chosen month');
       expectEqual(await dates(page),['2026-12-01','2026-12-02','2026-12-09','2026-12-10']);
+      expectEqual(await page.locator('.gig-row[data-artist="Month Artist"]').evaluate(el=>el.closest('.day').dataset.d),'2026-12-01','a run narrowed to December sits under its first December date');
       await page.goto(origin+'/'+file+'?mo=2026-11');expectEqual(await label(page,'Month Artist'),'30 Nov');
+      expectEqual(await page.locator('.gig-row[data-artist="Month Artist"]').evaluate(el=>el.closest('.day').dataset.d),'2026-11-30');
+      await page.goto(origin+'/'+file);
+      expectEqual(await page.locator('.gig-row[data-artist="Month Artist"]').evaluate(el=>el.closest('.day').dataset.d),'2026-11-30','the run returns to its own day');
+      const shownDays=await page.locator('.day:not([hidden])').evaluateAll(s=>s.map(x=>x.dataset.d));expectEqual(shownDays.length,new Set(shownDays).size,'each date printed once');
+      expectEqual(await page.locator('.day:not([hidden]) .dh-rel').evaluateAll(s=>s.map(x=>x.textContent).filter(Boolean)),['Today'],'today named (tomorrow belongs to a run shown under today)');
       await page.goto(origin+'/'+file+'?range=weekend');expectEqual(await dates(page),['2026-11-13','2026-11-14','2026-11-15']);expectEqual(await label(page,'Weekend Artist'),'13–15 Nov');
       await page.goto(origin+'/'+file+'?range=30');expectEqual(await label(page,'Range Artist'),'9 Dec');assert(!(await dates(page)).includes('2026-12-10'));
       await seedSaved(page,['2026-11-30|Month Artist|Fixture Venue','2026-12-02|Month Artist|Fixture Venue','2026-11-17|Weak Artist|Fixture Venue']);

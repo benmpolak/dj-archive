@@ -128,5 +128,39 @@ class GigPresentationTests(unittest.TestCase):
             self.assertNotIn('guest.jpg', html)
         self.assertIn('cv-none', self.render([item('2026-11-11', artist='No Sleeve')]))
 
+    def test_each_date_is_printed_once_with_its_shows_under_it(self):
+        rows = [item('2026-11-11'), item('2026-11-11', artist='Second Artist'), item('2026-11-12', artist='Third Artist')]
+        html = self.render(rows)
+        self.assertEqual(html.count('<section class="day" data-d="2026-11-11"'), 1)
+        self.assertEqual(html.count('<section class="day" data-d="2026-11-12"'), 1)
+        self.assertNotIn('class="r-date"', html)
+        day = html[html.index('data-d="2026-11-11" data-mo'):html.index('data-d="2026-11-12" data-mo')]
+        self.assertEqual(day.count('class="row gig-row'), 2)
+
+    def test_favourite_rooms_join_a_venue_however_it_is_named(self):
+        rows = [item('2026-11-11', artist='One', venue='Blue Note London'),
+                item('2026-11-12', artist='Two', venue='Blue Note Jazz Club London'),
+                item('2026-11-13', artist='Three', venue='The Jazz Cafe'),
+                item('2026-11-14', artist='Four', venue='Somewhere Else')]
+        html = self.render(rows)
+        self.assertIn('Your rooms', html)
+        self.assertIn('data-room="Blue Note"', html)
+        self.assertIn(json.dumps(['Blue Note Jazz Club London', 'Blue Note London']).replace('"', '&quot;'), html)
+        self.assertIn('2 shows', html)
+        self.assertIn('data-room="Jazz Cafe"', html)
+        self.assertNotIn('data-room="Barbican"', html)
+
+    def test_poster_uses_the_big_sleeve_and_falls_back_to_the_small_one(self):
+        import tempfile as tf
+        small = 'https://img.test/image/ab67616d00001e02abc'
+        with tf.TemporaryDirectory() as root:
+            Path(root, 'index.html').write_text('<script>const DATA=[{"a":"Fixture Artist","al":"LP","pc":3}];</script>')
+            Path(root, 'sleeves.json').write_text(json.dumps({'alb': {'fixture artist|lp': small}}))
+            with patch.object(g, 'HERE', root):
+                g._COVERS.pop(root, None)
+                html = self.render([item('2026-11-11')])
+        self.assertIn('class="cv cv-p" src="https://img.test/image/ab67616d0000b273abc"', html)
+        self.assertIn('data-fallback="' + small + '"', html)
+
 if __name__ == '__main__':
     unittest.main()
