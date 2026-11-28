@@ -3,6 +3,7 @@
 <title>Gig Radar — DJ Archive</title><meta name="description" content="Upcoming London gigs and DJ nights matched to confirmed performers in the DJ Archive.">
 <link rel="canonical" href="https://benmpolak.github.io/dj-archive/gigs.html"><link rel="icon" href="assets/dj-archive-logo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#000000">
+<script type="speculationrules">{"prerender":[{"source":"list","urls":["index.html","index.html?view=records"],"eagerness":"moderate"}]}</script>
 <meta property="og:title" content="Gig Radar — DJ Archive"><meta property="og:description" content="London shows matched to 14 years of music collected by ear."><meta property="og:type" content="website"><meta property="og:url" content="https://benmpolak.github.io/dj-archive/gigs.html"><meta property="og:image" content="https://benmpolak.github.io/dj-archive/assets/gig-radar-social.png"><meta name="twitter:card" content="summary_large_image">
 <style>
 /* Gig Radar: September's layout (Top picks, filters out, every show listed) in the archive's
@@ -16,12 +17,18 @@ p{margin:0}
 .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .gig-radar .wrap,.gig-radar .f-inner{max-width:1080px;margin:0 auto;padding:0 24px}
 .gig-radar button:focus-visible,.gig-radar a:focus-visible,.gig-radar input:focus-visible,.gig-radar select:focus-visible,.gig-radar summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.music-nav{display:flex;align-items:center;gap:22px;height:52px;padding:0 max(24px,(100% - 1160px)/2);background:#000;border-bottom:1px solid var(--rule);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+/* the shared top bar, measured off the archive's Discover page so it sits in the same place and holds
+   still while pages cross-fade: brand left, links right, 31px link boxes, white 2px mark on the current page */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+.music-nav{display:flex;align-items:center;gap:8px;height:52px;box-sizing:border-box;padding:0 max(24px,(100% - 1160px)/2);background:#000;border-bottom:1px solid #1c1c1c;overflow-x:auto;white-space:nowrap;scrollbar-width:none;view-transition-name:music-nav}
 .music-nav::-webkit-scrollbar{display:none}
-.music-nav a{display:inline-flex;align-items:center;height:100%;color:var(--sub);text-decoration:none;font-size:13px;font-weight:600;border-bottom:2px solid transparent;padding-top:2px}
-.music-nav a:hover{color:var(--text)}
-.music-nav a[aria-current]{color:var(--text);border-bottom-color:#fff}
-.music-nav .music-brand{color:var(--text);font-weight:800;letter-spacing:-.01em;margin-right:6px}
+.music-nav a{display:inline-flex;align-items:center;flex-shrink:0;height:31px;padding:0 10px;color:#b3b3b3;text-decoration:none;font:600 13px var(--sans)}
+.music-nav a:hover{color:#fff}
+.music-nav a[aria-current]{color:#fff;box-shadow:inset 0 -2px 0 #fff}
+.music-nav a[hidden]{display:none}
+.music-nav .music-brand{color:#fff;font:700 14px var(--sans);padding-left:0;margin-right:auto}
+@media(max-width:768px){.music-nav{height:auto;min-height:56px;padding:6px 8px;gap:2px}.music-nav .music-brand{display:none}.music-nav a{height:42px;font-weight:500}}
 .gig-radar header.hero{background:#000;padding:34px 0 18px}
 .gig-radar h1{margin:0;font-size:38px;line-height:1.05;font-weight:800;letter-spacing:-.025em}
 .gig-radar .sub{margin:10px 0 0;color:var(--sub);font-size:13px}
@@ -143,10 +150,10 @@ p{margin:0}
 .gig-radar .scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.7)}.gig-radar .scrim[hidden]{display:none}
 @media(max-width:899px){.gig-radar .mobile-months{display:block}.gig-radar .mobile-months .f-line{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 0 2px;margin:0 -24px;padding-left:24px;padding-right:24px}.gig-radar .mobile-months .f-line::-webkit-scrollbar{display:none}.gig-radar .picks,.gig-radar .rooms{grid-template-columns:repeat(3,minmax(250px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -24px;padding:0 24px 4px}.gig-radar .pick,.gig-radar .room{scroll-snap-align:start}.gig-radar .rooms{grid-template-columns:repeat(6,minmax(230px,1fr))}}
 @media(max-width:700px){.gig-radar .gig-summary{flex-wrap:wrap;gap:10px 12px}.gig-radar .r-main{flex:1 1 calc(100% - 62px)}.gig-radar .row-actions{width:100%;justify-content:flex-start;padding-left:0}.gig-radar .mini-action,.gig-radar .tix{min-height:36px}.gig-radar .group-save,.gig-radar .pick-save{width:36px}.gig-radar .gig-expanded{margin-left:0}.gig-radar .day{display:block}.gig-radar .dh{position:sticky;top:57px;z-index:5;flex-direction:row;align-items:baseline;gap:8px;padding:12px 0 8px;background:#000;border-bottom:1px solid var(--rule)}.gig-radar .dh-day{font-size:20px;margin:0}.gig-radar .dh-rel:not(:empty):after{content:" ·";color:var(--mute)}}
-@media(max-width:560px){.gig-radar .wrap,.gig-radar .f-inner{padding:0 14px}.music-nav{gap:16px}.gig-radar header.hero{padding:22px 0 14px}.gig-radar h1{font-size:31px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:12px;padding-right:12px}.gig-radar .mobile-months .f-line{margin:0 -14px;padding-left:14px;padding-right:14px}.gig-radar .picks,.gig-radar .rooms{display:flex;margin:0 -14px;padding:0 14px 4px;gap:10px}.gig-radar .pick{flex:0 0 90%}.gig-radar .room{flex:0 0 76%}.gig-radar .pk-body{padding:12px 14px 14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-main{flex-basis:calc(100% - 56px)}.gig-radar .mh{font-size:20px}}
+@media(max-width:560px){.gig-radar .wrap,.gig-radar .f-inner{padding:0 14px}.gig-radar header.hero{padding:22px 0 14px}.gig-radar h1{font-size:31px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:12px;padding-right:12px}.gig-radar .mobile-months .f-line{margin:0 -14px;padding-left:14px;padding-right:14px}.gig-radar .picks,.gig-radar .rooms{display:flex;margin:0 -14px;padding:0 14px 4px;gap:10px}.gig-radar .pick{flex:0 0 90%}.gig-radar .room{flex:0 0 76%}.gig-radar .pk-body{padding:12px 14px 14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-main{flex-basis:calc(100% - 56px)}.gig-radar .mh{font-size:20px}}
 @media(max-width:360px){.gig-radar .row-actions{flex-wrap:wrap}.gig-radar .row-actions>*{flex-shrink:0}.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}}
 </style></head><body class="gig-radar">
-<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved">Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/" target="_blank" rel="noopener">The Dial</a></nav>
+<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/" target="_blank" rel="noopener">The Dial</a></nav>
 <header class="hero"><div class="wrap"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · 65 new this week · updated 28 Nov 2026 · <a href="gigs-share.html">Shareable version</a></p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
 <div class="filters"><div class="f-inner"><div class="f-primary"><div class="search-field"><label class="visually-hidden" for="q">Search gigs</label><input id="q" type="search" placeholder="Artist, event, venue…" autocomplete="off"></div><button class="fc fc-range" data-range="weekend" type="button" aria-label="This weekend"><span class="full-label">This weekend</span><span class="compact-label" aria-hidden="true">Weekend</span></button><button class="fc fc-range" data-range="30" type="button" aria-label="Next 30 days"><span class="full-label">Next 30 days</span><span class="compact-label" aria-hidden="true">30 days</span></button><button class="fc" id="fsaved" type="button">Saved</button><button class="fc" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more">Filters</button></div>
@@ -4047,6 +4054,8 @@ p{margin:0}
 <script>
 (function(){
 'use strict';
+function paintSaved(){var a=document.getElementById('nav-saved'),n=0;try{var st=JSON.parse(localStorage.getItem('dj_music_home_v1')||'null');n=st&&Array.isArray(st.selections)?st.selections.length:0}catch(e){}a.hidden=!n;a.textContent=n?'Saved '+n:'Saved'}
+paintSaved();window.addEventListener('storage',function(e){if(e.key==='dj_music_home_v1')paintSaved()});window.addEventListener('pageshow',paintSaved);
 var phone=matchMedia('(max-width:560px)'),wide=matchMedia('(min-width:900px)'),searchField=document.querySelector('.search-field'),primary=document.querySelector('.f-primary');
 function placeSearch(){if(phone.matches)document.getElementById('mobile-search').appendChild(searchField);else primary.insertBefore(searchField,primary.firstChild)}
 placeSearch();phone.addEventListener('change',placeSearch);
