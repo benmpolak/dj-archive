@@ -776,7 +776,7 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'addtrack') { var tA = DATA[+v]; if (tA) { if (!(sb && sb.classList.contains('visible'))) setFromRoom = true; addToSet(tA); } }
       else if (k2 === 'filter-artist') { keepList = true; snap = null; showSimilar(v); if (!wide()) shut(); }
@@ -1052,18 +1052,18 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    Promise.all([loadNotes(), s.t === 'day' ? loadOtd() : null]).then(function () {
+    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
       markPlaying(); paintCrumbs(); paintTint(s); dropHint();
     });
   }
-  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -1256,7 +1256,7 @@
       tl && ['label', tl.name, 'The label with most ' + y + ' records here'],
       nextY && ['year', String(nextY), 'The next year with tracks']
     ]);
-    return head('Released in', String(y), facts.join(dot()), playAllBtn(lines) + '<button type="button" class="rf-btn rf-guest-hide" data-go="decade" data-v="' + dec + '">Filter list to the ' + dec + '</button>' + (prevY ? link('year', prevY, '← ' + prevY, 'rf-btn') : '') + (nextY ? link('year', nextY, nextY + ' →', 'rf-btn') : ''), mosaic(recs), ndLine(ndl)) +
+    return head('Released in', String(y), facts.join(dot()), playAllBtn(lines) + '<button type="button" class="rf-btn rf-guest-hide" data-go="decade" data-v="' + dec + '">Filter list to the ' + dec + '</button>' + (+y >= 2012 && +y <= new Date().getFullYear() ? '<button type="button" class="rf-btn" data-go="lyear" data-v="' + y + '">Your listening in ' + y + '</button>' : '') + (prevY ? link('year', prevY, '← ' + prevY, 'rf-btn') : '') + (nextY ? link('year', nextY, nextY + ' →', 'rf-btn') : ''), mosaic(recs), ndLine(ndl)) +
       sec('Records', sorts + recordsAndSingles(shown, q, saved, { showArtist: true, here: here }) + more, recs.length > shown.length ? shown.length + ' of ' + recs.length : '') +
       sec('Where it sits', shelfChips(lines, here), 'tap to filter the list') + nextDoor(ndl);
   }
@@ -1708,7 +1708,7 @@
       if (rec && rec.idx.length > 1) { var ri = rec.idx.slice().sort(function (a, b) { return (DATA[b].pc || 0) - (DATA[a].pc || 0); }); fit.push(['On ' + E(rec.album), ordinal(ri.indexOf(i) + 1) + ' of ' + plural(rec.idx.length, 'track') + ' you have']); }
       if (cr) { var co = crateOrder(cr), cp = co.played.indexOf(i); if (cp >= 0) fit.push(['In <a href="#" class="rf-l" data-go="cratepage" data-v="' + E(cr) + '">' + E(cr) + '</a>', ordinal(cp + 1) + ' of ' + fmt(co.all) + (topPct(cp + 1, co.played.length) ? dot() + topPct(cp + 1, co.played.length) : '')]); }
       var fy = t.fp ? Math.floor(t.fp / 100) : 0, ly = t.lp ? Math.floor(t.lp / 100) : 0;
-      var pk = fy && fy === ly ? 'in ' + fy : peakOf(w); if (pk) fit.push(['Most played', pk]);
+      var pk = fy && fy === ly ? 'in <a href="#" class="rf-l" data-go="lyear" data-v="' + fy + '">' + fy + '</a>' : peakOf(w); if (pk) fit.push(['Most played', pk]);
       if (t.py) fit.push(['Past year', plural(t.py, 'play')]);
     } else fit.push(['Your listening', 'Not played on Spotify yet' + (t.vy ? ', but it is on your shelf' : '')]);
     var fitHtml = '<div class="rf-credits rf-recfacts">' + fit.map(function (f) { return '<div class="rf-cr"><span>' + f[0] + '</span><span>' + f[1] + '</span></div>'; }).join('') + '</div>';
@@ -1760,12 +1760,12 @@
     var idxs = rows.map(function (r) { return r.i; }), q = idxs.filter(function (i) { return isSp(DATA[i]); }).map(function (i) { return DATA[i].sid; });
     var items = rows.map(function (r) {
       var t = DATA[r.i], qi = q.indexOf(t.sid);
-      return '<li class="rf-dayrow"' + (isSp(t) ? ' data-sid="' + t.sid + '"' : '') + '><span class="rf-dayy">' + r.y + '</span>' + sleeve([t], t.did, 44) +
+      return '<li class="rf-dayrow"' + (isSp(t) ? ' data-sid="' + t.sid + '"' : '') + '><a href="#" class="rf-dayy" data-go="lyear" data-v="' + r.y + '" title="Your listening in ' + r.y + '">' + r.y + '</a>' + sleeve([t], t.did, 44) +
         '<span class="rf-dayt"><a href="#" class="rf-l" data-go="track" data-v="' + E(trackRef(t, r.i)) + '">' + E(t.t) + '</a><span>' + names(t.a).slice(0, 2).map(function (n) { return link('artist', n); }).join(', ') + '</span><small>' + plural(r.n, 'play') + ' that day' + (r.k > 1 ? dot() + plural(r.k, 'archive track') + ' in all' : '') + '</small></span>' +
         (isSp(t) ? '<button type="button" class="rf-recplay rf-play" data-q="' + E(JSON.stringify(q)) + '" data-qi="' + qi + '" aria-label="Play ' + E(t.t) + '">' + SVG.play + '</button>' : '') + '</li>';
     }).join('');
     var to = String(OTD.to || ''), toL = to ? (+to.slice(8)) + ' ' + MONL[+to.slice(5, 7) - 1] + ' ' + to.slice(0, 4) : '';
-    return head('On this day', dayLabel(md), 'What you played most on ' + E(dayLabel(md)) + ', ' + plural(rows.length, 'year') + dot() + 'Spotify history to ' + E(toL), playAllBtn(foldLines(idxs)), '', '') + nav + '<ol class="rf-daylist">' + items + '</ol>';
+    return head('On this day', dayLabel(md), 'What you played most on ' + E(dayLabel(md)) + ', ' + plural(rows.length, 'year') + dot() + 'Spotify history to ' + E(toL), playAllBtn(foldLines(idxs)), '', '') + timeSwitch('day', md) + nav + '<ol class="rf-daylist">' + items + '</ol>';
   }
   (function () {
     var tryEl = $('.stats-bar .rf-try'); if (!tryEl) return;
@@ -1818,6 +1818,89 @@
       (labArr.length ? sec('Labels', '<div class="rf-chips">' + chipList('label', labArr, 14) + '</div>', 'from the sleeve notes') : '') +
       sec('Decades', '<div class="rf-chips">' + chipList('decade', counts(pseudo, function (t) { return yr(t) ? Math.floor(yr(t) / 10) * 10 + 's' : ''; }), 10) + '</div>', 'tap to filter the list') +
       (nd.length ? sec('Next door', '<div class="rf-chips">' + nd.map(function (o) { return '<a href="#" class="rf-chip" data-go="cratepage" data-v="' + E(o) + '">' + E(o) + '<small>' + fmt(nextd[o]) + ' shared</small></a>'; }).join('') + '</div>') : '');
+  }
+
+  /* ---------- Back then: listening years, Remember these?, this time of year ---------- */
+  var SEASONS = { winter: [12, 1, 2], spring: [3, 4, 5], summer: [6, 7, 8], autumn: [9, 10, 11] }, SEASON_ORDER = ['winter', 'spring', 'summer', 'autumn'];
+  function seasonOf(m) { m = +m; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; }
+  function timeSwitch(cur, md) {
+    md = md || todayMd(); var m = +md.slice(0, 2);
+    function b(k, v, l) { return '<button type="button" data-go="' + k + '" data-v="' + v + '"' + (k === cur ? ' class="is-on"' : '') + '>' + l + '</button>'; }
+    return '<div class="rf-switch rf-tswitch">' + b('day', md, 'Day') + b('week', md, 'Week') + b('month', m, 'Month') + b('season', seasonOf(m), 'Season') + '</div>';
+  }
+  function backNav(extra) { return '<div class="rf-daynav">' + (extra || '') + '<button class="rf-btn" type="button" data-go="lyear" data-v="' + new Date().getFullYear() + '">Your listening years</button><button class="rf-btn" type="button" data-go="remember" data-v="1">Remember these?</button></div>'; }
+  function playRows(list) {
+    var q = list.map(function (x) { return DATA[x.i]; }).filter(isSp).map(function (t) { return t.sid; });
+    return '<ol class="rf-daylist">' + list.map(function (x) {
+      var t = DATA[x.i], qi = q.indexOf(t.sid);
+      return '<li class="rf-dayrow rf-dayrow2"' + (isSp(t) ? ' data-sid="' + t.sid + '"' : '') + '>' + sleeve([t], t.did, 44) + '<span class="rf-dayt"><a href="#" class="rf-l" data-go="track" data-v="' + E(trackRef(t, x.i)) + '">' + E(t.t) + '</a><span>' + names(t.a).slice(0, 2).map(function (n) { return link('artist', n); }).join(', ') + '</span>' + (x.note ? '<small>' + x.note + '</small>' : '') + '</span>' +
+        (isSp(t) ? '<button type="button" class="rf-recplay rf-play" data-q="' + E(JSON.stringify(q)) + '" data-qi="' + qi + '" aria-label="Play ' + E(t.t) + '">' + SVG.play + '</button>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+  function fromMonthly(months) {
+    var tot = {};
+    months.forEach(function (m) { ((window.MONTHLY || {})[String(m)] || []).forEach(function (x) { if (x[2] && sidIndex()[x[2]] != null) tot[x[2]] = (tot[x[2]] || 0) + (+x[1] || 0); }); });
+    return Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).slice(0, 15).map(function (s) { return { i: sidIndex()[s], n: tot[s] }; });
+  }
+  function art4(list) { var w = list.filter(function (x) { return artFor([DATA[x.i]]); }).slice(0, 4); return w.length === 4 ? '<div class="rf-mosaic">' + w.map(function (x) { return sleeve([DATA[x.i]], DATA[x.i].did, 48); }).join('') + '</div>' : ''; }
+  function monthPage(m) {
+    m = +m; var list = fromMonthly([m]).map(function (x) { return { i: x.i, note: plural(x.n, 'play') + ' in your ' + MONL[m - 1] + 's' }; });
+    var prev = m === 1 ? 12 : m - 1, next = m === 12 ? 1 : m + 1;
+    var nav = backNav('<button class="rf-btn" type="button" data-go="month" data-v="' + prev + '">← ' + MONL[prev - 1] + '</button><button class="rf-btn" type="button" data-go="month" data-v="' + next + '">' + MONL[next - 1] + ' →</button>');
+    return head('This time of year', 'Your ' + MONL[m - 1] + 's', 'What you play most in ' + MONL[m - 1] + ', across every year since 2012', list.length ? playAllBtn(foldLines(list.map(function (x) { return x.i; }))) : '', art4(list), '') + timeSwitch('month', String(m).padStart(2, '0') + '-15') + nav + (list.length ? playRows(list) : '<p class="rf-none">Nothing on file for this month.</p>');
+  }
+  function seasonPage(s) {
+    s = SEASONS[s] ? s : 'summer'; var k = SEASON_ORDER.indexOf(s), prev = SEASON_ORDER[(k + 3) % 4], next = SEASON_ORDER[(k + 1) % 4];
+    var list = fromMonthly(SEASONS[s]).map(function (x) { return { i: x.i, note: plural(x.n, 'play') + ' in your ' + s + 's' }; });
+    var nav = backNav('<button class="rf-btn" type="button" data-go="season" data-v="' + prev + '">← ' + prev + '</button><button class="rf-btn" type="button" data-go="season" data-v="' + next + '">' + next + ' →</button>');
+    return head('This time of year', 'Your ' + s + 's', 'Your ' + s + ' anthems, across every year since 2012', list.length ? playAllBtn(foldLines(list.map(function (x) { return x.i; }))) : '', art4(list), '') + timeSwitch('season', String(SEASONS[s][1]).padStart(2, '0') + '-15') + nav + playRows(list);
+  }
+  function weekPage(md) {
+    md = String(md);
+    if (!OTD) return head('This time of year', 'This week', 'Your listening history did not load. Try again in a moment.', '', '', '');
+    var per = {};
+    for (var d = -3; d <= 3; d++) ((OTD.days || {})[shiftDay(md, d)] || []).forEach(function (x) { var c = per[x[0]] = per[x[0]] || {}; c[x[1]] = (c[x[1]] || 0) + x[2]; });
+    var list = Object.keys(per).sort(function (a, b) { return b - a; }).map(function (y) { var c = per[y], s = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0], i = sidIndex()[s]; return i == null ? null : { i: i, y: y, note: '<a href="#" class="rf-l" data-go="lyear" data-v="' + y + '">' + y + '</a>' + dot() + plural(c[s], 'play') + ' that week' }; }).filter(Boolean);
+    var span = dayLabel(shiftDay(md, -3)) + ' – ' + dayLabel(shiftDay(md, 3));
+    var nav = backNav('<button class="rf-btn" type="button" data-go="week" data-v="' + shiftDay(md, -7) + '">← week before</button><button class="rf-btn" type="button" data-go="week" data-v="' + shiftDay(md, 7) + '">week after →</button>');
+    return head('This time of year', 'This week', 'Your top track for ' + E(span) + ' in each past year', list.length ? playAllBtn(foldLines(list.map(function (x) { return x.i; }))) : '', art4(list), '') + timeSwitch('week', md) + nav + playRows(list);
+  }
+  function rememberPage() {
+    var now = new Date(), cut = (now.getFullYear() - 2) * 100 + now.getMonth() + 1, pool = [];
+    DATA.forEach(function (t, i) { if ((t.pc || 0) >= 8 && t.lp && t.lp <= cut && isSp(t)) pool.push(i); });
+    pool.sort(function (a, b) { return DATA[b].pc - DATA[a].pc; }); pool = pool.slice(0, 240);
+    var seed = now.getFullYear() * 400 + now.getMonth() * 32 + now.getDate(), rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var pick = pool.slice(); for (var k = pick.length - 1; k > 0; k--) { var j = Math.floor(rnd() * (k + 1)), tmp = pick[k]; pick[k] = pick[j]; pick[j] = tmp; }
+    var per = {}, chosen = [];
+    pick.forEach(function (i) { var a = norm(primary(DATA[i])); if (chosen.length < 20 && (per[a] || 0) < 2) { per[a] = (per[a] || 0) + 1; chosen.push(i); } });
+    chosen.sort(function (a, b) { return DATA[b].pc - DATA[a].pc; });
+    var list = chosen.map(function (i) { var t = DATA[i], fy = Math.floor(t.fp / 100), ly = Math.floor(t.lp / 100); return { i: i, note: plural(t.pc, 'play') + dot() + 'loved ' + '<a href="#" class="rf-l" data-go="lyear" data-v="' + fy + '">' + fy + '</a>' + (ly !== fy ? '–' + String(ly).slice(2) : '') + dot() + 'last played ' + ym(t.lp) }; });
+    return head('Remember these?', 'Remember these?', 'Tracks you played a lot and haven\'t touched in two years or more. A different handful each day, from ' + fmt(pool.length) + '.', playAllBtn(foldLines(chosen)), art4(list), '') + backNav('<button class="rf-btn" type="button" data-go="day" data-v="' + todayMd() + '">On this day</button>') + playRows(list);
+  }
+  function lyearPage(y) {
+    y = +y; var Y = String(y), thisY = new Date().getFullYear();
+    var era = (window.ERASD || {})[Y] || {};
+    var tops = (era.tracks || []).map(function (x) { var i = sidIndex()[x.sid]; return i == null ? null : { i: i, note: plural(x.n, 'play') + ' in ' + y }; }).filter(Boolean).slice(0, 15);
+    var first = []; DATA.forEach(function (t, i) { if (t.fp && Math.floor(t.fp / 100) === y) first.push(i); });
+    first.sort(function (a, b) { return (DATA[b].pc || 0) - (DATA[a].pc || 0); });
+    var finds = first.slice(0, 10).map(function (i) { return { i: i, note: 'first played ' + ym(DATA[i].fp) + dot() + plural(DATA[i].pc || 0, 'play') + ' since' }; });
+    var obs = (window.OBSESS || []).filter(function (o) { return String(o.start || '').slice(0, 4) === Y; });
+    var trips = ((window.TRIPS || {}).items || []).filter(function (t) { return String(t.s || '').slice(0, 4) === Y; });
+    var binges = (window.BINGES || []).filter(function (b) { return String(b.dl || '').slice(-4) === Y; });
+    var dig = ((window.DIGGING || {}).months || []).filter(function (m) { return String(m.m || '').slice(0, 4) === Y; }).sort(function (a, b) { return a.m < b.m ? -1 : 1; });
+    var ep = ((window.ERAS || {}).plays || []).filter(function (a) { return +a.y === y; })[0], ea = ((window.ERAS || {}).adds || []).filter(function (a) { return +a.y === y; })[0];
+    var facts = []; if (ep && ep.n) facts.push(plural(ep.n, 'play')); if (ea && ea.n) facts.push(fmt(ea.n) + ' added'); if (first.length) facts.push(fmt(first.length) + ' first played');
+    var mostly = ep && ep.top && ep.top.length ? '<p class="rf-fit"><span>Mostly</span>' + ep.top.slice(0, 4).map(function (c) { return '<a href="#" class="rf-l" data-go="cratepage" data-v="' + E(c[0]) + '">' + E(c[0]) + '</a>'; }).join(', ') + '</p>' : '';
+    var nav = '<div class="rf-daynav">' + (y > 2012 ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y - 1) + '">← ' + (y - 1) + '</button>' : '') + (y < thisY ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y + 1) + '">' + (y + 1) + ' →</button>' : '') + '<button class="rf-btn" type="button" data-go="year" data-v="' + y + '">Released in ' + y + '</button><button class="rf-btn" type="button" data-go="remember" data-v="1">Remember these?</button></div>';
+    function moments(arr, f) { return '<ul class="rf-moments">' + arr.map(f).join('') + '</ul>'; }
+    var out = head('Your listening', Y, facts.join(dot()) || 'Your year in music', tops.length ? playAllBtn(foldLines(tops.map(function (x) { return x.i; }))) : '', art4(tops), mostly) + nav;
+    if (tops.length) out += sec('Your top tracks', playRows(tops));
+    if (obs.length) out += sec('Obsessions that started', moments(obs.slice(0, 8), function (o) { return '<li><span class="rf-k">Obsession</span>' + E(o.l) + ' <span class="rf-mute">· ' + plural(o.pc, 'play') + ', from ' + E(o.start) + '</span></li>'; }));
+    if (trips.length) out += sec('Trips', moments(trips, function (t) { return '<li><span class="rf-k">Trip</span>' + E(t.s) + ' → ' + E(t.e) + ' <span class="rf-mute">· ' + plural(t.n, 'play') + ((t.arts || []).length ? ', with ' + E(t.arts.join(', ')) : '') + '</span></li>'; }));
+    if (binges.length) out += sec('Binges', moments(binges, function (b) { return '<li><span class="rf-k">Binge</span>' + E(b.a + ' — ' + b.al) + ' <span class="rf-mute">· ' + plural(b.n, 'play') + ' on ' + E(b.dl) + '</span></li>'; }));
+    if (finds.length) out += sec('Found this year', playRows(finds), 'first played in ' + y + ', most played since');
+    if (dig.length) out += sec('What you added', moments(dig, function (m) { return '<li><span class="rf-k">' + E(MONL[+m.m.slice(5) - 1].slice(0, 3)) + '</span>' + plural(m.n, 'track') + ' <span class="rf-mute">· ' + (m.top || []).slice(0, 3).map(function (x) { return E(x[0]); }).join(', ') + '</span></li>'; }));
+    return out;
   }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
