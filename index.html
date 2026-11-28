@@ -2725,7 +2725,7 @@ function openStatsDash(){
   var distinctGenres=Object.keys(genreCounts).length;
   var deepCuts=DATA.filter(function(t){var p=+t.p||0;return p>0&&p<20;}).length;
   var deepPct=Math.round(deepCuts/total*100);
-  var oldest=DATA.reduce(function(m,t){var y=+t.r||0;return (y>1900&&(!m||y<m.r))?{r:y,a:t.a,t:t.t}:m;},null);
+  var oldest=DATA.reduce(function(m,t){var y=+t.r||0;return (y>=1920&&(!m||y<m.r))?{r:y,a:t.a,t:t.t}:m;},null);
   var gaps=[];DATA.forEach(function(t){var r=+t.r||0;var y=t.da?Math.floor(t.da/100):0;if(r>1900&&y>2000&&y>=r)gaps.push(y-r);});
   gaps.sort(function(a,b){return a-b});var medGap=gaps.length?gaps[Math.floor(gaps.length/2)]:0;
   /* --- Most played (added) --- */
@@ -2885,7 +2885,7 @@ function openStatsDash(){
   h+='<div class="sd-section" data-tab="collection"><h3>Deeper Cuts</h3>';
   h+='<div style="display:flex;flex-direction:column;gap:10px;font-size:0.85em;line-height:1.5;color:var(--text)">';
   h+='<p>You span <b style="color:var(--accent2)">'+distinctGenres.toLocaleString()+'</b> distinct genres.</p>';
-  h+='<p><b style="color:var(--accent)">'+deepPct+'%</b> of your picks are deep cuts &mdash; Spotify popularity under 20. You back the underdogs.</p>';
+  h+='<p><b style="color:var(--accent)">'+deepPct+'%</b> of your picks are deep cuts &mdash; Spotify popularity under 20.</p>';
   if(oldest)h+='<p>Your oldest track: <b style="color:var(--accent)">'+oldest.a+' &mdash; '+oldest.t+'</b> ('+oldest.r+').</p>';
   h+='<p>Typical gap from a track being released to you adding it: <b style="color:var(--accent2)">'+medGap+' year'+(medGap===1?'':'s')+'</b>.</p>';
   h+='</div></div>';
@@ -3002,7 +3002,7 @@ function openStatsDash(){
   /* You Were Early (added, live) */
   if(early.length){
     h+='<div class="sd-section" data-tab="taste"><h3>You Were Early</h3>';
-    h+='<div style="font-size:0.8em;color:var(--dim);margin-bottom:8px">Played to bits, yet barely anyone else has — low Spotify popularity. You back the underdogs.</div>';
+    h+='<div style="font-size:0.8em;color:var(--dim);margin-bottom:8px">Played to bits, yet barely anyone else has — low Spotify popularity.</div>';
     early.forEach(function(t,i){var pct=Math.round(t.pc/earlyMax*100);
       h+='<div class="sd-bar-row"><span class="sd-bar-label">'+t.a.split(';')[0]+' — '+t.t+'</span><div class="sd-bar"><div class="sd-bar-fill" style="width:'+pct+'%;background:'+colors[i%colors.length]+'"></div></div><span class="sd-bar-count">'+t.pc+' · p'+t.p+'</span></div>';
     });
@@ -6978,7 +6978,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=4fed964a0e"><script src="refresh.js?v=79fa21e769"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=52cdbfdb6a"><script src="refresh.js?v=5a8f85dec9"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>
