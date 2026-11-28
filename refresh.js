@@ -863,7 +863,7 @@
     if (rec.year) bits.push(here && here.t === 'year' && +here.v === +rec.year ? '<span>' + rec.year + '</span>' : link('year', rec.year));
     var fc = [rec.note && rec.note.f ? rec.note.f.split(',')[0].trim() : '', rec.note && rec.note.co || ''].filter(Boolean).join(', ');
     if (fc) bits.push('<span>' + E(fc) + '</span>');
-    if (rec.note) bits.push('<span class="rf-prov" title="' + (rec.note.k === 'owned' ? 'Label and credits from the copy on the shelf' : 'Label and credits from the earliest matching Discogs pressing') + '">' + (rec.note.k === 'owned' ? 'your copy' : 'Discogs match, not your copy') + '</span>');
+    if (rec.note) bits.push('<span class="rf-prov" title="' + (rec.note.k === 'owned' ? 'Label and credits from the copy on the shelf' : 'Label and credits from the earliest matching Discogs pressing') + '">' + (rec.note.k === 'owned' ? 'your copy' + boughtText(rec.did || rec.note.u) : 'Discogs match, not your copy') + '</span>');
     return '<p class="rf-catline">' + bits.join(dot()) + '</p>';
   }
   function creditsGrid(rec, here) {
@@ -1052,7 +1052,7 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null]).then(function () {
+    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought()]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
@@ -1932,6 +1932,7 @@
     (window.BINGES || []).filter(function (b) { return norm(names(b.a)[0] || b.a || '') === key; }).slice(0, 3).forEach(function (b) { var d = new Date(b.dl); items.push([isNaN(d) ? 0 : d.getFullYear() * 100 + d.getMonth() + 1, 'Binged', E(b.al) + dot() + plural(b.n, 'play') + ' on ' + E(b.dl)]); });
     ((window.TRIPS || {}).items || []).filter(function (tr) { return (tr.arts || []).some(function (a) { return norm(a) === key; }); }).slice(0, 3).forEach(function (tr) { var dd = function (s) { var x = new Date(s + 'T12:00:00'); return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; items.push([+String(tr.s).slice(0, 7).replace('-', ''), 'Away', E(dd(tr.s)) + ' – ' + E(dd(tr.e)) + ' ' + String(tr.e).slice(0, 4) + dot() + 'in your listening on that trip']); });
     ((window.HUNT || {}).items || []).filter(function (h) { return norm(names(h.a)[0] || h.a || '') === key; }).slice(0, 2).forEach(function (h) { items.push([+String(h.d).slice(0, 7).replace('-', ''), 'Went looking for', E(h.t)]); });
+    var seenD = {}; ts.forEach(function (t) { var d = t.vy && t.did && BOUGHT && BOUGHT[t.did]; if (d && !seenD[t.did]) { seenD[t.did] = 1; items.push([+d.slice(0, 7).replace('-', ''), 'Bought on vinyl', E(t.al || t.t)]); } });
     var lp = ts.filter(function (t) { return t.lp; }).sort(function (a, b) { return b.lp - a.lp; })[0];
     if (lp && !(fp && lp.lp === fp.fp && lp === fp)) items.push([+lp.lp, 'Last played', E(lp.t)]);
     if (items.length < 2) return '';
@@ -1947,6 +1948,10 @@
     var arr = Object.keys(labs).sort(function (a, b) { return labs[b] - labs[a]; }).slice(0, 10).map(function (k) { return [k, labs[k]]; });
     return arr.length ? sec('Their labels', '<div class="rf-chips">' + chipList('label', arr, 10) + '</div>', 'from the sleeve notes') : '';
   }
+
+  var BOUGHT = null, boughtP = null;
+  function loadBought() { return boughtP || (boughtP = fetch('vinyl-bought.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) { BOUGHT = d && d.bought || {}; return BOUGHT; })); }
+  function boughtText(did) { var d = did && BOUGHT && BOUGHT[String(did)]; return d ? ', bought ' + ym(+d.slice(0, 7).replace('-', '')) : ''; }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
