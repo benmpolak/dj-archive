@@ -1631,3 +1631,4 @@ body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 .is-art .rf-ix small{font-size:10.5px}
 @media(max-width:900px){.rf-ix-bar{top:-16px}.rf-ix-list{grid-template-columns:1fr}.rf-ix-list.is-art{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .is-art .rf-ix{min-width:0}.is-art .rf-ix b,.is-art .rf-ix span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-ix[hidden],.is-art .rf-ix[hidden]{display:none !important}
