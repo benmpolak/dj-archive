@@ -1410,3 +1410,46 @@ body .music-nav a[hidden]{display:none !important}
 .rf-wall-y b{font:800 30px/1 var(--rf-sans);letter-spacing:-.025em;color:var(--rf-text)}
 .rf-wall-y span{font-size:12px;color:var(--rf-mute)}
 @media(max-width:900px){.rf-wall-yb{top:0;margin:-12px -12px 12px;padding:8px 12px}.rf-wall-y b{font-size:24px}}
+
+/* ===== panel fixes (28 Nov 2026): muted family colours with no green, The Dial's dot-matrix voice, Discover's lead ===== */
+[data-fam=brazil]{--fam:#a88f29}[data-fam=hiphop]{--fam:#bd72a5}[data-fam=jazz]{--fam:#2d62af}[data-fam=world]{--fam:#c26b4c}
+[data-fam=dance]{--fam:#8765be}[data-fam=soul]{--fam:#9d5800}[data-fam=electronic]{--fam:#00a0bb}[data-fam=indie]{--fam:#a64450}[data-fam=party]{--fam:#c0566f}
+@font-face{font-family:Doto;src:url('fonts/doto.ttf') format('truetype');font-display:swap;font-weight:100 900}
+:root{--rf-dot:Doto,ui-monospace,monospace}
+body .music-nav .music-brand{font-family:var(--rf-dot) !important;font-weight:850 !important;font-size:19px !important;letter-spacing:-.05em !important}
+body.guest-focus .gh-wordmark{font-family:var(--rf-dot) !important;font-weight:850 !important;letter-spacing:-.06em !important;font-size:52px !important;line-height:1.05}
+.rf-wall-y b{font-family:var(--rf-dot);font-weight:850;letter-spacing:-.05em;font-size:36px}
+body.rf .stats-dash .sd-num{font-family:var(--rf-dot) !important;font-weight:850 !important;letter-spacing:-.05em}
+/* Discover opens on one record */
+.rf-lead{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:36px;align-items:end;margin:6px 0 40px}
+.rf-lead-art{aspect-ratio:1;border-radius:3px;background:#181818 center/cover no-repeat;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.rf-lead-k{font:850 16px/1 var(--rf-dot);letter-spacing:-.02em;color:#b3b3b3;margin-bottom:14px}
+.rf-lead h2{margin:0;font:800 clamp(30px,3.6vw,48px)/1.03 var(--rf-sans);letter-spacing:-.03em;color:#fff}
+.rf-lead-by{margin:8px 0 0;font-size:17px;color:#b3b3b3}
+.rf-lead-tr{margin:4px 0 0;font-size:13px;color:#7c7c7c}
+.rf-lead-line{margin:16px 0 0;font-size:14px;line-height:1.5;color:#b3b3b3;max-width:46ch}
+.rf-lead-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.rf-lead .rf-btn{border-radius:3px}
+@media(max-width:900px){.rf-lead{grid-template-columns:1fr;gap:18px;align-items:start;margin-bottom:30px}.rf-lead-art{max-width:420px;width:100%}}
+body:not(.guest-focus) .rf-lead{display:none}
+/* a record with no sleeve gets a label-style tile, never a blank box */
+body.guest-focus .gh-card-art:not(.has-art){background:#161616 !important;box-shadow:inset 0 0 0 1px #262626}
+body.guest-focus .gh-card-art:not(.has-art) .gh-card-albtxt{display:block !important;font:800 17px/1.15 var(--rf-sans) !important;letter-spacing:-.01em;color:#e6e6e6 !important;padding:14px !important;opacity:1 !important}
+
+/* ===== panel fixes, part two (28 Nov 2026) ===== */
+/* the Full archive header in two rows on wide screens */
+@media(min-width:901px){
+  body.rf .gh-back-strip{display:none !important}
+  body.rf .collection-context .cc-welcome{display:none !important}
+  body.rf .stats-bar .rf-backdisc{flex:none;margin-right:6px;padding:4px 10px;border:1px solid var(--rf-line2);border-radius:3px;background:transparent;color:var(--rf-text);font:600 12px var(--rf-sans);cursor:pointer}
+  body.rf .stats-bar .rf-backdisc:hover{border-color:var(--rf-text)}
+  body.rf .rf-ccrow .rf-try-inrow{order:30;flex:none !important;margin-left:auto !important;display:inline-flex !important;gap:10px;white-space:nowrap !important;font-size:12px !important}
+  body.rf .rf-ccrow .rf-about-inrow{order:31;flex:none !important;color:var(--rf-mute) !important;font-size:12px;margin-left:12px}
+}
+/* the archive's top bar matches Discover's and Gig Radar's exactly */
+@media(min-width:901px){
+  body .music-nav a:not(.music-brand){height:31px !important;padding-top:0 !important;padding-bottom:0 !important;box-sizing:border-box;align-self:center}
+  body.rf .music-nav .rf-navsearch{margin:0 auto 0 24px}
+}
+/* drift standfirst */
+.rf-stand{display:inline-block;margin:2px 0 6px;font-size:15px;line-height:1.45;color:var(--rf-text)}
