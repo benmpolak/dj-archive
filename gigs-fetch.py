@@ -279,8 +279,10 @@ def fetch_earth():
     carries the bill (and the real title and year). The slug never names anyone."""
     html = http_get('https://earthackney.co.uk/events/')
     listings, seen = [], set()
-    for m in re.finditer(r'href="(https://earthackney\.co\.uk/events/([a-z0-9-]+)-(\d{1,2})(?:st|nd|rd|th)-'
-                         r'([a-z]{3,4})-earth-london-tickets-([a-z0-9]+)/?)"', html):
+    # slugs can be empty ("15th-jun-earth-london-tickets-...") or name several rooms
+    # ("...-6th-nov-earth-london-various-venues-...-london-tickets-...")
+    for m in re.finditer(r'href="(https://earthackney\.co\.uk/events/(?:([a-z0-9-]+)-)?(\d{1,2})(?:st|nd|rd|th)-'
+                         r'([a-z]{3,4})-earth-(?:[a-z0-9-]*?-)?tickets-([a-z0-9]+)/?)"', html):
         url, slug, day, mon, code = m.groups()
         if url in seen:
             continue
@@ -288,7 +290,7 @@ def fetch_earth():
         d = infer_year(int(day), MONTHS.get(mon[:3].lower(), 0) or 1)
         if not d:
             continue
-        title = slug.replace('-', ' ').title()
+        title = (slug or 'EartH').replace('-', ' ').title()
         listings.append(({'date': str(d), 'title': title, 'venue': 'EartH',
                           'url': url, 'names': [], 'start': '',
                           'source': 'EartH', 'hint': 'gig'}, code))
@@ -390,12 +392,21 @@ def dice_shows(html):
             it = json.loads(block)
         except ValueError:
             continue
-        if isinstance(it, dict) and 'Event' in str(it.get('@type', '')) and it.get('startDate'):
-            shows.append({'date': it['startDate'][:10], 'start': it['startDate'][11:16],
-                          'title': (it.get('name') or '').strip(),
-                          'names': performer_names(it.get('performer')),
-                          'status': it.get('eventStatus', ''),
-                          'venue': (it.get('location') or {}).get('name', '')})
+        if not (isinstance(it, dict) and 'Event' in str(it.get('@type', '')) and it.get('startDate')):
+            continue
+        place = it.get('location') or {}
+        if isinstance(place, list):
+            # a multi-venue night (e.g. Pitchfork's Dalston takeover): the bill is spread
+            # across rooms, so nobody on it is confirmed at any one venue
+            names = [p.get('name', '') for p in place if isinstance(p, dict)]
+            venue = 'Various venues: ' + ', '.join(n for n in names if n) if len(names) != 1 else names[0]
+        else:
+            venue = place.get('name', '') if isinstance(place, dict) else ''
+        shows.append({'date': str(it['startDate'])[:10], 'start': str(it['startDate'])[11:16],
+                      'title': str(it.get('name') or '').strip(),
+                      'names': performer_names(it.get('performer')),
+                      'status': it.get('eventStatus', ''),
+                      'venue': venue})
     return shows
 
 
@@ -810,7 +821,8 @@ def fetch_bluenote():
 
     events, seen = [], set()
     with ThreadPoolExecutor(8) as ex:
-        for batch in ex.map(one, urls[:200]):
+        # the sitemap keeps past runs too (349 pages by Nov 2026), so a 200 cap hid most new shows
+        for batch in ex.map(one, urls[:800]):
             for ev in batch:
                 key = (ev['title'].lower(), ev['date'])
                 if key in seen:
@@ -818,6 +830,18 @@ def fetch_bluenote():
                 seen.add(key)
                 events.append(ev)
     return events
+
+
+# Each refresh feed and the `source` tags its saved matches carry, so a feed that comes
+# back empty can keep its last good upcoming shows.
+FEED_SOURCES = {'RA': {'RA'}, 'KOKO': {'KOKO'}, 'EartH': {'EartH'}, 'Jazz Cafe': {'JazzCafe'},
+                'Roundhouse': {'The Roundhouse'}, 'Ally Pally': {'AllyPally'},
+                'Barbican': {'Barbican'}, 'AMG/Live Nation': {'AMG'}, 'Apollo': {'Eventim Apollo'},
+                'Spiritland': {'Spiritland'}, 'Blue Note': {'BlueNote'},
+                "Ronnie Scott's": {'RonnieScotts', 'RonnieSongkick'},
+                'The O2': {'The O2 Arena'}, 'OVO Arena': {'OVO Arena Wembley'},
+                'Wembley Stadium': {'Wembley'}, 'Open Air Theatre': {'OpenAir'},
+                'Ticketmaster': {'Ticketmaster'}}
 
 
 AMG_SLUGS = {'O2 Academy Brixton': 'o2academybrixton',
@@ -1029,13 +1053,15 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         return ' · '.join(bits)
 
     def source_text(m):
-        if m.get('source') not in ('RonnieScotts', 'RonnieSongkick'):
-            return ''
         def short(day):
             try:
                 return date.fromisoformat(day).strftime('%-d %b')
             except (ValueError, TypeError):
                 return ''
+        if m.get('source') not in ('RonnieScotts', 'RonnieSongkick'):
+            # a show kept from an earlier listing because its feed came back empty
+            return (f"Listing from {short(m['retained_from'])} · awaiting a fresh listing"
+                    if m.get('retained_from') else '')
         check = m.get('listing_check') or {}
         if m.get('retained_from'):
             text = ("Songkick listing " if m['source'] == 'RonnieSongkick' else "Venue line-up ") + short(m['retained_from'])
@@ -1506,7 +1532,7 @@ def existing_sources_note():
                 if name == "Ronnie Scott's" and any(checks):
                     held += f" Earlier Ronnie Scott's listings are retained from {when}; the venue feed is unavailable."
                 else:
-                    held += f' {name} shows are from its {when} listings; its site is blocking the refresh.'
+                    held += f' {name} shows are from its {when} listings; the latest refresh got none from its site.'
             if any(checks):
                 held += " Ronnie Scott's backup: Songkick listings checked " + date.fromisoformat(max(checks)).strftime('%-d %b') + ". Earlier venue line-ups keep their original dates."
 
@@ -1594,27 +1620,26 @@ def main():
             print(f'  {label} FAILED: {e}', file=sys.stderr)
             src_counts[label] = 0
 
-    # A blocked jazz listing shouldn't freeze every other venue. Keep its upcoming shows
-    # from the last good listings, re-checked like saved data, and say so on the page.
+    # A feed that fails or comes back empty shouldn't wipe its venue off the page. Keep its
+    # upcoming shows from the last good listings, re-checked like saved data, and say so.
+    # The two jazz rooms still stop the refresh if there is nothing at all to keep.
     carried, carried_from = [], {}
-    for name, source in (('Blue Note', 'BlueNote'), ("Ronnie Scott's", 'RonnieScotts')):
+    for name, sources in FEED_SOURCES.items():
         official_complete = name == "Ronnie Scott's" and getattr(ronnies_batch, 'source', None) == 'RonnieScotts'
         if src_counts.get(name) or official_complete:
             continue
         fallback = name == "Ronnie Scott's" and getattr(ronnies_batch, 'source', None) == 'RonnieSongkick'
-        sources = {source, 'RonnieSongkick'} if name == "Ronnie Scott's" else {source}
         kept = hydrate_saved_matches({'matches': [m for m in prev['matches'] if m.get('source') in sources]}, artists)
-        if not kept and not fallback:
+        if not kept and not fallback and name in ('Blue Note', "Ronnie Scott's"):
             sys.exit(f'Jazz source failed: {name}, with no saved shows to keep. '
                      'Keeping the existing gig files for review.')
         if kept:
             day = prev.get('carried_from', {}).get(name, prev.get('generated', str(TODAY)))
             for match in kept:
-                if name == "Ronnie Scott's":
-                    match['retained_from'] = match.get('retained_from') or match.get('checked_at') or day
+                match['retained_from'] = match.get('retained_from') or match.get('checked_at') or day
             carried += kept
             carried_from[name] = day
-            print(f'::warning::{name} venue listing unavailable; keeping {len(kept)} earlier line-ups from {day}')
+            print(f'::warning::{name} listing unavailable; keeping {len(kept)} earlier line-ups from {day}')
 
     # hand-added shows (e.g. Instagram-only listening bars, swept manually):
     # gigs-extra.json = [{"date","title","venue","url","names":[...]}]
@@ -1695,7 +1720,10 @@ def main():
         else:
             carried_from.pop("Ronnie Scott's", None)
         carried = [match for match in carried if match['source'] not in ('RonnieScotts', 'RonnieSongkick')]
-    matches += carried
+    # a kept row never repeats a night another feed has listed fresh this week
+    matches += [m for m in carried if m['source'] in ('RonnieScotts', 'RonnieSongkick')]
+    matches = drop_repeat_nights(matches + [m for m in carried
+                                            if m['source'] not in ('RonnieScotts', 'RonnieSongkick')])
 
     print(f'{len(events)} events in window -> {len(matches)} matched shows')
 

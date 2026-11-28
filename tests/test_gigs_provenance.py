@@ -54,7 +54,7 @@ class SavedListingProvenance(unittest.TestCase):
         for page in ['gigs.html', 'gigs-share.html']:
             html = (root / page).read_text()
             self.assertIn("Ronnie Scott's shows are from its 22 Oct listings", html)
-            self.assertIn('its site is blocking the refresh', html)
+            self.assertIn('the latest refresh got none from its site', html)
             self.assertIn('updated 6 Nov 2026', html)
 
     def test_render_existing_keeps_source_counts_date_and_warning(self):
@@ -98,7 +98,7 @@ class SavedListingProvenance(unittest.TestCase):
             with patch.object(g, 'HERE', str(root)):
                 g.save_matches([], '2026-11-09', 1, {"Ronnie Scott's": 1}, {})
                 self.assertNotIn('carried_from', json.loads((root / 'gigs-data.json').read_text()))
-                self.assertNotIn('blocking the refresh', g.existing_sources_note())
+                self.assertNotIn('the latest refresh got none', g.existing_sources_note())
 
 
 if __name__ == '__main__':
