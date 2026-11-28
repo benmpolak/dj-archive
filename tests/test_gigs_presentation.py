@@ -68,7 +68,8 @@ class GigPresentationTests(unittest.TestCase):
     def test_weak_match_is_kept_in_payload_and_full_count(self):
         html = self.render([item('2026-11-11', tracks=2)])
         self.assertIn('data-tracks="2"', html)
-        self.assertIn('Show all 1 shows', html)
+        self.assertIn('id="fstrong"', html)
+        self.assertIn('3+ archive tracks', html)
         self.assertIn('gr_saved_gigs_v1', html)
         self.assertIn('data-key="2026-11-11|Fixture Artist|Fixture Venue"', html)
 
@@ -80,15 +81,33 @@ class GigPresentationTests(unittest.TestCase):
         self.assertIn('3 archive tracks · 1 play', html)
         self.assertNotIn(' · 1 play', self.render([item('2026-11-11')], public=True))
 
-    def test_all_filters_start_behind_drawer_with_new_shared_navigation(self):
+    def test_september_layout_with_top_picks_and_shared_navigation(self):
         html = self.render([item('2026-11-11')])
         self.assertIn('id="filter-more" hidden', html)
         self.assertIn('aria-controls="filter-more"', html)
         self.assertIn('https://the-dial-listen.benmpolak.workers.dev/', html)
-        self.assertNotIn('Top picks', html)
+        self.assertIn('Top picks', html)
+        self.assertEqual(html.count('class="pick"'), 1)
+        self.assertIn('data-key="2026-11-11|Fixture Artist|Fixture Venue"', html)
+        self.assertNotIn('music-home.css', html)
         self.assertIn('updated 6 Nov 2026', html)
         self.assertIn('Original source warning', html)
 
+
+    def test_rows_and_picks_use_the_archive_sleeve_without_fetching(self):
+        import tempfile as tf
+        with tf.TemporaryDirectory() as root:
+            Path(root, 'index.html').write_text('<script>const DATA=[{"a":"Fixture Artist","al":"First LP","pc":3},'
+                                                '{"a":"Fixture Artist","al":"Big LP","pc":40},{"a":"Other; Fixture Artist","al":"Guest LP","pc":99}];</script>')
+            Path(root, 'sleeves.json').write_text(json.dumps({'alb': {'fixture artist|first lp': 'https://img.test/first.jpg',
+                                                                       'fixture artist|big lp': 'https://img.test/big.jpg',
+                                                                       'other|guest lp': 'https://img.test/guest.jpg'}}))
+            with patch.object(g, 'HERE', root):
+                g._COVERS.pop(root, None)
+                html = self.render([item('2026-11-11')])
+            self.assertEqual(html.count('src="https://img.test/big.jpg"'), 2)
+            self.assertNotIn('guest.jpg', html)
+        self.assertIn('cv-none', self.render([item('2026-11-11', artist='No Sleeve')]))
 
 if __name__ == '__main__':
     unittest.main()

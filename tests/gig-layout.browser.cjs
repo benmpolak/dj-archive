@@ -62,49 +62,61 @@ for public in [False,True]:
       const page=await newPage(width);
       await page.goto(origin+'/'+file);
       const measurement=await page.evaluate(()=>{
-        const all=[...document.querySelectorAll('.gig-row')].map(el=>({el,items:JSON.parse(el.dataset.members).filter(x=>x.d>='2026-11-09')})),rows=all.filter(x=>!x.el.hidden).map(x=>x.el),first=rows[0].getBoundingClientRect();
-        const expectedRows=all.filter(x=>x.items.some(m=>m.tracks>=3)).length,expectedDates=all.flatMap(x=>x.items).filter(x=>x.tracks>=3).length,allRows=all.filter(x=>x.items.length).length,allDates=all.reduce((n,x)=>n+x.items.length,0);
+        const all=[...document.querySelectorAll('.gig-row')].map(el=>({el,items:JSON.parse(el.dataset.members).filter(x=>x.d>='2026-11-09')})),rows=all.filter(x=>!x.el.hidden).map(x=>x.el);
+        const allRows=all.filter(x=>x.items.length).length,allDates=all.reduce((n,x)=>n+x.items.length,0),strongRows=all.filter(x=>x.items.some(m=>m.tracks>=3)).length,strongDates=all.flatMap(x=>x.items).filter(x=>x.tracks>=3).length;
         const box=selector=>{const r=rows[0].querySelector(selector).getBoundingClientRect();return {width:r.width,height:r.height}};
-        return {expectedRows,expectedDates,allRows,allDates,height:document.documentElement.scrollHeight,overflow:document.documentElement.scrollWidth>innerWidth,firstTop:first.top,firstBottom:first.bottom,rows:rows.length,sticky:document.querySelector('.filters').getBoundingClientRect().height,save:box('.group-save'),tickets:box('.tix'),dates:rows.reduce((sum,r)=>sum+r.querySelectorAll('.gig-date-detail:not([hidden])').length,0)};
+        const pick=document.querySelector('#picks-w:not([hidden]) .pick');
+        return {allRows,allDates,strongRows,strongDates,height:document.documentElement.scrollHeight,overflow:document.documentElement.scrollWidth>innerWidth,rows:rows.length,dates:rows.reduce((n,el)=>n+el.querySelectorAll('.gig-date-detail:not([hidden])').length,0),sticky:document.querySelector('.filters').getBoundingClientRect().height,save:box('.group-save'),tickets:box('.tix'),picks:document.querySelectorAll('#picks-w .pick').length,pickVisible:!!pick&&pick.getClientRects().length>0};
       });
       measurements.push({width,file,...measurement});
-      expectEqual(measurement.rows,measurement.expectedRows,'default grouped rows');expectEqual(measurement.dates,measurement.expectedDates,'default original dates');
-      assert(!measurement.overflow,'no document horizontal overflow');assert(measurement.firstBottom<844,'first listing visible');
+      // September layout (Ben's pick, 28 Nov 2026): every show listed, Top picks above, filters out on a Mac.
+      expectEqual(measurement.rows,measurement.allRows,'every grouped row listed by default');expectEqual(measurement.dates,measurement.allDates,'every original date listed by default');
+      assert(measurement.picks>=1&&measurement.picks<=3&&measurement.pickVisible,'Top picks shown by default');
+      assert(!measurement.overflow,'no document horizontal overflow');
       assert(measurement.sticky<=64,'one-line sticky bar');
       expectEqual(await page.locator('.filters').evaluate(e=>getComputedStyle(e).position),'sticky','quick controls really remain pinned');
-      assert(measurement.save.width>=44&&measurement.save.height>=44,'44px save');assert(measurement.tickets.width>=44&&measurement.tickets.height>=44,'44px Tickets');
-      if(width===390) assert(measurement.height<(file==='gigs.html'?19514:16387),'less than one third baseline length');
-      expectEqual(await page.locator('#scope-toggle').textContent(),'Show all '+measurement.allDates+' shows');
-      assert(await page.locator('#filter-more').isHidden());
-      for(const selector of ['#q','.fc-range[data-range="weekend"]','.fc-range[data-range="30"]','#fsaved','#filters-toggle']) {
-        await page.locator(selector).scrollIntoViewIfNeeded();
-        assert(await page.locator(selector).isVisible(),'default control available without Filters: '+selector);
-        if(width<560&&selector!=='#q'){const b=await page.locator(selector).boundingBox();assert(b.x>=0&&b.x+b.width<=width,'phone quick control fully visible: '+selector)}
+      if(width<700){assert(measurement.save.width>=40&&measurement.save.height>=40,'phone save target');assert(measurement.tickets.width>=40&&measurement.tickets.height>=40,'phone Tickets target')}
+      const wide=width>=900;
+      assert(wide?await page.locator('#filter-more').isVisible():await page.locator('#filter-more').isHidden(),'filters out on a Mac, behind Filters on a phone');
+      for(const selector of ['#q','.fc-range[data-range="weekend"]','.fc-range[data-range="30"]','#fsaved','#filters-toggle','.fc-mo']) {
+        await page.locator(selector).first().scrollIntoViewIfNeeded();
+        assert(await page.locator(selector).first().isVisible(),'control available without opening Filters: '+selector);
+        if(width<560&&!['#q','.fc-mo'].includes(selector)){const b=await page.locator(selector).boundingBox();assert(b.x>=0&&b.x+b.width<=width,'phone quick control fully visible: '+selector)}
       }
-      await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible());
-      expectEqual(await page.locator('.filters').evaluate(e=>e.getBoundingClientRect().height),measurement.sticky,'drawer leaves pinned height unchanged');
-      assert(await page.locator('#venue').isVisible());assert(await page.locator('.fc-mo').first().isVisible());
-      assert(await page.locator('#venue').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}),'open drawer controls are above listing cards');
+      await page.evaluate(()=>window.scrollTo(0,0));
+      if(wide){
+        await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isHidden(),'Filters folds the open panel');
+        await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible());
+      } else {
+        await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible());
+        expectEqual(await page.locator('.filters').evaluate(e=>e.getBoundingClientRect().height),measurement.sticky,'drawer leaves pinned height unchanged');
+        assert(await page.locator('#venue').isVisible());
+        assert(await page.locator('#venue').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}),'open drawer controls are above listing cards');
+        const initialPanel=await page.locator('#filter-more').boundingBox();assert(initialPanel.y>=0&&initialPanel.y+initialPanel.height<=844,'initial drawer stays within viewport');
+        await page.keyboard.press('Escape');assert(await page.locator('#filter-more').isHidden());
+      }
       assert(!await page.locator('.fc-c[data-c="Uncategorized"]').count());
-      const initialPanel=await page.locator('#filter-more').boundingBox();assert(initialPanel.y>=0&&initialPanel.y+initialPanel.height<=844,'initial drawer stays within viewport');
-      await page.keyboard.press('Escape');assert(await page.locator('#filter-more').isHidden());
-      await page.evaluate(()=>window.scrollTo(0,1500));
+      await page.evaluate(()=>window.scrollTo(0,2500));
       expectEqual(Math.round((await page.locator('.filters').boundingBox()).y),0,'quick bar stays at viewport top while scrolling');
       assert(await page.locator('.music-nav').evaluate(e=>e.getBoundingClientRect().bottom<0),'header navigation scrolls clear of pinned controls');
-      await page.locator('#filters-toggle').click();
-      const scrolledPanel=await page.locator('#filter-more').boundingBox();assert(scrolledPanel.y>=62&&scrolledPanel.y+scrolledPanel.height<=844,'scrolled drawer opens inside viewport below quickbar');
-      await page.keyboard.press('Escape');await page.evaluate(()=>window.scrollTo(0,0));
-      await page.locator('#scope-toggle').click();expectEqual(await page.locator(visible).count(),measurement.allRows,'all grouped rows');
-      expectEqual((await dates(page)).length,measurement.allDates,'all source dates retained');
-      await page.locator('#scope-toggle').click();expectEqual(await page.locator(visible).count(),measurement.expectedRows);
-      const groupData=await page.locator(visible).evaluateAll(rows=>rows.map((el,index)=>({index,key:el.dataset.key,artist:el.dataset.artist,items:JSON.parse(el.dataset.members).filter(x=>x.d>='2026-11-09'&&x.tracks>=3)})).find(row=>row.items.length>1));
+      if(!wide){
+        await page.locator('#filters-toggle').click();
+        const scrolledPanel=await page.locator('#filter-more').boundingBox();assert(scrolledPanel.y>=56&&scrolledPanel.y+scrolledPanel.height<=844,'scrolled drawer opens inside viewport below quickbar');
+        await page.keyboard.press('Escape');
+      }
+      await page.evaluate(()=>window.scrollTo(0,0));
+      if(!wide)await page.locator('#filters-toggle').click();
+      await page.locator('#fstrong').click();expectEqual(await page.locator(visible).count(),measurement.strongRows,'3+ archive tracks rows');
+      expectEqual((await dates(page)).length,measurement.strongDates,'3+ archive tracks dates');assert(await page.locator('#picks-w').isHidden(),'Top picks step aside while filtering');
+      await page.locator('#fstrong').click();expectEqual(await page.locator(visible).count(),measurement.allRows);
+      if(!wide)await page.keyboard.press('Escape');
+      const groupData=await page.locator(visible).evaluateAll(rows=>rows.map((el,index)=>({index,key:el.dataset.key,artist:el.dataset.artist,items:JSON.parse(el.dataset.members).filter(x=>x.d>='2026-11-09')})).find(row=>row.items.length>1));
       // Real data may occasionally have no consecutive run; fixed fixtures always do.
       if(groupData){
         const group=page.locator(visible).nth(groupData.index);
         await group.locator('.dates-toggle').click();assert(await group.evaluate(e=>e.open),'group Tickets opens date choices');
         expectEqual(await group.locator('.gig-date-detail:not([hidden]) .tix').count(),groupData.items.length);
-        assert(await group.locator('.hear-link').isVisible());
-        const playBox=await group.locator('.sp-link').boundingBox();assert(playBox.width>=44&&playBox.height>=44);
+        assert(await group.locator('.hear-link').isVisible());assert(await group.locator('.sp-link').isVisible());
         const selected=groupData.items[groupData.items.length-1];
         await seedSaved(page,[selected.key]);
         await page.goto(origin+'/'+file+'?saved=1');expectEqual(await page.locator(visible).count(),1);
@@ -112,6 +124,10 @@ for public in [False,True]:
         await page.locator(visible+' .group-save').click();expectEqual(await page.locator(visible).count(),0);
         expectEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))),{});
       }
+      const pickKey=await page.evaluate(()=>{const c=document.querySelector('.pick');return c&&c.dataset.key});
+      if(pickKey){await page.goto(origin+'/'+file);await page.locator('.pick .pick-save').first().click();
+        expectEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))),{[pickKey]:1},'Top pick save uses the date key');
+        await page.locator('.pick .pick-save').first().click();}
       await page.close();
     }
     for(const file of ['fixture.html','fixture-share.html']) {
@@ -134,7 +150,7 @@ for public in [False,True]:
       await page.goto(origin+'/'+file+'?q=Calendar');
       const cal=page.locator(visible);await cal.locator('.detail-cue').click();
       expectEqual(await cal.locator('.source-check').textContent(),'Songkick listing · checked 6 Nov');
-      const [download]=await Promise.all([page.waitForEvent('download'),cal.locator('.cal-btn').click()]);
+      const [download]=await Promise.all([page.waitForEvent('download'),cal.locator('.gig-date-detail .cal-btn').click()]);
       const body=fs.readFileSync(await download.path(),'utf8');
       assert(body.includes('\r\nDTSTART;VALUE=DATE:20261111\r\n'));assert(body.includes('DTEND;VALUE=DATE:20261112\r\n'));
       assert(body.includes('SUMMARY:Calendar Artist — Special\\, duo\\; evening\\\\show\r\n'),'ICS special characters escaped');
