@@ -36,9 +36,28 @@ class GigPresentationTests(unittest.TestCase):
         self.assertCountEqual([id(r) for group in groups for r in group], [id(r) for r in rows])
         self.assertEqual(groups[0][1]['title'], 'Different line-up')
 
-    def test_nonconsecutive_and_same_date_showings_stay_distinct(self):
+    def test_a_night_is_one_row_however_it_is_listed(self):
+        # Ben, 28 Nov 2026: "dont repeat shows" (Natasha Diggs at fabric and "Fabricxx", same night)
         rows = [item('2026-11-11'), item('2026-11-11', title='Late show'), item('2026-11-13')]
-        self.assertEqual(len(g.group_gig_dates(rows)), 3)
+        self.assertEqual([[r['date'] for r in group] for group in g.group_gig_dates(rows)],
+                         [['2026-11-11', '2026-11-11'], ['2026-11-13']])
+        twice = [item('2026-11-28', artist='Natasha Diggs', venue='fabric', title='Groove Odyssey [Daytime]'),
+                 item('2026-11-28', artist='Natasha Diggs', venue='Fabricxx', title='Groove Odyssey 17th Birthday', score=30)]
+        groups = g.group_gig_dates(twice)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual([r['venue'] for r in groups[0]], ['Fabricxx', 'fabric'])
+        html = self.render(twice)
+        self.assertEqual(html.count('class="row gig-row'), 1)
+        self.assertIn('2 listings ↓', html)
+        self.assertIn('Tickets for 28 Nov · fabric', html)
+        self.assertIn('Tickets for 28 Nov · Fabricxx', html)
+        for row in twice:
+            self.assertIn('data-key="2026-11-28|Natasha Diggs|' + row['venue'] + '"', html)
+
+    def test_next_night_somewhere_else_is_its_own_row(self):
+        rows = [item('2026-11-11', venue='fabric'), item('2026-11-11', venue='Fabricxx'), item('2026-11-12', venue='fabric')]
+        self.assertEqual([[r['date'] for r in group] for group in g.group_gig_dates(rows)],
+                         [['2026-11-11', '2026-11-11'], ['2026-11-12']])
 
     def test_same_venue_different_artist_is_not_combined(self):
         self.assertEqual(len(g.group_gig_dates([item('2026-11-11'), item('2026-11-12', artist='Someone Else')])), 2)

@@ -1007,18 +1007,26 @@ TYPE_LABEL = {'gig': 'Live gig', 'dj': 'DJ night', 'day': 'Day party'}
 
 
 def group_gig_dates(matches):
-    """Presentation-only runs. Keep every source row, identity and date intact."""
-    buckets = defaultdict(list)
+    """Presentation only: one row per artist per night, so a show never appears twice. Every
+    listing that night sits inside the row, whatever the venue is called (RA had Natasha Diggs's
+    28 Nov fabric night as "fabric" and "Fabricxx"). Consecutive nights at one venue share a row.
+    Every source row, identity and date stays intact."""
+    by_artist = defaultdict(lambda: defaultdict(list))
     for match in matches:
-        buckets[(match['artist']['name'].casefold(), match['venue'].casefold())].append(match)
+        by_artist[match['artist']['name'].casefold()][match['date']].append(match)
     groups = []
-    for rows in buckets.values():
-        run = []
-        for match in sorted(rows, key=lambda m: (m['date'], -m['score'])):
-            if run and date.fromisoformat(match['date']) != date.fromisoformat(run[-1]['date']) + timedelta(days=1):
+    for nights in by_artist.values():
+        run, place = [], None
+        for day in sorted(nights):
+            night = sorted(nights[day], key=lambda m: -m['score'])
+            venues = {m['venue'].casefold() for m in night}
+            here = next(iter(venues)) if len(venues) == 1 else None
+            follows = run and date.fromisoformat(day) == date.fromisoformat(run[-1]['date']) + timedelta(days=1)
+            if run and not (follows and here and here == place):
                 groups.append(run)
                 run = []
-            run.append(match)
+            run += night
+            place = here if len(run) == len(night) or place == here else None
         if run:
             groups.append(run)
     return sorted(groups, key=lambda rows: (rows[0]['date'], -max(m['score'] for m in rows), rows[0]['artist']['name']))
@@ -1145,18 +1153,27 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         return (f'<a class="a-link" href="index.html#find={quote(nm)}" onclick="try{{localStorage.setItem(\'gr_find\',this.dataset.a)}}catch(e){{}}" data-a="{esc(nm)}" title="See them in the archive">{esc(nm)}</a>'
                 f'<a class="sp-link" href="https://open.spotify.com/search/{quote(nm)}" target="_blank" rel="noopener" title="Open in Spotify" aria-label="Open {esc(nm)} in Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5h7v7M12.5 3.5l-9 9"/></svg></a>')
 
-    def date_details(m, multiple):
+    def date_details(m, multiple, which=''):
         d = date.fromisoformat(m['date'])
         names = ', '.join(clean_name(x) for x in m['all_names'])
         data = member(m)
         source = source_text(m)
+        tag = f' · {which}' if which else ''
         return f'''<li class="gig-date-detail" {data_attrs(m)}>
-  <p class="date-title">{d.strftime('%a %-d %b %Y')} · {esc(TYPE_LABEL[m['etype']])}</p>
+  <p class="date-title">{d.strftime('%a %-d %b %Y')} · {esc(TYPE_LABEL[m['etype']])}{esc(tag)}</p>
   <p class="event-title">{esc(m['title'])}</p>
   {f'<p class="performers">Listed performers: {esc(names)}</p>' if names else ''}
   {f'<div class="source-check">{esc(source)}</div>' if source else ''}
-  <div class="date-actions">{f'<button class="mini-action save-btn date-save" type="button" aria-label="Save {esc(data["artist"])} on {d.strftime("%-d %b")}" aria-pressed="false">Save date</button><a class="tix" href="{esc(m["url"])}" target="_blank" rel="noopener">Tickets for {d.strftime("%-d %b")}</a>' if multiple else ''}{f'<button class="mini-action cal-btn" type="button" aria-label="Add {esc(data["artist"])} on {d.strftime("%-d %b")} to calendar">+ Cal</button>' if multiple else ''}</div>
+  <div class="date-actions">{f'<button class="mini-action save-btn date-save" type="button" aria-label="Save {esc(data["artist"])} on {d.strftime("%-d %b")}" aria-pressed="false">Save date</button><a class="tix" href="{esc(m["url"])}" target="_blank" rel="noopener">Tickets for {d.strftime("%-d %b")}{esc(tag)}</a>' if multiple else ''}{f'<button class="mini-action cal-btn" type="button" aria-label="Add {esc(data["artist"])} on {d.strftime("%-d %b")} to calendar">+ Cal</button>' if multiple else ''}</div>
 </li>'''
+
+    def which(m, rows):
+        """Name the listing when a night in this row has more than one."""
+        if sum(1 for x in rows if x['date'] == m['date']) < 2:
+            return ''
+        if len({x['venue'].casefold() for x in rows if x['date'] == m['date']}) > 1:
+            return m['venue']
+        return m['title'] if len(m['title']) <= 40 else m['title'][:38].rstrip() + '…'
 
     def also(m):
         nm = normalize(m['artist']['name'])
@@ -1192,6 +1209,8 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         dates = d.strftime('%-d %b')
         title = '' if normalize(first['title']) == normalize(nm) else f'<span class="ev-title">{esc(first["title"])}</span><span class="dot">·</span>'
         single = len(rows) == 1
+        nights = len({m['date'] for m in rows})
+        cue = 'Details ↓' if single else f'{len(rows)} listings ↓' if nights == 1 else 'More dates ↓'
         cal = f'<button class="mini-action cal-btn row-cal" type="button" aria-label="Add {esc(nm)} to calendar" title="Add to calendar">+ Cal</button>' if single else ''
         tix = f'<a class="tix" href="{esc(first["url"])}" target="_blank" rel="noopener">Tickets</a>' if single else f'<button class="tix dates-toggle" type="button" aria-label="Choose tickets for {esc(nm)}">Tickets</button>'
         return f'''<details class="row gig-row{'' if single else ' multi'}" data-members="{payload}" data-v="{esc(first['venue'])}" data-d="{first['date']}" data-mo="{first['date'][:7]}" data-key="{esc(items[0]['key'])}" data-artist="{esc(nm)}" data-tracks="{first['artist']['tracks']}">
@@ -1201,12 +1220,12 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
     <span class="r-main">
       <span class="r-artist"><span class="r-name">{artist_links(nm)}</span><span class="r-type">{esc(TYPE_LABEL[first['etype']])}</span>{badge_html(rows)}</span>{also(first)}
       <span class="r-sub">{title}<span class="r-venue">{esc(first['venue'])}</span><span class="date-range">{dates}</span></span>
-      <span class="why" title="{esc(why(first))}">{esc(why(first))}<span class="detail-cue" aria-hidden="true">{'More dates ↓' if not single else 'Details ↓'}</span></span>
+      <span class="why" title="{esc(why(first))}">{esc(why(first))}<span class="detail-cue" aria-hidden="true">{cue}</span></span>
       <span class="source-summary">{esc(summary)}</span>
     </span>
     <span class="row-actions"><button class="mini-action save-btn group-save" type="button" aria-label="Save {esc(nm)}" aria-pressed="false" title="Save">☆</button>{cal}<a class="mini-action hear-link" href="index.html?hear={quote(nm)}">Hear five tracks</a>{tix}</span>
   </summary>
-  <div class="gig-expanded"><ul class="date-details">{''.join(date_details(m, not single) for m in rows)}</ul></div>
+  <div class="gig-expanded"><ul class="date-details">{''.join(date_details(m, not single, which(m, rows)) for m in rows)}</ul></div>
 </details>'''
 
     def month_rows():
@@ -1423,7 +1442,7 @@ function apply(skipUrl){
   var visibleKeys=new Set(row.visible.map(function(x){return x.key}));row.el.querySelectorAll('.gig-date-detail').forEach(function(el){el.hidden=!visibleKeys.has(el.dataset.key)});
   if(!row.visible.length){row.el.open=false;return}
   total+=row.visible.length;count++;row.el.querySelector('.date-range').textContent=dateLabel(row.visible);
-  var first=new Date(row.visible[0].d+'T12:00:00');row.el.querySelector('.r-dow').textContent=first.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase();row.el.querySelector('.r-day').textContent=first.getDate();row.el.querySelector('.r-mon').textContent=first.toLocaleDateString('en-GB',{month:'short'}).toUpperCase();row.el.classList.toggle('multi',row.visible.length>1);
+  var first=new Date(row.visible[0].d+'T12:00:00');row.el.querySelector('.r-dow').textContent=first.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase();row.el.querySelector('.r-day').textContent=first.getDate();row.el.querySelector('.r-mon').textContent=first.toLocaleDateString('en-GB',{month:'short'}).toUpperCase();row.el.classList.toggle('multi',new Set(row.visible.map(function(x){return x.d})).size>1);
   var sources=Array.from(new Set(row.visible.map(function(x){return x.source}).filter(Boolean)));
   row.el.querySelector('.source-summary').textContent=sources.length===1?sources[0]:sources.length?'Source dates vary · see each date below':'';
   row.el.querySelector('.gig-summary').setAttribute('aria-label','Details for '+row.visible[0].artist+' · '+dateLabel(row.visible)+' · '+row.visible[0].v);
