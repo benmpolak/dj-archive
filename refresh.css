@@ -918,3 +918,26 @@ a.rf-dayy{text-decoration:underline dotted;text-decoration-color:rgba(255,255,25
 a.rf-dayy:hover{color:var(--rf-text);text-decoration-style:solid}
 .rf-tswitch{margin:14px 0 0}
 .rf-daynav .rf-btn{text-transform:none}
+
+/* ===== artist pages, deeper (28 Nov 2026) ===== */
+.rf-bio{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:var(--rf-sub);max-width:60ch}
+.rf-bio summary{cursor:pointer;list-style:none}
+.rf-bio summary::-webkit-details-marker{display:none}
+.rf-bio .rf-more{color:var(--rf-text);text-decoration:underline dotted;text-underline-offset:3px}
+.rf-bio[open] summary{display:none}
+.rf-bio p{margin:0}
+.rf-room.rf-tinted .rf-bio{color:rgba(255,255,255,.82)}
+.rf-gigs{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:10px 0 0;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.25);font-size:12.5px}
+.rf-gigs-k{font:700 10px var(--rf-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--rf-green)}
+.rf-gigs a{color:var(--rf-text);text-decoration:none}
+.rf-gigs a:hover{text-decoration:underline;text-underline-offset:3px}
+.rf-gigs .rf-gigs-all{margin-left:auto;color:var(--rf-sub)}
+.rf-story{list-style:none;margin:4px 0 0;padding:0;border-left:1px solid var(--rf-line2)}
+.rf-story li{display:grid;grid-template-columns:76px 120px minmax(0,1fr);gap:8px;align-items:baseline;padding:5px 0 5px 14px;position:relative;font-size:12.5px}
+.rf-story li::before{content:'';position:absolute;left:-4px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--rf-sub)}
+.rf-story-d{font:400 11.5px var(--rf-num);color:var(--rf-mute)}
+.rf-story-k{font:700 10px var(--rf-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--rf-mute)}
+.rf-story-t{color:var(--rf-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-story-top{margin:10px 0 0;font-size:12.5px;color:var(--rf-sub)}
+.rf-story-top span{font:700 10px var(--rf-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--rf-mute);margin-right:8px}
+@media(max-width:900px){.rf-story li{grid-template-columns:70px minmax(0,1fr)}.rf-story-k{grid-column:2}.rf-story-t{grid-column:2;white-space:normal}}

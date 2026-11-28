@@ -1052,7 +1052,7 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null]).then(function () {
+    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
@@ -1145,7 +1145,7 @@
         also = sec('Also credited on', aRecs.map(function (r) { var o = pp2.on[r.key], rl = o ? Object.keys(o.roles) : []; return recordBlock(r, aq, saved, { showArtist: true, here: here }).replace('<p class="rf-catline">', '<p class="rf-catline"><span class="rf-role">' + E(rl.join(', ')) + '</span>' + dot()); }).join(''), plural(aRecs.length, 'record') + ' by others, from the sleeve notes');
       }
     }
-    return head('Artist', shown, facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key)) +
+    return head('Artist', shown, facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key) + artistBio(key) + artistGigs(shown)) + artistStory(key, idxs, shown) + artistLabels(idxs) +
       band(idxs, [key]) +
       sec(view === 'tracks' ? 'All tracks' : 'Records', viewSwitch() + body1, view === 'tracks' ? 'click a heading to sort' : 'oldest first', 'rf-records') + also +
       sec('Connected', conn.join(''), conn.length ? 'from the sleeve notes' : '') +
@@ -1901,6 +1901,51 @@
     if (finds.length) out += sec('Found this year', playRows(finds), 'first played in ' + y + ', most played since');
     if (dig.length) out += sec('What you added', moments(dig, function (m) { return '<li><span class="rf-k">' + E(MONL[+m.m.slice(5) - 1].slice(0, 3)) + '</span>' + plural(m.n, 'track') + ' <span class="rf-mute">· ' + (m.top || []).slice(0, 3).map(function (x) { return E(x[0]); }).join(', ') + '</span></li>'; }));
     return out;
+  }
+
+  /* ---------- artist pages, deeper: bio, gigs, your story with them, their labels ---------- */
+  var GIGS = null, gigsP = null;
+  function loadGigs() { return gigsP || (gigsP = fetch('gigs-data.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) { GIGS = d; return d; })); }
+  function cleanProfile(p) { return String(p || '').replace(/\[(?:a|l|m|r)=([^\]]+)\]/g, '$1').replace(/\[(?:a|l|m|r)\d+\]/g, '').replace(/\[url=[^\]]*\]([^\[]*)\[\/url\]/g, '$1').replace(/\[\/?[a-z]+\]/g, '').replace(/\s+/g, ' ').trim(); }
+  function artistBio(key) {
+    var a = NOTES && NOTES.artistsByName && NOTES.artistsByName[key], p = a ? cleanProfile(a.profile) : '';
+    if (!p) return '';
+    if (p.length <= 200) return '<p class="rf-bio">' + E(p) + ' <span class="rf-mute">· Discogs</span></p>';
+    var cut = p.slice(0, 200).replace(/\s+\S*$/, '');
+    return '<details class="rf-bio"><summary>' + E(cut) + '… <span class="rf-more">more</span></summary><p>' + E(p) + ' <span class="rf-mute">· Discogs</span></p></details>';
+  }
+  function artistGigs(name) {
+    if (!GIGS || !GIGS.matches) return '';
+    var k = norm(name), low = String(name).toLowerCase(), today = new Date().toISOString().slice(0, 10), seen = {};
+    var g = GIGS.matches.filter(function (m) { return m.date >= today && (norm(m.artist || '') === k || String(m.performers || '').toLowerCase().indexOf(low) >= 0); })
+      .filter(function (m) { var s = m.date + '|' + m.venue; if (seen[s]) return false; seen[s] = 1; return true; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (!g.length) return '';
+    var when = function (d) { var x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+    return '<div class="rf-gigs"><span class="rf-gigs-k">Playing London</span>' + g.slice(0, 3).map(function (m) { return '<a href="' + E(m.url || 'gigs.html') + '" target="_blank" rel="noopener"><b>' + E(when(m.date)) + '</b> ' + E(m.venue || '') + ' ↗</a>'; }).join('') + '<a class="rf-gigs-all" href="gigs.html">Gig Radar →</a></div>';
+  }
+  function artistStory(key, idxs, name) {
+    var ts = (idxs || []).map(function (i) { return DATA[i]; }), items = [];
+    var fp = ts.filter(function (t) { return t.fp; }).sort(function (a, b) { return a.fp - b.fp; })[0];
+    if (fp) items.push([+fp.fp, 'First played', E(fp.t)]);
+    (window.OBSESS || []).filter(function (o) { return norm(String(o.l || '').split(' — ')[0]) === key; }).slice(0, 3).forEach(function (o) { items.push([+String(o.start || '').replace('-', ''), 'Obsessed', E(String(o.l).split(' — ').slice(1).join(' — ')) + dot() + plural(o.pc, 'play')]); });
+    (window.BINGES || []).filter(function (b) { return norm(names(b.a)[0] || b.a || '') === key; }).slice(0, 3).forEach(function (b) { var d = new Date(b.dl); items.push([isNaN(d) ? 0 : d.getFullYear() * 100 + d.getMonth() + 1, 'Binged', E(b.al) + dot() + plural(b.n, 'play') + ' on ' + E(b.dl)]); });
+    ((window.TRIPS || {}).items || []).filter(function (tr) { return (tr.arts || []).some(function (a) { return norm(a) === key; }); }).slice(0, 3).forEach(function (tr) { var dd = function (s) { var x = new Date(s + 'T12:00:00'); return x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; items.push([+String(tr.s).slice(0, 7).replace('-', ''), 'Away', E(dd(tr.s)) + ' – ' + E(dd(tr.e)) + ' ' + String(tr.e).slice(0, 4) + dot() + 'in your listening on that trip']); });
+    ((window.HUNT || {}).items || []).filter(function (h) { return norm(names(h.a)[0] || h.a || '') === key; }).slice(0, 2).forEach(function (h) { items.push([+String(h.d).slice(0, 7).replace('-', ''), 'Went looking for', E(h.t)]); });
+    var lp = ts.filter(function (t) { return t.lp; }).sort(function (a, b) { return b.lp - a.lp; })[0];
+    if (lp && !(fp && lp.lp === fp.fp && lp === fp)) items.push([+lp.lp, 'Last played', E(lp.t)]);
+    if (items.length < 2) return '';
+    items.sort(function (a, b) { return (a[0] || 0) - (b[0] || 0); });
+    if (items.length > 8) items = [items[0]].concat(items.slice(1, -1).slice(-6), [items[items.length - 1]]);
+    var top = ts.filter(function (t) { return t.pc; }).sort(function (a, b) { return b.pc - a.pc; })[0];
+    return sec('Your story with ' + name, '<ol class="rf-story">' + items.map(function (x) { return '<li><span class="rf-story-d">' + (x[0] > 190000 ? ym(x[0]) : '') + '</span><span class="rf-story-k">' + x[1] + '</span><span class="rf-story-t">' + x[2] + '</span></li>'; }).join('') + '</ol>' +
+      (top ? '<p class="rf-story-top"><span>Your most played</span><a href="#" class="rf-l" data-go="track" data-v="' + E(trackRef(top, DATA.indexOf(top))) + '">' + E(top.t) + '</a>' + dot() + plural(top.pc, 'play') + '</p>' : ''));
+  }
+  function artistLabels(idxs) {
+    if (!NOTES || !NOTES.byTrack) return '';
+    var labs = {}; (idxs || []).forEach(function (i) { var nk = NOTES.byTrack[i]; ((nk && NOTES.labelOf[nk]) || []).forEach(function (l) { labs[l.name] = (labs[l.name] || 0) + 1; }); });
+    var arr = Object.keys(labs).sort(function (a, b) { return labs[b] - labs[a]; }).slice(0, 10).map(function (k) { return [k, labs[k]]; });
+    return arr.length ? sec('Their labels', '<div class="rf-chips">' + chipList('label', arr, 10) + '</div>', 'from the sleeve notes') : '';
   }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
