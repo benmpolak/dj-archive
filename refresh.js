@@ -797,7 +797,7 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { openSleeve(v); }
@@ -1081,14 +1081,14 @@
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead();
     });
   }
-  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'start') return 'Start here'; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -2143,7 +2143,7 @@
     out.forEach(function (o) { o.k = norm(o.n); });
     return out;
   }
-  var SGKIND = { night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
+  var SGKIND = { start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
   var SGPRI = { artist: 0, playlist: 1, label: 1, record: 2, crate: 3, person: 4 };
   function sgFind(q) {
     var k = norm(q); if (k.length < 2) return [];
@@ -2156,6 +2156,7 @@
     hits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
     var res = hits.slice(0, 6).map(function (h) { return h[3]; });
     if (/^(19|20)\d\d$/.test(q.trim())) { var y = +q.trim(); if (y >= 2012 && y <= new Date().getFullYear()) res.unshift({ t: 'lyear', v: String(y), n: 'Your ' + y, c: 0 }); res.unshift({ t: 'year', v: String(y), n: String(y), c: 0 }); }
+    if (k.length >= 3 && /^(start|help|how |how to|tour|new here|where do i)/.test(k)) res.unshift({ t: 'start', v: 'here', n: 'Start here: five ways in', c: 0 });
     if (k.length >= 3 && /^(build|night|party|dinner|wedding|birthday|bbq|barbecue|lunch|playlist for|set for|plan)/.test(k)) res.unshift({ t: 'night', v: 'mine', n: 'Build a night', c: 0 });
     if (k.length >= 3 && ('issues'.indexOf(k) === 0 || 'all issues'.indexOf(k) === 0 || 'year in music'.indexOf(k) === 0)) res.unshift({ t: 'issues', v: 'all', n: 'All issues', c: 0 });
     if (k.length >= 3 && ('taste drift'.indexOf(k) === 0 || 'drift'.indexOf(k) === 0 || 'genres by year'.indexOf(k) === 0)) res.unshift({ t: 'drift', v: 'all', n: 'Taste drift', c: 0 });
@@ -3174,6 +3175,35 @@
     if (typeof window._ghBackHome === 'function') { if (body.classList.contains('guest-focus')) window.scrollTo(0, 0); else window._ghBackHome(); return; }
     location.href = 'index.html?discover';
   }, true);
+
+  /* ---------- start here: five ways in ---------- */
+  function topIn(crate) {
+    var best = null; DATA.forEach(function (t) { if ((t.c || []).indexOf(crate) >= 0 && !COMPRE.test(t.al || '') && (t.pc || 0) > ((best && best.pc) || 0) && artFor([t], t.did)) best = t; });
+    return best;
+  }
+  function startPage() {
+    var mv = artistIndex()[norm('Marcos Valle')], mvT = mv && mv.length ? mv.map(function (i) { return DATA[i]; }).filter(function (t) { return norm(primary(t)) === norm('Marcos Valle') && artFor([t], t.did); }).sort(function (a, b) { return (b.pc || 0) - (a.pc || 0); })[0] : null;
+    var yc = yearCover(2019), br = topIn('Brazilian'), ds = topIn('Disco & Boogie'), hs = topIn('House');
+    function art(t) { return t ? sleeve([t], t.did, 120) : '<span class="rf-sl"></span>'; }
+    function yArt() { return yc ? sleeve(yc.idx.map(function (i) { return DATA[i]; }), yc.did, 120, '', yc) : art(topIn('Jazz')); }
+    var doors = [
+      ['Ask for a mix', 'Type a mood, a place or an artist, like “Brazilian sunshine” or “like Marcos Valle”. You get 25 tracks in order, to play here or save to Spotify.', '<button type="button" class="rf-btn rf-primary" data-st="mix">Ask for a mix</button>', art(br)],
+      ['Read a year', 'Every year since 2012 as a magazine issue: the record on the cover, the track of the year, what changed and what was bought.', '<button type="button" class="rf-btn" data-go="issues" data-v="all">All the years</button><button type="button" class="rf-btn" data-go="lyear" data-v="2019">Start with 2019</button>', yArt()],
+      ['Follow an artist', 'Open any name and keep going: their records, the labels, who played on what, and who sits next door. Search works from anywhere.', '<button type="button" class="rf-btn" data-go="artist" data-v="Marcos Valle">Try Marcos Valle</button>', art(mvT)],
+      ['Build a night', 'Say what the night is, when it starts and how long it runs. It builds a set in parts you can swap, save and share.', '<button type="button" class="rf-btn" data-go="night" data-v="mine">Build a night</button>', art(ds)],
+      ['See who’s playing', 'London gigs from the artists in here, matched to what gets played most.', '<a class="rf-btn" href="gigs.html">Gig Radar</a>', art(hs)]
+    ];
+    var html = '<ol class="rf-start">' + doors.map(function (d, k) {
+      return '<li class="rf-door"><span class="rf-door-n">' + (k + 1) + '</span><span class="rf-door-art">' + d[3] + '</span><div class="rf-door-t"><h3>' + E(d[0]) + '</h3><p>' + E(d[1]) + '</p><div class="rf-door-act">' + d[2] + '</div></div></li>';
+    }).join('') + '</ol>';
+    return head('Start here', 'Five ways in', fmt(DATA.length) + ' tracks' + dot() + '14 years of listening and buying records' + dot() + 'chosen by ear, no algorithm', '', '', '') + html +
+      '<p class="rf-start-foot">Anywhere you see a name, a record, a label or a year, it opens. The arrows at the top go back and forward; the link button copies where you are.</p>';
+  }
+  room.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-st="mix"]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (typeof window.openDealer === 'function') window.openDealer();
+  });
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

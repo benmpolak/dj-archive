@@ -1579,3 +1579,15 @@ body.rf-room-full .rf-h .rf-mosaic.rf-isscover{max-width:none}
   .rf-room .rf-h .rf-mosaic>.rf-sl:first-child{max-width:420px}
 }
 @media(min-width:769px) and (max-width:900px){body.rf-room-open .rf-room{top:68px}}
+
+/* ===== start here: five ways in (28 Nov 2026) ===== */
+.rf-start{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0}
+.rf-door{display:grid;grid-template-columns:28px 120px minmax(0,1fr);gap:20px;align-items:start;padding:22px 0;border-bottom:1px solid var(--rf-line)}
+.rf-door-n{font:850 30px/1 var(--rf-dot);color:var(--rf-mute);padding-top:2px}
+.rf-door-art .rf-sl{width:120px !important;height:120px !important;border-radius:3px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.rf-door-t h3{margin:0 0 6px;font:800 22px/1.15 var(--rf-sans);letter-spacing:-.02em;color:var(--rf-text);text-transform:none}
+.rf-door-t p{margin:0 0 12px;font-size:14.5px;line-height:1.5;color:var(--rf-sub);max-width:52ch}
+.rf-door-act{display:flex;flex-wrap:wrap;gap:8px}
+.rf-start-foot{margin:22px 0 0;font-size:13px;color:var(--rf-mute);max-width:60ch}
+body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
+@media(max-width:900px){.rf-door{grid-template-columns:72px minmax(0,1fr);gap:14px}.rf-door-n{display:none}.rf-door-art .rf-sl{width:72px !important;height:72px !important}.rf-door-t h3{font-size:19px}}
