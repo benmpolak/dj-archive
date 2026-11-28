@@ -24,7 +24,7 @@
   var _oqt=window.openQuickTag;
   if(_oqt)window.openQuickTag=function(){if(isOwner())return _oqt.apply(this,arguments)};
 
-  if(isOwner())return;   /* owners get the normal site — everything below is guest-only */
+  if(isOwner()&&!/[?&]discover(?:[=&]|$)/.test(location.search))return;   /* owners get the normal site — everything below is guest-only, unless they ask for Discover */
 
   /* ---------- helpers ---------- */
   function E(s){return (typeof esc==='function')?esc(s):String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}

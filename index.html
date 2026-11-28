@@ -4,7 +4,7 @@
 <script>window._musicIncoming=location.search;window._musicFindHash=location.hash;</script>
 <script>/* Library refresh: keep the page dark until the new look is on, so the OG never flashes first. */
 if(!/[?&]og(?:[=&]|$)/.test(location.search)){document.documentElement.className+=' rf-boot';setTimeout(function(){document.documentElement.classList.remove('rf-boot')},6000)}</script>
-<style>html.rf-boot{background:#000}html.rf-boot body{opacity:0}html.rf-boot *,html.rf-boot *::before,html.rf-boot *::after{transition:none!important;animation:none!important}</style>
+<style>@view-transition{navigation:auto}html.rf-boot{background:#000}html.rf-boot body{opacity:0}html.rf-boot *,html.rf-boot *::before,html.rf-boot *::after{transition:none!important;animation:none!important}</style>
 <link rel="stylesheet" href="music-home.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -4748,7 +4748,7 @@ window.addEventListener('hashchange',go);})();
   var _oqt=window.openQuickTag;
   if(_oqt)window.openQuickTag=function(){if(isOwner())return _oqt.apply(this,arguments)};
 
-  if(isOwner())return;   /* owners get the normal site — everything below is guest-only */
+  if(isOwner()&&!/[?&]discover(?:[=&]|$)/.test(location.search))return;   /* owners get the normal site — everything below is guest-only, unless they ask for Discover */
 
   /* ---------- helpers ---------- */
   function E(s){return (typeof esc==='function')?esc(s):String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -6978,7 +6978,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=da363e0cac"><script src="refresh.js?v=37ecfa4c5d"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=da363e0cac"><script src="refresh.js?v=0f5afbf16a"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

@@ -2621,9 +2621,12 @@
   /* ---------- the address follows Discover and Full archive, so a refresh or a copied link lands in the same place ---------- */
   function syncView() {
     try {
-      var inArch = body.classList.contains('guest-archive-open'), q = new URLSearchParams(location.search), has = q.get('view') === 'records';
-      if (inArch && !has && !q.get('view')) { q.set('view', 'records'); history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); }
-      else if (body.classList.contains('guest-focus') && has) { q.delete('view'); var s = q.toString(); history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); }
+      var inArch = body.classList.contains('guest-archive-open'), inDisc = body.classList.contains('guest-focus'), q = new URLSearchParams(location.search);
+      var tidy = function (x) { return x.replace(/(^|&)discover=(?=&|$)/, '$1discover'); }, was = tidy(q.toString());
+      if (inArch) { if (!q.get('view')) q.set('view', 'records'); q.delete('discover'); }
+      else if (inDisc) { if (q.get('view') === 'records') q.delete('view'); if (body.classList.contains('owner')) q.set('discover', ''); }
+      var s2 = tidy(q.toString());
+      if (s2 !== was) history.replaceState(history.state, '', location.pathname + (s2 ? '?' + s2 : '') + location.hash);
     } catch (e) {}
   }
   new MutationObserver(function () { setTimeout(syncView, 0); }).observe(body, { attributes: true, attributeFilter: ['class'] });
@@ -3141,6 +3144,25 @@
     var ls = $('.rf-h .rf-mosaic > .rf-sl:first-child', roomBody);
     if (ls && /ab67616d0000(1e02|4851)/.test(ls.style.backgroundImage)) ls.style.backgroundImage = ls.style.backgroundImage.replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273');
   }
+
+  /* ---------- seamless switching: Discover and Full archive in place, cross-faded; owners can reach Discover ---------- */
+  function vtSwap(fn) {
+    var calm = false; try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (doc.startViewTransition && !calm) { try { doc.startViewTransition(fn); return; } catch (e) {} }
+    fn();
+  }
+  ['_ghExplore', '_ghBackHome'].forEach(function (k) {
+    var f = window[k]; if (typeof f !== 'function' || f._rf) return;
+    var g = function () { var a = arguments, me = this; vtSwap(function () { f.apply(me, a); }); }; g._rf = 1; window[k] = g;
+  });
+  doc.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.music-nav a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    if ((a.getAttribute('href') || '') !== 'index.html') return; /* the brand and Discover */
+    e.preventDefault(); e.stopPropagation();
+    if (room.classList.contains('open')) shut();
+    if (typeof window._ghBackHome === 'function') { if (body.classList.contains('guest-focus')) window.scrollTo(0, 0); else window._ghBackHome(); return; }
+    location.href = 'index.html?discover';
+  }, true);
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
