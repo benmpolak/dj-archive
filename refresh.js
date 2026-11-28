@@ -2589,7 +2589,7 @@
       first.parentNode.insertBefore(el, first);
     });
   }
-  function discoverPass() { if (!body.classList.contains('guest-focus')) return; sleevesLast(); leadRecord(); }
+  function discoverPass() { if (!body.classList.contains('guest-focus')) return; fillCards(); sleevesLast(); var ld = $('#guest-hero .rf-lead'); if (ld) ld.remove(); } /* 28 Nov 2026, Ben: no On this day on the home page; leadRecord() kept but no longer called */
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(discoverPass, 0); }); else discoverPass();
   setTimeout(discoverPass, 1800); setTimeout(sleevesLast, 4500);
 
@@ -2631,10 +2631,21 @@
   }
   new MutationObserver(function () { setTimeout(syncView, 0); }).observe(body, { attributes: true, attributeFilter: ['class'] });
 
+  /* Discover cards the shelf loader found no sleeve for: use the archive's own cover lookup (28 Nov 2026) */
+  function fillCards() {
+    $$('#guest-hero .gh-card-art:not(.has-art)').forEach(function (a) {
+      var c = a.closest('.gh-card'), i = c && sidIndex()[c.dataset.sid], t = i != null ? DATA[i] : null, u = t && artFor([t], t.did || c.dataset.did);
+      if (!u) return;
+      a.style.backgroundImage = 'url("' + String(u).replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273') + '")';
+      a.style.backgroundSize = 'cover'; a.style.backgroundPosition = 'center'; a.classList.add('has-art'); a.dataset.artDone = '1';
+    });
+  }
+  setTimeout(function () { fillCards(); sleevesLast(); }, 2500);
+  setTimeout(function () { fillCards(); sleevesLast(); }, 6000);
   /* ---------- Discover shelves: once sleeves have loaded, the ones without art go to the end ---------- */
   (function () {
     var t0 = Date.now(), q = 0;
-    new MutationObserver(function () { if (Date.now() - t0 > 9000) return; clearTimeout(q); q = setTimeout(sleevesLast, 450); }).observe(body, { attributes: true, attributeFilter: ['class'], subtree: true });
+    new MutationObserver(function () { if (Date.now() - t0 > 20000) return; clearTimeout(q); q = setTimeout(function () { fillCards(); sleevesLast(); }, 450); }).observe(body, { attributes: true, attributeFilter: ['class'], subtree: true });
   })();
 
   /* ---------- full-screen rooms ---------- */
