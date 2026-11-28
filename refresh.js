@@ -2467,5 +2467,15 @@
     secEl.appendChild(wrap);
   }
 
+  /* ---------- Discover: the hand-off reads as a link onward, and the page ends on the archive's line ---------- */
+  function discoverEnd() {
+    var x = $('.gh-explore'); if (!x || x.dataset.rf) return;
+    x.dataset.rf = '1'; x.textContent = 'Open the full archive →';
+    var p = doc.createElement('p'); p.className = 'rf-disc-end'; p.textContent = '17,000+ tracks · 14 years · chosen by ear';
+    x.parentNode.insertBefore(p, x.nextSibling);
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(discoverEnd, 0); }); else discoverEnd();
+  setTimeout(discoverEnd, 1500);
+
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

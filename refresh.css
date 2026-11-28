@@ -1289,3 +1289,105 @@ body.rf .collection-context .cc-btn-spotify:not(.connected):hover{border-color:#
 body.rf .collection-context .cc-btn-spotify.connected::before{background:var(--rf-sub)}
 /* empty cells read blank, not a column of dashes */
 body.rf td.rf-empty::after{content:none}
+
+/* ===== Discover and one shared nav (28 Nov 2026, Fable's review of Discover) ===== */
+/* one nav for Discover, Full archive and Gig Radar: black, 52px, aligned to the 1160px page, current page underlined in white */
+body .music-nav{background:#000 !important;border-bottom:1px solid #1c1c1c !important;color:#fff !important}
+body .music-nav a{color:#b3b3b3 !important;background:none !important;border-radius:0 !important}
+body .music-nav a:hover{color:#fff !important}
+body .music-nav a[aria-current]{color:#fff !important;background:none !important;box-shadow:inset 0 -2px 0 #fff !important}
+body .music-nav .music-brand{color:#fff !important;box-shadow:none !important}
+@media(min-width:901px){
+  body .music-nav{height:52px !important;min-height:52px !important;box-sizing:border-box;padding-left:max(24px,calc((100% - 1160px) / 2)) !important;padding-right:max(24px,calc((100% - 1160px) / 2)) !important;align-items:stretch !important}
+  body .music-nav a{font:600 13px var(--rf-sans) !important;display:inline-flex !important;align-items:center;padding:0 10px !important;height:auto}
+  body .music-nav .music-brand{font:700 14px var(--rf-sans) !important;padding-left:0 !important}
+  body .music-nav .rf-navsearch{align-self:center}
+}
+/* Discover: one black, white and greys; nothing cream, olive, navy or lavender */
+body.guest-focus{--text:#fff;--dim:#b3b3b3;--border:#262626;--card:#121212;--card2:#181818;--bg:#000;background:#000 !important;color:#fff}
+body.guest-focus .app,body.guest-focus .main-area{color:#fff !important;background:transparent}
+body.guest-focus .gh-proofline,body.guest-focus .gh-masthead .gh-sub{color:#7c7c7c !important}
+body.guest-focus .gh-masthead .gh-prop{color:#fff !important}
+body.guest-focus .gh-masthead .gh-inputrow input{background:#121212 !important;border-color:#333 !important;border-radius:3px !important;color:#fff !important}
+body.guest-focus .gh-masthead .gh-inputrow button{border-radius:3px !important}
+body.guest-focus .gh-chip{color:#b3b3b3 !important;text-decoration-color:#3a3a3a !important}
+body.guest-focus .gh-chip:hover{color:#fff !important}
+body.guest-focus .gh-card-art{border-color:#262626 !important;border-radius:3px !important}
+body.guest-focus .gh-card-art:not(.has-art){background:#181818 !important}
+body.guest-focus .gh-card-albtxt{color:#7c7c7c !important}
+body.guest-focus .gh-card-a{color:#fff !important}
+body.guest-focus .gh-card-al{color:#b3b3b3 !important}
+body.guest-focus .gh-card-meta{color:#7c7c7c !important}
+body.guest-focus .gh-card-vinyl{border-radius:3px !important}
+/* shelf arrows: quiet outlines, a 32px mark with a 44px tap area */
+body.guest-focus .gh-shelf-arrow{background:transparent !important;border:1px solid #262626 !important;color:#b3b3b3 !important;width:34px !important;height:34px !important;min-width:0 !important;border-radius:3px !important}
+body.guest-focus .gh-shelf-arrow:hover:not(:disabled){border-color:#b3b3b3 !important;color:#fff !important}
+/* shelf headings the right way up: title white, note quieter, notes start with a capital */
+body.guest-focus .gh-shelf-title{font-size:12px !important;font-weight:600 !important;color:#fff !important}
+body.guest-focus .gh-shelf-note{color:#7c7c7c !important}
+body.guest-focus .gh-shelf-note::first-letter{text-transform:uppercase}
+body.guest-focus .gh-browse-tools{border-color:#262626 !important}
+body.guest-focus .gh-rifle{border-radius:3px !important;border-color:#262626 !important}
+body.guest-focus .gh-rifle-summary-note,body.guest-focus .gh-rifle-row>span,body.guest-focus .gh-longview small{color:#7c7c7c !important}
+body.guest-focus .gh-fold-mark{color:#b3b3b3 !important;margin-left:10px !important}
+body.guest-focus .gh-rifle-chip{background:transparent !important;border:1px solid #262626 !important;color:#b3b3b3 !important;border-radius:3px !important}
+body.guest-focus .gh-rifle-chip:hover,body.guest-focus .gh-rifle-chip.on,body.guest-focus .gh-rifle-chip.active{border-color:#b3b3b3 !important;color:#fff !important}
+body.guest-focus .gh-2nd{border-radius:3px !important}
+body.guest-focus .gh-longview{background:transparent !important;border-color:#262626 !important;border-radius:3px !important}
+body.guest-focus .gh-long-tab{background:transparent !important;border-color:#262626 !important;color:#b3b3b3 !important;border-radius:3px !important}
+body.guest-focus .gh-long-tab.active{color:#fff !important;border-color:#b3b3b3 !important}
+/* the hand-off and the page's last line */
+body.guest-focus .gh-explore{border-radius:3px !important;border-color:#333 !important;color:#fff !important}
+body.guest-focus .gh-explore:hover{border-color:#fff !important;box-shadow:none !important}
+.rf-disc-end{margin:18px 0 40px;text-align:center;font:600 10.5px var(--rf-sans);letter-spacing:.14em;text-transform:uppercase;color:#7c7c7c}
+body:not(.guest-focus) .rf-disc-end{display:none}
+@media(max-width:900px){body.guest-focus .gh-explore{width:100% !important;box-sizing:border-box;margin-left:0 !important;margin-right:0 !important}}
+/* the record sheet: flat black, no blur, greys, 3px */
+body .gh-detail-backdrop{background:rgba(0,0,0,.8) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+body .gh-detail-panel{background:#121212 !important;border:1px solid #262626 !important;border-radius:4px !important}
+body .gh-detail-art{border-radius:3px !important}
+body .gh-detail-artist,body .gh-detail-album{color:#fff !important}
+body .gh-detail-meta{color:#7c7c7c !important}
+body .gh-detail-kicker,body .gh-detail-notes .sn-head{color:#7c7c7c !important}
+body .gh-detail-tags span{background:transparent !important;border-color:#262626 !important;border-radius:3px !important;color:#b3b3b3 !important}
+body .gh-detail-tags small,body .gh-detail-notes .sn-role,body .gh-detail-notes .sn-src,body .gh-detail-notes .sn-sub{color:#7c7c7c !important}
+body .gh-detail-notes{color:#b3b3b3 !important}
+body .gh-detail-notes .sn-label,body .gh-detail-notes .sn-more{color:#fff !important}
+body .gh-detail-action{border-radius:3px !important}
+body .gh-detail-action:hover{border-color:#fff !important;color:#fff !important}
+body .gh-detail-action.primary{background:#fff !important;border-color:#fff !important;color:#000 !important}
+body .gh-detail-close{background:rgba(0,0,0,.6) !important;color:#fff !important}
+body .gh-detail-nav{border-radius:50% !important;background:rgba(0,0,0,.6) !important;border:1px solid #333 !important;color:#fff !important}
+body .gh-detail-nav:hover:not(:disabled){border-color:#fff !important;color:#fff !important}
+@media(max-width:900px){
+  body .gh-detail-panel{border-radius:8px 8px 0 0 !important;padding-top:58px !important}
+  body .gh-detail-nav{top:12px !important;margin-top:0 !important;width:34px !important;height:34px !important}
+  body .gh-detail-nav.prev{left:auto !important;right:99px !important}
+  body .gh-detail-nav.next{left:auto !important;right:57px !important}
+}
+/* "Find me a mix" result in the same look as the rest */
+body .dlr-overlay{background:rgba(0,0,0,.84) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+body .dlr-modal{background:#121212 !important;border-color:#262626 !important;border-radius:4px !important}
+body .dlr-modal h2{background:none !important;-webkit-text-fill-color:#fff !important;color:#fff !important}
+body .dlr-input{border-radius:3px !important;background:#181818 !important;border-color:#333 !important}
+body .dlr-input:focus{border-color:#fff !important}
+body .dlr-dealbtn{background:#fff !important;color:#000 !important;border-radius:3px !important}
+body .dlr-poolct b,body .dlr-evidence{color:#fff !important}
+body .dlr-rsub span[style]{color:#b3b3b3 !important}
+body .dlr-preset,body .dlr-chip{border-radius:3px !important;background:transparent !important;border-color:#262626 !important;color:#b3b3b3 !important}
+body .dlr-preset:hover,body .dlr-chip:hover{border-color:#b3b3b3 !important;color:#fff !important}
+body .dlr-chip.on{border-color:#fff !important;color:#fff !important;background:rgba(255,255,255,.08) !important}
+body .dlr-preset.dlr-lucky{border-color:#262626 !important;color:#b3b3b3 !important}
+body .dlr-cratebar{gap:2px}
+body .dlr-cratebar>*{background:rgba(255,255,255,.7) !important}
+body .dlr-abtn{border-radius:3px !important;background:transparent !important;border-color:#333 !important}
+body .dlr-abtn:hover{border-color:#fff !important}
+body .dlr-abtn.dlr-spotify{background:#fff !important;color:#000 !important;border-color:#fff !important}
+body .dlr-row{background:transparent !important;border-radius:0 !important;border-bottom:1px solid #1f1f1f}
+body .dlr-row:hover{background:#181818 !important}
+body .dlr-a,body .dlr-t{color:#fff !important}
+body .dlr-meta{color:#7c7c7c !important}
+body .dlr-bpm,body .dlr-num{color:#7c7c7c !important;font-family:var(--rf-sans) !important;font-feature-settings:'tnum' 1}
+body .dlr-sub{color:#b3b3b3 !important}
+body .dlr-role{background:none !important;color:#7c7c7c !important;font:600 9.5px var(--rf-sans) !important;letter-spacing:.1em;text-transform:uppercase;padding:0 !important}
+body .dlr-row .play-btn{color:#fff !important}
