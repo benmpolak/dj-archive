@@ -137,17 +137,18 @@ def apply(publish=False):
         with open(os.path.join(tmp, 'Streaming_History_Audio_zz_recent.json'), 'w') as f:
             json.dump(rows, f)
         subprocess.run([sys.executable, '-I', str(ROOT / 'refresh-listening.py'), tmp, '--apply'], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, '-I', str(ROOT / 'build_on_this_day.py')], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-I', str(ROOT / 'build.py'), '--catalogue-only'], cwd=ROOT, check=True)
     subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-q'], cwd=ROOT, check=True)
     if not publish:
         print('Applied locally. Run with --publish to commit and push.')
         return
-    changed = subprocess.run(['git', 'status', '--porcelain', '--', 'index.html', 'music'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    changed = subprocess.run(['git', 'status', '--porcelain', '--', 'index.html', 'music', 'on-this-day.json'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     if not changed:
         print('No change to publish.')
         return
     day = rows[-1]['ts'][:10]
-    subprocess.run(['git', 'add', 'index.html', 'music'], cwd=ROOT, check=True)
+    subprocess.run(['git', 'add', 'index.html', 'music', 'on-this-day.json'], cwd=ROOT, check=True)
     subprocess.run(['git', 'commit', '-q', '-m', f'Play counts to {day} (recently played, {len(rows)} plays since the {end[:10]} export)'], cwd=ROOT, check=True)
     subprocess.run(['git', 'push', '-q', 'origin', 'main'], cwd=ROOT, check=True)
     print(f'Published play counts to {day}.')

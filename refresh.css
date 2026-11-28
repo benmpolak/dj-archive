@@ -889,3 +889,25 @@ a.rf-pcl:hover,body.rf td.col-pc.rf-pcl:hover{text-decoration-style:solid;text-d
 .rf-meter b{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--rf-text)}
 .rf-meter u{position:absolute;top:-4px;width:2px;height:14px;margin-left:-1px;background:var(--rf-green);border-radius:1px}
 @media(max-width:900px){.rf-meter{grid-template-columns:110px 1fr}}
+
+/* ===== On this day and crate pages (28 Nov 2026) ===== */
+body.rf .stats-bar .rf-otd{order:10;flex:0 1 auto;min-width:0;max-width:420px;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--rf-sub);white-space:nowrap;text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+body.rf .stats-bar .rf-otd span{color:var(--rf-mute)}
+body.rf .stats-bar .rf-otd b{color:var(--rf-text);font-weight:600}
+body.rf .stats-bar .rf-otd:hover{color:var(--rf-text);text-decoration-style:solid}
+@media(max-width:900px){body.rf .stats-bar>.rf-otd{order:9}}
+.rf-daynav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.rf-daylist{list-style:none;margin:6px 0 0;padding:0}
+.rf-dayrow{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rf-line)}
+.rf-dayy{font:700 15px var(--rf-num);color:var(--rf-sub)}
+.rf-dayt{min-width:0;display:flex;flex-direction:column}
+.rf-dayt>a{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-dayt>span{font-size:12.5px;color:var(--rf-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-dayt small{font-size:11px;color:var(--rf-mute)}
+.rf-dayrow.is-playing .rf-dayt>a{color:var(--rf-green)}
+.rf-cwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 12px}
+.rf-cw{min-width:0;text-decoration:none;color:var(--rf-text)}
+.rf-cw .rf-sl{width:100% !important;height:auto !important;aspect-ratio:1/1;border-radius:3px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.rf-cw b{display:block;margin-top:6px;font:600 12px/1.3 var(--rf-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-cw span{display:block;font-size:11px;color:var(--rf-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-cw:hover b{text-decoration:underline;text-underline-offset:3px}
