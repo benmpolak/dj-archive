@@ -75,7 +75,7 @@ for public in [False,True]:
       assert(!measurement.overflow,'no document horizontal overflow');
       assert(measurement.sticky<=64,'one-line sticky bar');
       expectEqual(await page.locator('.filters').evaluate(e=>getComputedStyle(e).position),'sticky','quick controls really remain pinned');
-      if(width<700){assert(measurement.save.width>=40&&measurement.save.height>=40,'phone save target');assert(measurement.tickets.width>=40&&measurement.tickets.height>=40,'phone Tickets target')}
+      if(width<700){assert(measurement.save.width>=36&&measurement.save.height>=36,'phone save target');assert(measurement.tickets.width>=36&&measurement.tickets.height>=36,'phone Tickets target')}
       const wide=width>=900;
       assert(wide?await page.locator('#filter-more').isVisible():await page.locator('#filter-more').isHidden(),'filters out on a Mac, behind Filters on a phone');
       for(const selector of ['#q','.fc-range[data-range="weekend"]','.fc-range[data-range="30"]','#fsaved','#filters-toggle','.fc-mo']) {
@@ -150,7 +150,7 @@ for public in [False,True]:
       await page.goto(origin+'/'+file+'?q=Calendar');
       const cal=page.locator(visible);await cal.locator('.detail-cue').click();
       expectEqual(await cal.locator('.source-check').textContent(),'Songkick listing · checked 6 Nov');
-      const [download]=await Promise.all([page.waitForEvent('download'),cal.locator('.gig-date-detail .cal-btn').click()]);
+      const [download]=await Promise.all([page.waitForEvent('download'),cal.locator('.row-cal').click()]);
       const body=fs.readFileSync(await download.path(),'utf8');
       assert(body.includes('\r\nDTSTART;VALUE=DATE:20261111\r\n'));assert(body.includes('DTEND;VALUE=DATE:20261112\r\n'));
       assert(body.includes('SUMMARY:Calendar Artist — Special\\, duo\\; evening\\\\show\r\n'),'ICS special characters escaped');

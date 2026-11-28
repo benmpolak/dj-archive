@@ -1143,7 +1143,7 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 
     def artist_links(nm):
         return (f'<a class="a-link" href="index.html#find={quote(nm)}" onclick="try{{localStorage.setItem(\'gr_find\',this.dataset.a)}}catch(e){{}}" data-a="{esc(nm)}" title="See them in the archive">{esc(nm)}</a>'
-                f'<a class="sp-link" href="https://open.spotify.com/search/{quote(nm)}" target="_blank" rel="noopener" title="Open in Spotify" aria-label="Open {esc(nm)} in Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13 8z"/></svg></a>')
+                f'<a class="sp-link" href="https://open.spotify.com/search/{quote(nm)}" target="_blank" rel="noopener" title="Open in Spotify" aria-label="Open {esc(nm)} in Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5h7v7M12.5 3.5l-9 9"/></svg></a>')
 
     def date_details(m, multiple):
         d = date.fromisoformat(m['date'])
@@ -1155,7 +1155,7 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
   <p class="event-title">{esc(m['title'])}</p>
   {f'<p class="performers">Listed performers: {esc(names)}</p>' if names else ''}
   {f'<div class="source-check">{esc(source)}</div>' if source else ''}
-  <div class="date-actions">{f'<button class="mini-action save-btn date-save" type="button" aria-label="Save {esc(data["artist"])} on {d.strftime("%-d %b")}" aria-pressed="false">Save date</button><a class="tix" href="{esc(m["url"])}" target="_blank" rel="noopener">Tickets for {d.strftime("%-d %b")}</a>' if multiple else ''}<button class="mini-action cal-btn" type="button" aria-label="Add {esc(data['artist'])} on {d.strftime('%-d %b')} to calendar">+ Cal</button></div>
+  <div class="date-actions">{f'<button class="mini-action save-btn date-save" type="button" aria-label="Save {esc(data["artist"])} on {d.strftime("%-d %b")}" aria-pressed="false">Save date</button><a class="tix" href="{esc(m["url"])}" target="_blank" rel="noopener">Tickets for {d.strftime("%-d %b")}</a>' if multiple else ''}{f'<button class="mini-action cal-btn" type="button" aria-label="Add {esc(data["artist"])} on {d.strftime("%-d %b")} to calendar">+ Cal</button>' if multiple else ''}</div>
 </li>'''
 
     def also(m):
@@ -1199,15 +1199,14 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
     <span class="r-date"><span class="r-dow">{d.strftime('%a').upper()}</span><span class="r-day">{d.day}</span><span class="r-mon">{d.strftime('%b').upper()}</span></span>
     {cover(nm, 'cv-s')}
     <span class="r-main">
-      <span class="r-artist">{artist_links(nm)}<span class="r-type">{esc(TYPE_LABEL[first['etype']])}</span>{also(first)}{badge_html(rows)}</span>
+      <span class="r-artist"><span class="r-name">{artist_links(nm)}</span><span class="r-type">{esc(TYPE_LABEL[first['etype']])}</span>{badge_html(rows)}</span>{also(first)}
       <span class="r-sub">{title}<span class="r-venue">{esc(first['venue'])}</span><span class="date-range">{dates}</span></span>
-      <span class="why" title="{esc(why(first))}">{esc(why(first))}</span>
+      <span class="why" title="{esc(why(first))}">{esc(why(first))}<span class="detail-cue" aria-hidden="true">{'More dates ↓' if not single else 'Details ↓'}</span></span>
       <span class="source-summary">{esc(summary)}</span>
-      <span class="detail-cue" aria-hidden="true">{'More dates ↓' if not single else 'Details ↓'}</span>
     </span>
     <span class="row-actions"><button class="mini-action save-btn group-save" type="button" aria-label="Save {esc(nm)}" aria-pressed="false" title="Save">☆</button>{cal}<a class="mini-action hear-link" href="index.html?hear={quote(nm)}">Hear five tracks</a>{tix}</span>
   </summary>
-  <div class="gig-expanded"><p class="why-full">{esc(why(first))}</p><ul class="date-details">{''.join(date_details(m, not single) for m in rows)}</ul></div>
+  <div class="gig-expanded"><ul class="date-details">{''.join(date_details(m, not single) for m in rows)}</ul></div>
 </details>'''
 
     def month_rows():
@@ -1234,28 +1233,26 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 <meta property="og:title" content="Gig Radar — DJ Archive"><meta property="og:description" content="London shows matched to 14 years of music collected by ear."><meta property="og:type" content="website"><meta property="og:url" content="https://benmpolak.github.io/dj-archive/__PAGE__"><meta property="og:image" content="https://benmpolak.github.io/dj-archive/assets/gig-radar-social.png"><meta name="twitter:card" content="summary_large_image">
 <style>
 /* Gig Radar: September's layout (Top picks, filters out, every show listed) in the archive's
-   black library look: one green that means play, white on #2a2a2a with a green bar for "on",
-   mono numerals, covers, dotted-underline links. Self-contained: no shared stylesheet. */
+   black library look. Green means playing only, and nothing plays on this page, so there is
+   none; "on" is white with black text. Mono numerals, covers, dotted-underline links.
+   Self-contained: no shared stylesheet. The nav matches the archive and Discover. */
 :root{--bg:#000;--surface:#121212;--elev:#181818;--elev2:#242424;--chip:#1f1f1f;--line:#262626;--line2:#3a3a3a;--rule:#1a1a1a;--text:#fff;--sub:#b3b3b3;--mute:#8c8c8c;--green:#1ed760;--onbg:#2a2a2a;--sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--num:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}html{background:var(--bg);color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45;padding-bottom:64px;-webkit-font-smoothing:antialiased}
 p{margin:0}
 .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .gig-radar .wrap,.gig-radar .f-inner{max-width:1080px;margin:0 auto;padding:0 24px}
-.gig-radar button:focus-visible,.gig-radar a:focus-visible,.gig-radar input:focus-visible,.gig-radar select:focus-visible,.gig-radar summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.music-nav{display:flex;align-items:center;gap:22px;height:52px;padding:0 24px;background:#000;border-bottom:1px solid var(--rule);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.gig-radar button:focus-visible,.gig-radar a:focus-visible,.gig-radar input:focus-visible,.gig-radar select:focus-visible,.gig-radar summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.music-nav{display:flex;align-items:center;gap:22px;height:52px;padding:0 max(24px,(100% - 1160px)/2);background:#000;border-bottom:1px solid var(--rule);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 .music-nav::-webkit-scrollbar{display:none}
 .music-nav a{display:inline-flex;align-items:center;height:100%;color:var(--sub);text-decoration:none;font-size:13px;font-weight:600;border-bottom:2px solid transparent;padding-top:2px}
 .music-nav a:hover{color:var(--text)}
-.music-nav a[aria-current]{color:var(--text);border-bottom-color:var(--green)}
+.music-nav a[aria-current]{color:var(--text);border-bottom-color:#fff}
 .music-nav .music-brand{color:var(--text);font-weight:800;letter-spacing:-.01em;margin-right:6px}
-@media(max-width:768px){.music-nav .music-brand{display:none}.music-nav{justify-content:space-between}}
-.gig-radar header.hero{background:linear-gradient(180deg,#1c1c1c 0%,#0b0b0b 70%,#000 100%);padding:34px 0 22px}
-.gig-radar h1{margin:0;font-size:46px;line-height:1;font-weight:800;letter-spacing:-.035em}
+.gig-radar header.hero{background:#000;padding:34px 0 18px}
+.gig-radar h1{margin:0;font-size:38px;line-height:1.05;font-weight:800;letter-spacing:-.025em}
 .gig-radar .sub{margin:10px 0 0;color:var(--sub);font-size:13px}
 .gig-radar .sub a,.gig-radar .foot a{color:var(--text);text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.4);text-underline-offset:3px}
-.gig-radar .hero-stats{display:flex;gap:30px;margin:18px 0 0;color:var(--sub);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
-.gig-radar .hero-stats b{display:block;color:var(--text);font:700 24px/1.1 var(--num);letter-spacing:-.02em;margin-bottom:3px}
 .gig-radar .filters{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
 .gig-radar .f-inner{position:relative}
 .gig-radar .f-primary{display:flex;align-items:center;gap:8px;min-height:62px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
@@ -1269,9 +1266,9 @@ p{margin:0}
 .gig-radar #q:hover{background:#2a2a2a}.gig-radar #q:focus{outline:none;border-color:#fff;background:#2a2a2a}
 .gig-radar .fc,.gig-radar #venue{min-height:36px;flex-shrink:0;background:var(--chip);border:0;border-radius:999px;padding:7px 14px;color:var(--text);font:inherit;font-size:13px;font-weight:600;line-height:1.5;cursor:pointer}
 .gig-radar .fc:hover,.gig-radar #venue:hover{background:#2a2a2a}
-.gig-radar .fc.on{background:var(--onbg);box-shadow:inset 0 -2px 0 var(--green)}
+.gig-radar .fc.on,.gig-radar .fc.on:hover{background:#fff;color:#000}
 .gig-radar #venue{appearance:none;-webkit-appearance:none;min-width:0;max-width:340px;flex:0 1 340px;padding-right:34px;background:var(--chip) no-repeat right 14px center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b3b3b3' stroke-width='1.6'/%3E%3C/svg%3E")}
-.gig-radar .filter-more{position:absolute;left:24px;right:24px;top:100%;background:var(--elev);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:16px;max-height:65vh;overflow-y:auto;box-shadow:0 16px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:12px}
+.gig-radar .filter-more{position:absolute;left:0;right:0;top:100%;background:var(--elev);border:0;border-bottom:1px solid var(--line);border-radius:0 0 10px 10px;padding:16px;max-height:65vh;overflow-y:auto;box-shadow:0 16px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:12px}
 .gig-radar .filter-more[hidden]{display:none!important}
 .gig-radar .f-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .gig-radar .f-label{min-width:52px;color:var(--mute);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
@@ -1285,8 +1282,8 @@ p{margin:0}
 @media(min-width:900px){.gig-radar .filter-more.inline{position:static;flex-direction:row;flex-wrap:wrap;align-items:flex-start;column-gap:32px;row-gap:10px;background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;box-shadow:none;padding:16px 0;max-height:none!important}.gig-radar .filter-more.inline .f-line{flex:1 1 100%}.gig-radar .filter-more.inline .f-line.f-venue,.gig-radar .filter-more.inline .f-line.f-type{flex:0 1 auto}.gig-radar .filter-more.inline .f-line.f-crate{flex:1 1 560px}.gig-radar .filter-more.inline .filter-actions{flex:0 0 auto;border:0;padding:0;margin-left:auto}.gig-radar .filter-more.inline .f-venue{flex-wrap:nowrap}.gig-radar .filter-more.inline #venue{flex:0 0 240px;width:240px}.gig-radar .filter-more.inline #filters-close{display:none}.gig-radar .fc,.gig-radar #venue{min-height:34px;padding-top:6px;padding-bottom:6px}}
 .gig-radar .eyebrow{margin:22px 0 12px;font-size:22px;font-weight:800;letter-spacing:-.02em}
 .gig-radar .picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.gig-radar .pick{display:flex;flex-direction:column;gap:8px;background:var(--elev);border-radius:10px;padding:16px;transition:background .15s}
-.gig-radar .pick:hover{background:#222}
+.gig-radar .pick{display:flex;flex-direction:column;gap:8px;background:#000;border:1px solid var(--line);border-radius:4px;padding:16px;transition:border-color .15s}
+.gig-radar .pick:hover{border-color:var(--line2)}
 .gig-radar .pick[hidden]{display:none}
 .gig-radar .pk-head{display:flex;gap:14px;align-items:flex-start}
 .gig-radar .pk-id{min-width:0}
@@ -1296,33 +1293,33 @@ p{margin:0}
 .gig-radar .pk-venue{color:var(--sub);font-size:13px;margin-top:5px}
 .gig-radar .pk-event{color:#dedede;font-size:13px;line-height:1.4}
 .gig-radar .pick .also{display:block;margin:0;font-size:12px}
-.gig-radar .pk-badges:empty{display:none}.gig-radar .pk-badges .bdg:first-child{margin-left:0}
-.gig-radar .pk-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}.gig-radar .pk-actions .mini-action,.gig-radar .pk-actions .tix{padding-left:11px;padding-right:11px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .pk-actions .tix-main{margin-left:auto}
+.gig-radar .pk-badges{display:flex;flex-wrap:wrap;gap:6px}.gig-radar .pk-badges:empty{display:none}
+.gig-radar .pk-actions{display:flex;gap:6px;flex-wrap:nowrap;margin-top:auto;padding-top:6px}.gig-radar .pk-actions .mini-action,.gig-radar .pk-actions .tix{padding-left:11px;padding-right:11px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .pk-actions .tix-main{margin-left:auto}
 .gig-radar .cv{flex-shrink:0;display:block;object-fit:cover;background:#1f1f1f;border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.55)}
 .gig-radar .cv-l{width:96px;height:96px}.gig-radar .cv-s{width:48px;height:48px;box-shadow:none}
 .gig-radar .cv-none{display:inline-flex;align-items:center;justify-content:center;color:#6f6f6f;font:700 13px var(--num);letter-spacing:.04em;background:linear-gradient(135deg,#262626,#161616)}
 .gig-radar .cv-l.cv-none{font-size:22px}
-.gig-radar .mh{display:flex;align-items:baseline;gap:10px;margin:34px 0 6px;padding:0 10px 10px;border-bottom:1px solid var(--line);font-size:22px;font-weight:800;letter-spacing:-.02em}
+.gig-radar .mh{display:flex;align-items:baseline;gap:10px;margin:34px 0 6px;padding:0 0 10px;border-bottom:1px solid var(--line);font-size:22px;font-weight:800;letter-spacing:-.02em}
 .gig-radar .mh-n{color:var(--mute);font:500 12px var(--num);letter-spacing:0}
 .gig-radar .gig-summary::-webkit-details-marker{display:none}
-.gig-radar .row.gig-row{display:block;margin:0;padding:10px;border-radius:6px;border-bottom:1px solid var(--rule);transition:background .1s}
+.gig-radar .row.gig-row{display:block;margin:0 -10px;padding:10px;border-radius:0;border-bottom:1px solid var(--rule);transition:background .1s}
 .gig-radar .row.gig-row:hover,.gig-radar .row.gig-row[open]{background:var(--elev)}
 .gig-radar .gig-summary{display:flex;gap:14px;align-items:flex-start;list-style:none;cursor:pointer}.gig-radar .gig-summary .cv-s{margin-top:2px}.gig-radar .row-actions{align-self:center}
 .gig-radar .r-date{display:flex;flex-direction:column;align-items:center;width:40px;flex-shrink:0;color:var(--sub);font-family:var(--num);line-height:1.15}
 .gig-radar .r-dow,.gig-radar .r-mon{font-size:10px;letter-spacing:.08em}
 .gig-radar .r-day{font-size:20px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .gig-radar .r-main{flex:1;min-width:0;display:block}
-.gig-radar .r-artist{display:block;font-weight:700;font-size:15px;line-height:1.5}
+.gig-radar .r-artist{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-weight:700;font-size:15px;line-height:1.5}.gig-radar .r-name{display:inline-flex;align-items:center;gap:8px}
 .gig-radar .a-link{color:var(--text);text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.3);text-decoration-thickness:1px;text-underline-offset:4px}
 .gig-radar .a-link:hover{text-decoration-style:solid;text-decoration-color:#fff}
-.gig-radar .sp-link{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--green);margin-left:8px;vertical-align:-6px;transition:transform .12s,background .12s}
-.gig-radar .pk-artist .sp-link{width:28px;height:28px;vertical-align:-6px}
-.gig-radar .sp-link svg{width:10px;height:10px;fill:#000;margin-left:1px}
-.gig-radar .sp-link:hover{transform:scale(1.08);background:#3be477}
-.gig-radar .r-type{white-space:nowrap;font:600 10px var(--num);text-transform:uppercase;letter-spacing:.08em;color:var(--sub);border:1px solid var(--line2);border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:2px}
-.gig-radar .also{color:var(--sub);font-weight:400;font-size:13px;margin-left:8px}
-.gig-radar .bdg{white-space:nowrap;display:inline-block;font:600 10px var(--num);letter-spacing:.06em;text-transform:uppercase;border:1px solid;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px}
-.gig-radar .bdg-just{color:var(--green);border-color:rgba(30,215,96,.45)}
+.gig-radar .sp-link{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:24px;height:24px;border-radius:50%;background:transparent;border:1px solid var(--line2);color:#fff;transition:border-color .12s}
+.gig-radar .pk-artist{display:flex;align-items:center;gap:10px}.gig-radar .pk-artist .sp-link{width:28px;height:28px}
+.gig-radar .sp-link svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gig-radar .sp-link:hover{border-color:#fff}
+.gig-radar .r-type{white-space:nowrap;font:600 10px var(--num);text-transform:uppercase;letter-spacing:.08em;color:var(--sub);border:1px solid var(--line2);border-radius:4px;padding:1px 6px}
+.gig-radar .also{display:block;color:var(--sub);font-weight:400;font-size:13px;line-height:1.4;margin:1px 0 0}
+.gig-radar .bdg{white-space:nowrap;display:inline-block;font:600 10px var(--num);letter-spacing:.06em;text-transform:uppercase;border:1px solid;border-radius:4px;padding:1px 6px}
+.gig-radar .bdg-just{color:#fff;border-color:var(--line2)}
 .gig-radar .bdg-new{color:#f0c75e;border-color:rgba(240,199,94,.4)}
 .gig-radar .bdg-hot{color:#ff8a8a;border-color:rgba(255,138,138,.4)}
 .gig-radar .bdg-heavy{color:#e8a35e;border-color:rgba(232,163,94,.4)}
@@ -1333,7 +1330,7 @@ p{margin:0}
 .gig-radar .why{display:block;margin-top:2px;color:var(--mute);font-size:12px;line-height:1.5}
 .gig-radar .source-summary,.gig-radar .source-check{display:block;color:var(--mute);font-size:11px;line-height:1.5}
 .gig-radar .source-summary:empty{display:none}
-.gig-radar .detail-cue{display:inline-block;margin-top:2px;font-size:11px;color:var(--mute)}
+.gig-radar .detail-cue{display:inline;margin-left:10px;font-size:11px;color:var(--mute);white-space:nowrap}
 .gig-radar details[open] .detail-cue{font-size:0}.gig-radar details[open] .detail-cue:after{content:'Less ↑';font-size:11px}
 .gig-radar .row-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .gig-radar .mini-action,.gig-radar .tix{display:inline-flex;align-items:center;justify-content:center;min-height:34px;min-width:34px;padding:6px 13px;border:1px solid var(--line2);border-radius:999px;background:transparent;color:var(--text);font:inherit;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer;transition:border-color .12s,transform .12s}
@@ -1341,9 +1338,9 @@ p{margin:0}
 .gig-radar .tix{border-color:#fff}.gig-radar .tix:hover{transform:scale(1.04)}
 .gig-radar .tix-main{background:#fff;color:#000}
 .gig-radar .group-save,.gig-radar .pick-save{width:34px;padding:0;font-size:16px;font-weight:400}
-.gig-radar .save-btn.saved{color:var(--green);border-color:var(--green)}
+.gig-radar .save-btn.saved{color:#fff;border-color:#fff}
 .gig-radar .gig-expanded{margin:10px 0 2px 116px;padding:4px 0;border-top:1px solid var(--line)}
-.gig-radar .why-full,.gig-radar .performers{font-size:12px;line-height:1.5;color:var(--sub);margin:8px 0}
+.gig-radar .performers{font-size:12px;line-height:1.5;color:var(--sub);margin:8px 0}
 .gig-radar .date-details{padding:0;margin:4px 0 0;list-style:none}
 .gig-radar .gig-date-detail{padding:12px 0;border-top:1px solid var(--rule)}
 .gig-radar .gig-date-detail:first-child{border-top:0}
@@ -1352,18 +1349,20 @@ p{margin:0}
 .gig-radar .event-title{margin:0 0 6px;font-size:14px;line-height:1.4}
 .gig-radar .gig-date-detail .source-check{margin:6px 0 10px}
 .gig-radar .date-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.gig-radar #none{display:none;color:var(--sub);font-size:14px;padding:30px 10px}
-.gig-radar .foot{color:var(--mute);font-size:12px;line-height:1.7;margin:36px 0 0;padding:18px 10px 0;border-top:1px solid var(--rule)}
+.gig-radar #none{display:none;color:var(--sub);font-size:14px;padding:30px 0}
+.gig-radar .foot{color:var(--mute);font-size:12px;line-height:1.7;margin:36px 0 0;padding:18px 0 0;border-top:1px solid var(--rule)}
+.gig-radar .scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.7)}.gig-radar .scrim[hidden]{display:none}
 @media(max-width:899px){.gig-radar .mobile-months{display:block}.gig-radar .mobile-months .f-line{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 0 2px;margin:0 -24px;padding-left:24px;padding-right:24px}.gig-radar .mobile-months .f-line::-webkit-scrollbar{display:none}.gig-radar .picks{grid-template-columns:repeat(3,minmax(250px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -24px;padding:0 24px 4px}.gig-radar .pick{scroll-snap-align:start}}
-@media(max-width:700px){.gig-radar .gig-summary{flex-wrap:wrap;gap:10px 12px}.gig-radar .r-main{flex:1 1 calc(100% - 116px)}.gig-radar .row-actions{width:100%;justify-content:flex-end}.gig-radar .mini-action,.gig-radar .tix{min-height:40px}.gig-radar .group-save,.gig-radar .pick-save{width:40px}.gig-radar .gig-expanded{margin-left:0}}
-@media(max-width:560px){.gig-radar .wrap,.gig-radar .f-inner{padding:0 14px}.music-nav{padding:0 14px;gap:18px}.gig-radar header.hero{padding:22px 0 16px}.gig-radar h1{font-size:36px}.gig-radar .hero-stats{gap:24px;margin-top:14px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:12px;padding-right:12px}.gig-radar .filter-more{left:14px;right:14px}.gig-radar .mobile-months .f-line{margin:0 -14px;padding-left:14px;padding-right:14px}.gig-radar .picks{display:flex;margin:0 -14px;padding:0 14px 4px;gap:10px}.gig-radar .pick{flex:0 0 86%}.gig-radar .cv-l{width:80px;height:80px}.gig-radar .row.gig-row{padding:10px 4px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-date{width:36px}.gig-radar .r-main{flex-basis:calc(100% - 104px)}.gig-radar .mh{padding-left:4px;font-size:20px}}
+@media(max-width:700px){.gig-radar .gig-summary{flex-wrap:wrap;gap:10px 12px}.gig-radar .r-main{flex:1 1 calc(100% - 116px)}.gig-radar .row-actions{width:100%;justify-content:flex-start;padding-left:52px}.gig-radar .mini-action,.gig-radar .tix{min-height:36px}.gig-radar .group-save,.gig-radar .pick-save{width:36px}.gig-radar .gig-expanded{margin-left:52px}}
+@media(max-width:560px){.gig-radar .wrap,.gig-radar .f-inner{padding:0 14px}.music-nav{gap:16px}.gig-radar header.hero{padding:22px 0 14px}.gig-radar h1{font-size:31px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:12px;padding-right:12px}.gig-radar .mobile-months .f-line{margin:0 -14px;padding-left:14px;padding-right:14px}.gig-radar .picks{display:flex;margin:0 -14px;padding:0 14px 4px;gap:10px}.gig-radar .pick{flex:0 0 90%;padding:14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .cv-l{width:80px;height:80px}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .row-actions{padding-left:48px}.gig-radar .gig-expanded{margin-left:48px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-date{width:36px}.gig-radar .r-main{flex-basis:calc(100% - 104px)}.gig-radar .mh{font-size:20px}}
 @media(max-width:360px){.gig-radar .row-actions{flex-wrap:wrap}.gig-radar .row-actions>*{flex-shrink:0}.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}}
 </style></head><body class="gig-radar">
 <nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved">Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/" target="_blank" rel="noopener">The Dial</a></nav>
-<header class="hero"><div class="wrap"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · updated __UPDATED____SHARE__</p><p class="hero-stats"><span><b>__COUNT__</b> shows</span><span><b>__NEWCOUNT__</b> new this week</span></p></div></header>
+<header class="hero"><div class="wrap"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · __NEWCOUNT__ new this week · updated __UPDATED____SHARE__</p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
 <div class="filters"><div class="f-inner"><div class="f-primary"><div class="search-field"><label class="visually-hidden" for="q">Search gigs</label><input id="q" type="search" placeholder="Artist, event, venue…" autocomplete="off"></div><button class="fc fc-range" data-range="weekend" type="button" aria-label="This weekend"><span class="full-label">This weekend</span><span class="compact-label" aria-hidden="true">Weekend</span></button><button class="fc fc-range" data-range="30" type="button" aria-label="Next 30 days"><span class="full-label">Next 30 days</span><span class="compact-label" aria-hidden="true">30 days</span></button><button class="fc" id="fsaved" type="button">Saved</button><button class="fc" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more">Filters</button></div>
 <div class="filter-more" id="filter-more" hidden><div class="f-line f-months"><span class="f-label">Month</span>__MONTHS__</div><div class="f-line f-venue"><label class="f-label" for="venue">Venue</label><select id="venue">__VENUES__</select></div><div class="f-line f-type"><span class="f-label">Type</span><button class="fc fc-t" data-t="gig" type="button">Live gigs</button><button class="fc fc-t" data-t="dj" type="button">DJ nights</button><button class="fc fc-t" data-t="day" type="button">Day parties</button><button class="fc" id="fnew" type="button">New this week</button><button class="fc" id="fstrong" type="button">3+ archive tracks</button></div><div class="f-line f-crate"><span class="f-label">Crate</span>__CRATES__</div><div class="f-line filter-actions"><button class="fc" id="copy-link" type="button">Copy link</button><button class="fc" id="clear" type="button">Clear filters</button><button class="fc" id="filters-close" type="button">Done</button></div></div></div></div>
+<div class="scrim" id="scrim" hidden></div>
 <main class="wrap"><div class="mobile-months" id="mobile-months"></div><div class="filter-summary"><span id="result-count" role="status" aria-live="polite"></span></div>__PICKS__<div id="gig-list">__ROWS__</div><p id="none">Nothing matches those filters.</p><div class="foot">Matched from __EVENTS__ London listings against __ARTISTS__ archive artists · updated __UPDATED__.<br>__SOURCES__<br>Chosen by ear. Matched against confirmed performers.</div></main>
 <script>
 (function(){
@@ -1404,7 +1403,7 @@ on('#fnew','click',function(){F.n=!F.n;apply()});on('#fsaved','click',function()
 on('#q','input',function(){F.q=this.value.toLowerCase().trim();apply()});on('#venue','change',function(){F.v=this.value;apply()});
 var panel=document.getElementById('filter-more'),panelHome=panel.parentNode,months=document.querySelector('.f-months');
 function sizeDrawer(){if(!panel.hidden&&!panel.classList.contains('inline'))panel.style.maxHeight='min(65vh, '+Math.max(0,innerHeight-panel.getBoundingClientRect().top-12)+'px)'}
-function drawer(open,focus){panel.hidden=!open;document.getElementById('filters-toggle').setAttribute('aria-expanded',String(open));sizeDrawer();if(focus)document.getElementById('filters-toggle').focus()}
+function drawer(open,focus){panel.hidden=!open;document.getElementById('scrim').hidden=!(open&&!wide.matches);document.getElementById('filters-toggle').setAttribute('aria-expanded',String(open));sizeDrawer();if(focus)document.getElementById('filters-toggle').focus()}
 window.addEventListener('scroll',sizeDrawer,{passive:true});window.addEventListener('resize',sizeDrawer);
 function placeFilters(){if(wide.matches){panel.classList.add('inline');panel.insertBefore(months,panel.firstChild);document.querySelector('main.wrap').insertBefore(panel,document.querySelector('.filter-summary'));drawer(true)}else{panel.classList.remove('inline');document.getElementById('mobile-months').appendChild(months);panelHome.appendChild(panel);drawer(false)}}
 on('#filters-toggle','click',function(){drawer(this.getAttribute('aria-expanded')!=='true')});on('#filters-close','click',function(){drawer(false,true)});
