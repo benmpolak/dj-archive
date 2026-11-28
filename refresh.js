@@ -92,7 +92,9 @@
   var ART = null, artP = null, artLocal = {};
   try { artLocal = JSON.parse(localStorage.getItem('gh_art_cache') || '{}') || {}; } catch (e) {}
   var SLV = {};
-  function loadArt() { return artP || (artP = Promise.all([fetch('guest-art.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }), fetch('sleeves.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })]).then(function (d) { ART = d[0] || {}; SLV = (d[1] && d[1].alb) || {}; return ART; })); }
+  function loadArt() { return artP || (artP = Promise.all([fetch('guest-art.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }), fetch('sleeves.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }), fetch('discogs-covers.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })]).then(function (d) { ART = d[0] || {}; SLV = (d[1] && d[1].alb) || {}; DCOV = (d[2] && d[2].covers) || {}; DTH = {}; Object.keys(DCOV).forEach(function (k) { DTH[DCOV[k][0]] = DCOV[k][1]; }); return ART; })); }
+  /* Discogs covers for records Ben owns: only where Spotify has no sleeve */
+  var DCOV = null, DTH = null;
   function slvKey(t) { return (String(t.a || '').split(';')[0].trim() + '|' + String(t.al || '').trim()).toLowerCase(); }
   function artFor(tracks, did) {
     var keys = [];
@@ -106,6 +108,8 @@
       if (artLocal[k]) return artLocal[k];
       if (typeof _sleeveCache !== 'undefined' && _sleeveCache[k]) return _sleeveCache[k];
     }
+    var dk = did || (tracks.filter(function (t) { return t && t.did; })[0] || {}).did;
+    if (dk && DCOV && DCOV[dk]) return DCOV[dk][0];
     return '';
   }
   function crateColor(t) { var c = (t && t.c || [])[0]; return (window.CC && CC[c]) || '#666'; }
@@ -441,7 +445,7 @@
 
   /* ---------- covers instead of row numbers in the list ---------- */
   var thumbsAsked = false;
-  function thumbUrl(u) { return String(u || '').replace(/ab67616d0000(?:1e02|b273)/, 'ab67616d00004851'); }
+  function thumbUrl(u) { if (DTH && DTH[u]) return DTH[u]; return String(u || '').replace(/ab67616d0000(?:1e02|b273)/, 'ab67616d00004851'); }
   function thumbRow(tr) {
     var cp = $('.col-play', tr); if (!cp || $('.rf-th', cp)) return;
     var t = filtered[+tr.dataset.i]; if (!t) return;
