@@ -7,3 +7,7 @@ __pycache__/
 
 # API output from enrichment runs: bulky, rebuilt by the scripts
 enrichment/*.json
+
+# ...except the two the Full archive pages read on the live site
+!enrichment/discogs-connections.json
+!enrichment/discogs-artists.json
