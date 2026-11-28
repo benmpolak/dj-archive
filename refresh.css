@@ -1529,3 +1529,8 @@ html.rf-vt .rf-room{transition:none !important}
 .rf-nbtn{width:30px;height:30px;border-radius:999px;border:1px solid var(--rf-line2);background:transparent;color:var(--rf-text);font-size:13px;line-height:1;cursor:pointer}
 .rf-nbtn:hover{background:var(--rf-elev2)}
 @media(max-width:900px){.rf-nb-row{grid-template-columns:1fr;gap:6px}.rf-nb-row>span{padding-top:0}.rf-nb-go{padding-left:0}.rf-nctl{opacity:1}}
+
+/* ===== the Full archive's top bar sits exactly where Discover's and Gig Radar's does (28 Nov 2026) ===== */
+@media(min-width:901px){body.rf .music-nav{padding-top:10px;padding-bottom:10px;gap:8px}}
+@media(min-width:769px) and (max-width:900px){body.rf .music-nav{min-height:62px;padding:10px 22px;gap:8px}body.rf .music-nav a{padding:10px 14px}body.rf .music-nav .music-brand{padding:10px 14px 10px 0;margin-right:auto}}
+@media(max-width:768px){body.rf .music-nav{min-height:56px;padding-top:6px;padding-bottom:6px;gap:2px}body.rf .music-nav a{padding:12px 10px}}
