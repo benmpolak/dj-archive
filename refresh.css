@@ -1534,3 +1534,25 @@ html.rf-vt .rf-room{transition:none !important}
 @media(min-width:901px){body.rf .music-nav{padding-top:10px;padding-bottom:10px;gap:8px}}
 @media(min-width:769px) and (max-width:900px){body.rf .music-nav{min-height:62px;padding:10px 22px;gap:8px}body.rf .music-nav a{padding:10px 14px}body.rf .music-nav .music-brand{padding:10px 14px 10px 0;margin-right:auto}}
 @media(max-width:768px){body.rf .music-nav{min-height:56px;padding-top:6px;padding-bottom:6px;gap:2px}body.rf .music-nav a{padding:12px 10px}}
+
+/* ===== issues as covers (28 Nov 2026) ===== */
+.rf-h .rf-mosaic.rf-isscover{grid-column:1/-1;width:100% !important;max-width:480px;height:auto !important;transform:none !important;margin:0 0 18px !important;display:block !important;cursor:zoom-in}
+body.rf-room-full .rf-h .rf-mosaic.rf-isscover{max-width:none}
+.rf-isc{display:flex;flex-direction:column;border-radius:3px;overflow:hidden;background:#0b0b0b;box-shadow:0 24px 60px rgba(0,0,0,.5);color:#fff;border:1px solid #222}
+.rf-isc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px 18px 12px}
+.rf-isc-y{font:850 clamp(58px,5.4vw,84px)/.82 var(--rf-dot);letter-spacing:-.06em}
+.rf-isc-strap{font:700 10.5px/1.35 var(--rf-sans);letter-spacing:.14em;text-transform:uppercase;color:#bdbdbd;text-align:right;padding-bottom:4px}
+.rf-isc-img{aspect-ratio:1;background:#181818 center/cover no-repeat}
+.rf-isc-lines{list-style:none;margin:0;padding:14px 18px 16px;display:grid;gap:3px}
+.rf-isc-lines li{font:600 13.5px/1.3 var(--rf-sans);color:#cfcfcf}
+.rf-isc-lines li:first-child{font:700 20px/1.2 var(--rf-sans);letter-spacing:-.01em;color:#fff}
+.rf-room-body:has(.rf-isscover) .rf-h .rf-eyebrow,.rf-room-body:has(.rf-isscover) .rf-h h2{position:absolute !important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
+@media(max-width:900px){.rf-isc-y{font-size:56px}.rf-isc-lines li:first-child{font-size:18px}}
+/* the shelf: the year and issue under the sleeve, a cover line each */
+.rf-iss .rf-iss-y{position:static;font:850 26px/1 var(--rf-dot);letter-spacing:-.05em;color:#fff;text-shadow:none}
+.rf-iss-meta{display:flex;align-items:baseline;gap:8px;margin-top:10px}
+.rf-iss .rf-iss-k{margin-top:0;font:600 11.5px var(--rf-sans);color:var(--rf-mute)}
+.rf-iss-line{display:flex;align-items:baseline;gap:6px;font:600 13px/1.3 var(--rf-sans);color:var(--rf-text)}
+.rf-iss-line i{flex:none;display:inline-block;width:8px;height:8px;border-radius:2px;transform:translateY(-1px)}
+.rf-iss .rf-iss-t{color:var(--rf-sub)}
+.rf-h:has(.rf-isscover)>.rf-h-t,.rf-h:has(.rf-isscover)>.rf-actions{grid-column:1/-1}
