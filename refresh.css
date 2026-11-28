@@ -1500,3 +1500,9 @@ body.guest-focus .gh-card-art:not(.has-art) .gh-card-albtxt{display:block !impor
 .rf-issues-link{margin:18px 0 0;font-size:13px}
 body.rf-room-full .rf-room-body:has(.rf-issgrid)>.rf-h{position:static;grid-column:1/-1;grid-row:auto}
 @media(max-width:900px){.rf-issgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.rf-iss-y{font-size:26px}}
+
+/* ===== motion: the sleeve grows into the page (28 Nov 2026) ===== */
+html.rf-vt .rf-room{transition:none !important}
+::view-transition-group(rf-lead){animation-duration:.46s;animation-timing-function:cubic-bezier(.2,.8,.15,1)}
+::view-transition-old(rf-lead),::view-transition-new(rf-lead){width:100%;height:100%;object-fit:cover;animation-duration:.46s}
+::view-transition-group(rf-lead){border-radius:3px;overflow:hidden;z-index:5}

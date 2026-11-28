@@ -769,7 +769,7 @@
     stack = stack.slice(0, pos + 1); stack.push(e); pos = stack.length - 1; current = e;
     try { history.pushState({ rf: { pos: pos, e: e } }, ''); pushed++; } catch (er) {}
     fixUrl();
-    open(); render(e);
+    openAndRender(e);
   }
   window.addEventListener('popstate', function (ev) {
     var s = ev.state && ev.state.rf;
@@ -1076,7 +1076,7 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    return Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
@@ -2708,14 +2708,11 @@
   function standHtml(s) { return s ? '<span class="rf-stand">' + E(s) + '</span><br>' : ''; }
   function boughtOf(dids) { var out = []; if (!BOUGHT) return out; var seen = {}; dids.forEach(function (d) { d = String(d || ''); if (d && !seen[d] && BOUGHT[d]) { seen[d] = 1; out.push(String(BOUGHT[d])); } }); return out.sort(); }
   function artistStand(idxs) {
-    var da = Infinity, pc = 0, dids = []; (idxs || []).forEach(function (i) { var t = DATA[i]; if (t.da && t.da < da) da = t.da; pc += t.pc || 0; if (t.did && t.vy) dids.push(t.did); });
+    var fp = Infinity, pc = 0, dids = []; (idxs || []).forEach(function (i) { var t = DATA[i]; if (t.fp && t.fp < fp) fp = t.fp; pc += t.pc || 0; if (t.did && t.vy) dids.push(t.did); });
     var b = boughtOf(dids), pk = peakOf(windows(idxs || [])), bits = [];
-    if (da < Infinity) bits.push('In the archive since ' + ym(da) + '.');
-    var tail = [];
-    if (pc) tail.push(plural(pc, 'play'));
-    if (b.length) tail.push(plural(b.length, 'record') + ' bought');
-    if (pk && pc > 5) tail.push('loudest ' + pk);
-    if (tail.length) bits.push(tail.join(', ').replace(/^./, function (c) { return c.toUpperCase(); }) + '.');
+    if (fp < Infinity) bits.push('First played ' + ym(fp) + '.');
+    if (pc) bits.push(plural(pc, 'play') + (fp < Infinity ? ' since' : '') + (pk && pc > 5 ? ', loudest ' + pk : '') + '.');
+    if (b.length) bits.push((b.length === 1 ? 'Bought on vinyl ' : 'Last record bought ') + ym(+b[b.length - 1].slice(0, 7).replace('-', '')) + '.');
     return bits.join(' ');
   }
   function recordStand(recs, lines) {
@@ -2724,7 +2721,7 @@
     if (b.length) bits.push('Bought ' + ym(+b[0].slice(0, 7).replace('-', '')) + '.');
     if (pc) {
       var top = (lines || []).slice().sort(function (a, b2) { return (b2.pc || 0) - (a.pc || 0); })[0];
-      bits.push(plural(pc, 'play') + (top && top.pc ? (top.pc === pc && lines.length > 1 ? ', all on ' : ', most on ') + tidyT(top.t.t) : '') + '.');
+      if (top && top.pc && lines.length > 1) bits.push(top.pc === pc ? 'Every play has been ' + tidyT(top.t.t) + '.' : 'Most played: ' + tidyT(top.t.t) + ', ' + top.pc + ' of ' + pc + '.');
     }
     return bits.join(' ');
   }
@@ -2792,6 +2789,54 @@
     if (n && n.da) bits.push('Latest in: ' + tidyT(n.t) + ' by ' + primary(n) + ', ' + ym(n.da) + '.');
     return bits.join(' ');
   }
+
+  /* ---------- motion: the sleeve you click grows into the page ---------- */
+  var lastTap = null, lastTapAt = 0;
+  function findArt(t) {
+    if (!t || !t.closest) return null;
+    var SEL = 'img, .rf-sl, .rf-th, .rf-iss-art, [style*="background-image"]';
+    var scopes = [t.closest('[data-go], a, button'), t.closest('tr, li, .rf-rec, .rf-cw, .rf-iss')];
+    for (var k = 0; k < scopes.length; k++) {
+      var sc = scopes[k]; if (!sc) continue;
+      var a = sc.matches(SEL) ? sc : sc.querySelector(SEL);
+      if (a) { var r = a.getBoundingClientRect(); if (r.width >= 24 && r.height >= 24 && r.bottom > 0 && r.top < innerHeight) return { el: a, r: r, bg: a.tagName === 'IMG' ? 'url("' + a.currentSrc + '")' : getComputedStyle(a).backgroundImage }; }
+    }
+    return null;
+  }
+  document.addEventListener('click', function (ev) { lastTap = findArt(ev.target); lastTapAt = Date.now(); }, true);
+  function tapArt() {
+    if (!lastTap || Date.now() - lastTapAt > 600) return null;
+    if (lastTap.el.isConnected && lastTap.el.getBoundingClientRect().width >= 24) return lastTap.el;
+    /* the list re-drew under the click (artist names filter it): stand a copy of the sleeve where it was */
+    if (!lastTap.bg || lastTap.bg === 'none') return null;
+    var g = document.createElement('div'), r = lastTap.r;
+    g.className = 'rf-vt-ghost';
+    g.style.cssText = 'position:fixed;z-index:1400;pointer-events:none;border-radius:3px;background:' + lastTap.bg + ' center/cover no-repeat;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+    document.body.appendChild(g);
+    return g;
+  }
+  function openAndRender(e) {
+    var src = tapArt(), calm = false;
+    try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (er) {}
+    var ghost = src && src.classList.contains('rf-vt-ghost');
+    if (!src || !NOTES || !BOUGHT || calm || !document.startViewTransition) { if (ghost) src.remove(); open(); render(e); return; }
+    var de = document.documentElement, lead = null;
+    src.style.viewTransitionName = 'rf-lead'; de.classList.add('rf-vt');
+    var vt;
+    try {
+      vt = document.startViewTransition(function () {
+        src.style.viewTransitionName = ''; if (ghost) src.remove();
+        open();
+        return Promise.race([render(e), new Promise(function (r) { setTimeout(r, 700); })]).then(function () {
+          lead = $('.rf-h .rf-mosaic > :first-child', roomBody);
+          if (lead) lead.style.viewTransitionName = 'rf-lead';
+        });
+      });
+    } catch (er) { src.style.viewTransitionName = ''; if (ghost) src.remove(); de.classList.remove('rf-vt'); open(); render(e); return; }
+    vt.finished.catch(function () {}).then(function () { de.classList.remove('rf-vt'); src.style.viewTransitionName = ''; if (lead) lead.style.viewTransitionName = ''; });
+  }
+  /* on wide screens, fetch the sleeve notes once things are idle, so the first click can move too */
+  if (!phone()) setTimeout(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(function () { loadNotes(); loadBought(); }); }, 2500);
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
