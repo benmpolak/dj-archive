@@ -1610,3 +1610,5 @@ body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 .rf-contents-link:hover{border-bottom-color:#fff}
 .rf-dmap-c{margin:56px 0 40px;padding-top:28px}
 .rf-map-c a b{font-size:16px}
+/* timeline and opening-line names read as links (28 Nov 2026) */
+.rf-story-t .rf-l,.rf-stand .rf-l,.rf-issue-stand .rf-l{text-decoration-color:rgba(255,255,255,.42)}

@@ -736,7 +736,7 @@
   /* ---------- the data room ---------- */
   var room = doc.createElement('aside');
   room.className = 'rf-room'; room.setAttribute('aria-hidden', 'true'); room.setAttribute('aria-label', 'Collection page');
-  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-fullbtn" data-nav="full" aria-label="Full screen" title="Full screen (f)"></button><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-nav rf-dice" data-nav="dice" aria-label="Somewhere random" title="Somewhere random">' + SVG.dice + '</button><button type="button" class="rf-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
+  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-fullbtn" data-nav="full" aria-label="Full screen" title="Full screen (f)"></button><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-nav rf-dice" data-nav="dice" aria-label="Explore: somewhere random" title="Explore: somewhere random">' + SVG.dice + '</button><button type="button" class="rf-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
   body.appendChild(room);
   var roomBody = $('.rf-room-body', room), crumbs = $('.rf-crumbs', room);
   var stack = [], pos = -1, current = null, pushed = 0, closing = false, view = 'records', sortBy = '', showAll = false;
@@ -830,10 +830,10 @@
   function dice() {
     loadNotes().then(function () {
       var pick = [];
-      Object.keys(NOTES.people).forEach(function (k) { if (personRecs(k) >= 4) pick.push(['person', NOTES.people[k].name]); });
-      Object.keys(NOTES.labels).forEach(function (k) { if (labelRecs(k) >= 4) pick.push(['label', NOTES.labels[k].name]); });
-      var ai = artistIndex(); Object.keys(ai).forEach(function (k) { if (ai[k].length >= 12) pick.push(['artist', artistName[k]]); });
-      var p = pick[Math.floor(Math.random() * pick.length)]; if (p) go(p[0], p[1]);
+      Object.keys(NOTES.people).forEach(function (k) { var n = personRecs(k); if (n >= 4) pick.push(['person', NOTES.people[k].name, 'a player or producer on ' + plural(n, 'record') + ' here']); });
+      Object.keys(NOTES.labels).forEach(function (k) { var n = labelRecs(k); if (n >= 4) pick.push(['label', NOTES.labels[k].name, 'a label, ' + plural(n, 'record') + ' here']); });
+      var ai = artistIndex(); Object.keys(ai).forEach(function (k) { if (ai[k].length >= 12) pick.push(['artist', artistName[k], 'an artist, ' + plural(ai[k].length, 'track') + ' here']); });
+      var p = pick[Math.floor(Math.random() * pick.length)]; if (p) { go(p[0], p[1]); toast('Explore: ' + p[2]); }
     });
   }
 
@@ -1005,10 +1005,10 @@
     cands.forEach(function (c) { if (!c || out.length >= 3) return; if (c[0] === 'person' && artistIndex()[norm(c[1])]) c = ['artist', c[1], c[2], c[3]]; var k = c[0] + ':' + norm(c[1]); if (seen[k] || (current && current.t === c[0] && norm(current.v) === norm(c[1]))) return; seen[k] = 1; out.push(c); });
     return out;
   }
-  function ndLine(out) { return out.length ? '<p class="rf-ndline"><span>Next door</span>' + out.map(function (c) { return '<a href="#" data-go="' + c[0] + '" data-v="' + E(c[1]) + '" title="' + E(c[2]) + '">' + E(c[3] || c[1]) + '</a>'; }).join('<span class="rf-dot"> · </span>') + '</p>' : ''; }
+  function ndLine(out) { return out.length ? '<p class="rf-ndline"><span>Keep digging</span>' + out.map(function (c) { return '<a href="#" data-go="' + c[0] + '" data-v="' + E(c[1]) + '" title="' + E(c[2]) + '">' + E(c[3] || c[1]) + '</a>'; }).join('<span class="rf-dot"> · </span>') + '</p>' : ''; }
   function nextDoor(out) {
-    if (!out.length) return '';
-    return sec('Next door', '<div class="rf-next">' + out.map(function (c) { return '<a href="#" class="rf-nd" data-go="' + c[0] + '" data-v="' + E(c[1]) + '"><b>' + E(c[3] || c[1]) + '</b><span>' + E(c[2]) + '</span></a>'; }).join('') + '</div>');
+    return sec('Keep digging', '<div class="rf-next">' + (out || []).map(function (c) { return '<a href="#" class="rf-nd" data-go="' + c[0] + '" data-v="' + E(c[1]) + '"><b>' + E(c[3] || c[1]) + '</b><span>' + E(c[2]) + '</span></a>'; }).join('') +
+      '<a href="#" class="rf-nd rf-nd-x" data-explore="1"><b>Explore</b><span>Somewhere random, with something on it</span></a></div>');
   }
   function splitRecs(recs) { var full = recs.filter(function (r) { return r.lines.length > 1 || (r.note && r.note.cr && r.note.cr.length); }); return { full: full, singles: recs.filter(function (r) { return full.indexOf(r) < 0; }) }; }
   function recFacts(recs) { var sp = splitRecs(recs), out = []; if (sp.full.length) out.push(plural(sp.full.length, 'record')); if (sp.singles.length) out.push(plural(sp.singles.length, 'single')); return out.join(' + '); }
@@ -1083,6 +1083,7 @@
       pageRecs = [];
       var html = '';
       try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
@@ -1171,7 +1172,7 @@
         also = sec('Also credited on', aRecs.map(function (r) { var o = pp2.on[r.key], rl = o ? Object.keys(o.roles) : []; return recordBlock(r, aq, saved, { showArtist: true, here: here }).replace('<p class="rf-catline">', '<p class="rf-catline"><span class="rf-role">' + E(rl.join(', ')) + '</span>' + dot()); }).join(''), plural(aRecs.length, 'record') + ' by others, from the sleeve notes');
       }
     }
-    return head('Artist', shown, standHtml(artistStand(idxs)) + facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key) + artistBio(key) + artistGigs(shown)) + artistStory(key, idxs, shown) + artistLabels(idxs) + groupPlaylists(idxs) +
+    return head('Artist', shown, standHtml(artistStand(idxs), true) + facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key) + artistBio(key) + artistGigs(shown)) + artistStory(key, idxs, shown) + artistLabels(idxs) + groupPlaylists(idxs) +
       band(idxs, [key]) +
       sec(view === 'tracks' ? 'All tracks' : 'Records', viewSwitch() + body1, view === 'tracks' ? 'click a heading to sort' : 'oldest first', 'rf-records') + also +
       sec('Connected', conn.join(''), conn.length ? 'from the sleeve notes' : '') +
@@ -1199,7 +1200,7 @@
       ty && ['year', ty.y, 'Also from ' + ty.y + ': ' + plural(ty.n, 'track')]
     ]);
     var tracks = idxs.map(function (i) { return DATA[i]; });
-    return head('Record', parts[0], standHtml(recordStand(recs, lines)) + 'by ' + by + dot() + facts.join(dot()), playAllBtn(lines) + '<button type="button" class="rf-btn" data-go="sleeve" data-v="' + E(v) + '">' + SVG.expand + 'Sleeve notes</button>', '<div class="rf-mosaic is-one" data-go="sleeve" data-v="' + E(v) + '" title="Sleeve notes, full screen">' + (function () { var rc = ownedRec(recs); return rc ? sleeve(rc.idx.map(function (i) { return DATA[i]; }), rc.did, 96, '', rc) : sleeve(tracks, r0.did, 96, '', r0); })() + '</div>', ndLine(ndl) + fitRecord(idxs)) +
+    return head('Record', parts[0], standHtml(recordStand(recs, lines), true) + 'by ' + by + dot() + facts.join(dot()), playAllBtn(lines) + '<button type="button" class="rf-btn" data-go="sleeve" data-v="' + E(v) + '">' + SVG.expand + 'Sleeve notes</button>', '<div class="rf-mosaic is-one" data-go="sleeve" data-v="' + E(v) + '" title="Sleeve notes, full screen">' + (function () { var rc = ownedRec(recs); return rc ? sleeve(rc.idx.map(function (i) { return DATA[i]; }), rc.did, 96, '', rc) : sleeve(tracks, r0.did, 96, '', r0); })() + '</div>', ndLine(ndl) + fitRecord(idxs)) +
       band(idxs, null) + sec('Tracks', body1) + groupPlaylists(idxs) +
       sec('Artists on it', arts.length > 1 ? '<div class="rf-chips">' + chipList('artist', arts, 40) + '</div>' : '') +
       sec('Where it sits', shelfChips(lines, here), 'tap to filter the list') + nextDoor(ndl);
@@ -1228,7 +1229,7 @@
       ta && ['artist', ta[0], plural(ta[1], 'track') + ' by ' + ta[0] + ' on this label'],
       ty && ['year', ty.y, 'The label’s busiest year here: ' + ty.y]
     ]);
-    return head('Label', e.name, standHtml(labelStand(recs)) + facts.join(dot()), playAllBtn(lines), mosaic(recs), ndLine(ndl)) + labelBuying(e) +
+    return head('Label', e.name, standHtml(labelStand(recs), true) + facts.join(dot()), playAllBtn(lines), mosaic(recs), ndLine(ndl)) + labelBuying(e) +
       band(idxs, null) +
       sec('Records', jump + body1, 'by artist') +
       sec('Artists on the label', '<div class="rf-chips">' + chipList('artist', arts, showAll ? 9999 : 40) + '</div>' + (arts.length > 40 && !showAll ? '<button type="button" class="rf-btn rf-showall" data-go="more">Show all ' + arts.length + ' artists</button>' : ''), arts.length > 40 && !showAll ? 'top 40 of ' + arts.length + ', by tracks' : 'by tracks') +
@@ -1795,7 +1796,7 @@
     /* where it's filed */
     var chips = (t.c || []).map(function (c) { return '<a href="#" class="rf-chip" data-go="cratepage" data-v="' + E(c) + '">' + E(c) + '</a>'; }).concat(t.vb ? ['<a href="#" class="rf-chip" data-go="vibe" data-v="' + E(t.vb) + '">' + E(t.vb) + '</a>'] : []).concat((t.tags || []).map(function (g) { return '<a href="#" class="rf-chip" data-go="tag" data-v="' + E(g) + '">' + E(g) + '</a>'; }));
     var filed = chips.length ? sec('Where it is filed', '<div class="rf-chips">' + chips.join('') + '</div>', 'crates open their page; vibes and tags filter the list') : '';
-    return head('Track', t.t, standHtml(trackStand(t, i)) + sub + '<br>' + facts.join(dot()), actions, '<div class="rf-mosaic is-one">' + sleeve(rec ? rec.idx.map(function (k) { return DATA[k]; }) : [t], (rec && rec.did) || t.did, 96, '', rec) + '</div>', '') +
+    return head('Track', t.t, standHtml(trackStand(t, i), true) + sub + '<br>' + facts.join(dot()), actions, '<div class="rf-mosaic is-one">' + sleeve(rec ? rec.idx.map(function (k) { return DATA[k]; }) : [t], (rec && rec.did) || t.did, 96, '', rec) + '</div>', '') +
       sec('Where it sits', fitHtml) + mix + trackPlaylists(t) + (t.pc ? sec('When you played it', w.v.filter(function (v) { return v; }).length > 1 ? spark(w.v, w.l, 'plays') : '<p class="rf-story-top">' + plural(t.pc, 'play') + (t.fp ? ', ' + (Math.floor(t.fp / 100) === Math.floor((t.lp || t.fp) / 100) ? 'all in ' + Math.floor(t.fp / 100) : ym(t.fp) + ' to ' + ym(t.lp)) : '') + '</p>') : '') + vinyl + credits + sound + filed;
   }
 
@@ -1865,14 +1866,14 @@
     var crs = Object.keys(cp).filter(function (k) { return cp[k] > 0; }).sort(function (a, b) { return cp[b] - cp[a]; }), rk = crs.indexOf(c) + 1;
     var fit = rk ? '<p class="rf-fit"><span>Your listening</span>' + ordinal(rk) + ' most-played crate, of ' + crs.length + (peakOf(windows(idxs)) ? dot() + 'most played ' + peakOf(windows(idxs)) : '') + '</p>' : '';
     var actions = playTopBtn(top) + '<button type="button" class="rf-btn" data-go="crate" data-v="' + E(c) + '">Filter the list to ' + E(c) + '</button>';
-    return head('Crate', c, standHtml(crateStand(played, newest)) + facts.join(dot()), actions, mos, fit) + band(idxs, null) +
+    return head('Crate', c, standHtml(crateStand(played, newest), true) + facts.join(dot()), actions, mos, fit) + band(idxs, null) +
       (wall ? sec('Records you play most', '<div class="rf-cwall">' + wall + '</div>') : '') +
       (top.length ? sec('Most played', '<ol class="rf-tracks">' + top.map(function (l) { return lineRow(l, tq, saved, { showArtist: true }); }).join('') + '</ol>') : '') +
       (nl.length ? sec('Newest in', '<ol class="rf-tracks">' + nl.map(function (l) { return lineRow(l, nq, saved, { showArtist: true }); }).join('') + '</ol>') : '') +
       sec('Artists', '<div class="rf-chips">' + chipList('artist', arts, 30) + '</div>') +
       (labArr.length ? sec('Labels', '<div class="rf-chips">' + chipList('label', labArr, 14) + '</div>', 'from the sleeve notes') : '') +
       sec('Decades', '<div class="rf-chips">' + chipList('decade', counts(pseudo, function (t) { return yr(t) ? Math.floor(yr(t) / 10) * 10 + 's' : ''; }), 10) + '</div>', 'tap to filter the list') +
-      (nd.length ? sec('Next door', '<div class="rf-chips">' + nd.map(function (o) { return '<a href="#" class="rf-chip" data-go="cratepage" data-v="' + E(o) + '">' + E(o) + '<small>' + fmt(nextd[o]) + ' shared</small></a>'; }).join('') + '</div>') : '');
+      (nd.length ? sec('Filed alongside', '<div class="rf-chips">' + nd.map(function (o) { return '<a href="#" class="rf-chip" data-go="cratepage" data-v="' + E(o) + '">' + E(o) + '<small>' + fmt(nextd[o]) + ' shared</small></a>'; }).join('') + '</div>') : '');
   }
 
   /* ---------- Back then: listening years, Remember these?, this time of year ---------- */
@@ -1949,7 +1950,7 @@
     var nav = '<div class="rf-daynav">' + (y > 2012 ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y - 1) + '">← ' + (y - 1) + '</button>' : '') + (y < thisY ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y + 1) + '">' + (y + 1) + ' →</button>' : '') + '<button class="rf-btn" type="button" data-go="year" data-v="' + y + '">Released in ' + y + '</button><button class="rf-btn" type="button" data-go="remember" data-v="1">Remember these?</button><button class="rf-btn" type="button" data-go="drift" data-v="' + y + '">Taste drift</button><button class="rf-btn" type="button" data-go="issues" data-v="all">All issues</button></div>';
     function moments(arr, f) { return '<ul class="rf-moments">' + arr.map(f).map(function (h) { return h.replace(/^(<li><span class="rf-k">[\s\S]*?<\/span>)([\s\S]*)<\/li>$/, '$1<span class="rf-mv">$2</span></li>'); }).join('') + '</ul>'; }
     var iss = issueBits(y, era, ea);
-    var out = '<span class="rf-issue-mark" hidden></span>' + head('Issue ' + (y - 2011) + ' · Your year in music', Y, (iss.stand ? '<span class="rf-issue-stand">' + E(iss.stand) + '</span><br>' : '') + (facts.join(dot()) || 'Your year in music'), tops.length ? playTopBtn(foldLines(tops.map(function (x) { return x.i; }))) : '', issueCover(y, iss, tops), mostly) + nav;
+    var out = '<span class="rf-issue-mark" hidden></span>' + head('Issue ' + (y - 2011) + ' · Your year in music', Y, (iss.stand ? '<span class="rf-issue-stand">' + (iss.standHtml || E(iss.stand)) + '</span><br>' : '') + (facts.join(dot()) || 'Your year in music'), tops.length ? playTopBtn(foldLines(tops.map(function (x) { return x.i; }))) : '', issueCover(y, iss, tops), mostly) + nav;
     if (tops.length) out += sec('Your top tracks', playRows(tops));
     out += iss.genres + iss.playlists + iss.bought;
     if (obs.length) out += sec('Obsessions that started', moments(obs.slice(0, 8), function (o) { return '<li><span class="rf-k">Obsession</span>' + E(o.l) + ' <span class="rf-mute">· ' + plural(o.pc, 'play') + ', from ' + ym(+String(o.start).replace('-', '')) + '</span></li>'; }));
@@ -1984,21 +1985,21 @@
   function artistStory(key, idxs, name) {
     var ts = (idxs || []).map(function (i) { return DATA[i]; }), items = [];
     var fp = ts.filter(function (t) { return t.fp; }).sort(function (a, b) { return a.fp - b.fp; })[0];
-    if (fp) items.push([+fp.fp, 'First played', E(fp.t)]);
+    if (fp) items.push([+fp.fp, 'First played', link('track', trackRef(fp, DATA.indexOf(fp)), fp.t)]);
     (window.OBSESS || []).filter(function (o) { return norm(String(o.l || '').split(' — ')[0]) === key; }).slice(0, 3).forEach(function (o) { items.push([+String(o.start || '').replace('-', ''), 'Obsessed', E(String(o.l).split(' — ').slice(1).join(' — ')) + dot() + plural(o.pc, 'play')]); });
-    (window.BINGES || []).filter(function (b) { return norm(names(b.a)[0] || b.a || '') === key; }).slice(0, 3).forEach(function (b) { var d = new Date(b.dl); items.push([isNaN(d) ? 0 : d.getFullYear() * 100 + d.getMonth() + 1, 'Binged', E(b.al) + dot() + plural(b.n, 'play') + ' on ' + E(b.dl)]); });
+    (window.BINGES || []).filter(function (b) { return norm(names(b.a)[0] || b.a || '') === key; }).slice(0, 3).forEach(function (b) { var d = new Date(b.dl); var bt = ts.filter(function (t) { return normTitle(t.al) === normTitle(b.al); })[0]; items.push([isNaN(d) ? 0 : d.getFullYear() * 100 + d.getMonth() + 1, 'Binged', (bt ? link('record', recordId(bt), b.al) : E(b.al)) + dot() + plural(b.n, 'play') + ' on ' + E(b.dl)]); });
     (function () { var tl = ((window.TRIPS || {}).items || []).filter(function (tr) { return (tr.arts || []).some(function (a) { return norm(a) === key; }); }).slice().sort(function (a, b) { return a.s < b.s ? -1 : 1; }), runs = [];
       tl.forEach(function (tr) { var p = runs[runs.length - 1]; if (p && (new Date(tr.s + 'T12:00:00') - new Date(p.e + 'T12:00:00')) <= 2 * 864e5) { if (tr.e > p.e) p.e = tr.e; } else runs.push({ s: tr.s, e: tr.e }); });
-      runs.slice(0, 3).forEach(function (r) { items.push([+String(r.s).slice(0, 7).replace('-', ''), 'Rabbit hole', E(dRange(r.s, r.e))]); }); })();
+      runs.slice(0, 3).forEach(function (r) { items.push([+String(r.s).slice(0, 7).replace('-', ''), 'Rabbit hole', link('lyear', String(r.s).slice(0, 4), dRange(r.s, r.e))]); }); })();
     ((window.HUNT || {}).items || []).filter(function (h) { return norm(names(h.a)[0] || h.a || '') === key; }).slice(0, 2).forEach(function (h) { items.push([+String(h.d).slice(0, 7).replace('-', ''), 'Went looking for', E(h.t)]); });
-    var seenD = {}; ts.forEach(function (t) { var d = t.vy && t.did && BOUGHT && BOUGHT[t.did]; if (d && !seenD[t.did]) { seenD[t.did] = 1; items.push([+d.slice(0, 7).replace('-', ''), 'Bought on vinyl', E(t.al || t.t)]); } });
+    var seenD = {}; ts.forEach(function (t) { var d = t.vy && t.did && BOUGHT && BOUGHT[t.did]; if (d && !seenD[t.did]) { seenD[t.did] = 1; items.push([+d.slice(0, 7).replace('-', ''), 'Bought on vinyl', t.al ? link('record', recordId(t), t.al) : E(t.t)]); } });
     var lp = ts.filter(function (t) { return t.lp; }).sort(function (a, b) { return b.lp - a.lp; })[0];
-    if (lp && !(fp && lp.lp === fp.fp && lp === fp)) items.push([+lp.lp, 'Last played', E(lp.t)]);
+    if (lp && !(fp && lp.lp === fp.fp && lp === fp)) items.push([+lp.lp, 'Last played', link('track', trackRef(lp, DATA.indexOf(lp)), lp.t)]);
     if (items.length < 2) return '';
     items.sort(function (a, b) { return (a[0] || 0) - (b[0] || 0); });
     if (items.length > 8) items = [items[0]].concat(items.slice(1, -1).slice(-6), [items[items.length - 1]]);
     var top = ts.filter(function (t) { return t.pc; }).sort(function (a, b) { return b.pc - a.pc; })[0];
-    return sec('Your story with ' + name, '<ol class="rf-story">' + items.map(function (x) { return '<li><span class="rf-story-d">' + (x[0] > 190000 ? ym(x[0]) : '') + '</span><span class="rf-story-k">' + x[1] + '</span><span class="rf-story-t">' + x[2] + '</span></li>'; }).join('') + '</ol>' +
+    return sec('Your story with ' + name, '<ol class="rf-story">' + items.map(function (x) { return '<li><span class="rf-story-d">' + (x[0] > 190000 ? ymLink(x[0]) : '') + '</span><span class="rf-story-k">' + x[1] + '</span><span class="rf-story-t">' + x[2] + '</span></li>'; }).join('') + '</ol>' +
       (top ? '<p class="rf-story-top"><span>Your most played</span><a href="#" class="rf-l" data-go="track" data-v="' + E(trackRef(top, DATA.indexOf(top))) + '">' + E(top.t) + '</a>' + dot() + plural(top.pc, 'play') + '</p>' : ''));
   }
   function artistLabels(idxs) {
@@ -2696,7 +2697,7 @@
     bought.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; });
     var shelf = bought.filter(function (x) { return catalogued(x[1]); }); bought = bought.filter(function (x) { return !catalogued(x[1]); });
     function wallOf(list, verb) { return '<div class="rf-cwall">' + list.slice(0, 36).map(function (b) { var ts = didIndex()[b[0]].map(function (i) { return DATA[i]; }), t = ts[0]; return '<a href="#" class="rf-cw" data-go="record" data-v="' + E(recordId(t)) + '" title="' + E((t.al || t.t) + ' · ' + primary(t) + ' · ' + verb + ' ' + ym(+b[1].slice(0, 7).replace('-', ''))) + '">' + sleeve(ts, b[0], 120) + '<b>' + E(t.al || t.t) + '</b><span>' + E(primary(t)) + '</span></a>'; }).join('') + '</div>'; }
-    if (bought.length) out.bought = sec('Records you bought', wallOf(bought, 'bought'), plural(bought.length, 'record') + ' into your collection in ' + y);
+    if (bought.length) out.bought = '<div id="rf-sec-bought">' + sec('Records you bought', wallOf(bought, 'bought'), plural(bought.length, 'record') + ' into your collection in ' + y) + '</div>';
     if (shelf.length) out.bought += sec('Already on your shelf', wallOf(shelf, 'catalogued'), plural(shelf.length, 'record') + ' you catalogued on Discogs on ' + new Date(shelf[0][1].slice(0, 10)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', bought before then');
     /* the standfirst: a claim, the track, one number, the cover */
     var cl = yearClaim(y), tt = (era.tracks || [])[0], yc = yearCover(y), bits = [];
@@ -2705,6 +2706,12 @@
     if (ea && ea.n) bits.push(fmt(ea.n) + ' added' + (bought.length ? ', ' + plural(bought.length, 'record') + ' bought' : '') + '.');
     if (yc) bits.push('Cover: ' + primary(DATA[yc.idx[0]]) + '’s ' + yc.al + '.');
     out.stand = bits.join(' ');
+    var hb = [];
+    if (cl) hb.push(link('drift', y, cl.long) + '.');
+    if (tt) hb.push((tt.sid ? link('track', tt.sid, tidyT(tt.t)) : E(tidyT(tt.t))) + ' was the track, ' + E(plural(tt.n, 'play')) + '.');
+    if (ea && ea.n) hb.push(E(fmt(ea.n)) + ' added' + (bought.length ? ', <a href="#" class="rf-l" data-jump="rf-sec-bought">' + E(plural(bought.length, 'record')) + ' bought</a>' : '') + '.');
+    if (yc) { var c0 = DATA[yc.idx[0]]; hb.push('Cover: ' + link('artist', primary(c0)) + '’s ' + link('record', recordId(c0), yc.al) + '.'); }
+    out.standHtml = hb.join(' ');
     var lines = [];
     if (cl) lines.push(cl.short);
     if (tt) lines.push('Track of the year: ' + tidyT(tt.t));
@@ -2734,38 +2741,48 @@
   }
 
   /* ---------- opening lines, written from the data ---------- */
-  function standHtml(s) { return s ? '<span class="rf-stand">' + E(s) + '</span><br>' : ''; }
+  function standHtml(s, raw) { return s ? '<span class="rf-stand">' + (raw ? s : E(s)) + '</span><br>' : ''; }
+  function ymLink(n) { n = +n; return n > 190000 ? link('lyear', Math.floor(n / 100), ym(n)) : ''; }
   function boughtOf(dids) { var out = []; if (!BOUGHT) return out; var seen = {}; dids.forEach(function (d) { d = String(d || ''); if (d && !seen[d] && BOUGHT[d]) { seen[d] = 1; out.push(String(BOUGHT[d])); } }); return out.sort(); }
   function artistStand(idxs) {
     var fp = Infinity, pc = 0, dids = []; (idxs || []).forEach(function (i) { var t = DATA[i]; if (t.fp && t.fp < fp) fp = t.fp; pc += t.pc || 0; if (t.did && t.vy) dids.push(t.did); });
     var b = boughtOf(dids), pk = peakOf(windows(idxs || [])), bits = [];
-    if (fp < Infinity) bits.push('First played ' + ym(fp) + '.');
-    if (pc) bits.push(plural(pc, 'play') + (fp < Infinity ? ' since' : '') + (pk && pc > 5 ? ', loudest ' + pk : '') + '.');
-    if (b.length) bits.push((catalogued(b[b.length - 1]) ? 'On your shelf by ' : b.length === 1 ? 'Bought on vinyl ' : 'Last record bought ') + ym(+b[b.length - 1].slice(0, 7).replace('-', '')) + '.');
+    if (fp < Infinity) bits.push('First played ' + ymLink(fp) + '.');
+    var pkY = /^(\d{4})/.exec(String(pk || ''));
+    if (pc) bits.push(E(plural(pc, 'play')) + (fp < Infinity ? ' since' : '') + (pk && pc > 5 ? ', loudest ' + (pkY ? link('lyear', pkY[1], pk) : E(pk)) : '') + '.');
+    if (b.length) {
+      var last = b[b.length - 1], lt = null; (idxs || []).forEach(function (i) { var t = DATA[i]; if (!lt && t.did && BOUGHT && String(BOUGHT[t.did]) === last) lt = t; });
+      var when = ym(+last.slice(0, 7).replace('-', ''));
+      bits.push((catalogued(last) ? 'On your shelf by ' + E(when) : (b.length === 1 ? 'Bought on vinyl' : 'Last record bought') + (lt && lt.al ? ': ' + link('record', recordId(lt), lt.al) + ', ' + E(when) : ' ' + E(when))) + '.');
+    }
     return bits.join(' ');
   }
   function recordStand(recs, lines) {
     var dids = []; (recs || []).forEach(function (r) { if (r.did) dids.push(r.did); (r.idx || []).forEach(function (i) { if (DATA[i].did && DATA[i].vy) dids.push(DATA[i].did); }); });
     var b = boughtOf(dids), pc = (lines || []).reduce(function (s, l) { return s + (l.pc || 0); }, 0), bits = [];
-    if (b.length) bits.push((catalogued(b[0]) ? 'On your shelf by ' : 'Bought ') + ym(+b[0].slice(0, 7).replace('-', '')) + '.');
+    if (b.length) bits.push((catalogued(b[0]) ? 'On your shelf by ' : 'Bought ') + ymLink(+b[0].slice(0, 7).replace('-', '')) + '.');
     if (pc) {
       var top = (lines || []).slice().sort(function (a, b2) { return (b2.pc || 0) - (a.pc || 0); })[0];
-      if (top && top.pc && lines.length > 1) bits.push(top.pc === pc ? 'Every play has been ' + tidyT(top.t.t) + '.' : 'Most played: ' + tidyT(top.t.t) + ', ' + top.pc + ' of ' + pc + '.');
+      if (top && top.pc && lines.length > 1) {
+        var tl = link('track', trackRef(top.t, top.i != null ? top.i : DATA.indexOf(top.t)), tidyT(top.t.t));
+        bits.push(top.pc === pc ? 'Every play has been ' + tl + '.' : 'Most played: ' + tl + ', ' + top.pc + ' of ' + pc + '.');
+      }
     }
     return bits.join(' ');
   }
   function trackStand(t, i) {
     var bits = [], p = plOf(t);
-    if (p.length > 1) bits.push('On ' + plural(p.length, 'playlist') + ', from ' + p[0][0] + ' (' + ymS(p[0][1]) + ') to ' + p[p.length - 1][0] + ' (' + ymS(p[p.length - 1][1]) + ').');
-    else if (p.length === 1) bits.push('On one playlist: ' + p[0][0] + ', since ' + ymS(p[0][1]) + '.');
+    function pl(x) { return link('playlist', x[0], x[0]) + ' (' + E(ymS(x[1])) + ')'; }
+    if (p.length > 1) bits.push('On ' + E(plural(p.length, 'playlist')) + ', from ' + pl(p[0]) + ' to ' + pl(p[p.length - 1]) + '.');
+    else if (p.length === 1) bits.push('On one playlist: ' + link('playlist', p[0][0], p[0][0]) + ', since ' + E(ymS(p[0][1])) + '.');
     var cr = (t.c || [])[0];
-    if (cr && t.pc) { var rk = crateOrder(cr).played.indexOf(i) + 1; if (rk && rk <= 10) bits.push((rk === 1 ? 'Your most-played' : 'Your ' + ordinal(rk) + ' most-played') + ' in ' + cr + '.'); }
+    if (cr && t.pc) { var rk = crateOrder(cr).played.indexOf(i) + 1; if (rk && rk <= 10) bits.push((rk === 1 ? 'Your most-played' : 'Your ' + ordinal(rk) + ' most-played') + ' in ' + link('cratepage', cr, cr) + '.'); }
     return bits.join(' ');
   }
   function labelStand(recs) {
     var dids = []; (recs || []).forEach(function (r) { if (r.did) dids.push(r.did); });
     var b = boughtOf(dids), bits = [];
-    if (b.length) { var by = {}; b.filter(function (d) { return !catalogued(d); }).forEach(function (d) { var y = d.slice(0, 4); by[y] = (by[y] || 0) + 1; }); var top = Object.keys(by).sort(function (a, c) { return by[c] - by[a]; })[0]; bits.push(plural(b.length, 'record') + ' on your shelf' + (top && by[top] > 2 ? ', most of them bought in ' + top : '') + '.'); }
+    if (b.length) { var by = {}; b.filter(function (d) { return !catalogued(d); }).forEach(function (d) { var y = d.slice(0, 4); by[y] = (by[y] || 0) + 1; }); var top = Object.keys(by).sort(function (a, c) { return by[c] - by[a]; })[0]; bits.push(E(plural(b.length, 'record')) + ' on your shelf' + (top && by[top] > 2 ? ', most of them bought in ' + link('lyear', top, top) : '') + '.'); }
     return bits.join(' ');
   }
 
@@ -2813,9 +2830,9 @@
   }
   function tidyT(s) { s = String(s || '').replace(/\s+-\s+.*$/, ''); return s.replace(/\s*\(([^)]{18,})\)/g, '').trim() || String(s); }
   function crateStand(played, newest) {
-    var bits = [], t = played[0] != null ? DATA[played[0]] : null, n = newest[0] != null ? DATA[newest[0]] : null;
-    if (t) bits.push('Most played: ' + tidyT(t.t) + ' by ' + primary(t) + ', ' + plural(t.pc, 'play') + '.');
-    if (n && n.da) bits.push('Latest in: ' + tidyT(n.t) + ' by ' + primary(n) + ', ' + ym(n.da) + '.');
+    var bits = [], ti = played[0], ni = newest[0], t = ti != null ? DATA[ti] : null, n = ni != null ? DATA[ni] : null;
+    if (t) bits.push('Most played: ' + link('track', trackRef(t, ti), tidyT(t.t)) + ' by ' + link('artist', primary(t)) + ', ' + E(plural(t.pc, 'play')) + '.');
+    if (n && n.da) bits.push('Latest in: ' + link('track', trackRef(n, ni), tidyT(n.t)) + ' by ' + link('artist', primary(n)) + ', ' + ymLink(n.da) + '.');
     return bits.join(' ');
   }
 
@@ -3299,6 +3316,74 @@
     return head('Everything in the archive', 'Contents', FEATURES.length - 1 + ' ways in' + dot() + 'one tap each', '', '', '') + mapGroups('rf-map') +
       '<p class="rf-start-foot">New here? <a href="#" class="rf-l" data-go="start" data-v="here">Start with five ways in</a>.</p>';
   }
+
+  /* Next door for the pages that had none: each door with its reason */
+  function doorsFor(s) {
+    var t = s.t, v = s.v, c = [], thisY = new Date().getFullYear();
+    try {
+      if (t === 'track') {
+        var i = trackIdx(v), tr = DATA[i];
+        if (tr) {
+          var a = primary(tr), ai = artistIndex()[norm(a)] || [];
+          c.push(['artist', a, plural(ai.length, 'track') + ' by them in the archive']);
+          if (tr.al) c.push(['record', recordId(tr), 'The record it is on' + (yr(tr) ? ', ' + yr(tr) : ''), tr.al]);
+          var cr = (tr.c || [])[0];
+          if (cr && cr.indexOf('Uncategor') < 0) { var co = crateOrder(cr).played, rk = co.indexOf(i) + 1; c.push(['cratepage', cr, rk ? ordinal(rk) + ' most played of ' + fmt(co.length) + ' in the crate' : 'The crate it is filed in']); }
+          var p = plOf(tr); if (p.length) c.push(['playlist', p[0][0], 'The first playlist it went on, ' + ymS(p[0][1])]);
+        }
+      } else if (t === 'crate') {
+        var ids = []; DATA.forEach(function (x, k) { if ((x.c || []).indexOf(v) >= 0) ids.push(k); });
+        var pa = {}; ids.forEach(function (k) { var an = primary(DATA[k]); pa[an] = (pa[an] || 0) + (DATA[k].pc || 0); });
+        var ta = Object.keys(pa).sort(function (x, y) { return pa[y] - pa[x]; })[0]; if (ta && pa[ta]) c.push(['artist', ta, 'Most played in ' + v + ': ' + plural(pa[ta], 'play')]);
+        var cc = {}; ids.forEach(function (k) { (DATA[k].c || []).forEach(function (o) { if (o !== v && o.indexOf('Uncategor') < 0) cc[o] = (cc[o] || 0) + 1; }); });
+        var tc = Object.keys(cc).sort(function (x, y) { return cc[y] - cc[x]; })[0]; if (tc) c.push(['cratepage', tc, plural(cc[tc], 'track') + ' filed in both']);
+        var by = {}; ids.forEach(function (k) { var y = DATA[k].da ? Math.floor(DATA[k].da / 100) : 0; if (y >= 2012) by[y] = (by[y] || 0) + 1; });
+        var py = Object.keys(by).sort(function (x, y) { return by[y] - by[x]; })[0]; if (py) c.push(['lyear', py, 'The year you added most ' + v + ': ' + fmt(by[py])]);
+      } else if (t === 'playlist' && LEDGER && LEDGER.byName[v]) {
+        var m = LEDGER.byName[v], sids = Object.keys(m), si = sidIndex(), pa2 = {}, set = {};
+        sids.forEach(function (sd) { set[sd] = 1; var k = si[sd]; if (k != null) { var an = primary(DATA[k]); pa2[an] = (pa2[an] || 0) + 1; } });
+        var ta2 = Object.keys(pa2).sort(function (x, y) { return pa2[y] - pa2[x]; })[0]; if (ta2) c.push(['artist', ta2, plural(pa2[ta2], 'track') + ' on ' + v]);
+        var best = null, bn = 0;
+        LEDGER.names.forEach(function (n) { if (n === v) return; var o = LEDGER.byName[n], k = 0; for (var sd in o) if (set[sd]) k++; if (k > bn) { bn = k; best = n; } });
+        if (best) c.push(['playlist', best, plural(bn, 'track') + ' in common']);
+        var yy = {}; sids.forEach(function (sd) { var y = String(m[sd] || '').slice(0, 4); if (/^\d{4}$/.test(y)) yy[y] = (yy[y] || 0) + 1; });
+        var fy = Object.keys(yy).sort(function (x, y) { return yy[y] - yy[x]; })[0]; if (fy) c.push(['lyear', fy, 'Filled most in ' + fy + ': ' + plural(yy[fy], 'track')]);
+      } else if (t === 'lyear') {
+        var yv = +v;
+        if (yv > 2012) c.push(['lyear', String(yv - 1), 'Issue ' + (yv - 2012) + ', the year before']);
+        if (yv < thisY) c.push(['lyear', String(yv + 1), 'Issue ' + (yv - 2010) + ', the year after']);
+        c.push(['drift', String(yv), 'Where ' + yv + ' sits in the drift of your taste', 'Taste drift']);
+      } else if (t === 'issues') {
+        c.push(['drift', 'all', 'How the collection moved, year by year', 'Taste drift']);
+        c.push(['lyear', String(thisY - 1), 'The last full year', String(thisY - 1)]);
+      } else if (t === 'drift') {
+        c.push(['issues', 'all', 'Every year as a magazine issue', 'All issues']);
+        if (/^\d{4}$/.test(String(v))) c.push(['lyear', String(v), 'The ' + v + ' issue']);
+      } else if (t === 'day' || t === 'week') {
+        var mm = +String(v).slice(0, 2);
+        if (mm >= 1 && mm <= 12) c.push(['month', String(mm), 'What you play every ' + MONL[mm - 1], 'Your ' + MONL[mm - 1] + 's']);
+        c.push(['lyear', String(thisY), 'This year so far', String(thisY)]);
+      } else if (t === 'month') {
+        var mo = +v, sk = Object.keys(SEASONS).filter(function (k) { return (SEASONS[k] || []).indexOf(mo) >= 0; })[0];
+        if (sk) c.push(['season', sk, 'Your ' + sk + ' records, every year', 'Your ' + sk + 's']);
+        c.push(['lyear', String(thisY), 'This year so far', String(thisY)]);
+      } else if (t === 'season') {
+        var ms = SEASONS[String(v).toLowerCase()] || [];
+        if (ms[0]) c.push(['month', String(ms[0]), 'Just ' + MONL[ms[0] - 1], 'Your ' + MONL[ms[0] - 1] + 's']);
+        c.push(['issues', 'all', 'Every year as a magazine issue', 'All issues']);
+      } else if (t === 'remember') {
+        c.push(['issues', 'all', 'Every year as a magazine issue', 'All issues']);
+        c.push(['drift', 'all', 'How your taste moved', 'Taste drift']);
+      }
+    } catch (e) {}
+    return ndPick(c);
+  }
+  room.addEventListener('click', function (e) {
+    var x = e.target.closest && e.target.closest('[data-explore]');
+    if (x) { e.preventDefault(); e.stopPropagation(); dice(); return; }
+    var j = e.target.closest && e.target.closest('[data-jump]');
+    if (j) { e.preventDefault(); e.stopPropagation(); var el = document.getElementById(j.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
