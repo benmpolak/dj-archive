@@ -1556,3 +1556,26 @@ body.rf-room-full .rf-h .rf-mosaic.rf-isscover{max-width:none}
 .rf-iss-line i{flex:none;display:inline-block;width:8px;height:8px;border-radius:2px;transform:translateY(-1px)}
 .rf-iss .rf-iss-t{color:var(--rf-sub)}
 .rf-h:has(.rf-isscover)>.rf-h-t,.rf-h:has(.rf-isscover)>.rf-actions{grid-column:1/-1}
+
+/* ===== phone pages and list (28 Nov 2026) ===== */
+@media(max-width:900px){
+  /* pages open on one full-width sleeve */
+  .rf-room .rf-h{display:block}
+  .rf-room .rf-h .rf-mosaic{display:block !important;width:100% !important;height:auto !important;transform:none !important;margin:0 0 16px !important;max-width:none}
+  .rf-room .rf-h .rf-mosaic>.rf-sl:first-child{display:block;width:100% !important;height:auto !important;aspect-ratio:1;border-radius:3px;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+  .rf-room .rf-h .rf-mosaic>.rf-sl:not(:first-child){display:none !important}
+  .rf-room .rf-h .rf-actions{margin-top:12px}
+  /* the top bar stays above an open page */
+  body.rf-room-open .music-nav{position:fixed !important;top:0;left:0;right:0;z-index:1360}
+  body.rf-room-open .rf-room{top:56px}
+  /* the list: '← Discover', Try today and On this day on one line you can swipe along */
+  body.rf .gh-back-strip{display:none !important}
+  .rf-phline{order:9;flex:1 0 100%;display:flex;align-items:center;gap:14px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px 0 2px;font-size:12.5px}
+  .rf-phline::-webkit-scrollbar{display:none}
+  .rf-phline>*{flex:none !important;white-space:nowrap !important;margin:0 !important}
+  .rf-phline>.rf-try{padding:0 !important;background:none !important;border:0 !important;justify-content:flex-start !important;flex-wrap:nowrap !important;flex-direction:row !important;align-items:center !important;gap:8px;font-size:12.5px !important}
+  .rf-phline>.rf-try>*{flex:none !important;width:auto !important;margin:0 !important}
+  .rf-phline>.rf-backdisc{padding:4px 10px;border:1px solid var(--rf-line2);border-radius:3px;background:transparent;color:var(--rf-text);font:600 12px var(--rf-sans)}
+  .rf-room .rf-h .rf-mosaic>.rf-sl:first-child{max-width:420px}
+}
+@media(min-width:769px) and (max-width:900px){body.rf-room-open .rf-room{top:68px}}

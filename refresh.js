@@ -1085,7 +1085,7 @@
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
-      markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead();
+      markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead();
     });
   }
   function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
@@ -2595,7 +2595,7 @@
 
   /* ---------- the Full archive header in two rows; every control kept ---------- */
   function compactHeader() {
-    if (innerWidth <= 900) return;
+    if (innerWidth <= 900) { phoneHeader(); return; }
     var sb = $('.stats-bar'), row = $('.rf-ccrow'), strip = $('.gh-back-strip');
     if (strip && sb) { var b = $('button', strip); if (b && b.parentNode !== sb) { b.classList.add('rf-backdisc'); b.textContent = '← Discover'; b.title = 'Back to Discover'; sb.insertBefore(b, sb.firstChild); } }
     var tr = $('.rf-try'); if (tr && row && tr.parentNode !== row) { tr.classList.add('rf-try-inrow'); row.appendChild(tr); }
@@ -3125,6 +3125,21 @@
     return '<div class="rf-mosaic is-one rf-isscover" data-go="sleeve" data-v="' + E(recordId(t0)) + '" title="' + E('Sleeve notes: ' + yc.al) + '"><div class="rf-isc"><div class="rf-isc-head"><span class="rf-isc-y" aria-hidden="true">' + y + '</span><span class="rf-isc-strap">Issue ' + (y - 2011) + '<br>Your year in music</span></div>' +
       '<div class="rf-isc-img" style="background-image:url(&quot;' + E(img) + '&quot;)"></div>' +
       '<ul class="rf-isc-lines">' + (iss.lines || []).map(function (l) { return '<li>' + E(l) + '</li>'; }).join('') + '</ul></div></div>';
+  }
+
+  /* ---------- phone: the list starts higher, nothing removed ---------- */
+  function phoneHeader() {
+    var sb = $('.stats-bar'); if (!sb) return;
+    var line = $('.rf-phline', sb);
+    if (!line) { line = doc.createElement('div'); line.className = 'rf-phline'; sb.appendChild(line); }
+    var strip = $('.gh-back-strip'), b = strip && $('button', strip);
+    if (b && b.parentNode !== line) { b.classList.add('rf-backdisc'); b.textContent = '← Discover'; b.title = 'Back to Discover'; line.insertBefore(b, line.firstChild); }
+    [$('.rf-try'), $('.rf-otd')].forEach(function (el) { if (el && el.parentNode !== line) line.appendChild(el); });
+  }
+  /* the lead sleeve at 640px */
+  function upLead() {
+    var ls = $('.rf-h .rf-mosaic > .rf-sl:first-child', roomBody);
+    if (ls && /ab67616d0000(1e02|4851)/.test(ls.style.backgroundImage)) ls.style.backgroundImage = ls.style.backgroundImage.replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273');
   }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
