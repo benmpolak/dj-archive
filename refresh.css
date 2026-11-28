@@ -1506,3 +1506,26 @@ html.rf-vt .rf-room{transition:none !important}
 ::view-transition-group(rf-lead){animation-duration:.46s;animation-timing-function:cubic-bezier(.2,.8,.15,1)}
 ::view-transition-old(rf-lead),::view-transition-new(rf-lead){width:100%;height:100%;object-fit:cover;animation-duration:.46s}
 ::view-transition-group(rf-lead){border-radius:3px;overflow:hidden;z-index:5}
+
+/* ===== build a night (28 Nov 2026) ===== */
+.rf-nb{display:grid;gap:12px;margin-top:6px}
+.rf-nb-row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:start;gap:12px}
+.rf-nb-row>span{padding-top:6px;font:600 11px var(--rf-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--rf-mute)}
+.rf-nb-name{width:100%;max-width:420px;height:38px;padding:0 12px;border-radius:6px;border:1px solid var(--rf-line2);background:var(--rf-elev2);color:var(--rf-text);font:500 15px var(--rf-sans)}
+.rf-nb-name:focus{outline:2px solid var(--rf-text);outline-offset:1px}
+.rf-nchip{border:1px solid transparent;cursor:pointer;align-items:center}
+.rf-nchip i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.rf-nchip.is-on{background:var(--rf-text);color:#111}
+.rf-nchip.is-on i{outline:1px solid rgba(0,0,0,.25)}
+.rf-nb-go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:6px;padding-left:104px}
+.rf-nb-go small{font-size:12px;color:var(--rf-mute)}
+.rf-nb-build{background:var(--rf-text);color:#111;border-color:var(--rf-text)}
+.rf-npbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 6px;font-size:12px;color:var(--rf-mute)}
+.rf-npbar .rf-btn{min-height:28px;font-size:12px}
+.rf-nrow{grid-template-columns:24px 44px minmax(0,1fr) auto auto !important}
+.rf-nnum{font:600 11px var(--rf-num);color:var(--rf-mute);min-width:20px;text-align:right}
+.rf-nctl{display:inline-flex;gap:4px;opacity:.55;transition:opacity .12s}
+.rf-nrow:hover .rf-nctl,.rf-nctl:focus-within{opacity:1}
+.rf-nbtn{width:30px;height:30px;border-radius:999px;border:1px solid var(--rf-line2);background:transparent;color:var(--rf-text);font-size:13px;line-height:1;cursor:pointer}
+.rf-nbtn:hover{background:var(--rf-elev2)}
+@media(max-width:900px){.rf-nb-row{grid-template-columns:1fr;gap:6px}.rf-nb-row>span{padding-top:0}.rf-nb-go{padding-left:0}.rf-nctl{opacity:1}}

@@ -113,7 +113,7 @@
     if (dk && DCOV && DCOV[dk]) return DCOV[dk][0];
     return '';
   }
-  function crateColor(t) { var c = (t && t.c || [])[0]; return (window.CC && CC[c]) || '#666'; }
+  function crateColor(t) { var c = (t && t.c || [])[0]; return famC(famOf(c) || FOLDER_FAM[String(c || '').trim().toLowerCase()]) || '#666'; }
   function sleeve(tracks, did, size, extra, rec) {
     var url = artFor(tracks, did), t = tracks[0] || {};
     if (url) return '<span class="rf-sl' + (extra ? ' ' + extra : '') + '" style="width:' + size + 'px;height:' + size + 'px;background-image:url(&quot;' + E(url) + '&quot;)"></span>';
@@ -796,7 +796,7 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { openSleeve(v); }
@@ -1080,14 +1080,14 @@
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead();
     });
   }
-  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -2142,7 +2142,7 @@
     out.forEach(function (o) { o.k = norm(o.n); });
     return out;
   }
-  var SGKIND = { issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
+  var SGKIND = { night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
   var SGPRI = { artist: 0, playlist: 1, label: 1, record: 2, crate: 3, person: 4 };
   function sgFind(q) {
     var k = norm(q); if (k.length < 2) return [];
@@ -2155,6 +2155,7 @@
     hits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
     var res = hits.slice(0, 6).map(function (h) { return h[3]; });
     if (/^(19|20)\d\d$/.test(q.trim())) { var y = +q.trim(); if (y >= 2012 && y <= new Date().getFullYear()) res.unshift({ t: 'lyear', v: String(y), n: 'Your ' + y, c: 0 }); res.unshift({ t: 'year', v: String(y), n: String(y), c: 0 }); }
+    if (k.length >= 3 && /^(build|night|party|dinner|wedding|birthday|bbq|barbecue|lunch|playlist for|set for|plan)/.test(k)) res.unshift({ t: 'night', v: 'mine', n: 'Build a night', c: 0 });
     if (k.length >= 3 && ('issues'.indexOf(k) === 0 || 'all issues'.indexOf(k) === 0 || 'year in music'.indexOf(k) === 0)) res.unshift({ t: 'issues', v: 'all', n: 'All issues', c: 0 });
     if (k.length >= 3 && ('taste drift'.indexOf(k) === 0 || 'drift'.indexOf(k) === 0 || 'genres by year'.indexOf(k) === 0)) res.unshift({ t: 'drift', v: 'all', n: 'Taste drift', c: 0 });
     return res.slice(0, 7);
@@ -2837,6 +2838,225 @@
   }
   /* on wide screens, fetch the sleeve notes once things are idle, so the first click can move too */
   if (!phone()) setTimeout(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(function () { loadNotes(); loadBought(); }); }, 2500);
+
+  /* ---------- build a night: a set for an event, in timed parts ---------- */
+  /* part: [title, share of the night, vibes, [bpm lo, hi], crates, direction] */
+  var NIGHT_EV = {
+    birthday: { n: 'Birthday', start: 19, hours: 4, parts: [
+      ['Arrivals', .25, ['Deep & Mellow', 'Soulful', 'Instrumental Journey', 'Sunshine'], [80, 110], ['Jazz', 'Brazilian', 'Soul & R&B'], 'up'],
+      ['Warming up', .25, ['Sunshine', 'Feel Good', 'Groover', 'Soulful'], [98, 116], ['Funk', 'Brazilian', 'Soul & R&B', 'Disco & Boogie', 'Jazz'], 'up'],
+      ['Dancing', .35, ['Groover', 'Peak Time', 'Feel Good'], [112, 126], ['Disco & Boogie', 'House', 'Funk', 'Afro & World'], 'up'],
+      ['Last orders', .15, ['Feel Good', 'Sunshine', 'Soulful'], [100, 120], ['Disco & Boogie', 'Soul & R&B', 'House', 'Electronic'], 'down']] },
+    dinner: { n: 'Dinner party', start: 19, hours: 4, parts: [
+      ['Arrivals', .25, ['Sunshine', 'Soulful', 'Chill', 'Feel Good'], [85, 110], ['Jazz', 'Soul & R&B', 'Brazilian', 'Funk'], 'up'],
+      ['Dinner', .4, ['Deep & Mellow', 'Soulful', 'Instrumental Journey', 'Chill'], [70, 105], ['Jazz', 'Soul & R&B', 'Brazilian', 'Afro & World'], 'flat'],
+      ['After dinner', .35, ['Feel Good', 'Groover', 'Soulful', 'Sunshine'], [100, 122], ['Disco & Boogie', 'Funk', 'Soul & R&B', 'Brazilian', 'House'], 'up']] },
+    party: { n: 'House party', start: 20, hours: 5, parts: [
+      ['Arrivals', .2, ['Feel Good', 'Sunshine', 'Soulful', 'Groover'], [92, 112], ['Soul & R&B', 'Funk', 'Disco & Boogie', 'Hip Hop', 'Brazilian'], 'up'],
+      ['Warming up', .25, ['Groover', 'Feel Good', 'Sunshine'], [106, 120], ['Disco & Boogie', 'Funk', 'Soul & R&B', 'House', 'Afro & World'], 'up'],
+      ['Dancing', .4, ['Peak Time', 'Groover', 'Feel Good'], [116, 128], ['Disco & Boogie', 'House', 'Electronic', 'Funk', 'Afro & World'], 'up'],
+      ['Last orders', .15, ['Feel Good', 'Soulful', 'Sunshine'], [98, 118], ['Soul & R&B', 'Disco & Boogie', 'Funk', 'Indie & Rock'], 'down']] },
+    wedding: { n: 'Wedding', start: 15, hours: 6, parts: [
+      ['Drinks', .2, ['Sunshine', 'Soulful', 'Feel Good', 'Chill'], [88, 112], ['Soul & R&B', 'Jazz', 'Brazilian', 'Funk'], 'up'],
+      ['Dinner', .25, ['Deep & Mellow', 'Soulful', 'Instrumental Journey'], [72, 105], ['Jazz', 'Soul & R&B', 'Brazilian'], 'flat'],
+      ['Dancefloor', .45, ['Feel Good', 'Peak Time', 'Groover'], [110, 128], ['Disco & Boogie', 'Soul & R&B', 'Funk', 'House', 'Indie & Rock', 'Hip Hop'], 'up'],
+      ['Carriages', .1, ['Soulful', 'Feel Good', 'Sunshine'], [92, 116], ['Soul & R&B', 'Disco & Boogie', 'Indie & Rock'], 'down']] },
+    bbq: { n: 'Garden or BBQ', start: 14, hours: 5, parts: [
+      ['Afternoon', .4, ['Sunshine', 'Feel Good', 'Chill'], [88, 112], ['Brazilian', 'Soul & R&B', 'Reggae & Dub', 'Funk', 'Afro & World'], 'up'],
+      ['Golden hour', .35, ['Sunshine', 'Groover', 'Soulful'], [98, 118], ['Disco & Boogie', 'Brazilian', 'Funk', 'Afro & World', 'Soul & R&B'], 'up'],
+      ['Evening', .25, ['Groover', 'Feel Good', 'Peak Time'], [108, 124], ['Disco & Boogie', 'House', 'Funk', 'Afro & World'], 'up']] },
+    lunch: { n: 'Long lunch', start: 12, hours: 3, parts: [
+      ['Coming in', .3, ['Chill', 'Deep & Mellow', 'Sunshine'], [70, 100], ['Jazz', 'Brazilian', 'Soul & R&B', 'Downtempo'], 'up'],
+      ['At the table', .4, ['Soulful', 'Deep & Mellow', 'Instrumental Journey'], [72, 105], ['Jazz', 'Soul & R&B', 'Brazilian', 'Afro & World'], 'flat'],
+      ['Afternoon', .3, ['Sunshine', 'Feel Good', 'Soulful'], [88, 112], ['Soul & R&B', 'Funk', 'Brazilian', 'Disco & Boogie'], 'up']] },
+    late: { n: 'After midnight', start: 23, hours: 3, parts: [
+      ['Late', .3, ['Groover', 'Deep & Mellow', 'Dark & Moody'], [110, 122], ['House', 'Electronic', 'Disco & Boogie'], 'up'],
+      ['Deep', .45, ['Dark & Moody', 'Peak Time', 'Groover'], [118, 128], ['House', 'Electronic', 'Disco & Boogie', 'Afro & World'], 'up'],
+      ['Comedown', .25, ['Ambient', 'Deep & Mellow', 'Chill'], [80, 112], ['Downtempo', 'Electronic', 'Jazz'], 'down']] }
+  };
+  var NIGHT_ORDER = ['birthday', 'dinner', 'party', 'wedding', 'bbq', 'lunch', 'late'];
+  var NIGHT_STYLES = ['Jazz', 'Soul & R&B', 'Funk', 'Disco & Boogie', 'House', 'Brazilian', 'Afro & World', 'Hip Hop', 'Indie & Rock', 'Electronic', 'Downtempo', 'Reggae & Dub'];
+  var NIGHT = null;
+  try { NIGHT = JSON.parse(localStorage.getItem('rf_night') || 'null'); } catch (e) {}
+  function nightSave() { try { localStorage.setItem('rf_night', JSON.stringify(NIGHT)); } catch (e) {} }
+  function nightBrief() { if (!NIGHT || !NIGHT.b) NIGHT = { b: { name: '', ev: 'birthday', start: 19, hours: 4, energy: 'balanced', styles: [], vinyl: false }, parts: null, built: null }; return NIGHT.b; }
+  function clock(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60, ap = h < 12 ? 'am' : 'pm', h12 = h % 12 || 12; return h12 + (mm ? ':' + String(mm).padStart(2, '0') : '') + ap; }
+  function tMin(t) { return t && t.duration ? t.duration / 60000 : 5.2; }
+  function partMeta(p, b) {
+    var sh = b.energy === 'mellow' ? -6 : b.energy === 'lively' ? 5 : 0, vibes = p[2].slice();
+    if (b.energy === 'mellow') vibes = vibes.concat(['Deep & Mellow', 'Chill']);
+    if (b.energy === 'lively') vibes = vibes.concat(['Groover', 'Peak Time']);
+    var cr = p[4]; if (b.styles && b.styles.length) { var both = cr.filter(function (c) { return b.styles.indexOf(c) >= 0; }); cr = both.length ? both : b.styles.slice(); }
+    return { title: p[0], share: p[1], vibes: vibes, bpm: [p[3][0] + sh, p[3][1] + sh], crates: cr, dir: p[5], sids: [] };
+  }
+  function nightPool(m, b, usedA, usedS, w) {
+    var lo = m.bpm[0] - w * 8, hi = m.bpm[1] + w * 8;
+    return DATA.filter(function (t) {
+      if (!isSp(t) || usedS[t.sid] || usedA[primary(t).toLowerCase()]) return false;
+      if (b.vinyl && !t.vy) return false;
+      if (!(t.c || []).some(function (c) { return m.crates.indexOf(c) >= 0; })) return false;
+      if (w < 2 && m.vibes.indexOf(t.vb) < 0) return false;
+      if (t.tp > 0) { if (t.tp < lo || t.tp > hi) return false; } else if (w < 1) return false;
+      return true;
+    });
+  }
+  function nightWeight(t) { var s = (t.n || 0) * 3 + Math.sqrt(t.pc || 0) * 2 + 0.5; return Math.pow(s, 1.5); }
+  function pickFrom(m, b, usedA, usedS, n) {
+    var pool = [];
+    for (var w = 0; w < 4; w++) { pool = nightPool(m, b, usedA, usedS, w); if (pool.length >= n * 3) break; }
+    var out = [], seen = {};
+    while (out.length < n && pool.length) {
+      var tot = 0, ws = pool.map(function (t) { var x = nightWeight(t); tot += x; return x; }), r = Math.random() * tot, k = pool.length - 1;
+      for (var i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { k = i; break; } }
+      var t = pool.splice(k, 1)[0], a = primary(t).toLowerCase(); if (seen[a]) continue; seen[a] = 1; out.push(t);
+    }
+    return out;
+  }
+  function orderPart(ts, dir) {
+    var known = ts.filter(function (t) { return t.tp > 0; }), avg = known.length ? known.reduce(function (s, t) { return s + t.tp; }, 0) / known.length : 110;
+    function B(t) { return t.tp > 0 ? t.tp : avg; }
+    ts.sort(function (a, b) { return B(a) - B(b); }); if (dir === 'down') ts.reverse();
+    if (dir === 'flat' && ts.length > 4) { var lo = ts.filter(function (t, i) { return i % 2 === 0; }), hi = ts.filter(function (t, i) { return i % 2 === 1; }).reverse(); ts = lo.concat(hi); }
+    return ts;
+  }
+  function usedExcept(pk, sk) {
+    var A = {}, S = {};
+    (NIGHT.parts || []).forEach(function (p, i) { p.sids.forEach(function (s, j) { if (i === pk && (sk == null || j === sk)) return; var x = sidIndex()[s]; if (x == null) return; S[s] = 1; A[primary(DATA[x]).toLowerCase()] = 1; }); });
+    return { A: A, S: S };
+  }
+  function buildNight() {
+    var b = nightBrief(), ev = NIGHT_EV[b.ev] || NIGHT_EV.birthday, A = {}, S = {};
+    NIGHT.parts = ev.parts.map(function (p) {
+      var m = partMeta(p, b), n = Math.max(3, Math.round(b.hours * 60 * p[1] / 5.2));
+      var ts = orderPart(pickFrom(m, b, A, S, n), m.dir);
+      ts.forEach(function (t) { A[primary(t).toLowerCase()] = 1; S[t.sid] = 1; });
+      m.sids = ts.map(function (t) { return t.sid; }); return m;
+    });
+    NIGHT.built = JSON.parse(JSON.stringify(b)); NIGHT.at = Date.now(); nightSave();
+  }
+  function redoPart(k) {
+    var p = NIGHT.parts[k], u = usedExcept(k), n = Math.max(3, p.sids.length);
+    p.sids = orderPart(pickFrom(p, NIGHT.built, u.A, u.S, n), p.dir).map(function (t) { return t.sid; }); nightSave();
+  }
+  function swapTrack(k, j) {
+    var p = NIGHT.parts[k], u = usedExcept(k, j); p.sids.forEach(function (s) { u.S[s] = 1; });
+    var t = pickFrom(p, NIGHT.built, u.A, u.S, 1)[0]; if (!t) { toast('Nothing else fits this part'); return; }
+    p.sids[j] = t.sid; nightSave();
+  }
+  function nightTracks() { var out = []; (NIGHT && NIGHT.parts || []).forEach(function (p) { p.sids.forEach(function (s) { var i = sidIndex()[s]; if (i != null) out.push(DATA[i]); }); }); return out; }
+  function nightTimes() {
+    var b = NIGHT.built, at = b.start * 60, out = [];
+    NIGHT.parts.forEach(function (p) { out.push(at); p.sids.forEach(function (s) { var i = sidIndex()[s]; at += tMin(i == null ? null : DATA[i]); }); });
+    out.push(at); return out;
+  }
+  function nightEncode() {
+    var o = { b: NIGHT.built, p: NIGHT.parts.map(function (p) { return [p.title, p.sids.join(',')]; }) };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function nightDecode(s) {
+    try {
+      var o = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))), b = o.b, ev = NIGHT_EV[b.ev] || NIGHT_EV.birthday;
+      var parts = o.p.map(function (x) { var tp = ev.parts.filter(function (p) { return p[0] === x[0]; })[0], m = tp ? partMeta(tp, b) : { title: x[0], vibes: [], bpm: [90, 122], crates: NIGHT_STYLES.slice(), dir: 'up' }; m.sids = String(x[1] || '').split(',').filter(Boolean); return m; });
+      return { b: JSON.parse(JSON.stringify(b)), built: b, parts: parts, at: Date.now() };
+    } catch (e) { return null; }
+  }
+  function nightText() {
+    var b = NIGHT.built, tm = nightTimes(), lines = [(b.name || NIGHT_EV[b.ev].n) + ' · ' + clock(tm[0]) + '–' + clock(tm[tm.length - 1])];
+    NIGHT.parts.forEach(function (p, k) {
+      lines.push('', clock(tm[k]) + ' ' + p.title);
+      p.sids.forEach(function (s, j) { var i = sidIndex()[s]; if (i == null) return; var t = DATA[i]; lines.push(String(j + 1).padStart(2, '0') + '. ' + primary(t) + ' – ' + t.t + '\n    https://open.spotify.com/track/' + t.sid); });
+    });
+    return lines.join('\n');
+  }
+  function copyText(txt, msg) {
+    var done = function () { toast(msg); };
+    var legacy = function () { var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;top:-999px;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy blocked'); } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, legacy); else legacy();
+  }
+  function nightChip(kind, val, text, on) { return '<button type="button" class="rf-chip rf-nchip' + (on ? ' is-on' : '') + '" data-nt="' + kind + '" data-v="' + E(String(val)) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + text + '</button>'; }
+  function nightShape(b) {
+    var ev = NIGHT_EV[b.ev] || NIGHT_EV.birthday, at = b.start * 60;
+    return ev.parts.map(function (p) { var s = clock(at) + ' ' + p[0].toLowerCase(); at += b.hours * 60 * p[1]; return s; }).join(' · ') + ' · ends ' + clock(b.start * 60 + b.hours * 60);
+  }
+  function nightPage(v) {
+    if (v && v.indexOf('s.') === 0) { var got = nightDecode(v.slice(2)); if (got) { NIGHT = got; nightSave(); } if (current && current.t === 'night') { current.v = 'mine'; setTimeout(function () { fixUrl(); paintCrumbs(); }, 0); } }
+    var b = nightBrief(), built = !!(NIGHT.parts && NIGHT.built), ev = NIGHT_EV[b.ev] || NIGHT_EV.birthday;
+    var form = '<div class="rf-nb">' +
+      '<label class="rf-nb-row"><span>Name it</span><input type="text" class="rf-nb-name" maxlength="60" value="' + E(b.name || '') + '" placeholder="Charlie’s 40th"></label>' +
+      '<div class="rf-nb-row"><span>The night</span><div class="rf-chips">' + NIGHT_ORDER.map(function (k) { return nightChip('ev', k, E(NIGHT_EV[k].n), b.ev === k); }).join('') + '</div></div>' +
+      '<div class="rf-nb-row"><span>Starts</span><div class="rf-chips">' + [12, 14, 16, 18, 19, 20, 21, 22, 23].map(function (h) { return nightChip('start', h, clock(h * 60), b.start === h); }).join('') + '</div></div>' +
+      '<div class="rf-nb-row"><span>How long</span><div class="rf-chips">' + [1, 2, 3, 4, 5, 6].map(function (h) { return nightChip('hours', h, h + (h === 1 ? ' hour' : ' hours'), b.hours === h); }).join('') + '</div></div>' +
+      '<div class="rf-nb-row"><span>Mood</span><div class="rf-chips">' + [['mellow', 'Mellower'], ['balanced', 'As it comes'], ['lively', 'Livelier']].map(function (m) { return nightChip('energy', m[0], m[1], b.energy === m[0]); }).join('') + '</div></div>' +
+      '<div class="rf-nb-row"><span>Styles</span><div class="rf-chips">' + NIGHT_STYLES.map(function (c) { return nightChip('style', c, '<i style="background:' + E(crateColor({ c: [c] })) + '"></i>' + E(c), b.styles.indexOf(c) >= 0); }).join('') + nightChip('vinyl', 1, 'From my vinyl', !!b.vinyl) + '</div></div>' +
+      '<div class="rf-nb-go"><button type="button" class="rf-btn rf-nb-build" data-nt="build">' + (built ? 'Build it again' : 'Build the night') + '</button><small>' + E(nightShape(b)) + (b.styles.length ? '' : ' · styles follow the night unless you pick some') + '</small></div>' +
+      '</div>';
+    if (!built) {
+      return head('Build a night', b.name || 'A night in', 'Say what the night is, when it starts and how long it runs. It builds the set in parts from your own playlists, one track per artist, and you can swap, cut, redo, keep, save or share any of it.', '', '', '') + sec('The brief', form);
+    }
+    var B = NIGHT.built, tm = nightTimes(), all = nightTracks(), q = all.map(function (t) { return t.sid; });
+    var bpms = all.filter(function (t) { return t.tp > 0; }).map(function (t) { return Math.round(t.tp); });
+    var mins = tm[tm.length - 1] - tm[0], hh = Math.floor(mins / 60), mm = Math.round(mins % 60);
+    var facts = [clock(tm[0]) + '–' + clock(tm[tm.length - 1]), hh + 'h ' + String(mm).padStart(2, '0') + 'm', plural(all.length, 'track')];
+    if (bpms.length) facts.push(Math.min.apply(null, bpms) + '–' + Math.max.apply(null, bpms) + ' BPM');
+    facts.push('one track per artist');
+    var canSave = (typeof spToken !== 'undefined' && !!spToken) || body.classList.contains('owner');
+    var actions = (q.length ? '<button type="button" class="rf-btn rf-primary rf-play" data-q="' + E(JSON.stringify(q)) + '" data-qi="0">' + SVG.play + 'Play the night<small>' + q.length + '</small></button>' : '') +
+      (canSave ? '<button type="button" class="rf-btn" data-nt="spotify">Save to Spotify</button>' : '') +
+      '<button type="button" class="rf-btn" data-nt="keep">Keep</button><button type="button" class="rf-btn" data-nt="share">Share link</button><button type="button" class="rf-btn" data-nt="copy">Copy tracklist</button>';
+    var leads = NIGHT.parts.map(function (p) { var i = sidIndex()[p.sids[0]]; return i == null ? null : DATA[i]; }).filter(Boolean);
+    while (leads.length < 4 && all.length > leads.length) { var nx = all.filter(function (t) { return leads.indexOf(t) < 0; })[0]; if (!nx) break; leads.push(nx); }
+    var art = leads.length >= 4 ? '<div class="rf-mosaic">' + leads.slice(0, 4).map(function (t) { return sleeve([t], t.did, 48); }).join('') + '</div>' : '';
+    var out = head('Build a night · ' + (NIGHT_EV[B.ev] || NIGHT_EV.birthday).n, B.name || (NIGHT_EV[B.ev] || NIGHT_EV.birthday).n, facts.join(dot()), actions, art, '');
+    var n0 = 0;
+    NIGHT.parts.forEach(function (p, k) {
+      var rows = p.sids.map(function (s, j) {
+        var i = sidIndex()[s]; if (i == null) return '';
+        var t = DATA[i], qi = q.indexOf(s), meta = [t.tp > 0 ? Math.round(t.tp) + ' BPM' : '', yr(t) || '', t.vb || ''].filter(Boolean).join(' · ');
+        return '<li class="rf-dayrow rf-dayrow2 rf-nrow" data-sid="' + s + '"><span class="rf-nnum">' + String(n0 + j + 1).padStart(2, '0') + '</span>' + sleeve([t], t.did, 44) +
+          '<span class="rf-dayt"><a href="#" class="rf-l" data-go="track" data-v="' + E(trackRef(t, i)) + '">' + E(t.t) + '</a><span>' + names(t.a).slice(0, 2).map(function (n) { return link('artist', n); }).join(', ') + '</span><small>' + E(meta) + '</small></span>' +
+          '<span class="rf-nctl"><button type="button" class="rf-nbtn" data-nt="swap" data-p="' + k + '" data-j="' + j + '" title="Swap for another" aria-label="Swap ' + E(t.t) + '">↻</button><button type="button" class="rf-nbtn" data-nt="cut" data-p="' + k + '" data-j="' + j + '" title="Take it out" aria-label="Remove ' + E(t.t) + '">✕</button></span>' +
+          '<button type="button" class="rf-recplay rf-play" data-q="' + E(JSON.stringify(q)) + '" data-qi="' + qi + '" aria-label="Play ' + E(t.t) + '">' + SVG.play + '</button></li>';
+      }).join('');
+      n0 += p.sids.length;
+      var pm = Math.round(tm[k + 1] - tm[k]);
+      var bar = '<div class="rf-npbar"><span>' + E(p.vibes.slice(0, 3).join(', ').toLowerCase()) + ' · ' + p.bpm[0] + '–' + p.bpm[1] + ' BPM · ' + E(p.crates.slice(0, 4).join(', ')) + '</span><button type="button" class="rf-btn" data-nt="redo" data-p="' + k + '">Redo this part</button></div>';
+      out += sec(clock(tm[k]) + ' · ' + p.title, bar + '<ol class="rf-daylist rf-nlist">' + rows + '</ol>', plural(p.sids.length, 'track') + ', about ' + (pm >= 60 ? Math.floor(pm / 60) + 'h ' + String(pm % 60).padStart(2, '0') + 'm' : pm + ' min'), 'rf-npart');
+    });
+    out += sec('The brief', form, 'change anything, then build it again');
+    return out;
+  }
+  function nightRepaint() {
+    if (!current || current.t !== 'night') return;
+    var st = roomBody.scrollTop; roomBody.innerHTML = nightPage('mine'); roomBody.scrollTop = st;
+    markPlaying(); paintCrumbs(); fitHead();
+  }
+  room.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-nt]'); if (!el || !current || current.t !== 'night') return;
+    e.preventDefault(); e.stopPropagation();
+    var k = el.dataset.nt, v = el.dataset.v, b = nightBrief();
+    if (k === 'ev') { b.ev = v; b.start = NIGHT_EV[v].start; b.hours = NIGHT_EV[v].hours; }
+    else if (k === 'start') b.start = +v;
+    else if (k === 'hours') b.hours = +v;
+    else if (k === 'energy') b.energy = v;
+    else if (k === 'style') { var at = b.styles.indexOf(v); if (at >= 0) b.styles.splice(at, 1); else b.styles.push(v); }
+    else if (k === 'vinyl') b.vinyl = !b.vinyl;
+    else if (k === 'build') { var nm = $('.rf-nb-name', roomBody); if (nm) b.name = nm.value.trim(); buildNight(); nightRepaint(); roomBody.scrollTop = 0; toast('Built: ' + plural(nightTracks().length, 'track')); return; }
+    else if (k === 'redo') { redoPart(+el.dataset.p); }
+    else if (k === 'swap') { swapTrack(+el.dataset.p, +el.dataset.j); }
+    else if (k === 'cut') { NIGHT.parts[+el.dataset.p].sids.splice(+el.dataset.j, 1); nightSave(); }
+    else if (k === 'copy') { copyText(nightText(), 'Tracklist and Spotify links copied'); return; }
+    else if (k === 'share') { copyText(location.origin + location.pathname + '?view=records#room=night:' + encodeURIComponent('s.' + nightEncode()), 'Link copied: it opens this night for anyone'); return; }
+    else if (k === 'keep') { if (window.MusicHome && MusicHome.keep) MusicHome.keep(NIGHT.built.name || NIGHT_EV[NIGHT.built.ev].n, nightTracks(), 'night:' + (NIGHT.built.name || NIGHT.built.ev)); return; }
+    else if (k === 'spotify') { if (typeof _doSpotifySave === 'function') _doSpotifySave(nightTracks(), (NIGHT.built.name || NIGHT_EV[NIGHT.built.ev].n) + ' — built in the archive', el); return; }
+    nightSave(); nightRepaint();
+  });
+  room.addEventListener('input', function (e) { if (e.target.classList && e.target.classList.contains('rf-nb-name')) { nightBrief().name = e.target.value.slice(0, 60); nightSave(); } });
+  room.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('rf-nb-name')) { e.preventDefault(); var bb = $('[data-nt="build"]', roomBody); if (bb) bb.click(); } });
+  function mountNight() {
+    var d = document.getElementById('btn-dealer');
+    if (d && !document.getElementById('btn-night')) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'cc-quick-btn'; bt.id = 'btn-night'; bt.textContent = 'Build a night'; bt.addEventListener('click', function () { go('night', 'mine'); }); d.parentNode.insertBefore(bt, d.nextSibling); }
+  }
+  mountNight(); setTimeout(mountNight, 1200);
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
