@@ -2591,7 +2591,7 @@
       first.parentNode.insertBefore(el, first);
     });
   }
-  function discoverPass() { if (!body.classList.contains('guest-focus')) return; fillCards(); sleevesLast(); var ld = $('#guest-hero .rf-lead'); if (ld) ld.remove(); } /* 28 Nov 2026, Ben: no On this day on the home page; leadRecord() kept but no longer called */
+  function discoverPass() { if (!body.classList.contains('guest-focus')) return; fillCards(); sleevesLast(); var ld = $('#guest-hero .rf-lead'); if (ld) ld.remove(); discoverMap(); } /* 28 Nov 2026, Ben: no On this day on the home page; leadRecord() kept but no longer called */
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(discoverPass, 0); }); else discoverPass();
   setTimeout(discoverPass, 1800); setTimeout(sleevesLast, 4500);
 
@@ -3198,7 +3198,8 @@
       return '<li class="rf-door"><span class="rf-door-n">' + (k + 1) + '</span><span class="rf-door-art">' + d[3] + '</span><div class="rf-door-t"><h3>' + E(d[0]) + '</h3><p>' + E(d[1]) + '</p><div class="rf-door-act">' + d[2] + '</div></div></li>';
     }).join('') + '</ol>';
     return head('Start here', 'Five ways in', fmt(DATA.length) + ' tracks' + dot() + '14 years of listening and buying records' + dot() + 'chosen by ear, no algorithm', '', '', '') + html +
-      '<p class="rf-start-foot">Anywhere you see a name, a record, a label or a year, it opens. The arrows at the top go back and forward; the link button copies where you are.</p>';
+      '<p class="rf-start-foot">Anywhere you see a name, a record, a label or a year, it opens. The arrows at the top go back and forward; the link button copies where you are.</p>' +
+      sec('Everything in here', mapGroups('rf-map'), 'every part of the archive, one tap each');
   }
   room.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-st="mix"]'); if (!b) return;
@@ -3234,6 +3235,58 @@
     doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.gh-bin'); if (b && moved > 4) { e.preventDefault(); e.stopPropagation(); moved = 0; } }, true);
     doc.addEventListener('dragstart', function (e) { if (e.target.closest && e.target.closest('.gh-bin')) e.preventDefault(); });
   })();
+
+  /* ---------- every feature, and how it opens ---------- */
+  var FEATURES = [
+    ['Listen', 'Find me a mix', 'Type a mood, a place or an artist. 25 tracks, in order.', 'mix'],
+    ['Listen', 'Build a night', 'A set for a party or a dinner, in timed parts you can swap and share.', 'go:night:mine'],
+    ['Listen', 'Gig Radar', 'London gigs from the artists in here.', 'href:gigs.html'],
+    ['Listen', 'The Dial', 'Live radio, favourite shows and Wax On FM.', 'href:https://the-dial-listen.benmpolak.workers.dev/'],
+    ['Read', 'Your years', 'Every year since 2012 as a magazine issue.', 'go:issues:all'],
+    ['Read', 'Taste drift', 'How the collection moved, genre by genre, year by year.', 'go:drift:all'],
+    ['Read', 'Stats', 'Decades, tempo, mood and the deep cuts.', 'stats'],
+    ['Read', 'On this day', 'What was playing on this date in other years.', 'today'],
+    ['Read', 'Remember these?', 'Records played to bits once, then forgotten.', 'go:remember:1'],
+    ['Dig', 'The full archive', 'All ' + fmt(DATA.length) + ' tracks: sort, filter, a wall of covers.', 'records'],
+    ['Dig', 'Walk the map', 'Artists joined by shared players, producers and labels.', 'go:walk:Marcos Valle'],
+    ['Dig', 'Sleeve notes', 'Credits, sides and pressings for the records on the shelf.', 'go:sleeve:We Are Family|1979'],
+    ['Dig', 'Playlists', 'Every playlist, when it was filled and what is on it.', 'go:playlist:Summer Sounds'],
+    ['Dig', 'Labels', 'From Blue Note to the small ones, with what was bought when.', 'go:label:Blue Note'],
+    ['Dig', 'Crates', 'Jazz, disco, house, Brazilian and the rest, each with its own page.', 'go:crate:Jazz'],
+    ['Start', 'Start here', 'Five ways in, for anyone new.', 'go:start:here']
+  ];
+  function openFeature(a) {
+    if (a === 'mix') { if (typeof window.openDealer === 'function') window.openDealer(); return; }
+    if (a === 'stats') { if (typeof window.openStatsDash === 'function') window.openStatsDash(); return; }
+    if (a === 'today') { go('day', todayMd()); return; }
+    if (a === 'records') { var fa = $('.music-nav a[href="?view=records"]'); if (fa) fa.click(); return; }
+    if (a.indexOf('href:') === 0) { location.href = a.slice(5); return; }
+    var p = a.split(':'), v = p.slice(2).join(':');
+    if (p[1] === 'walk') { loadNotes().then(function () { openWalk(v); }); return; }
+    if (p[1] === 'sleeve') { openSleeve(v); return; }
+    go(p[1], v);
+  }
+  doc.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-feat]'); if (!el) return; e.preventDefault(); e.stopPropagation(); openFeature(el.dataset.feat); }, true);
+  function mapGroups(cls) {
+    var gs = ['Listen', 'Read', 'Dig'];
+    return '<div class="' + cls + '">' + gs.map(function (g) {
+      return '<section><h4>' + g + '</h4><ul>' + FEATURES.filter(function (f) { return f[0] === g; }).map(function (f) { return '<li><a href="#" data-feat="' + E(f[3]) + '"><b>' + E(f[1]) + '</b><span>' + E(f[2]) + '</span></a></li>'; }).join('') + '</ul></section>';
+    }).join('') + '</div>';
+  }
+  function discoverMap() {
+    var hero = $('#guest-hero'); if (!hero || $('.rf-dmap-c', hero)) return;
+    var c = doc.createElement('section'); c.className = 'rf-dmap rf-dmap-c'; c.id = 'rf-contents';
+    c.innerHTML = '<div class="gh-shelf-title">Contents<span class="gh-shelf-note">everything in the archive</span></div>' + mapGroups('rf-map rf-map-c');
+    var end = $('.gh-explore', hero);
+    if (end) end.parentNode.insertBefore(c, end); else hero.appendChild(c);
+    var proof = $('.gh-proofline', hero);
+    if (proof && !$('.rf-contents-link', proof)) {
+      var j = doc.createElement('a'); j.href = '#rf-contents'; j.className = 'rf-contents-link'; j.textContent = 'Contents ↓';
+      j.addEventListener('click', function (e) { e.preventDefault(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      proof.appendChild(doc.createTextNode(' · ')); proof.appendChild(j);
+    }
+  }
+  setTimeout(discoverMap, 1500); setTimeout(discoverMap, 4000);
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

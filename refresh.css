@@ -1594,3 +1594,19 @@ body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 
 /* ===== drag the shelves (28 Nov 2026) ===== */
 @media(hover:hover) and (pointer:fine){.gh-bin{cursor:grab}.gh-bin.rf-dragging{cursor:grabbing;user-select:none}.gh-bin.rf-dragging *{pointer-events:none}}
+
+/* ===== everything findable (28 Nov 2026) ===== */
+.rf-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 36px;margin-top:6px}
+.rf-map h4{margin:0 0 8px;font:700 11px var(--rf-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--rf-mute)}
+.rf-map ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rf-map a{display:grid;gap:1px;padding:8px 0;border-top:1px solid var(--rf-line);text-decoration:none;color:var(--rf-text)}
+.rf-map a b{font:700 15px var(--rf-sans)}
+.rf-map a span{font-size:12.5px;line-height:1.35;color:var(--rf-sub)}
+.rf-map a:hover b{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:900px){.rf-map{grid-template-columns:1fr;gap:18px}}
+/* C: contents at the foot, a jump link by the search */
+.rf-dmap-c{margin:48px 0 24px;padding-top:24px;border-top:1px solid var(--rf-line)}
+.rf-contents-link{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.45);white-space:nowrap}
+.rf-contents-link:hover{border-bottom-color:#fff}
+.rf-dmap-c{margin:56px 0 40px;padding-top:28px}
+.rf-map-c a b{font-size:16px}
