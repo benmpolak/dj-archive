@@ -1618,15 +1618,14 @@
   })();
 
   /* ---------- one click back to the start: the Full archive tab, when you're already on it ---------- */
-  (function () {
-    var tab = $('.music-nav a[href="?view=records"]'); if (!tab) return;
-    tab.title = 'Full archive. Click again to go back to the start';
-    tab.addEventListener('click', function (e) {
-      if (!body.classList.contains('rf') || body.classList.contains('guest-focus')) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      location.href = location.pathname + '?view=records';
-    }, true);
-  })();
+  /* listens at the page level: the top bar is built after this script runs */
+  doc.addEventListener('click', function (e) {
+    var tab = e.target.closest && e.target.closest('.music-nav a[href="?view=records"]'); if (!tab) return;
+    if (!body.classList.contains('rf') || body.classList.contains('guest-focus')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    backToStart();
+  }, true);
+  setTimeout(function () { var tab = $('.music-nav a[href="?view=records"]'); if (tab) tab.title = 'Full archive. Click again to go back to the start'; }, 1200);
 
   /* ---------- player bar, tidied: Spotify's panel left, transport and progress centre, the rest right ---------- */
   (function () {
@@ -2476,6 +2475,40 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(discoverEnd, 0); }); else discoverEnd();
   setTimeout(discoverEnd, 1500);
+
+  /* ---------- the Full archive tab, again: back to the start in place, no reload ---------- */
+  function backToStart() {
+    if (snEl && snEl.classList.contains('on')) closeSleeve();
+    if (room.classList.contains('open')) shut();
+    if (wallOn) setWall(false);
+    if (typeof resetToAZ === 'function') resetToAZ();
+    if (typeof _vinylOnly !== 'undefined' && _vinylOnly && typeof toggleVinylOnly === 'function') toggleVinylOnly();
+    var rb = $('.sort-btn[data-s="recent"]'); if (rb && !rb.classList.contains('active')) rb.click();
+    var tw = $('#table-wrap'); if (tw) tw.scrollTop = 0;
+    scrollTo(0, 0);
+    setTimeout(function () { var tw2 = $('#table-wrap'); if (tw2) tw2.scrollTop = 0; scrollTo(0, 0); }, 60);
+  }
+
+  /* ---------- Saved sits in the top bar only once something is saved ---------- */
+  function savedCount() { try { var s = JSON.parse(localStorage.getItem('dj_music_home_v1') || 'null'); return s && Array.isArray(s.selections) ? s.selections.length : 0; } catch (e) { return 0; } }
+  function paintSaved() {
+    var a = $('.music-nav a[href="?view=saved"]'); if (!a) return;
+    var n = savedCount(), want = n ? 'Saved ' + n : 'Saved';
+    a.hidden = !n && !/[?&]view=saved/.test(String(window._musicIncoming || ''));
+    if (a.textContent !== want) a.textContent = want;
+  }
+  paintSaved(); setTimeout(paintSaved, 1200); setInterval(paintSaved, 2500);
+  addEventListener('storage', paintSaved);
+
+  /* ---------- moving between the archive and Gig Radar: prerender on hover ---------- */
+  (function () {
+    try {
+      if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) return;
+      var sr = doc.createElement('script'); sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: ['gigs.html'], eagerness: 'moderate' }] });
+      doc.head.appendChild(sr);
+    } catch (e) {}
+  })();
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

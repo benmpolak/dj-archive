@@ -1391,3 +1391,10 @@ body .dlr-bpm,body .dlr-num{color:#7c7c7c !important;font-family:var(--rf-sans) 
 body .dlr-sub{color:#b3b3b3 !important}
 body .dlr-role{background:none !important;color:#7c7c7c !important;font:600 9.5px var(--rf-sans) !important;letter-spacing:.1em;text-transform:uppercase;padding:0 !important}
 body .dlr-row .play-btn{color:#fff !important}
+
+/* ===== seamless and lean (28 Nov 2026) ===== */
+body .music-nav a[hidden]{display:none !important}
+/* page changes between the archive and Gig Radar cross-fade, with the top bar held still */
+@view-transition{navigation:auto}
+.music-nav{view-transition-name:music-nav}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
