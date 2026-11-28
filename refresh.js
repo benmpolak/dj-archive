@@ -804,7 +804,7 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents' || k2 === 'index') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents' || k2 === 'index' || k2 === 'flip') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { openSleeve(v); }
@@ -1083,15 +1083,16 @@
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : s.t === 'index' ? indexPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : s.t === 'index' ? indexPage(s.v) : s.t === 'flip' ? flipPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember|index|night|start|contents)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
+      if (s.t === 'flip') mountBin();
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead(); try { document.title = label(s) + ' · DJ Archive'; } catch (er) {}
     });
   }
-  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return 'Flip the crate'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -2149,7 +2150,7 @@
     out.forEach(function (o) { o.k = norm(o.n); });
     return out;
   }
-  var SGKIND = { index: 'Browse', contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
+  var SGKIND = { flip: 'Your shelf', index: 'Browse', contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
   var SGPRI = { artist: 0, playlist: 1, label: 1, record: 2, crate: 3, person: 4 };
   function sgFind(q) {
     var k = norm(q); if (k.length < 2) return [];
@@ -2163,6 +2164,7 @@
     var res = hits.slice(0, 6).map(function (h) { return h[3]; });
     if (/^(19|20)\d\d$/.test(q.trim())) { var y = +q.trim(); if (y >= 2012 && y <= new Date().getFullYear()) res.unshift({ t: 'lyear', v: String(y), n: 'Your ' + y, c: 0 }); res.unshift({ t: 'year', v: String(y), n: String(y), c: 0 }); }
     [['walk', /^(walk|the map|map)/], ['records', /^(sleeve|sleeve notes|my records|on the shelf|shelf|vinyl)/], ['labels', /^(labels?$|all labels)/], ['crates', /^(crates?$|all crates)/], ['playlists', /^(playlists?$|all playlists)/]].forEach(function (x) { if (k.length >= 3 && x[1].test(k)) res.unshift({ t: 'index', v: x[0], n: IDX[x[0]][0] + ': browse and search', c: 0 }); });
+    if (k.length >= 3 && /^(flip|the crate|crate dig|dig the|record bin|shelf|vinyl|my records)/.test(k)) res.unshift({ t: 'flip', v: 'all', n: 'Flip the crate', c: 0 });
     if (k.length >= 3 && /^(contents|everything|features|all features|what can)/.test(k)) res.unshift({ t: 'contents', v: 'all', n: 'Contents: everything in the archive', c: 0 });
     if (k.length >= 3 && /^(start|help|how |how to|tour|new here|where do i)/.test(k)) res.unshift({ t: 'start', v: 'here', n: 'Start here: five ways in', c: 0 });
     if (k.length >= 3 && /^(build|night|party|dinner|wedding|birthday|bbq|barbecue|lunch|playlist for|set for|plan)/.test(k)) res.unshift({ t: 'night', v: 'mine', n: 'Build a night', c: 0 });
@@ -2415,6 +2417,7 @@
       snEl.addEventListener('click', function (e) {
         var t = e.target;
         if (t.closest('.rf-sn-x')) { closeSleeve(); return; }
+        if (t.closest('.rf-turn-btn') || t.closest('.rf-sn-turn')) { var tc = $('.rf-sn-turn', snEl); if (tc) { tc.classList.toggle('on'); var tb = $('.rf-turn-btn', snEl); if (tb) tb.textContent = tc.classList.contains('on') ? 'Turn it back' : 'Turn it over'; } return; }
         var nv = t.closest('[data-sn]'); if (nv) { stepSleeve(+nv.dataset.sn); return; }
         var p = t.closest('.rf-play'); if (p && p.dataset.q) { e.preventDefault(); playQueue(JSON.parse(p.dataset.q), +(p.dataset.qi || 0)); return; }
         var g = t.closest('[data-go]'); if (g) { e.preventDefault(); closeSleeve(); go(g.dataset.go, g.dataset.v); return; }
@@ -2460,7 +2463,7 @@
       '<span class="rf-sn-count">' + (snList.length > 1 ? (snPos + 1) + ' of ' + snList.length + ' records by ' + E(r.artist) : 'Sleeve notes') + '</span>' +
       (next ? '<button type="button" class="rf-sn-nav" data-sn="1" title="' + E(next.album) + '"><span>' + E(next.album) + '</span> ›</button>' : '<span></span>') +
       '<button type="button" class="rf-sn-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div>' +
-      '<div class="rf-sn-in"><div class="rf-sn-art">' + art + '</div><div class="rf-sn-back">' +
+      '<div class="rf-sn-in"><div class="rf-sn-art"><div class="rf-sn-turnbox"><div class="rf-turn rf-sn-turn" title="Turn it over"><div class="rf-turn-f">' + art + '</div><div class="rf-turn-b">' + backSleeve({ a: r.various ? 'Various Artists' : r.artist, al: r.album, art: u, n: n }) + '</div></div></div><button type="button" class="rf-btn rf-turn-btn">Turn it over</button></div><div class="rf-sn-back">' +
       (top ? '<div class="rf-sn-top">' + top + '</div>' : '') + '<h1>' + E(r.album) + '</h1><p class="rf-sn-by">' + by + '</p>' +
       '<div class="rf-sn-cols"><section class="rf-sn-tl"><h3>Tracks</h3>' + tlHtml + '</section>' + (crs ? '<section class="rf-sn-crs"><h3>Credits</h3>' + crs + '</section>' : '') + '</div>' +
       (facts.length ? '<dl class="rf-sn-facts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl>' : '') + plHtml +
@@ -2471,6 +2474,129 @@
     if (u) sleeveColour(u.replace('ab67616d0000b273', 'ab67616d00004851')).then(function (col) { if (col && snList[snPos] === r) snEl.style.setProperty('--sn-tint', col); }); else snEl.style.removeProperty('--sn-tint');
     if (im) im.addEventListener('error', function () { im.replaceWith(doc.createRange().createContextualFragment(sleeve(tracks, r.did, 480, 'rf-sn-spine', r))); });
   }
+
+  /* ---------- the back of a sleeve, set like an LP back: sides, times, players, label (28 Nov 2026) ---------- */
+  function backSleeve(o) {
+    var n = o.n || {}, tl = n.tl || [], g = {}, order = [];
+    tl.forEach(function (x) { var m = /^([A-Z])/.exec(String(x[0] || '')), k = m ? m[1] : ''; if (!g[k]) { g[k] = []; order.push(k); } g[k].push(x); });
+    var cls = tl.length > 14 ? ' is-small' : tl.length <= 10 ? ' is-big' : '';
+    var cols = order.map(function (k) {
+      return '<div class="rf-bk-side"><h4>' + (k ? 'Side ' + E(k) : 'Tracks') + '</h4><ol>' + g[k].map(function (x) { return '<li><i>' + E(/^[A-Z]?\d/.test(String(x[0] || '')) ? x[0] : '') + '</i><span>' + E(x[1]) + '</span><em>' + E(x[2] || '') + '</em></li>'; }).join('') + '</ol></div>';
+    }).join('');
+    var cr = (n.cr || []).filter(function (c) { return !NONMUSIC.test(c[0]); }).map(function (c) { var nm = (c[1] || []).filter(function (x) { return !/ (&|and) /i.test(x); }).slice(0, 2); return nm.length ? '<b>' + E(c[0]) + '</b> ' + E(nm.join(', ')) : ''; }).filter(Boolean).slice(0, 6);
+    var at = (n.at || []).slice(0, 3).map(function (a) { return E(a[0] + ' at ' + a[1]); });
+    return '<div class="rf-bk' + cls + '">' + (o.art ? '<div class="rf-bk-blur" style="background-image:url(&quot;' + E(o.art) + '&quot;)"></div><div class="rf-bk-thumb" style="background-image:url(&quot;' + E(o.art) + '&quot;)"></div>' : '') +
+      '<div class="rf-bk-head"><div class="rf-bk-a">' + E(o.a) + '</div><div class="rf-bk-al">' + E(o.al) + '</div></div>' +
+      '<div class="rf-bk-sides">' + (cols || '<p class="rf-bk-none">No tracklist on file yet.</p>') + '</div>' +
+      (cr.length || at.length ? '<div class="rf-bk-cr">' + cr.concat(at).join(' · ') + '</div>' : '') +
+      '<div class="rf-bk-foot"><span>' + E(String(n.l || '').split(' / ')[0]) + '</span><span>' + E([n.co, n.y].filter(Boolean).join(' · ')) + '</span></div></div>';
+  }
+
+  /* ---------- Flip the crate: the shelf as a record-shop bin, newest buy first (28 Nov 2026) ---------- */
+  var BIN = null, binApi = null;
+  function binItems() {
+    var notes = (NOTES && NOTES.raw && NOTES.raw.notes) || {}, di = didIndex(), recs = [];
+    Object.keys(notes).forEach(function (key) {
+      var n = notes[key] || {}; if (n.k !== 'owned') return;
+      var did = key.replace(/^d/, ''), ids = di[did]; if (!ids || !ids.length) return;
+      var ts = ids.map(function (i) { return DATA[i]; }), t = ts[0], u = artFor(ts, did), b = BOUGHT && BOUGHT[did] ? String(BOUGHT[did]) : '', da = 0;
+      if (!b) { ts.forEach(function (x) { if (x.da && (!da || x.da < da)) da = x.da; }); if (da) b = String(da).slice(0, 4) + '-' + String(da).slice(4, 6) + '-00'; }
+      recs.push({ did: did, a: primary(t), al: t.al || t.t, rid: recordId(t), art: u ? String(u).replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273') : '', n: n, b: b, da: da });
+    });
+    recs.sort(function (a, b) { return a.b < b.b ? 1 : a.b > b.b ? -1 : 0; });
+    var items = [], at = {}, by = {}, last = null;
+    recs.forEach(function (r) { var y = r.b.slice(0, 4) || 'none'; by[y] = by[y] || { n: 0, c: 0 }; by[y].n++; if (r.b && catalogued(r.b)) by[y].c++; });
+    recs.forEach(function (r) { var y = r.b.slice(0, 4) || 'none'; if (y !== last) { at[y] = items.length; items.push({ div: y, n: by[y].n, c: by[y].c }); last = y; } items.push(r); });
+    return { items: items, at: at, total: recs.length };
+  }
+  function flipPage() {
+    BIN = binItems();
+    return head('Your shelf', 'Flip the crate', E(fmt(BIN.total) + ' records, newest buy first') + '<span class="rf-bin-how">' + dot() + 'scroll, swipe or use the arrow keys to flip; tap the front sleeve to turn it over</span>', '', '', '') +
+      '<div class="rf-bin-years">' + Object.keys(BIN.at).map(function (y) { return '<button type="button" data-bin-y="' + E(y) + '">' + (y === 'none' ? 'Undated' : E(y)) + '</button>'; }).join('') + '</div>' +
+      '<div class="rf-bin" tabindex="0" aria-label="Your records in a crate. Arrow keys flip, Enter turns the front sleeve over."><div class="rf-bin-lip"></div></div><div class="rf-bin-info" aria-live="polite"></div>';
+  }
+  function mountBin() {
+    var bin = $('.rf-bin', roomBody), info = $('.rf-bin-info', roomBody), yb = $('.rf-bin-years', roomBody); if (!bin || !BIN) return;
+    var items = BIN.items, els = [], pos = 0, target = 0, raf = 0, turned = -1, acc = 0, drag = null;
+    var GY = 8, GZ = 40, ROT = 80, AHEAD = 14, BEHIND = 5, tabs = ['8%', '38%', '68%'], years = Object.keys(BIN.at);
+    function size() { var S = Math.max(170, Math.min(400, bin.clientWidth * 0.72, bin.clientHeight - (bin.clientWidth > 700 ? 190 : 150))); bin.style.setProperty('--S', Math.round(S) + 'px'); }
+    items.forEach(function (it, i) {
+      var el = doc.createElement('div'); el.className = 'rf-bin-rec' + (it.div ? ' is-div' : ''); el.dataset.i = i; el.style.display = 'none';
+      if (it.div) {
+        var yl = it.div === 'none' ? 'Undated' : it.div, sub = it.c ? (it.n - it.c ? plural(it.n - it.c, 'record') + ' bought, ' : '') + fmt(it.c) + ' already on the shelf' : plural(it.n, 'record') + ' bought';
+        el.innerHTML = '<div class="rf-bin-dv"><span class="rf-bin-tab" style="left:' + tabs[years.indexOf(it.div) % 3] + '">' + E(yl) + '</span><b>' + E(yl) + '</b><small>' + E(sub) + '</small><i class="rf-bin-shade"></i></div>';
+      } else el.innerHTML = '<div class="rf-turn"><div class="rf-turn-f">' + (it.art ? '' : '<span class="rf-bin-noart"><b>' + E(it.a) + '</b>' + E(it.al) + '</span>') + '<i class="rf-bin-shade"></i></div><div class="rf-turn-b"></div></div>';
+      bin.appendChild(el); els.push(el);
+    });
+    function place(el, d) {
+      var t, o = 1, sh = 0, z;
+      if (d >= 0) { t = 'translate3d(0,' + (-d * GY) + 'px,' + (-d * GZ) + 'px)'; if (d > AHEAD - 4) o = Math.max(0, (AHEAD - d) / 4); sh = Math.min(0.55, d * 0.05); z = 1000 - Math.round(d * 10); }
+      else if (d > -1) { t = 'rotateX(' + (d * ROT) + 'deg)'; sh = -d * 0.35; z = 2000 + Math.round(d * 10); }
+      else { var k = -d - 1; t = 'translate3d(0,0,' + (k * 9) + 'px) rotateX(' + (-ROT - k * 1.5) + 'deg)'; sh = 0.35 + k * 0.1; o = Math.max(0, 1 - k / BEHIND); z = 2000 + Math.round(d * 10); }
+      el.style.transform = t; el.style.opacity = o; el.style.zIndex = z;
+      var s = el.querySelector('.rf-bin-shade'); if (s) s.style.opacity = sh;
+    }
+    function paint() {
+      for (var i = 0; i < els.length; i++) {
+        var d = i - pos, el = els[i];
+        if (d < -BEHIND - 1 || d > AHEAD) { if (el.style.display !== 'none') el.style.display = 'none'; continue; }
+        if (el.style.display === 'none') { el.style.display = ''; var it = items[i], f = !it.div && it.art && !el.dataset.art ? el.querySelector('.rf-turn-f') : null; if (f) { f.style.backgroundImage = 'url("' + it.art.replace(/"/g, '%22') + '")'; el.dataset.art = '1'; } }
+        place(el, d);
+      }
+    }
+    function settle() {
+      var c = Math.round(pos), it = items[c];
+      if (turned >= 0 && turned !== c) { var tq = els[turned].querySelector('.rf-turn'); if (tq) tq.classList.remove('on'); turned = -1; }
+      if (it.div) info.innerHTML = '<div class="rf-bin-a">' + (it.div === 'none' ? 'No date on file' : 'Bought in ' + E(it.div)) + '</div><div class="rf-bin-meta">' + E(plural(it.n, 'record')) + '</div>';
+      else {
+        var n = 0; for (var j = 0; j <= c; j++) if (!items[j].div) n++;
+        var bt = it.da ? 'added ' + ym(it.da) : boughtText(it.did).replace(/^, /, '');
+        info.innerHTML = '<div class="rf-bin-a"><a href="#" class="rf-l" data-go="artist" data-v="' + E(it.a) + '">' + E(it.a) + '</a></div><div class="rf-bin-al">' + E(it.al) + '</div>' +
+          '<div class="rf-bin-meta">' + E([String(it.n.l || '').split(' / ')[0], it.n.y, bt].filter(Boolean).join(' · ')) + '<span class="rf-bin-n">' + n + ' / ' + BIN.total + '</span></div>' +
+          '<div class="rf-bin-act"><button type="button" class="rf-btn" data-bin-turn="1">' + (turned === c ? 'Turn it back' : 'Turn it over') + '</button><button type="button" class="rf-btn" data-go="sleeve" data-v="' + E(it.rid) + '">Sleeve notes</button></div>';
+      }
+      var y = it.div || it.b.slice(0, 4) || 'none';
+      [].forEach.call(yb.children, function (b) { b.classList.toggle('on', b.dataset.binY === y); });
+    }
+    function tick() {
+      var dl = target - pos;
+      if (Math.abs(dl) < 0.002) { pos = target; paint(); settle(); raf = 0; return; }
+      pos += dl * (Math.abs(dl) > 6 ? 0.12 : 0.2); paint(); raf = requestAnimationFrame(tick);
+    }
+    function goTo(i) { target = Math.max(0, Math.min(items.length - 1, Math.round(i))); if (!raf) raf = requestAnimationFrame(tick); }
+    function turn() {
+      var c = Math.round(pos), it = items[c]; if (!it || it.div) return;
+      var el = els[c], b = el.querySelector('.rf-turn-b'), tn = el.querySelector('.rf-turn');
+      if (!b.innerHTML) b.innerHTML = backSleeve({ a: it.a, al: it.al, art: it.art, n: it.n });
+      tn.classList.toggle('on'); turned = tn.classList.contains('on') ? c : -1;
+      var bb = $('[data-bin-turn]', info); if (bb) bb.textContent = turned === c ? 'Turn it back' : 'Turn it over';
+    }
+    bin.addEventListener('wheel', function (e) { e.preventDefault(); acc += Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(acc) > 40) { goTo(target + (acc > 0 ? 1 : -1)); acc = 0; } }, { passive: false });
+    bin.addEventListener('pointerdown', function (e) { if (e.button) return; drag = { y: e.clientY, p: pos, moved: false, el: e.target.closest('.rf-bin-rec') }; try { bin.setPointerCapture(e.pointerId); } catch (er) {} });
+    bin.addEventListener('pointermove', function (e) {
+      if (!drag) return; var dy = drag.y - e.clientY; if (Math.abs(dy) > 6) { drag.moved = true; bin.classList.add('is-drag'); }
+      if (drag.moved) { if (raf) { cancelAnimationFrame(raf); raf = 0; } pos = target = Math.max(0, Math.min(items.length - 1, drag.p + dy / 70)); paint(); }
+    });
+    function up() {
+      if (!drag) return; bin.classList.remove('is-drag');
+      if (drag.moved) goTo(pos); else if (drag.el) { var i = +drag.el.dataset.i; if (i === Math.round(pos)) turn(); else goTo(i); }
+      drag = null;
+    }
+    bin.addEventListener('pointerup', up); bin.addEventListener('pointercancel', function () { if (drag && drag.moved) goTo(pos); drag = null; bin.classList.remove('is-drag'); });
+    yb.addEventListener('click', function (e) { var b = e.target.closest('[data-bin-y]'); if (b) goTo(BIN.at[b.dataset.binY]); });
+    info.addEventListener('click', function (e) { if (e.target.closest('[data-bin-turn]')) turn(); });
+    binApi = { bin: bin, step: function (d) { goTo(target + d); }, turn: turn, size: size, at: function (p) { pos = target = p; paint(); settle(); }, turnAt: function (a) { var c = Math.round(pos), el = els[c], b = el && el.querySelector('.rf-turn-b'); if (!b) return; if (!b.innerHTML) b.innerHTML = backSleeve({ a: items[c].a, al: items[c].al, art: items[c].art, n: items[c].n }); var tn = el.querySelector('.rf-turn'); tn.style.transition = 'none'; tn.style.transform = 'rotateY(' + a + 'deg)'; }, index: function (did) { for (var i = 0; i < items.length; i++) if (items[i].did === did) return i; return -1; } };
+    window._rfBin = binApi;
+    size(); paint(); settle();
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!binApi || !binApi.bin.isConnected || !room.classList.contains('open') || (snEl && snEl.classList.contains('on'))) return;
+    var tg = e.target.tagName || ''; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key, d = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 0;
+    if (d) { e.preventDefault(); e.stopImmediatePropagation(); binApi.step(d); }
+    else if (k === 'Enter' && e.target === binApi.bin) { e.preventDefault(); binApi.turn(); }
+  }, true);
+  window.addEventListener('resize', function () { if (binApi && binApi.bin.isConnected) binApi.size(); });
 
   /* ---------- a year's place in the list: sort by year and jump there ---------- */
   function yearJump(y) {
@@ -3109,7 +3235,8 @@
     if (bn && !document.getElementById('btn-years')) {
       var by = document.createElement('button'); by.type = 'button'; by.className = 'cc-quick-btn'; by.id = 'btn-years'; by.textContent = 'Your years'; by.addEventListener('click', function () { go('issues', 'all'); });
       var bc = document.createElement('button'); bc.type = 'button'; bc.className = 'cc-quick-btn'; bc.id = 'btn-contents'; bc.textContent = 'Contents'; bc.addEventListener('click', function () { go('contents', 'all'); });
-      bn.parentNode.insertBefore(by, bn.nextSibling); by.parentNode.insertBefore(bc, by.nextSibling);
+      var bf = document.createElement('button'); bf.type = 'button'; bf.className = 'cc-quick-btn'; bf.id = 'btn-flip'; bf.textContent = 'Flip the crate'; bf.addEventListener('click', function () { go('flip', 'all'); });
+      bn.parentNode.insertBefore(by, bn.nextSibling); by.parentNode.insertBefore(bc, by.nextSibling); bc.parentNode.insertBefore(bf, bc.nextSibling);
     }
   }
   mountNight(); setTimeout(mountNight, 1200);
@@ -3278,6 +3405,7 @@
     ['Read', 'Remember these?', 'Records played to bits once, then forgotten.', 'go:remember:1'],
     ['Dig', 'The full archive', 'All ' + fmt(DATA.length) + ' tracks: sort, filter, a wall of covers.', 'records'],
     ['Dig', 'Walk the map', 'Artists joined by shared players, producers and labels.', 'go:index:walk'],
+    ['Dig', 'Flip the crate', 'The records on the shelf in a crate you flick through, newest buy first. Turn any sleeve over.', 'go:flip:all'],
     ['Dig', 'Sleeve notes', 'Credits, sides and pressings for the records on the shelf.', 'go:index:records'],
     ['Dig', 'Playlists', 'Every playlist, when it was filled and what is on it.', 'go:index:playlists'],
     ['Dig', 'Labels', 'From Blue Note to the small ones, with what was bought when.', 'go:index:labels'],
