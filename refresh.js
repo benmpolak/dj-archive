@@ -35,6 +35,7 @@
   function isSp(t) { return !!(t && t.sid && t.sid.length === 22); }
   function fmt(n) { return (n || 0).toLocaleString('en-GB'); }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONL = 'January February March April May June July August September October November December'.split(' ');
   function ym(v) { if (!v) return ''; v = +v; return MON[(v % 100) - 1] + ' ' + Math.floor(v / 100); }
   function plural(n, w, ws) { return fmt(n) + ' ' + (n === 1 ? w : (ws || w + 's')); }
   function toast(m) { if (typeof showToast === 'function') showToast(m); }
@@ -1799,7 +1800,7 @@
   }
 
   /* ---------- On this day: your most-played archive track on this date in each past year ---------- */
-  var OTD = null, otdP = null, MONL = 'January February March April May June July August September October November December'.split(' ');
+  var OTD = null, otdP = null; /* MONL moved to the top: day links that open on load need it before this line runs */
   function loadOtd() { return otdP || (otdP = fetch('on-this-day.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) { OTD = d; return d; })); }
   function dayLabel(md) { md = String(md); return (+md.slice(3)) + ' ' + MONL[+md.slice(0, 2) - 1]; }
   function mdOf(d) { return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
