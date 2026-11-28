@@ -1632,3 +1632,11 @@ body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 @media(max-width:900px){.rf-ix-bar{top:-16px}.rf-ix-list{grid-template-columns:1fr}.rf-ix-list.is-art{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .is-art .rf-ix{min-width:0}.is-art .rf-ix b,.is-art .rf-ix span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rf-ix[hidden],.is-art .rf-ix[hidden]{display:none !important}
+
+/* ===== round three fixes and doors (28 Nov 2026) ===== */
+body.guest-focus .music-nav{position:sticky;top:0;z-index:60}
+.rf-nd.has-art{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:14px;align-items:center}
+.rf-nd.has-art>b,.rf-nd.has-art>span:not(.rf-nd-art){grid-column:2}
+.rf-nd-art{grid-column:1;grid-row:1 / span 2;width:56px;height:56px;border-radius:3px;background:#222 center/cover no-repeat}
+.rf-nd-art.is-none{background:#1f1f1f}
+.rf-nd-art.is-q{display:grid;place-items:center;font:850 30px/1 var(--rf-dot);color:#fff;background:#111;border:1px solid #333}
