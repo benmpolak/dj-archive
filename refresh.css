@@ -941,3 +941,20 @@ a.rf-dayy:hover{color:var(--rf-text);text-decoration-style:solid}
 .rf-story-top{margin:10px 0 0;font-size:12.5px;color:var(--rf-sub)}
 .rf-story-top span{font:700 10px var(--rf-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--rf-mute);margin-right:8px}
 @media(max-width:900px){.rf-story li{grid-template-columns:70px minmax(0,1fr)}.rf-story-k{grid-column:2}.rf-story-t{grid-column:2;white-space:normal}}
+
+/* ===== Fable review tweaks (28 Nov 2026) ===== */
+/* pages without a sleeve: the title takes the full width (On this day on phones broke into one word per line) */
+.rf-h-t:first-child{grid-column:1/-1}
+.rf-h .rf-mosaic{align-self:start}
+/* green means playing: idle play buttons, tabs and badges go white */
+:root{--rf-bar-on:#fff}
+.rf-btn.rf-primary{background:#fff;color:#000;border-color:#fff}
+.rf-btn.rf-primary:hover{background:#e8e8e8;border-color:#e8e8e8}
+.rf-recplay{background:#fff;color:#000}
+.rf-tile-play{background:#fff;color:#000}
+.rf-in{border-color:var(--rf-line2);color:var(--rf-sub)}
+.rf-meter u{background:#fff}
+.rf-gigs-k{color:var(--rf-text)}
+li.is-playing .rf-recplay,.rf-dayrow.is-playing .rf-recplay{background:var(--rf-green)}
+/* listening year moments line up */
+.rf-moments li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:baseline}
