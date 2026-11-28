@@ -798,7 +798,7 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents' || k2 === 'index') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { openSleeve(v); }
@@ -1078,11 +1078,11 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    return Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    return Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : s.t === 'index' ? indexPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
@@ -1090,7 +1090,7 @@
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead();
     });
   }
-  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'All issues'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -2145,7 +2145,7 @@
     out.forEach(function (o) { o.k = norm(o.n); });
     return out;
   }
-  var SGKIND = { contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
+  var SGKIND = { index: 'Browse', contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
   var SGPRI = { artist: 0, playlist: 1, label: 1, record: 2, crate: 3, person: 4 };
   function sgFind(q) {
     var k = norm(q); if (k.length < 2) return [];
@@ -2158,6 +2158,7 @@
     hits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
     var res = hits.slice(0, 6).map(function (h) { return h[3]; });
     if (/^(19|20)\d\d$/.test(q.trim())) { var y = +q.trim(); if (y >= 2012 && y <= new Date().getFullYear()) res.unshift({ t: 'lyear', v: String(y), n: 'Your ' + y, c: 0 }); res.unshift({ t: 'year', v: String(y), n: String(y), c: 0 }); }
+    [['walk', /^(walk|the map|map)/], ['records', /^(sleeve|sleeve notes|my records|on the shelf|shelf|vinyl)/], ['labels', /^(labels?$|all labels)/], ['crates', /^(crates?$|all crates)/], ['playlists', /^(playlists?$|all playlists)/]].forEach(function (x) { if (k.length >= 3 && x[1].test(k)) res.unshift({ t: 'index', v: x[0], n: IDX[x[0]][0] + ': browse and search', c: 0 }); });
     if (k.length >= 3 && /^(contents|everything|features|all features|what can)/.test(k)) res.unshift({ t: 'contents', v: 'all', n: 'Contents: everything in the archive', c: 0 });
     if (k.length >= 3 && /^(start|help|how |how to|tour|new here|where do i)/.test(k)) res.unshift({ t: 'start', v: 'here', n: 'Start here: five ways in', c: 0 });
     if (k.length >= 3 && /^(build|night|party|dinner|wedding|birthday|bbq|barbecue|lunch|playlist for|set for|plan)/.test(k)) res.unshift({ t: 'night', v: 'mine', n: 'Build a night', c: 0 });
@@ -3272,11 +3273,11 @@
     ['Read', 'On this day', 'What was playing on this date in other years.', 'today'],
     ['Read', 'Remember these?', 'Records played to bits once, then forgotten.', 'go:remember:1'],
     ['Dig', 'The full archive', 'All ' + fmt(DATA.length) + ' tracks: sort, filter, a wall of covers.', 'records'],
-    ['Dig', 'Walk the map', 'Artists joined by shared players, producers and labels.', 'go:walk:Marcos Valle'],
-    ['Dig', 'Sleeve notes', 'Credits, sides and pressings for the records on the shelf.', 'go:sleeve:We Are Family|1979'],
-    ['Dig', 'Playlists', 'Every playlist, when it was filled and what is on it.', 'go:playlist:Summer Sounds'],
-    ['Dig', 'Labels', 'From Blue Note to the small ones, with what was bought when.', 'go:label:Blue Note'],
-    ['Dig', 'Crates', 'Jazz, disco, house, Brazilian and the rest, each with its own page.', 'go:crate:Jazz'],
+    ['Dig', 'Walk the map', 'Artists joined by shared players, producers and labels.', 'go:index:walk'],
+    ['Dig', 'Sleeve notes', 'Credits, sides and pressings for the records on the shelf.', 'go:index:records'],
+    ['Dig', 'Playlists', 'Every playlist, when it was filled and what is on it.', 'go:index:playlists'],
+    ['Dig', 'Labels', 'From Blue Note to the small ones, with what was bought when.', 'go:index:labels'],
+    ['Dig', 'Crates', 'Jazz, disco, house, Brazilian and the rest, each with its own page.', 'go:index:crates'],
     ['Start', 'Start here', 'Five ways in, for anyone new.', 'go:start:here']
   ];
   function openFeature(a) {
@@ -3383,6 +3384,59 @@
     if (x) { e.preventDefault(); e.stopPropagation(); dice(); return; }
     var j = e.target.closest && e.target.closest('[data-jump]');
     if (j) { e.preventDefault(); e.stopPropagation(); var el = document.getElementById(j.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+
+  /* ---------- browse and search: every artist to walk from, every record, label, crate and playlist ---------- */
+  var IDX = {
+    walk: ['Walk the map', 'Start from any artist and walk to the players, producers and labels they share with others. Most played first.', 'Search an artist'],
+    records: ['Sleeve notes', 'Every record on your shelf, newest buy first. Open one for its credits, sides and pressing.', 'Search a record or an artist'],
+    labels: ['Labels', 'Every label on your records, most records first.', 'Search a label'],
+    crates: ['Crates', 'Every crate, biggest first.', 'Search a crate'],
+    playlists: ['Playlists', 'Every playlist, most recently filled first.', 'Search a playlist']
+  };
+  function indexItems(v) {
+    var out = [];
+    if (v === 'labels' && NOTES) {
+      Object.keys(NOTES.labels).forEach(function (k) { var n = labelRecs(k); if (n >= 1) out.push({ go: 'label', v: NOTES.labels[k].name, t: NOTES.labels[k].name, n: n, s: plural(n, 'record') }); });
+      out.sort(function (a, b) { return b.n - a.n || (a.t < b.t ? -1 : 1); });
+    } else if (v === 'crates') {
+      var cc = {}; DATA.forEach(function (t) { (t.c || []).forEach(function (c) { cc[c] = (cc[c] || 0) + 1; }); });
+      Object.keys(cc).forEach(function (c) { out.push({ go: 'cratepage', v: c, t: c, n: cc[c], s: plural(cc[c], 'track') }); });
+      out.sort(function (a, b) { return b.n - a.n; });
+    } else if (v === 'playlists' && LEDGER) {
+      LEDGER.names.forEach(function (nm) { var m = LEDGER.byName[nm] || {}, ks = Object.keys(m), last = ''; ks.forEach(function (s) { var d = String(m[s] || ''); if (d > last) last = d; }); out.push({ go: 'playlist', v: nm, t: nm, n: ks.length, last: last, s: plural(ks.length, 'track') + (last ? ' · ' + ymS(last) : '') }); });
+      out.sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : b.n - a.n; });
+    } else if (v === 'walk') {
+      var ai = artistIndex();
+      Object.keys(ai).forEach(function (k) { var ids = ai[k]; if (ids.length < 3) return; var pc = 0; ids.forEach(function (i) { pc += DATA[i].pc || 0; }); out.push({ go: 'walk', v: artistName[k] || k, t: artistName[k] || k, n: pc, s: plural(ids.length, 'track') }); });
+      out.sort(function (a, b) { return b.n - a.n; });
+    } else if (v === 'records' && NOTES && NOTES.raw) {
+      var notes = NOTES.raw.notes || {}, di = didIndex();
+      Object.keys(notes).forEach(function (key) {
+        if ((notes[key] || {}).k !== 'owned') return; var did = key.replace(/^d/, ''), ids = di[did]; if (!ids || !ids.length) return;
+        var t = DATA[ids[0]], d = BOUGHT && BOUGHT[did] ? String(BOUGHT[did]) : '';
+        out.push({ go: 'sleeve', v: recordId(t), t: t.al || t.t, a: primary(t), d: d, s: d ? (catalogued(d) ? 'on the shelf by ' : 'bought ') + ym(+d.slice(0, 7).replace('-', '')) : 'on the shelf', art: sleeve(ids.map(function (i) { return DATA[i]; }), did, 56) });
+      });
+      out.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    }
+    return out;
+  }
+  function indexPage(v) {
+    var meta = IDX[v]; if (!meta) return '';
+    var items = indexItems(v);
+    var rows = items.map(function (it) {
+      var key = norm(it.t + ' ' + (it.a || ''));
+      return '<a href="#" class="rf-ix" data-go="' + it.go + '" data-v="' + E(it.v) + '" data-k="' + E(key) + '">' + (it.art || '') + '<b>' + E(it.t) + '</b>' + (it.a ? '<span>' + E(it.a) + '</span>' : '') + '<small>' + E(it.s) + '</small></a>';
+    }).join('');
+    return head('Browse and search', meta[0], E(meta[1]), '', '', '') +
+      '<div class="rf-ix-bar"><input type="search" class="rf-ix-q" placeholder="' + E(meta[2]) + '" aria-label="' + E(meta[2]) + '" autocomplete="off"><span class="rf-ix-n">' + fmt(items.length) + '</span></div>' +
+      '<div class="rf-ix-list' + (v === 'records' ? ' is-art' : '') + '">' + (rows || '<p class="rf-none">Nothing here yet.</p>') + '</div>';
+  }
+  room.addEventListener('input', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('rf-ix-q')) return;
+    var q = norm(e.target.value), n = 0;
+    $$('.rf-ix', roomBody).forEach(function (a) { var ok = !q || a.dataset.k.indexOf(q) >= 0; a.hidden = !ok; if (ok) n++; });
+    var c = $('.rf-ix-n', roomBody); if (c) c.textContent = fmt(n);
   });
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };

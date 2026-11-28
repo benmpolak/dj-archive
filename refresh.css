@@ -1612,3 +1612,22 @@ body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 .rf-map-c a b{font-size:16px}
 /* timeline and opening-line names read as links (28 Nov 2026) */
 .rf-story-t .rf-l,.rf-stand .rf-l,.rf-issue-stand .rf-l{text-decoration-color:rgba(255,255,255,.42)}
+
+/* ===== browse and search (28 Nov 2026) ===== */
+.rf-ix-bar{position:sticky;top:-32px;z-index:2;display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 0;background:var(--rf-elev)}
+.rf-ix-q{flex:1;min-width:0;height:42px;box-sizing:border-box;border-radius:3px;background:#121212;border:1px solid #333;color:var(--rf-text);padding:0 12px;font:15px var(--rf-sans)}
+.rf-ix-q:focus{outline:2px solid var(--rf-text);outline-offset:1px}
+.rf-ix-n{font:12px var(--rf-num);color:var(--rf-mute);min-width:44px;text-align:right}
+.rf-ix-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 28px}
+.rf-ix{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 10px;padding:9px 0;border-top:1px solid var(--rf-line);text-decoration:none;color:var(--rf-text)}
+.rf-ix[hidden]{display:none}
+.rf-ix b{grid-column:1;font:600 14px var(--rf-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-ix span{grid-column:1;font-size:12px;color:var(--rf-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-ix small{grid-column:2;grid-row:1;font:11px var(--rf-num);color:var(--rf-mute);white-space:nowrap}
+.rf-ix:hover b{text-decoration:underline;text-underline-offset:3px}
+.rf-ix-list.is-art{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 14px}
+.is-art .rf-ix{display:flex;flex-direction:column;gap:2px;border-top:0;padding:0}
+.is-art .rf-ix .rf-sl{width:100% !important;height:auto !important;aspect-ratio:1;border-radius:3px;margin-bottom:6px}
+.is-art .rf-ix small{font-size:10.5px}
+@media(max-width:900px){.rf-ix-bar{top:-16px}.rf-ix-list{grid-template-columns:1fr}.rf-ix-list.is-art{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.is-art .rf-ix{min-width:0}.is-art .rf-ix b,.is-art .rf-ix span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
