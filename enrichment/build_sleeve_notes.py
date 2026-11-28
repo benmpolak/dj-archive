@@ -122,6 +122,9 @@ def from_owned(rel, masters, originals):
         if key:
             tc[key] = {'p': t.get('position') or None, 'cr': g}
     note['tc'] = tc
+    # full tracklist of the copy on the shelf, for opening a record in place on the archive's pages
+    note['tl'] = [[t.get('position') or '', t.get('title') or '', t.get('duration') or '']
+                  for t in rel.get('tracklist') or [] if t.get('type', 'track') == 'track' and t.get('title')]
     return note
 
 
@@ -134,6 +137,7 @@ def from_search(rec):
         'f': ', '.join(rec.get('format') or []) or None,
         'st': (rec.get('style') or [])[:4],
         'cr': group([p for p in rec.get('credits') or [] if not p.get('tracks')]),
+        'n': rec.get('tracks') if isinstance(rec.get('tracks'), int) else None,
     }
     tc = {}
     for t in rec.get('track_credits') or []:

@@ -220,7 +220,8 @@ body.rf td.col-play .play-btn.now-playing{opacity:1;color:var(--rf-green);backgr
 body.rf .track-sample{border-bottom:0}
 body.rf .track-sample:hover{color:var(--rf-text);text-decoration:underline;text-underline-offset:3px}
 body.rf .rf-name,body.rf .rf-alb,body.rf .rf-yr{cursor:pointer}
-body.rf .rf-name:hover,body.rf .rf-alb:hover,body.rf .rf-yr:hover{text-decoration:underline;text-underline-offset:3px;color:var(--rf-text)}
+body.rf .rf-name,body.rf .rf-alb,body.rf .rf-yr{text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.24);text-decoration-thickness:1px;text-underline-offset:4px}
+body.rf .rf-name:hover,body.rf .rf-alb:hover,body.rf .rf-yr:hover{text-decoration-style:solid;text-decoration-color:currentColor;color:var(--rf-text)}
 body.rf .artist-link:hover{text-decoration:none;color:inherit}
 body.rf .rf-sep{color:var(--rf-mute)}
 /* hover icons sit at the right of the cell and take no width; the vinyl badge lines up */
@@ -238,7 +239,7 @@ body.rf .sp-app-link,body.rf .sp-app-link svg{width:13px;height:13px}
 body.rf .qt-edit{filter:grayscale(1)}
 body.rf .vinyl-badge{width:13px;height:13px}
 body.rf .tag{background:transparent;padding:0;border-radius:0;font:400 12px var(--rf-sans);margin-right:6px}
-body.rf .crate-tag{background:transparent !important;-webkit-text-fill-color:var(--rf-sub);font-size:12px}
+body.rf .crate-tag{background:transparent !important;-webkit-text-fill-color:color-mix(in srgb,currentColor 80%,var(--rf-text));font-size:12px}
 body.rf .crate-tag::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
 body.rf .crate-tag.rf-uncat{-webkit-text-fill-color:var(--rf-mute)}
 body.rf .crate-tag.rf-uncat::before{display:none}
@@ -247,7 +248,7 @@ body.rf .rf-plus{font:400 11px var(--rf-num);color:var(--rf-mute);margin-left:2p
 body.rf .genre-tag{background:transparent !important;color:var(--rf-mute) !important}
 /* vibe keeps a quiet tint per vibe: easier to scan */
 body.rf .vibe-tag{color:var(--rf-sub);background:transparent;padding:1px 6px;border-radius:3px;font-size:11.5px}
-body.rf .vibe-tag[data-vibe]{background:color-mix(in srgb,var(--vt,#888) 13%,transparent) !important;color:color-mix(in srgb,var(--vt,#888) 78%,var(--rf-text))}
+body.rf .vibe-tag[data-vibe]{background:color-mix(in srgb,var(--vt,#888) 20%,transparent) !important;color:color-mix(in srgb,var(--vt,#888) 90%,var(--rf-text))}
 body.rf .vibe-tag[data-vibe=feel-good]{--vt:#e3b341}
 body.rf .vibe-tag[data-vibe=groover]{--vt:#e08a4f}
 body.rf .vibe-tag[data-vibe=sunshine]{--vt:#f0c75e}
@@ -435,8 +436,8 @@ a.rf-c:hover{color:var(--rf-text);text-decoration:underline}
 .rf-facts{font-size:13px;color:var(--rf-sub);line-height:1.5;margin:0}
 .rf-ndline{margin:6px 0 0;font-size:12.5px;line-height:1.6;color:var(--rf-sub)}
 .rf-ndline>span:first-child{font:700 10px var(--rf-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--rf-mute);margin-right:8px}
-.rf-ndline a{color:var(--rf-text);text-decoration:none}
-.rf-ndline a:hover{text-decoration:underline;text-underline-offset:3px}
+.rf-ndline a{color:var(--rf-text);text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.rf-ndline a:hover{text-decoration-style:solid;text-decoration-color:currentColor}
 .rf-listnote{margin:4px 0 0;font-size:12px;color:var(--rf-mute)}
 .rf-dot{color:var(--rf-mute)}
 .rf-mosaic{display:grid;grid-template-columns:48px 48px;gap:0;width:96px;height:96px;overflow:hidden;border-radius:3px}
@@ -524,8 +525,8 @@ body.rf .rf-pool{flex-wrap:wrap}
 .rf-cr-more[hidden]{display:none}
 .rf-morebtn{justify-self:start;margin:4px 0 0;border:0;background:none;color:var(--rf-sub);font:500 12px var(--rf-sans);padding:2px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .rf-role{color:var(--rf-sub)}
-.rf-l{color:var(--rf-text);text-decoration:none}
-.rf-l:hover{text-decoration:underline;text-underline-offset:3px}
+.rf-l{color:var(--rf-text);text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.24);text-decoration-thickness:1px;text-underline-offset:3px}
+.rf-l:hover{text-decoration-style:solid;text-decoration-color:currentColor}
 .rf-l small{font:400 10.5px var(--rf-num);color:var(--rf-mute);margin-left:4px}
 .rf-plain{color:var(--rf-sub)}
 .rf-tracks{list-style:none;margin:8px 0 0 66px;padding:0;counter-reset:rft}
@@ -607,3 +608,146 @@ body.rf .rf-pool{flex-wrap:wrap}
   .rf-flat-h>:nth-child(3),.rf-flat-h>:nth-child(4),.rf-flat-h>:nth-child(7),.rf-flat-h>:nth-child(8),.rf-flat-b .rf-c2,.rf-flat-b li>.rf-n:nth-of-type(1),.rf-flat-b .rf-c3,.rf-flat-b li>span:nth-last-child(2){display:none}
 }
 @media(prefers-reduced-motion:reduce){.rf-room{transition:none}}
+
+/* ===== colour and click pass (28 Nov 2026) ===== */
+/* one palette for genre families and BPM zones, shared by the sidebar and the list */
+[data-fam=brazil]{--fam:#a8d66b}[data-fam=hiphop]{--fam:#b28cff}[data-fam=jazz]{--fam:#f0c75e}[data-fam=world]{--fam:#4fd1c5}
+[data-fam=dance]{--fam:#5fb3ff}[data-fam=soul]{--fam:#ff9f5a}[data-fam=electronic]{--fam:#8f9bff}[data-fam=indie]{--fam:#f48fb1}[data-fam=party]{--fam:#ff5c8a}
+[data-zone=down]{--zc:#7fb7d9}[data-zone=hiphop]{--zc:#b28cff}[data-zone=warm]{--zc:#4fd1c5}[data-zone=house]{--zc:#f0c75e}
+[data-zone=peak]{--zc:#ff9f5a}[data-zone=techno]{--zc:#ff6b6b}[data-zone=dnb]{--zc:#ff4f8b}
+body.rf .genre-tag[data-fam]{color:color-mix(in srgb,var(--fam) 75%,var(--rf-sub)) !important}
+body.rf td.col-bpm[data-zone]{color:color-mix(in srgb,var(--zc) 80%,var(--rf-sub)) !important}
+body.rf .folder-group[data-fam] .folder-label span[style]::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--fam);margin-right:8px;vertical-align:1px}
+body.rf .sidebar .bpm-zone[data-zone]{position:relative}
+body.rf .sidebar .bpm-zone[data-zone]::after{content:'';position:absolute;left:8px;bottom:1px;height:2px;border-radius:1px;width:calc((100% - 16px) * var(--zw,0));background:var(--zc);opacity:.8}
+body.rf .sidebar #tag-chips .chip[data-fam]{background:color-mix(in srgb,var(--fam) 15%,var(--rf-chip)) !important;color:color-mix(in srgb,var(--fam) 72%,var(--rf-text)) !important}
+body.rf .sidebar #tag-chips .chip[data-fam]:hover{background:color-mix(in srgb,var(--fam) 26%,var(--rf-chip)) !important;color:var(--rf-text) !important}
+
+/* the page takes its colour from the sleeve */
+.rf-room.rf-tinted .rf-room-bar{background:color-mix(in srgb,var(--rf-tint) 72%,#121212);border-bottom-color:transparent}
+.rf-room.rf-tinted .rf-room-body{background:linear-gradient(180deg,color-mix(in srgb,var(--rf-tint) 72%,#121212) 0,color-mix(in srgb,var(--rf-tint) 24%,var(--rf-elev)) 300px,var(--rf-elev) 560px) no-repeat local}
+.rf-room.rf-tinted .rf-crumbs,.rf-room.rf-tinted .rf-c,.rf-room.rf-tinted .rf-nav,.rf-room.rf-tinted .rf-x,.rf-room.rf-tinted .rf-eyebrow,.rf-room.rf-tinted .rf-ndline>span:first-child{color:rgba(255,255,255,.74)}
+.rf-room.rf-tinted .rf-c.is-on{color:#fff}
+.rf-room.rf-tinted .rf-nav:hover:not(:disabled),.rf-room.rf-tinted .rf-x:hover{background:rgba(0,0,0,.25);color:#fff}
+.rf-room.rf-tinted .rf-h .rf-facts,.rf-room.rf-tinted .rf-ndline{color:rgba(255,255,255,.86)}
+.rf-room.rf-tinted .rf-h{border-bottom-color:rgba(255,255,255,.1)}
+.rf-room.rf-tinted .rf-h .rf-mosaic{box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.rf-room.rf-tinted .rf-h .rf-btn:not(.rf-primary){background:rgba(0,0,0,.2);border-color:rgba(255,255,255,.22)}
+
+/* hover previews */
+.rf-peek{position:fixed;z-index:1400;top:0;left:0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;align-items:center;width:max-content;min-width:200px;max-width:310px;
+  padding:10px 12px;border-radius:8px;background:#282828;color:var(--rf-text);box-shadow:0 14px 36px rgba(0,0,0,.6);font:400 12px/1.45 var(--rf-sans);
+  pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .12s,transform .12s,visibility .12s}
+.rf-peek.on{opacity:1;visibility:visible;transform:none}
+.rf-peek.no-art{grid-template-columns:minmax(0,1fr)}
+.rf-peek .rf-sl{border-radius:3px;align-self:start}
+.rf-peek-t{min-width:0}
+.rf-peek-k{font:700 9.5px var(--rf-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--rf-mute)}
+.rf-peek b{display:block;font:700 14px/1.25 var(--rf-sans);margin:1px 0 2px;overflow-wrap:anywhere}
+.rf-peek-f{color:var(--rf-sub)}
+.rf-peek-go{grid-column:1/-1;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.08);color:var(--rf-sub);font-size:11.5px}
+.rf-peek-go::after{content:'  →';color:var(--rf-text)}
+
+/* one-time hint above the list */
+body.rf .rf-hint{display:flex;align-items:center;gap:12px;padding:7px 20px;background:var(--rf-elev);border-bottom:1px solid var(--rf-line);color:var(--rf-sub);font:400 12.5px/1.4 var(--rf-sans)}
+body.rf .rf-hint u{color:var(--rf-text);text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.4);text-underline-offset:3px}
+body.rf .rf-hint button{margin-left:auto;flex:none;background:transparent;border:1px solid var(--rf-line2);border-radius:999px;color:var(--rf-text);font:600 11.5px var(--rf-sans);padding:3px 11px;cursor:pointer}
+body.rf .rf-hint button:hover{border-color:var(--rf-text)}
+body:not(.rf) .rf-hint,body:not(.rf) .rf-peek{display:none}
+@media(max-width:900px){body.rf .rf-hint{padding:7px 12px;font-size:12px}}
+
+/* ===== record pass (28 Nov 2026) ===== */
+/* a labelled way back to the list */
+.rf-nav.rf-home{width:auto;gap:6px;padding:0 12px 0 9px;border-radius:999px;border:1px solid var(--rf-line2);font:600 12px var(--rf-sans);color:var(--rf-text)}
+.rf-nav.rf-home span{white-space:nowrap}
+.rf-nav.rf-home:hover{border-color:var(--rf-text)}
+.rf-room.rf-tinted .rf-nav.rf-home{border-color:rgba(255,255,255,.35);color:#fff}
+@media(max-width:420px){.rf-nav.rf-home span{font-size:0}.rf-nav.rf-home span::before{content:'List';font-size:12px}}
+
+/* play is always visible on page tracks; a play button on every record */
+.rf-tplay:not(.is-off)::before{content:'';position:absolute;right:5px;top:6px;border-style:solid;border-width:5px 0 5px 8px;border-color:transparent transparent transparent var(--rf-sub)}
+.rf-tplay.is-off::before{content:'–';color:var(--rf-faint)}
+.rf-tracks li:hover .rf-tplay:not(.is-off)::before{border-left-color:var(--rf-text)}
+@media(max-width:900px){.rf-tracks .rf-tplay{width:36px;height:36px}.rf-tracks .rf-tplay:not(.is-off)::before,.rf-tracks li:hover .rf-tplay:not(.is-off)::before,.rf-tracks li.is-playing .rf-tplay::before{right:14px;top:13px}.rf-tracks .rf-tplay.is-off::before{position:absolute;right:14px;top:9px}}
+.rf-recplay{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--rf-green);color:#000;cursor:pointer;margin-bottom:4px;transition:transform .1s}
+.rf-recplay svg{width:12px;height:12px;margin-left:2px}
+.rf-recplay:hover{transform:scale(1.08)}
+
+/* open a record in place */
+.rf-open{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0 66px;padding:4px 11px;border-radius:999px;border:1px solid var(--rf-line2);background:transparent;color:var(--rf-text);font:600 11.5px var(--rf-sans);cursor:pointer}
+.rf-open:hover{border-color:var(--rf-text)}
+.rf-open svg{width:11px;height:11px;color:var(--rf-sub);transition:transform .15s}
+.rf-open[aria-expanded=true] svg{transform:rotate(180deg)}
+.rf-open.is-mini{flex:none;margin:0;width:24px;height:24px;padding:0;justify-content:center;border-color:transparent;color:var(--rf-sub);font-size:11px}
+.rf-open.is-mini:hover,.rf-open.is-mini.is-on{border-color:var(--rf-line2);color:var(--rf-text)}
+.rf-rec-more{margin:10px 0 0 66px;padding:12px 14px;border-radius:6px;background:var(--rf-elev2)}
+.rf-tracks li.rf-single-more{display:block;margin:4px 0 10px;padding:12px 14px;border-radius:6px;background:var(--rf-elev2)}
+.rf-tracks li.rf-single-more[hidden],.rf-rec-more[hidden]{display:none}
+.rf-tracks li.rf-single-more:hover{background:var(--rf-elev2)}
+.rf-rec-more .rf-recfacts,.rf-single-more .rf-recfacts{margin:0 0 4px}
+.rf-single-more .rf-credits{margin-left:0}
+.rf-rec-more .rf-tracks,.rf-single-more .rf-tracks{margin-left:0}
+.rf-tl li{min-height:28px}
+.rf-tl li.is-not{color:var(--rf-sub)}
+.rf-pos{flex:none;width:26px;font:400 11px var(--rf-num);color:var(--rf-mute)}
+.rf-tlcr{display:block;font-size:11px;color:var(--rf-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-tl .rf-tt{white-space:normal}
+.rf-tl .rf-tt>a,.rf-tl .rf-tt>span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-in{border-color:var(--rf-green);color:var(--rf-green)}
+.rf-dur{flex:none;width:40px;text-align:right;font:400 11.5px var(--rf-num);color:var(--rf-mute)}
+.rf-rec-links{margin:10px 0 0;font-size:12px}
+@media(max-width:900px){.rf-open{margin-left:0}.rf-rec-more{margin-left:0}.rf-open.is-mini{width:40px;height:40px}}
+
+/* covers instead of row numbers (desktop list) */
+body.rf td.col-play .rf-th{display:none}
+@media(hover:hover) and (min-width:901px){
+  body.rf th.col-play::before{content:''}
+  body.rf td.col-play::before{content:none}
+  body.rf td.col-play .rf-th{display:block;position:absolute;right:4px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:3px;background:var(--rf-elev2) center/cover no-repeat;transition:filter .1s}
+  body.rf td.col-play .rf-th.is-none{background:color-mix(in srgb,var(--cc,#666) 32%,var(--rf-elev2))}
+  body.rf #tbody tr:hover td.col-play .rf-th,body.rf #tbody tr.rf-sel td.col-play .rf-th,body.rf #tbody tr:has(.now-playing) td.col-play .rf-th{filter:brightness(.38)}
+  body.rf td.col-play .play-btn{z-index:1}
+}
+/* singles read on two lines: title, then record and year */
+.rf-slist>li:not(.rf-single-more){flex-wrap:wrap;row-gap:0;padding-top:5px;padding-bottom:5px}
+.rf-slist>li:not(.rf-single-more) .rf-from{order:10;flex:1 0 100%;padding-left:32px;margin-top:-3px}
+.rf-slist .rf-open.is-mini svg{width:12px;height:12px}
+
+/* ===== phone pass (28 Nov 2026): the same controls, packed tighter so the list starts higher ===== */
+@media(max-width:900px){
+  body.rf .music-nav{min-height:0;padding-top:2px;padding-bottom:2px}
+  body.rf .music-nav a{padding:8px 9px}
+  body.rf .rf-msearch{padding:5px 12px}
+  body.rf .rf-msearch .search-box,body.rf #mobile-search{height:36px}
+  body.rf .mobile-toggle{padding-top:6px !important;padding-bottom:6px !important;min-height:0}
+  /* Dig Deeper opens the time-chip row; moods keep their own row */
+  body.rf .mobile-bar{flex-direction:row !important;flex-wrap:wrap;align-items:center;padding:6px 12px;gap:6px}
+  body.rf .mobile-bar .mobile-quick-actions{order:-1;flex:none;width:auto;padding-bottom:0 !important;overflow:visible !important}
+  body.rf .mobile-bar .mobile-quick-actions .cc-btn{padding:4px 12px !important;width:auto !important}
+  body.rf .mobile-bar .mobile-time-chips{flex:1 1 0;min-width:0;padding-bottom:0}
+  body.rf .mobile-bar .mobile-moods{flex:1 0 100%;padding-bottom:0}
+  body.rf .mobile-time-chips .time-chip,body.rf .mobile-moods .chip{padding:4px 10px}
+  /* stats: count and average BPM share a line, the context line sits under them */
+  body.rf .stats-bar{padding:5px 12px !important;gap:1px 10px !important}
+  body.rf .stats-bar>*{order:5}
+  body.rf .stats-bar>.stat{order:1}
+  body.rf .stats-bar>#s-sort-ctx{order:3;flex:1 0 100%;font-size:11.5px !important}
+  body.rf .stats-bar>.sort-controls{order:4}
+  body.rf .stats-bar>.rf-try{order:9}
+  body.rf .sort-btn{padding:4px 10px !important}
+  /* tools: one flowing set of slightly smaller buttons */
+  body.rf .collection-context{padding:5px 12px 6px !important}
+  body.rf .rf-ccrow{flex-wrap:wrap;gap:5px;align-items:center}
+  body.rf .rf-ccrow>.cc-actions,body.rf .rf-ccrow>.cc-quick-actions,body.rf .rf-ccrow>.cc-spotify-connect{display:contents}
+  body.rf .collection-context .cc-btn,body.rf .collection-context .cc-quick-btn,body.rf .collection-context #btn-dealer{padding:4px 8px !important;min-height:0 !important;font-size:12px !important;line-height:1.3 !important;border-width:1px !important}
+  body.rf .collection-context{position:relative}
+  body.rf .collection-context .cc-dismiss{top:auto !important;bottom:4px !important;right:8px !important}
+  body.rf th.col-play::before{content:''}
+  body.rf .rf-ccrow>.cc-footer{flex:1 0 100%}
+  body.rf .rf-hint{padding:5px 12px}
+  /* covers in the phone list too, with play over them */
+  body.rf #table-wrap .col-play{width:70px}
+  body.rf td.col-play .rf-th{display:block;position:absolute;right:3px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:4px;background:var(--rf-elev2) center/cover no-repeat}
+  body.rf td.col-play .rf-th.is-none{background:color-mix(in srgb,var(--cc,#666) 32%,var(--rf-elev2))}
+  body.rf td.col-play .play-btn{z-index:1;width:24px;height:24px;right:8px;margin-top:-12px;background:rgba(0,0,0,.55);box-shadow:none;font-size:9px}
+}
