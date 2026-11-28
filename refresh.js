@@ -1905,7 +1905,7 @@
     return head('This time of year', 'Your ' + MONL[m - 1] + 's', 'What you play most in ' + MONL[m - 1] + ', across every year since 2012', list.length ? playTopBtn(foldLines(list.map(function (x) { return x.i; }))) : '', art4(list), '') + timeSwitch('month', String(m).padStart(2, '0') + '-15') + nav + (list.length ? playRows(list) : '<p class="rf-none">Nothing on file for this month.</p>');
   }
   function seasonPage(s) {
-    s = SEASONS[s] ? s : 'summer'; var k = SEASON_ORDER.indexOf(s), prev = SEASON_ORDER[(k + 3) % 4], next = SEASON_ORDER[(k + 1) % 4];
+    s = String(s || '').toLowerCase(); s = SEASONS[s] ? s : 'summer'; var k = SEASON_ORDER.indexOf(s), prev = SEASON_ORDER[(k + 3) % 4], next = SEASON_ORDER[(k + 1) % 4];
     var list = fromMonthly(SEASONS[s]).map(function (x) { return { i: x.i, note: plural(x.n, 'play') + ' in your ' + s + 's' }; });
     var nav = backNav('<button class="rf-btn" type="button" data-go="season" data-v="' + prev + '">← ' + prev + '</button><button class="rf-btn" type="button" data-go="season" data-v="' + next + '">' + next + ' →</button>');
     return head('This time of year', 'Your ' + s + 's', 'Your ' + s + ' anthems, across every year since 2012', list.length ? playTopBtn(foldLines(list.map(function (x) { return x.i; }))) : '', art4(list), '') + timeSwitch('season', String(SEASONS[s][1]).padStart(2, '0') + '-15') + nav + playRows(list);

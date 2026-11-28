@@ -937,7 +937,7 @@ function applyFilters(){
     if(F.timeDays){const _now=new Date();var _cutoff;if(F.timeDays===365){_cutoff=_now.getFullYear()*100+1}else{const _cutDate=new Date(_now.getFullYear(),_now.getMonth(),_now.getDate()-F.timeDays);_cutoff=_cutDate.getFullYear()*100+(_cutDate.getMonth()+1)}if(!t.da||t.da<_cutoff)return false}
     return true;
   });
-  const sorters={recent:(a,b)=>((a.da||0)-(b.da||0))*sdir,artist:(a,b)=>a.a.localeCompare(b.a)*sdir,tempo:(a,b)=>(a.tp-b.tp)*sdir,year:(a,b)=>((parseInt(a.r)||0)-(parseInt(b.r)||0))*sdir,album:(a,b)=>(a.al||'').localeCompare(b.al||'')*sdir,plays:(a,b)=>((a.pc||0)-(b.pc||0))*sdir,playsY:(a,b)=>((a.py||0)-(b.py||0))*sdir,playsM:(a,b)=>((a.pm||0)-(b.pm||0))*sdir,playsW:(a,b)=>((a.pw||0)-(b.pw||0))*sdir};
+  const sorters={recent:(a,b)=>((a.da||0)-(b.da||0))*sdir,artist:(a,b)=>a.a.localeCompare(b.a)*sdir,tempo:(a,b)=>((!(a.tp>0))-(!(b.tp>0)))||(a.tp-b.tp)*sdir,year:(a,b)=>((!(parseInt(a.r)>0))-(!(parseInt(b.r)>0)))||((parseInt(a.r)||0)-(parseInt(b.r)||0))*sdir,album:(a,b)=>(a.al||'').localeCompare(b.al||'')*sdir,plays:(a,b)=>((a.pc||0)-(b.pc||0))*sdir,playsY:(a,b)=>((a.py||0)-(b.py||0))*sdir,playsM:(a,b)=>((a.pm||0)-(b.pm||0))*sdir,playsW:(a,b)=>((a.pw||0)-(b.pw||0))*sdir};
   filtered.sort(sorters[sorted_key]||sorters.artist);
   page=0;q('#tbody').innerHTML=rows(filtered.slice(0,PAGE_SZ),0);stats();pushState();
   /* Similar-artists strip: show whenever the results are dominated by one artist, however the filter was reached */
@@ -6978,7 +6978,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=da45f49aee"><script src="refresh.js?v=24cc9dd7c2"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=da45f49aee"><script src="refresh.js?v=d384fd82a8"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>
