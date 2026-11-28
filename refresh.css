@@ -958,3 +958,12 @@ a.rf-dayy:hover{color:var(--rf-text);text-decoration-style:solid}
 li.is-playing .rf-recplay,.rf-dayrow.is-playing .rf-recplay{background:var(--rf-green)}
 /* listening year moments line up */
 .rf-moments li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:baseline}
+
+/* ===== Fable smaller fixes (28 Nov 2026) ===== */
+@media(min-width:901px){body.rf #table-wrap{padding-right:26px;box-sizing:border-box}}
+.rf-tracks li.rf-thead{min-height:0;padding-top:0;padding-bottom:2px;font:700 9.5px var(--rf-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--rf-mute)}
+.rf-tracks li.rf-thead:hover{background:none}
+.rf-tracks li.rf-thead .rf-bpm,.rf-tracks li.rf-thead .rf-pc{font:700 9.5px var(--rf-sans);color:var(--rf-mute)}
+.rf-thpad{visibility:hidden}
+.rf-listnote span{cursor:help;border-bottom:1px dotted var(--rf-mute)}
+.stats-dash .sd-bar-fill{background:var(--rf-text,#fff) !important;opacity:.75}
