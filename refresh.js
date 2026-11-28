@@ -470,6 +470,7 @@
   function zoneOf(bpm) { bpm = +bpm; if (!bpm) return ''; for (var i = 0; i < ZONES.length; i++) if (bpm < ZONES[i][0]) return ZONES[i][1]; return ''; }
   function colourRow(tr) {
     thumbRow(tr);
+    var pcc = $('.col-pc', tr); if (pcc) { pcc.classList.add('rf-pcl'); pcc.title = 'Open this track: your plays and where it sits'; }
     $$('.genre-tag', tr).forEach(function (g) { var f = famOf(g.textContent); if (f) g.dataset.fam = f; });
     var bp = $('.col-bpm', tr), z = bp && zoneOf(bp.textContent); if (z) bp.dataset.zone = z;
     $$('.rf-f', tr).forEach(function (f) { if (!f.title) f.title = 'Show only ' + f.dataset.v + ' in the list'; });
@@ -532,6 +533,7 @@
         return;
       }
       if (alb && d) { e.preventDefault(); e.stopPropagation(); go('record', recordId(d)); return; }
+      var pcl = t.closest('td.col-pc'); if (pcl && d) { e.preventDefault(); e.stopPropagation(); go('track', trackRef(d, DATA.indexOf(d))); return; }
       if (yr) { e.preventDefault(); e.stopPropagation(); go('year', yr.textContent); return; }
       if (f) { e.preventDefault(); e.stopPropagation(); applyChip(f.dataset.k, f.dataset.v, true); return; }
       if (tr && !t.closest('a,.play-btn,.qt-edit,.track-sample')) select(+tr.dataset.i);
@@ -774,7 +776,8 @@
     if (g) {
       e.preventDefault();
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record') go(k2, v);
+      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track') go(k2, v);
+      else if (k2 === 'addtrack') { var tA = DATA[+v]; if (tA) { if (!(sb && sb.classList.contains('visible'))) setFromRoom = true; addToSet(tA); } }
       else if (k2 === 'filter-artist') { keepList = true; snap = null; showSimilar(v); if (!wide()) shut(); }
       else if (k2 === 'dig') { keepList = true; digDeeper(v); if (!wide()) shut(); }
       else if (k2 === 'map') { openArtistMap(v); }
@@ -842,7 +845,7 @@
       '<span class="rf-tt"><a href="#" class="rf-jump" data-go="jump" data-v="' + l.i + '" title="Show in the list">' + E(t.t) + '</a>' + (l.versions > 1 ? '<span class="rf-ver" title="' + l.versions + ' versions in the archive">' + l.versions + ' versions</span>' : '') + (opt && opt.showArtist ? ' <span class="rf-by">' + names(t.a).map(function (n) { return link('artist', n); }).join(', ') + '</span>' : '') + '</span>' +
       '<span class="rf-marks">' + (l.vy ? '<span class="rf-mk rf-vy" title="On vinyl">LP</span>' : '') + (sv ? '<span class="rf-mk rf-sv" title="Saved in ' + E(sv.join(', ')) + '">Saved</span>' : '') + '</span>' +
       '<span class="rf-bpm">' + (t.tp > 0 ? Math.round(t.tp) : '–') + '</span>' +
-      '<span class="rf-pc" title="Plays">' + (l.pc ? fmt(l.pc) : '–') + '</span>' +
+      '<a href="#" class="rf-pc rf-pcl" data-go="track" data-v="' + E(trackRef(t, l.i)) + '" title="Open this track: your plays and where it sits">' + (l.pc ? fmt(l.pc) : '–') + '</a>' +
       '<button type="button" class="rf-tadd" data-i="' + l.i + '" title="Add to set" aria-label="Add ' + E(t.t) + ' to set">' + SVG.plus + '</button></li>';
   }
   function catLine(rec, here) {
@@ -1052,14 +1055,14 @@
       if (current !== s) return;
       pageRecs = [];
       var html = '';
-      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
+      try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
       markPlaying(); paintCrumbs(); paintTint(s); dropHint();
     });
   }
-  function label(e) { return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack.slice(0, pos + 1);
     crumbs.innerHTML = path.map(function (c, i) { return (i ? '<span class="rf-cs">/</span>' : '') + (i === pos ? '<span class="rf-c is-on">' + E(label(c)) + '</span>' : '<a href="#" class="rf-c" data-pos="' + i + '">' + E(label(c)) + '</a>'); }).join('');
@@ -1141,7 +1144,7 @@
         also = sec('Also credited on', aRecs.map(function (r) { var o = pp2.on[r.key], rl = o ? Object.keys(o.roles) : []; return recordBlock(r, aq, saved, { showArtist: true, here: here }).replace('<p class="rf-catline">', '<p class="rf-catline"><span class="rf-role">' + E(rl.join(', ')) + '</span>' + dot()); }).join(''), plural(aRecs.length, 'record') + ' by others, from the sleeve notes');
       }
     }
-    return head('Artist', shown, facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote) +
+    return head('Artist', shown, facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key)) +
       band(idxs, [key]) +
       sec(view === 'tracks' ? 'All tracks' : 'Records', viewSwitch() + body1, view === 'tracks' ? 'click a heading to sort' : 'oldest first', 'rf-records') + also +
       sec('Connected', conn.join(''), conn.length ? 'from the sleeve notes' : '') +
@@ -1168,7 +1171,7 @@
       ty && ['year', ty.y, 'Also from ' + ty.y + ': ' + plural(ty.n, 'track')]
     ]);
     var tracks = idxs.map(function (i) { return DATA[i]; });
-    return head('Record', parts[0], 'by ' + by + dot() + facts.join(dot()), playAllBtn(lines), '<div class="rf-mosaic is-one">' + sleeve(tracks, r0.did, 96, '', r0) + '</div>', ndLine(ndl)) +
+    return head('Record', parts[0], 'by ' + by + dot() + facts.join(dot()), playAllBtn(lines), '<div class="rf-mosaic is-one">' + sleeve(tracks, r0.did, 96, '', r0) + '</div>', ndLine(ndl) + fitRecord(idxs)) +
       band(idxs, null) + sec('Tracks', body1) +
       sec('Artists on it', arts.length > 1 ? '<div class="rf-chips">' + chipList('artist', arts, 40) + '</div>' : '') +
       sec('Where it sits', shelfChips(lines, here), 'tap to filter the list') + nextDoor(ndl);
@@ -1432,7 +1435,7 @@
     var sid = (typeof _nowPlayingSid !== 'undefined' && _nowPlayingSid) || '';
     if (sid === digSid) return; digSid = sid;
     var t = sid && trackBySid(sid);
-    digEl.innerHTML = t ? '<span class="rf-npdig-k">Dig in</span>' + link('artist', primary(t)) + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '') : '';
+    digEl.innerHTML = t ? '<span class="rf-npdig-k">Dig in</span>' + link('track', trackRef(t, sidIndex()[sid]), t.t) + dot() + link('artist', primary(t)) + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '') : '';
     digEl.hidden = !t;
   }
   setInterval(paintDig, 700);
@@ -1455,7 +1458,7 @@
     if (txt.indexOf(' — ') > 0) {
       var p = txt.split(' — '), a = p[0].trim(), ti = p.slice(1).join(' — ').trim(), ak = norm(names(a)[0] || a), tk = normTitle(ti);
       var hit = (artistIndex()[ak] || []).map(function (i) { return DATA[i]; }).filter(function (t) { return normTitle(t.t) === tk; })[0];
-      if (hit && hit.al) return ['record', recordId(hit), 'Open ' + hit.al];
+      if (hit) return ['track', trackRef(hit, DATA.indexOf(hit)), 'Open ' + hit.t];
       return artistIndex()[ak] ? ['artist', artistName[ak] || a, 'Open ' + a] : null;
     }
     txt = txt.replace(/\s*\(\d[\d,]*\)$/, '');
@@ -1619,6 +1622,126 @@
     ctr.classList.add('rf-mp-emptied'); mp.classList.add('rf-mp');
     paintBar();
   })();
+
+  /* ---------- track pages, and where things sit in your listening ---------- */
+  var RANKS = null;
+  function ranks() {
+    if (RANKS) return RANKS;
+    var tr = [], art = {}, rec = {};
+    DATA.forEach(function (t, i) {
+      var pc = +t.pc || 0; if (pc) tr.push(i);
+      var a = norm(primary(t)); art[a] = (art[a] || 0) + pc;
+      if (t.al) { var k = albumKey(t); rec[k] = (rec[k] || 0) + pc; }
+    });
+    tr.sort(function (a, b) { return (DATA[b].pc || 0) - (DATA[a].pc || 0); });
+    var trRank = {}; tr.forEach(function (i, n) { trRank[i] = n + 1; });
+    function rankOf(o) { var ks = Object.keys(o).filter(function (k) { return o[k] > 0; }).sort(function (a, b) { return o[b] - o[a]; }), m = {}; ks.forEach(function (k, n) { m[k] = n + 1; }); return { r: m, n: ks.length }; }
+    var ar = rankOf(art), rr = rankOf(rec);
+    RANKS = { trRank: trRank, trN: tr.length, artRank: ar.r, artN: ar.n, recRank: rr.r, recN: rr.n, crate: {} };
+    return RANKS;
+  }
+  function crateOrder(c) {
+    var r = ranks(); if (r.crate[c]) return r.crate[c];
+    var ids = []; DATA.forEach(function (t, i) { if ((t.c || []).indexOf(c) >= 0) ids.push(i); });
+    var played = ids.filter(function (i) { return DATA[i].pc; }).sort(function (a, b) { return DATA[b].pc - DATA[a].pc; });
+    var s = { e: 0, d: 0, v: 0, tp: 0, n: 0 }; ids.forEach(function (i) { var t = DATA[i]; if (t.tp > 0 && t.e > 0) { s.e += t.e; s.d += t.d || 0; s.v += t.v || 0; s.tp += t.tp; s.n++; } });
+    r.crate[c] = { played: played, all: ids.length, avg: s.n ? { e: s.e / s.n, d: s.d / s.n, v: s.v / s.n, tp: s.tp / s.n } : null };
+    return r.crate[c];
+  }
+  function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return fmt(n) + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function topPct(rank, n) { var p = rank / n * 100; return p <= 1 ? 'top 1%' : p <= 10 ? 'top ' + Math.ceil(p) + '%' : ''; }
+  function peakOf(w) {
+    var lens = [4, 3, 2, 2, 1, 1, 1], best = 0, bi = -1;
+    w.v.forEach(function (v, i) { var r = v / lens[i]; if (v && r > best) { best = r; bi = i; } });
+    if (bi < 0) return '';
+    var end = 2026, sp = [[2012, end - 10], [end - 10, end - 7], [end - 7, end - 5], [end - 5, end - 3], [end - 3, end - 2], [end - 2, end - 1], [end - 1, end]][bi];
+    return sp[1] - sp[0] === 1 ? 'in the past year'.replace('in the past year', bi === 6 ? 'in the past year' : String(sp[1])) : sp[0] + '–' + String(sp[1]).slice(2);
+  }
+  function fitArtist(key) {
+    var r = ranks(), rk = r.artRank[key]; if (!rk) return '';
+    var pk = peakOf(windows(artistIndex()[key] || [])), tp = topPct(rk, r.artN);
+    return '<p class="rf-fit"><span>Your listening</span>' + ordinal(rk) + ' most-played artist, of ' + fmt(r.artN) + (tp ? dot() + tp : '') + (pk ? dot() + 'most played ' + pk : '') + '</p>';
+  }
+  function fitRecord(idxs) {
+    var r = ranks(), t0 = DATA[idxs[0]]; if (!t0 || !t0.al) return '';
+    var rk = r.recRank[albumKey(t0)]; if (!rk) return '';
+    var pk = peakOf(windows(idxs)), tp = topPct(rk, r.recN);
+    return '<p class="rf-fit"><span>Your listening</span>' + ordinal(rk) + ' most-played record, of ' + fmt(r.recN) + (tp ? dot() + tp : '') + (pk ? dot() + 'most played ' + pk : '') + '</p>';
+  }
+  function trackIdx(v) { v = String(v); if (/^i\d+$/.test(v)) return +v.slice(1); var i = sidIndex()[v]; return i == null ? -1 : i; }
+  function trackRef(t, i) { return isSp(t) ? t.sid : 'i' + i; }
+  function mixesInto(i) {
+    var t = DATA[i]; if (!(t.tp > 0) || !(t.e > 0)) return [];
+    var crs = t.c || [], out = [], self = norm(primary(t)) + '|' + normTitle(t.t), fam = famOf(t.g);
+    DATA.forEach(function (x, j) {
+      if (j === i || !(x.tp > 0) || !(x.e > 0) || !isSp(x)) return;
+      var db = Math.abs(x.tp - t.tp), de = Math.abs(x.e - t.e);
+      if (db > 3 || de > 0.15) return;
+      if (!((x.c || []).some(function (c) { return crs.indexOf(c) >= 0; }) || (t.vb && x.vb === t.vb))) return;
+      var fx = famOf(x.g); if (fam ? fx !== fam : (x.c || [])[0] !== crs[0]) return;
+      if (norm(primary(x)) + '|' + normTitle(x.t) === self) return;
+      out.push([db / 3 + de / 0.15 + Math.abs((x.v || 0) - (t.v || 0)) / 0.3 + Math.abs((x.d || 0) - (t.d || 0)) / 0.3 - Math.min(1, (x.pc || 0) / 20) * 0.6, j]);
+    });
+    out.sort(function (a, b) { return a[0] - b[0]; });
+    var seen = {}, res = [];
+    out.forEach(function (o) { var x = DATA[o[1]], k = norm(primary(x)); if (res.length < 8 && !seen[k]) { seen[k] = 1; res.push(o[1]); } });
+    return res;
+  }
+  function trackPage(v) {
+    var i = trackIdx(v), t = DATA[i]; if (!t) return '';
+    var r = ranks(), saved = savedMap(), here = { t: 'track', v: v }, rec = groupRecords([i])[0], w = windows([i]), cr = (t.c || [])[0];
+    var sub = 'by ' + names(t.a).map(function (n) { return link('artist', n); }).join(', ') + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '');
+    var facts = [t.pc ? plural(t.pc, 'play') : 'no Spotify plays yet'];
+    if (t.fp) facts.push('first ' + ym(t.fp) + (t.lp && t.lp !== t.fp ? ', last ' + ym(t.lp) : ''));
+    if (t.da) facts.push('added ' + ym(t.da));
+    if (t.vy) facts.push('on vinyl');
+    var actions = (isSp(t) ? '<button type="button" class="rf-btn rf-primary rf-play" data-q="' + E(JSON.stringify([t.sid])) + '" data-qi="0">' + SVG.play + 'Play</button>' : '') +
+      '<button type="button" class="rf-btn" data-go="addtrack" data-v="' + i + '">' + SVG.plus + 'Add to set</button><button type="button" class="rf-btn" data-go="jump" data-v="' + i + '">Show in the list</button>';
+    /* where it sits */
+    var fit = [];
+    if (t.pc) {
+      var rk = r.trRank[i], tp = topPct(rk, r.trN);
+      fit.push(['Your listening', ordinal(rk) + ' most-played of ' + fmt(r.trN) + ' tracks' + (tp ? dot() + tp : '')]);
+      var ai = (artistIndex()[norm(primary(t))] || []).slice().sort(function (a, b) { return (DATA[b].pc || 0) - (DATA[a].pc || 0); });
+      if (ai.length > 1) fit.push(['By ' + E(primary(t)), ordinal(ai.indexOf(i) + 1) + ' of ' + plural(ai.length, 'track') + ' in the archive']);
+      if (rec && rec.idx.length > 1) { var ri = rec.idx.slice().sort(function (a, b) { return (DATA[b].pc || 0) - (DATA[a].pc || 0); }); fit.push(['On ' + E(rec.album), ordinal(ri.indexOf(i) + 1) + ' of ' + plural(rec.idx.length, 'track') + ' you have']); }
+      if (cr) { var co = crateOrder(cr), cp = co.played.indexOf(i); if (cp >= 0) fit.push(['In ' + E(cr), ordinal(cp + 1) + ' of ' + fmt(co.all) + (topPct(cp + 1, co.played.length) ? dot() + topPct(cp + 1, co.played.length) : '')]); }
+      var fy = t.fp ? Math.floor(t.fp / 100) : 0, ly = t.lp ? Math.floor(t.lp / 100) : 0;
+      var pk = fy && fy === ly ? 'in ' + fy : peakOf(w); if (pk) fit.push(['Most played', pk]);
+      if (t.py) fit.push(['Past year', plural(t.py, 'play')]);
+    } else fit.push(['Your listening', 'Not played on Spotify yet' + (t.vy ? ', but it is on your shelf' : '')]);
+    var fitHtml = '<div class="rf-credits rf-recfacts">' + fit.map(function (f) { return '<div class="rf-cr"><span>' + f[0] + '</span><span>' + f[1] + '</span></div>'; }).join('') + '</div>';
+    /* your copy on vinyl */
+    var vinyl = '';
+    if (t.vy) {
+      var dl = rec && rec.did ? ' <a class="rf-ext" href="https://www.discogs.com/release/' + E(rec.did) + '" target="_blank" rel="noopener">Discogs ↗</a>' : (t.did ? ' <a class="rf-ext" href="https://www.discogs.com/release/' + E(t.did) + '" target="_blank" rel="noopener">Discogs ↗</a>' : '');
+      vinyl = sec('On your shelf', '<div class="rf-vinylbox"><span class="rf-mk rf-vy">LP</span><div>' + (rec && rec.note ? catLine(rec, here) : '<p class="rf-catline">In your vinyl collection</p>') + dl + '</div></div>');
+    }
+    /* credits for this track, then the record's */
+    var credits = '';
+    if (rec && rec.note) {
+      var tc = rec.note.tc && rec.note.tc[normTitle(t.t)];
+      var rows = tc && tc.cr && tc.cr.length ? '<div class="rf-credits">' + tc.cr.map(function (c) { return '<div class="rf-cr"><span>' + E(c[0]) + '</span><span>' + c[1].map(function (n) { var cnt = recCount('person', n); return cnt > 1 ? link(artistIndex()[norm(n)] ? 'artist' : 'person', n, null, '', cnt) : '<span class="rf-plain">' + E(n) + '</span>'; }).join(', ') + '</span></div>'; }).join('') + '</div>' : '';
+      credits = sec('Credits', (rows ? '<h5 class="rf-subh rf-subh0">On this track</h5>' + rows + '<h5 class="rf-subh">On the record</h5>' : '') + creditsGrid(rec, here));
+    }
+    /* its sound */
+    var sound = '';
+    if (t.tp > 0 || t.e > 0) {
+      var avg = cr ? crateOrder(cr).avg : null;
+      var meter = function (lbl, val, av) { return '<div class="rf-meter"><span>' + lbl + '</span><i><b style="width:' + Math.round((val || 0) * 100) + '%"></b>' + (av != null ? '<u style="left:' + Math.round(av * 100) + '%" title="' + E(cr) + ' average"></u>' : '') + '</i></div>'; };
+      sound = sec('Its sound', (t.tp > 0 ? '<p class="rf-bpmline"><b data-zone="' + zoneOf(t.tp) + '">' + Math.round(t.tp) + '</b> BPM' + (avg && avg.tp ? '<span>' + E(cr) + ' averages ' + Math.round(avg.tp) + '</span>' : '') + '</p>' : '') +
+        (t.e > 0 ? meter('Energy', t.e, avg && avg.e) + meter('Danceability', t.d, avg && avg.d) + meter('Mood, dark to bright', t.v, avg && avg.v) : ''), avg ? 'the marks show the ' + E(cr) + ' average' : '');
+    }
+    /* mixes into */
+    var mix = '', mi = mixesInto(i);
+    if (mi.length) { var ml = foldLines(mi), mq = queueOf(ml); mix = sec('Mixes into', '<ol class="rf-tracks rf-mixlist">' + ml.map(function (l) { return lineRow(l, mq, saved, { showArtist: true }); }).join('') + '</ol>', 'within 3 BPM, similar energy, same genre family. From Spotify\'s tempo data, so trust your ears'); }
+    else if (!(t.tp > 0)) mix = '';
+    /* where it's filed */
+    var chips = (t.c || []).map(function (c) { return '<a href="#" class="rf-chip" data-go="crate" data-v="' + E(c) + '">' + E(c) + '</a>'; }).concat(t.vb ? ['<a href="#" class="rf-chip" data-go="vibe" data-v="' + E(t.vb) + '">' + E(t.vb) + '</a>'] : []).concat((t.tags || []).map(function (g) { return '<a href="#" class="rf-chip" data-go="tag" data-v="' + E(g) + '">' + E(g) + '</a>'; }));
+    var filed = chips.length ? sec('Where it is filed', '<div class="rf-chips">' + chips.join('') + '</div>', 'tap to filter the list') : '';
+    return head('Track', t.t, sub + '<br>' + facts.join(dot()), actions, '<div class="rf-mosaic is-one">' + sleeve(rec ? rec.idx.map(function (k) { return DATA[k]; }) : [t], (rec && rec.did) || t.did, 96, '', rec) + '</div>', '') +
+      sec('Where it sits', fitHtml) + (t.pc ? sec('When you played it', spark(w.v, w.l, 'plays'), 'by how long ago') : '') + vinyl + credits + sound + mix + filed;
+  }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
