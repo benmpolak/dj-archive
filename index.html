@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <script>window._musicIncoming=location.search;window._musicFindHash=location.hash;</script>
+<script>/* Library refresh: keep the page dark until the new look is on, so the OG never flashes first. */
+if(!/[?&]og(?:[=&]|$)/.test(location.search)){document.documentElement.className+=' rf-boot';setTimeout(function(){document.documentElement.classList.remove('rf-boot')},6000)}</script>
+<style>html.rf-boot{background:#000}html.rf-boot body{opacity:0}html.rf-boot *,html.rf-boot *::before,html.rf-boot *::after{transition:none!important;animation:none!important}</style>
 <link rel="stylesheet" href="music-home.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -6972,6 +6975,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css"><script src="refresh.js"><\/script>');</script>
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=2e5eda3105"><script src="refresh.js?v=784b59a3cc"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>
