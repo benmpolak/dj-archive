@@ -1591,3 +1591,6 @@ body.rf-room-full .rf-h .rf-mosaic.rf-isscover{max-width:none}
 .rf-start-foot{margin:22px 0 0;font-size:13px;color:var(--rf-mute);max-width:60ch}
 body.rf-room-full .rf-room-body:has(.rf-start)>.rf-h{position:static}
 @media(max-width:900px){.rf-door{grid-template-columns:72px minmax(0,1fr);gap:14px}.rf-door-n{display:none}.rf-door-art .rf-sl{width:72px !important;height:72px !important}.rf-door-t h3{font-size:19px}}
+
+/* ===== drag the shelves (28 Nov 2026) ===== */
+@media(hover:hover) and (pointer:fine){.gh-bin{cursor:grab}.gh-bin.rf-dragging{cursor:grabbing;user-select:none}.gh-bin.rf-dragging *{pointer-events:none}}

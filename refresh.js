@@ -3205,5 +3205,34 @@
     if (typeof window.openDealer === 'function') window.openDealer();
   });
 
+  /* ---------- drag the shelves sideways with the mouse ---------- */
+  (function () {
+    var bin = null, x0 = 0, s0 = 0, moved = 0, lastX = 0, lastT = 0, v = 0, raf = 0, snap = '';
+    doc.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      var b = e.target.closest && e.target.closest('.gh-bin'); if (!b || b.scrollWidth <= b.clientWidth + 4) return;
+      if (e.target.closest('input,textarea,select')) return;
+      cancelAnimationFrame(raf); bin = b; x0 = lastX = e.clientX; lastT = performance.now(); s0 = b.scrollLeft; moved = 0; v = 0;
+      snap = b.style.scrollSnapType; b.style.scrollSnapType = 'none'; b.style.scrollBehavior = 'auto';
+    });
+    doc.addEventListener('pointermove', function (e) {
+      if (!bin) return;
+      var dx = e.clientX - x0; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { bin.classList.add('rf-dragging'); bin.scrollLeft = s0 - dx; e.preventDefault(); }
+      var now = performance.now(), dt = now - lastT; if (dt > 0) { v = Math.max(-2.5, Math.min(2.5, (e.clientX - lastX) / Math.max(dt, 8))); lastX = e.clientX; lastT = now; }
+    });
+    function end() {
+      if (!bin) return; var b = bin; bin = null;
+      var vel = performance.now() - lastT < 80 ? v * 16 : 0;
+      function glide() { if (Math.abs(vel) < 0.5) { b.style.scrollSnapType = snap; b.style.scrollBehavior = ''; return; } b.scrollLeft -= vel; vel *= 0.92; raf = requestAnimationFrame(glide); }
+      if (moved > 4) glide(); else { b.style.scrollSnapType = snap; b.style.scrollBehavior = ''; }
+      setTimeout(function () { b.classList.remove('rf-dragging'); }, 0);
+    }
+    doc.addEventListener('pointerup', end); doc.addEventListener('pointercancel', end);
+    /* a drag is not a click on the card under it */
+    doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.gh-bin'); if (b && moved > 4) { e.preventDefault(); e.stopPropagation(); moved = 0; } }, true);
+    doc.addEventListener('dragstart', function (e) { if (e.target.closest && e.target.closest('.gh-bin')) e.preventDefault(); });
+  })();
+
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
