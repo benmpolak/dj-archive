@@ -1201,7 +1201,7 @@
       ta && ['artist', ta[0], plural(ta[1], 'track') + ' by ' + ta[0] + ' on this label'],
       ty && ['year', ty.y, 'The label’s busiest year here: ' + ty.y]
     ]);
-    return head('Label', e.name, facts.join(dot()), playAllBtn(lines), mosaic(recs), ndLine(ndl)) +
+    return head('Label', e.name, facts.join(dot()), playAllBtn(lines), mosaic(recs), ndLine(ndl)) + labelBuying(e) +
       band(idxs, null) +
       sec('Records', jump + body1, 'by artist') +
       sec('Artists on the label', '<div class="rf-chips">' + chipList('artist', arts, showAll ? 9999 : 40) + '</div>' + (arts.length > 40 && !showAll ? '<button type="button" class="rf-btn rf-showall" data-go="more">Show all ' + arts.length + ' artists</button>' : ''), arts.length > 40 && !showAll ? 'top 40 of ' + arts.length + ', by tracks' : 'by tracks') +
@@ -1952,6 +1952,17 @@
   var BOUGHT = null, boughtP = null;
   function loadBought() { return boughtP || (boughtP = fetch('vinyl-bought.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) { BOUGHT = d && d.bought || {}; return BOUGHT; })); }
   function boughtText(did) { var d = did && BOUGHT && BOUGHT[String(did)]; return d ? ', bought ' + ym(+d.slice(0, 7).replace('-', '')) : ''; }
+
+  function labelBuying(e) {
+    if (!BOUGHT) return '';
+    var dates = Object.keys(e.keys).filter(function (k) { return k.charAt(0) === 'd' && BOUGHT[k.slice(1)]; }).map(function (k) { return BOUGHT[k.slice(1)]; }).sort();
+    if (dates.length < 2) return '';
+    var byY = {}, byM = {}; dates.forEach(function (d) { byY[d.slice(0, 4)] = (byY[d.slice(0, 4)] || 0) + 1; byM[d.slice(0, 7)] = (byM[d.slice(0, 7)] || 0) + 1; });
+    var y0 = +dates[0].slice(0, 4), y1 = +dates[dates.length - 1].slice(0, 4), ys = [], vs = [];
+    for (var y = y0; y <= y1; y++) { ys.push(String(y)); vs.push(byY[y] || 0); }
+    var pm = Object.keys(byM).sort(function (a, b) { return byM[b] - byM[a]; })[0], py = Object.keys(byY).sort(function (a, b) { return byY[b] - byY[a]; })[0];
+    return sec('When you bought them', spark(vs, ys, 'records bought') + '<p class="rf-story-top"><span>Peak</span>' + py + dot() + plural(byY[py], 'record') + (byM[pm] > 1 ? dot() + 'busiest month ' + ym(+pm.replace('-', '')) + ', ' + plural(byM[pm], 'record') : '') + dot() + plural(dates.length, 'record') + ' bought since ' + ym(+dates[0].slice(0, 7).replace('-', '')) + '</p>', 'your copies, from Discogs');
+  }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
