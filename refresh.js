@@ -778,6 +778,7 @@
       var k2 = g.dataset.go, v = g.dataset.v;
       if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
+      else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'addtrack') { var tA = DATA[+v]; if (tA) { if (!(sb && sb.classList.contains('visible'))) setFromRoom = true; addToSet(tA); } }
       else if (k2 === 'filter-artist') { keepList = true; snap = null; showSimilar(v); if (!wide()) shut(); }
       else if (k2 === 'dig') { keepList = true; digDeeper(v); if (!wide()) shut(); }
@@ -1101,7 +1102,7 @@
     if (xal) why.push(plural(xal, 'track') + ' on records named for them');
     if (folded > 0) why.push(plural(folded, 'extra version') + ' folded into one line here');
     var listNote = inList > lines.length && why.length ? '<p class="rf-listnote"><span title="' + E(fmt(inList) + ' in the list: ' + why.join(', ') + '.') + '">' + fmt(inList) + ' in the list ⓘ</span></p>' : '';
-    var actions = playAllBtn(lines) + '<button type="button" class="rf-btn rf-guest-hide" data-go="filter-artist" data-v="' + E(shown) + '">Filter list to this artist</button><button type="button" class="rf-btn rf-guest-hide" data-go="dig" data-v="' + E(shown) + '">Dig deeper</button><button type="button" class="rf-btn rf-guest-hide" data-go="map" data-v="' + E(shown) + '">Artist map</button>';
+    var actions = playAllBtn(lines) + '<button type="button" class="rf-btn" data-go="walk" data-v="' + E(shown) + '">Walk the map</button><button type="button" class="rf-btn rf-guest-hide" data-go="filter-artist" data-v="' + E(shown) + '">Filter list to this artist</button><button type="button" class="rf-btn rf-guest-hide" data-go="dig" data-v="' + E(shown) + '">Dig deeper</button><button type="button" class="rf-btn rf-guest-hide" data-go="map" data-v="' + E(shown) + '">Artist map</button>';
     var focus = opt && opt.record ? norm(opt.record) : '';
     var body1 = view === 'tracks' ? tracksTable(lines, saved) : recordsAndSingles(recs, q, saved, { focus: false, here: here });
     var conn = [];
@@ -1436,7 +1437,7 @@
     var sid = (typeof _nowPlayingSid !== 'undefined' && _nowPlayingSid) || '';
     if (sid === digSid) return; digSid = sid;
     var t = sid && trackBySid(sid);
-    digEl.innerHTML = t ? '<span class="rf-npdig-k">Dig in</span>' + link('track', trackRef(t, sidIndex()[sid]), t.t) + dot() + link('artist', primary(t)) + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '') : '';
+    digEl.innerHTML = t ? '<span class="rf-npdig-k">Dig in</span>' + link('track', trackRef(t, sidIndex()[sid]), t.t) + dot() + link('artist', primary(t)) + dot() + '<a href="#" class="rf-l" data-go="walk" data-v="' + E(primary(t)) + '">walk the map</a>' + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '') : '';
     digEl.hidden = !t;
   }
   setInterval(paintDig, 700);
@@ -1968,6 +1969,75 @@
   function dRange(s, e) { var a = new Date(s + 'T12:00:00'), b = new Date(e + 'T12:00:00'); if (isNaN(a) || isNaN(b)) return s + ' to ' + e; var o = { day: 'numeric', month: 'short' }; return (a.getMonth() === b.getMonth() ? a.getDate() : a.toLocaleDateString('en-GB', o)) + '–' + b.toLocaleDateString('en-GB', o) + ' ' + b.getFullYear(); }
 
   var TRHEAD = '<li class="rf-thead" aria-hidden="true"><span class="rf-tplay rf-thpad"></span><span class="rf-tt"></span><span class="rf-marks"></span><span class="rf-bpm">BPM</span><span class="rf-pc">Plays</span><span class="rf-tadd rf-thpad"></span></li>';
+
+  /* ---------- walkable map: who connects to whom, through your sleeve notes ---------- */
+  var RECPEOPLE = null, walkEl = null, walkTrail = [];
+  function recPeople() {
+    if (RECPEOPLE) return RECPEOPLE; RECPEOPLE = {};
+    if (!NOTES) return RECPEOPLE;
+    Object.keys(NOTES.people || {}).forEach(function (pk) { var p = NOTES.people[pk]; Object.keys(p.on || {}).forEach(function (rk) { (RECPEOPLE[rk] = RECPEOPLE[rk] || []).push(pk); }); });
+    return RECPEOPLE;
+  }
+  function walkNeighbours(key) {
+    var out = {}, idxs = artistIndex()[key] || [];
+    function add(k, name, w, why, kind) { if (!k || k === key || !artistIndex()[k]) return; var o = out[k] = out[k] || { k: k, name: artistName[k] || name, s: 0, why: [], kind: kind }; o.s += w; if (why && o.why.indexOf(why) < 0) o.why.push(why); if (w >= 3 || (o.kind === 'label' && kind !== 'label')) o.kind = kind; }
+    idxs.forEach(function (i) { names(DATA[i].a).forEach(function (n) { add(norm(n), n, 3, 'on a track together', 'track'); }); });
+    if (NOTES && NOTES.byTrack) {
+      var rks = {}; idxs.forEach(function (i) { var rk = NOTES.byTrack[i]; if (rk) rks[rk] = 1; });
+      var rp = recPeople();
+      Object.keys(rks).forEach(function (rk) {
+        (rp[rk] || []).forEach(function (pk) {
+          var p = NOTES.people[pk]; if (!p || pk === key) return;
+          var role = Object.keys((p.on[rk] || {}).roles || {})[0] || 'credited';
+          if (artistIndex()[pk]) add(pk, p.name, 3, role + ' on your ' + (artistName[key] || '') + ' records', 'person');
+          Object.keys(p.on).slice(0, 40).forEach(function (rk2) { if (rk2 === rk) return; (NOTES.tracksOf[rk2] || []).slice(0, 6).forEach(function (i2) { names(DATA[i2].a).slice(0, 2).forEach(function (n) { add(norm(n), n, 2, p.name + ' (' + role.toLowerCase() + ')', 'person'); }); }); });
+        });
+        (NOTES.labelOf[rk] || []).forEach(function (l) {
+          var e = NOTES.labels[norm(l.name)]; if (!e) return;
+          var ks = Object.keys(e.keys), w = ks.length <= 40 ? 1 : 0.4;
+          ks.slice(0, 60).forEach(function (rk2) { if (rk2 === rk) return; (NOTES.tracksOf[rk2] || []).slice(0, 1).forEach(function (i2) { var n = primary(DATA[i2]); add(norm(n), n, w, e.name, 'label'); }); });
+        });
+      });
+    }
+    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return b.s - a.s; });
+  }
+  function walkArt(key) { var ts = (artistIndex()[key] || []).map(function (i) { return DATA[i]; }).sort(function (a, b) { return (b.vy || 0) - (a.vy || 0) || (b.pc || 0) - (a.pc || 0); }).slice(0, 25); return thumbUrl(artFor(ts)); }
+  function openWalk(name) {
+    var key = norm(name); if (!artistIndex()[key]) { toast('No map for ' + name); return; }
+    if (!walkEl) {
+      walkEl = doc.createElement('div'); walkEl.className = 'rf-walk'; walkEl.setAttribute('role', 'dialog'); walkEl.setAttribute('aria-label', 'Walk the map');
+      body.appendChild(walkEl);
+      walkEl.addEventListener('click', function (e) {
+        var n = e.target.closest('[data-walk]'); if (n) { e.preventDefault(); openWalk(n.dataset.walk); return; }
+        var o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); closeWalk(); go('artist', o.dataset.open); return; }
+        if (e.target.closest('.rf-walk-x')) { closeWalk(); return; }
+        var p = e.target.closest('.rf-play'); if (p && p.dataset.q) { e.preventDefault(); playQueue(JSON.parse(p.dataset.q), 0); }
+      });
+      doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && walkEl.classList.contains('open')) { e.stopPropagation(); closeWalk(); } }, true);
+      addEventListener('resize', function () { if (walkEl.classList.contains('open') && walkTrail.length) drawWalk(walkTrail[walkTrail.length - 1]); });
+    }
+    var at = walkTrail.map(norm).indexOf(key);
+    if (at >= 0) walkTrail = walkTrail.slice(0, at + 1); else walkTrail.push(artistName[key] || name);
+    if (walkTrail.length > 12) walkTrail = walkTrail.slice(-12);
+    walkEl.classList.add('open'); body.classList.add('rf-walk-open');
+    drawWalk(walkTrail[walkTrail.length - 1]);
+  }
+  function closeWalk() { if (walkEl) walkEl.classList.remove('open'); body.classList.remove('rf-walk-open'); walkTrail = []; }
+  function drawWalk(name) {
+    var key = norm(name), nb = walkNeighbours(key), phoneNow = innerWidth <= 900, max = phoneNow ? 10 : 16, ring = nb.slice(0, max);
+    var w = innerWidth, h = innerHeight - (parseInt(getComputedStyle(root).getPropertyValue('--rf-player-h'), 10) || 0);
+    var cx = w / 2, cy = h / 2 + (phoneNow ? 30 : 20), R = Math.min(w, h) * (phoneNow ? 0.36 : 0.34);
+    var pos = ring.map(function (o, i) { var a = i / ring.length * Math.PI * 2 - Math.PI / 2; return { x: cx + Math.cos(a) * R * (phoneNow ? 0.95 : 1.15), y: cy + Math.sin(a) * R }; });
+    var lines = ring.map(function (o, i) { return '<line x1="' + cx + '" y1="' + cy + '" x2="' + pos[i].x + '" y2="' + pos[i].y + '" class="rf-wl rf-wl-' + o.kind + '"/>'; }).join('');
+    var idxs = artistIndex()[key] || [], q = idxs.map(function (i) { return DATA[i]; }).filter(isSp).sort(function (a, b) { return (b.pc || 0) - (a.pc || 0); }).slice(0, 30).map(function (t) { return t.sid; });
+    var trail = walkTrail.map(function (n, i) { return i === walkTrail.length - 1 ? '<b>' + E(n) + '</b>' : '<a href="#" data-walk="' + E(n) + '">' + E(n) + '</a>'; }).join('<span>→</span>');
+    var centre = '<div class="rf-wnode is-centre" style="left:' + cx + 'px;top:' + cy + 'px"><i style="background-image:url(&quot;' + E(walkArt(key)) + '&quot;)"></i><b>' + E(artistName[key] || name) + '</b><span>' + plural(idxs.length, 'track') + '</span>' +
+      '<div class="rf-wbtns">' + (q.length ? '<button type="button" class="rf-btn rf-primary rf-play" data-q="' + E(JSON.stringify(q)) + '">' + SVG.play + 'Play</button>' : '') + '<button type="button" class="rf-btn" data-open="' + E(artistName[key] || name) + '">Open page</button></div></div>';
+    var nodes = ring.map(function (o, i) { return '<button type="button" class="rf-wnode rf-wn-' + o.kind + '" data-walk="' + E(o.name) + '" style="left:' + pos[i].x + 'px;top:' + pos[i].y + 'px" title="Walk to ' + E(o.name) + '"><i style="background-image:url(&quot;' + E(walkArt(o.k)) + '&quot;)"></i><b>' + E(o.name) + '</b><span>' + E(o.why.slice(0, 2).join(' · ')) + '</span></button>'; }).join('');
+    var empty = ring.length ? '' : '<p class="rf-walk-empty">No connections on file for ' + E(name) + ' yet. Links come from sleeve notes, which cover your vinyl and the records matched on Discogs.</p>';
+    walkEl.innerHTML = '<div class="rf-walk-top"><div class="rf-walk-trail">' + trail + '</div><div class="rf-walk-key"><span class="k-person">players &amp; producers</span><span class="k-track">on a track together</span><span class="k-label">same label</span></div><button type="button" class="rf-walk-x" aria-label="Close the map">' + SVG.x + '</button></div>' +
+      '<svg class="rf-walk-lines" width="' + w + '" height="' + h + '">' + lines + '</svg>' + centre + nodes + empty;
+  }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
