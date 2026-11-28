@@ -53,6 +53,7 @@
     dig: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="m10.2 10.2 3.3 3.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
     dice: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.2" fill="none"/><circle cx="5.6" cy="5.6" r="1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/></svg>',
     home: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>',
+    contract: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2.5 9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M6.5 13V9.5H3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     expand: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     link: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4 9.4 6.6M7.2 4.6l1-1a2.6 2.6 0 0 1 3.7 3.7l-1 1M8.8 11.4l-1 1a2.6 2.6 0 0 1-3.7-3.7l1-1" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>'
   };
@@ -585,6 +586,7 @@
     if (!body.classList.contains('rf') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.closest && e.target.closest('button,a,[role=button],summary,dialog,.dlr-overlay,.stats-dash-overlay')) return;
     if (e.key === '/') { var s2 = searchInput(); if (s2) { e.preventDefault(); s2.focus(); s2.select(); } return; }
+    if ((e.key === 'f' || e.key === 'F') && room.classList.contains('open') && !phone()) { e.preventDefault(); toggleFull(); return; }
     if (room.classList.contains('open') && !wide()) return;
     if (e.key === '?') { e.preventDefault(); e.stopImmediatePropagation(); keysCard(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
@@ -732,11 +734,11 @@
   /* ---------- the data room ---------- */
   var room = doc.createElement('aside');
   room.className = 'rf-room'; room.setAttribute('aria-hidden', 'true'); room.setAttribute('aria-label', 'Collection page');
-  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-nav rf-dice" data-nav="dice" aria-label="Somewhere random" title="Somewhere random">' + SVG.dice + '</button><button type="button" class="rf-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
+  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-fullbtn" data-nav="full" aria-label="Full screen" title="Full screen (f)"></button><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-nav rf-dice" data-nav="dice" aria-label="Somewhere random" title="Somewhere random">' + SVG.dice + '</button><button type="button" class="rf-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
   body.appendChild(room);
   var roomBody = $('.rf-room-body', room), crumbs = $('.rf-crumbs', room);
   var stack = [], pos = -1, current = null, pushed = 0, closing = false, view = 'records', sortBy = '', showAll = false;
-  function open() { room.classList.add('open'); room.setAttribute('aria-hidden', 'false'); body.classList.add('rf-room-open'); body.classList.toggle('rf-split', wide()); paintBar(); }
+  function open() { room.classList.add('open'); room.setAttribute('aria-hidden', 'false'); body.classList.add('rf-room-open'); body.classList.toggle('rf-split', wide()); paintFull(); paintBar(); }
   window.addEventListener('resize', function () { body.classList.toggle('rf-split', wide()); paintBar(); });
   var setFromRoom = false;
   function afterClose() {
@@ -784,6 +786,7 @@
     if (nav) {
       var k = nav.dataset.nav;
       if (k === 'link') { shareLink(); return; }
+      if (k === 'full') { toggleFull(); return; }
       if (k === 'home') shut(); else if (k === 'back' && pos > 0) history.back(); else if (k === 'fwd' && pos < stack.length - 1) history.forward(); else if (k === 'dice') dice();
       return;
     }
@@ -1073,7 +1076,7 @@
   function render(s) {
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    Promise.all([loadNotes(), (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       var html = '';
@@ -1081,7 +1084,7 @@
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       roomBody.scrollTop = 0;
       var f = $('.rf-rec.is-focus', roomBody); if (f) f.scrollIntoView({ block: 'start' });
-      markPlaying(); paintCrumbs(); paintTint(s); dropHint();
+      markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead();
     });
   }
   function label(e) { if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
@@ -1943,8 +1946,10 @@
     var mostly = ep && ep.top && ep.top.length ? '<p class="rf-fit"><span>Mostly</span>' + ep.top.slice(0, 4).map(function (c) { return '<a href="#" class="rf-l" data-go="cratepage" data-v="' + E(c[0]) + '">' + E(c[0]) + '</a>'; }).join(', ') + '</p>' : '';
     var nav = '<div class="rf-daynav">' + (y > 2012 ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y - 1) + '">← ' + (y - 1) + '</button>' : '') + (y < thisY ? '<button class="rf-btn" type="button" data-go="lyear" data-v="' + (y + 1) + '">' + (y + 1) + ' →</button>' : '') + '<button class="rf-btn" type="button" data-go="year" data-v="' + y + '">Released in ' + y + '</button><button class="rf-btn" type="button" data-go="remember" data-v="1">Remember these?</button><button class="rf-btn" type="button" data-go="drift" data-v="' + y + '">Taste drift</button></div>';
     function moments(arr, f) { return '<ul class="rf-moments">' + arr.map(f).join('') + '</ul>'; }
-    var out = head('Your listening', Y, facts.join(dot()) || 'Your year in music', tops.length ? playTopBtn(foldLines(tops.map(function (x) { return x.i; }))) : '', art4(tops), mostly) + nav;
+    var iss = issueBits(y, era, ea);
+    var out = '<span class="rf-issue-mark" hidden></span>' + head('Issue ' + (y - 2011) + ' · Your year in music', Y, (iss.stand ? '<span class="rf-issue-stand">' + E(iss.stand) + '</span><br>' : '') + (facts.join(dot()) || 'Your year in music'), tops.length ? playTopBtn(foldLines(tops.map(function (x) { return x.i; }))) : '', art4(tops), mostly) + nav;
     if (tops.length) out += sec('Your top tracks', playRows(tops));
+    out += iss.genres + iss.playlists + iss.bought;
     if (obs.length) out += sec('Obsessions that started', moments(obs.slice(0, 8), function (o) { return '<li><span class="rf-k">Obsession</span>' + E(o.l) + ' <span class="rf-mute">· ' + plural(o.pc, 'play') + ', from ' + ym(+String(o.start).replace('-', '')) + '</span></li>'; }));
     if (trips.length) out += sec('Rabbit holes', moments(trips, function (t) { return '<li><span class="rf-k">Rabbit hole</span>' + E(dRange(t.s, t.e)) + ' <span class="rf-mute">· ' + plural(t.n, 'play') + ((t.arts || []).length ? ', with ' + E(t.arts.join(', ')) : '') + '</span></li>'; }));
     if (binges.length) out += sec('Binges', moments(binges, function (b) { return '<li><span class="rf-k">Binge</span>' + E(b.a + ' — ' + b.al) + ' <span class="rf-mute">· ' + plural(b.n, 'play') + ' on ' + E(b.dl) + '</span></li>'; }));
@@ -2112,7 +2117,7 @@
     if (!keysEl) {
       keysEl = doc.createElement('div'); keysEl.className = 'rf-keys'; keysEl.setAttribute('role', 'dialog'); keysEl.setAttribute('aria-label', 'Keyboard shortcuts');
       var K = [['/ or ⌘K', 'Search'], ['↑ ↓ or j k', 'Move through the list'], ['Enter', 'Play the selected track'], ['o', 'Open the selected track’s page'], ['a', 'Add the selected track to your set'],
-        ['Space', 'Play or pause'], ['← →', 'Previous or next track'], ['s', 'Show your set'], ['Esc', 'Close a page, clear the search'], ['⌘[ ⌘]', 'Back and forward through pages'], ['?', 'This card']];
+        ['Space', 'Play or pause'], ['← →', 'Previous or next track'], ['s', 'Show your set'], ['Esc', 'Close a page, clear the search'], ['⌘[ ⌘]', 'Back and forward through pages'], ['f', 'Full screen or side panel for pages'], ['?', 'This card']];
       keysEl.innerHTML = '<div class="rf-keys-in"><h3>Keyboard</h3><dl>' + K.map(function (k) { return '<dt>' + k[0].split(' ').map(function (x) { return x === 'or' ? '<i>or</i>' : '<kbd>' + E(x) + '</kbd>'; }).join(' ') + '</dt><dd>' + E(k[1]) + '</dd>'; }).join('') + '</dl><button type="button" class="rf-btn">Close</button></div>';
       keysEl.addEventListener('click', function (e) { if (e.target === keysEl || e.target.closest('button')) keysEl.classList.remove('on'); });
       doc.addEventListener('keydown', function (e) { if (keysEl.classList.contains('on') && (e.key === 'Escape' || e.key === '?')) { e.preventDefault(); e.stopImmediatePropagation(); keysEl.classList.remove('on'); } }, true);
@@ -2622,6 +2627,62 @@
     var t0 = Date.now(), q = 0;
     new MutationObserver(function () { if (Date.now() - t0 > 9000) return; clearTimeout(q); q = setTimeout(sleevesLast, 450); }).observe(body, { attributes: true, attributeFilter: ['class'], subtree: true });
   })();
+
+  /* ---------- full-screen rooms ---------- */
+  var fullRoom = true;
+  try { var fv = localStorage.getItem('rf_full'); if (fv != null) fullRoom = fv === '1'; } catch (e) {}
+  function paintFull() {
+    body.classList.toggle('rf-room-full', fullRoom && !phone());
+    var b = $('.rf-fullbtn', room);
+    if (b) { b.innerHTML = fullRoom ? SVG.contract : SVG.expand; b.title = fullRoom ? 'Side panel (f)' : 'Full screen (f)'; b.setAttribute('aria-label', fullRoom ? 'Show as a side panel' : 'Show full screen'); b.hidden = phone(); }
+  }
+  /* a cover column taller than the screen scrolls until its last line shows, then holds */
+  function fitHead() {
+    var h = $('.rf-room-body>.rf-h', room); if (!h) return;
+    if (!body.classList.contains('rf-room-full')) { h.style.top = ''; return; }
+    var cs = getComputedStyle(roomBody), avail = roomBody.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 60, hh = h.getBoundingClientRect().height;
+    h.style.top = (hh + 40 > avail ? Math.round(avail - hh - 20) : 20) + 'px';
+  }
+  addEventListener('resize', function () { setTimeout(fitHead, 50); });
+  function toggleFull() { fullRoom = !fullRoom; try { localStorage.setItem('rf_full', fullRoom ? '1' : '0'); } catch (e) {} paintFull(); setTimeout(fitHead, 30); }
+  paintFull(); addEventListener('resize', paintFull);
+
+  /* ---------- the listening year as an issue: standfirst, genre mix, playlists being filled, records bought ---------- */
+  var DIDX = null;
+  function didIndex() { if (!DIDX) { DIDX = {}; DATA.forEach(function (t, i) { if (t.did) (DIDX[String(t.did)] = DIDX[String(t.did)] || []).push(i); }); } return DIDX; }
+  function issueBits(y, era, ea) {
+    var d = driftData(), o = d.by[y], out = { stand: '', genres: '', playlists: '', bought: '' };
+    /* the year's genre mix */
+    var top = null;
+    if (o && o.n) {
+      var fams = DRIFT_FAM.filter(function (f) { return o[f[0]]; }).sort(function (a, b) { return (o[b[0]] || 0) - (o[a[0]] || 0); });
+      top = fams[0]; var prev = d.by[y - 1];
+      var bar = '<div class="rf-ybar">' + DRIFT_FAM.filter(function (f) { return o[f[0]]; }).map(function (f) { return '<i style="flex:' + o[f[0]] + ';background:' + f[2] + '" title="' + E(f[1] + ' ' + pct(o[f[0]] / o.n)) + '"></i>'; }).join('') + '</div>';
+      var leg = '<ul class="rf-yleg">' + fams.slice(0, 5).map(function (f) { var now = o[f[0]] / o.n, was = prev && prev.n ? (prev[f[0]] || 0) / prev.n : null, ch = was == null ? '' : Math.round((now - was) * 100); return '<li><i style="background:' + f[2] + '"></i>' + E(f[1]) + ' <b>' + pct(now) + '</b>' + (ch ? '<small>' + (ch > 0 ? '+' : '−') + Math.abs(ch) + ' on ' + (y - 1) + '</small>' : '') + '</li>'; }).join('') + '</ul>';
+      out.genres = sec('The year in genres', bar + leg, 'what you added, by genre family') ;
+    }
+    /* playlists you were filling */
+    if (LEDGER) {
+      var c = {}; LEDGER.names.forEach(function (n) { var m = LEDGER.byName[n]; Object.keys(m).forEach(function (s) { if (String(m[s] || '').slice(0, 4) === String(y)) c[n] = (c[n] || 0) + 1; }); });
+      var pl = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 12);
+      if (pl.length) out.playlists = sec('The playlists you were filling', '<div class="rf-chips">' + pl.map(function (n) { return plChip(n, fmt(c[n])); }).join('') + '</div>', 'tracks added to each in ' + y);
+    }
+    /* records bought that year */
+    var bought = [];
+    if (BOUGHT) { var di = didIndex(); Object.keys(BOUGHT).forEach(function (did) { if (String(BOUGHT[did] || '').slice(0, 4) === String(y) && di[did]) bought.push([did, String(BOUGHT[did])]); }); }
+    bought.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; });
+    if (bought.length) {
+      var wall = bought.slice(0, 36).map(function (b) { var ts = didIndex()[b[0]].map(function (i) { return DATA[i]; }), t = ts[0]; return '<a href="#" class="rf-cw" data-go="record" data-v="' + E(recordId(t)) + '" title="' + E((t.al || t.t) + ' · ' + primary(t) + ' · bought ' + ym(+b[1].slice(0, 7).replace('-', ''))) + '">' + sleeve(ts, b[0], 120) + '<b>' + E(t.al || t.t) + '</b><span>' + E(primary(t)) + '</span></a>'; }).join('');
+      out.bought = sec('Records you bought', '<div class="rf-cwall">' + wall + '</div>', plural(bought.length, 'record') + ' into your collection in ' + y);
+    }
+    /* the standfirst */
+    var bits = [];
+    if (ea && ea.n) bits.push(fmt(ea.n) + ' tracks added' + (top ? ', mostly ' + top[1].split(/[,&]/)[0].trim().toLowerCase() + ' (' + pct(o[top[0]] / o.n) + ')' : '') + '.');
+    var tt = (era.tracks || [])[0]; if (tt) bits.push('Track of the year: ' + tt.t + ', ' + plural(tt.n, 'play') + '.');
+    if (bought.length) bits.push(plural(bought.length, 'record') + ' bought on vinyl.');
+    out.stand = bits.join(' ');
+    return out;
+  }
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

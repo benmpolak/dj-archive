@@ -1453,3 +1453,35 @@ body.guest-focus .gh-card-art:not(.has-art) .gh-card-albtxt{display:block !impor
 }
 /* drift standfirst */
 .rf-stand{display:inline-block;margin:2px 0 6px;font-size:15px;line-height:1.45;color:var(--rf-text)}
+
+/* ===== full-screen rooms (28 Nov 2026) ===== */
+@media(min-width:901px){
+  body.rf-room-full .rf-room{left:0 !important;width:auto !important;border-left:0 !important;box-shadow:none !important}
+  body.rf.rf-room-full.rf-room-open .main-area{margin-right:0 !important}
+  body.rf-room-full .rf-room-bar{padding-left:max(24px,calc((100% - 1280px) / 2));padding-right:max(24px,calc((100% - 1280px) / 2))}
+  body.rf-room-full .rf-room-body{display:grid !important;grid-template-columns:minmax(0,380px) minmax(0,1fr);column-gap:56px;align-content:start;padding:32px max(40px,calc((100% - 1280px) / 2)) 90px !important}
+  body.rf-room-full .rf-room-body>*{grid-column:2;min-width:0}
+  body.rf-room-full .rf-room-body>.rf-loading{grid-column:1/-1}
+  body.rf-room-full .rf-room-body>.rf-h{grid-column:1;grid-row:1 / span 80;align-self:start;position:sticky;top:20px;display:block !important;border-bottom:0 !important;padding-bottom:0}
+  body.rf-room-full .rf-h .rf-mosaic{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100% !important;height:auto !important;transform:none !important;margin:0 0 24px !important;border-radius:0;overflow:visible}
+  body.rf-room-full .rf-h .rf-mosaic>.rf-sl{width:100% !important;height:auto !important;aspect-ratio:1;border-radius:3px}
+  body.rf-room-full .rf-h .rf-mosaic>.rf-sl:first-child{grid-column:1/-1;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  body.rf-room-full .rf-h .rf-mosaic.is-one{display:block !important}
+  body.rf-room-full .rf-h .rf-mosaic.is-one>.rf-sl{width:100% !important;height:auto !important;aspect-ratio:1;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  body.rf-room-full .rf-h h2{font-size:clamp(34px,3.2vw,48px);line-height:1.02;letter-spacing:-.03em}
+  body.rf-room-full .rf-h .rf-actions{margin-top:16px}
+  body.rf-room-full .rf-room-body>.rf-s:first-of-type,body.rf-room-full .rf-room-body>.rf-band:first-of-type{margin-top:0}
+}
+@media(max-width:900px){.rf-fullbtn{display:none !important}}
+
+/* ===== the listening year as an issue (28 Nov 2026) ===== */
+.rf-room-body:has(.rf-issue-mark) .rf-h h2{font-family:var(--rf-dot);font-weight:850;font-size:clamp(72px,8vw,120px);letter-spacing:-.06em;line-height:.92;margin-bottom:12px}
+.rf-room-body:has(.rf-issue-mark) .rf-eyebrow{font-family:var(--rf-dot);font-weight:850;font-size:15px;letter-spacing:-.01em;text-transform:none;color:var(--rf-sub)}
+.rf-issue-stand{display:inline-block;margin:4px 0 8px;font-size:17px;line-height:1.45;color:var(--rf-text);max-width:42ch}
+.rf-ybar{display:flex;gap:2px;height:16px;border-radius:2px;overflow:hidden;margin:4px 0 12px}
+.rf-ybar i{display:block;min-width:2px}
+.rf-yleg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--rf-sub)}
+.rf-yleg li{display:inline-flex;align-items:baseline;gap:6px}
+.rf-yleg i{display:inline-block;width:9px;height:9px;border-radius:2px;align-self:center}
+.rf-yleg b{color:var(--rf-text);font-weight:600}
+.rf-yleg small{color:var(--rf-mute);font-size:11px}
