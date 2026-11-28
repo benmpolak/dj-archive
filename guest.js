@@ -367,7 +367,7 @@
     gs.sort(function(a,b){return (b.da-a.da)||(b.idx-a.idx)||(b.p1-a.p1)||(b.pc-a.pc)});
     gs=onePerArtist(gs);
     return takeUnseen(gs,50).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+'dug up '+fmtDa(g.da)+(g.p1?' · '+g.p1+' plays':'')});
+      return card(g,function(g,t){return (t.r?t.r+' · ':'')+'dug up '+fmtDa(g.da)+(g.p1?' · '+g.p1+(g.p1===1?' play':' plays'):'')});
     }).join('');
   }
   /* hand-curated shelf entries for records that live off-Spotify (Bandcamp etc.)
@@ -476,7 +476,7 @@
     });
     gs=onePerArtist(gs);
     return takeUnseen(gs,50).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.p1+' plays'});
+      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.p1+(g.p1===1?' play':' plays')});
     }).join('');
   }
   function prevYearShelf(){
@@ -498,7 +498,7 @@
     });
     gs=onePerArtist(gs);
     return takeUnseen(gs,50).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pPrev+' plays'});
+      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pPrev+(g.pPrev===1?' play':' plays')});
     }).join('');
   }
   function shuffleShelf(records){
@@ -519,7 +519,7 @@
     /* Membership remains the factual top 50; only their display order changes
        once per visit so the same famous sleeves do not permanently own the front. */
     return shuffleShelf(takeUnseen(gs,50)).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+' plays'});
+      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
     }).join('');
   }
   function allTimeShelf(){
@@ -527,7 +527,7 @@
     gs.sort(function(a,b){return b.pc-a.pc});
     gs=onePerArtist(gs);
     return shuffleShelf(takeUnseen(gs,50)).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+' plays'});
+      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
     }).join('');
   }
   function playCutoff(){

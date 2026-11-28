@@ -751,3 +751,122 @@ body.rf td.col-play .rf-th{display:none}
   body.rf td.col-play .rf-th.is-none{background:color-mix(in srgb,var(--cc,#666) 32%,var(--rf-elev2))}
   body.rf td.col-play .play-btn{z-index:1;width:24px;height:24px;right:8px;margin-top:-12px;background:rgba(0,0,0,.55);box-shadow:none;font-size:9px}
 }
+
+/* ===== wall pass (28 Nov 2026) ===== */
+/* List / Covers switch and the wall of covers */
+.rf-viewsw{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;background:var(--rf-elev2)}
+.rf-viewsw button{border:0;background:transparent;color:var(--rf-sub);font:600 11.5px var(--rf-sans);padding:3px 10px;border-radius:999px;cursor:pointer}
+.rf-viewsw button:hover{color:var(--rf-text)}
+.rf-viewsw button[aria-pressed=true]{background:var(--rf-onbg);color:var(--rf-text);box-shadow:inset 0 -2px 0 var(--rf-bar-on)}
+body:not(.rf) .rf-viewsw,.rf-wall{display:none}
+body.rf.rf-wall-on #table-wrap{display:none !important}
+body.rf.rf-wall-on .rf-wall{display:block;flex:1 1 0%;min-height:0;overflow-y:auto;padding:18px 20px calc(var(--rf-player-h,0px) + 40px);scrollbar-width:thin}
+.rf-wall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 18px}
+.rf-tile{min-width:0;cursor:pointer}
+.rf-tile-c{position:relative;aspect-ratio:1/1;border-radius:4px;background:var(--rf-elev2) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.45);overflow:hidden}
+.rf-tile-c.is-none{display:flex;align-items:flex-end;padding:10px;background:linear-gradient(150deg,color-mix(in srgb,var(--cc,#666) 50%,#181818),#151515)}
+.rf-tile-c.is-none em{font:600 13px/1.25 var(--rf-sans);font-style:normal;color:rgba(255,255,255,.88);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rf-tile-c .rf-mk{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.62);border-color:rgba(255,255,255,.3);color:#fff}
+.rf-tile-play{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border:0;border-radius:50%;background:var(--rf-green);color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 14px rgba(0,0,0,.45);opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s}
+.rf-tile-play svg{width:15px;height:15px;margin-left:2px}
+.rf-tile:hover .rf-tile-play,.rf-tile-play:focus-visible{opacity:1;transform:none}
+.rf-tile b{display:block;margin-top:8px;font:600 13px/1.3 var(--rf-sans);color:var(--rf-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-tile:hover b{text-decoration:underline;text-underline-offset:3px}
+.rf-tile>span{display:block;font-size:12px;color:var(--rf-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-tile-a{color:inherit;text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:3px}
+.rf-tile-a:hover{color:var(--rf-text);text-decoration-style:solid}
+.rf-wall-more{padding:24px 0 0;color:var(--rf-mute);font-size:12px;text-align:center}
+.rf-wall-empty{color:var(--rf-mute);padding:30px 0}
+@media(hover:none){.rf-tile-play{opacity:1;transform:none;width:34px;height:34px;right:6px;bottom:6px}}
+@media(max-width:900px){
+  body.rf.rf-wall-on .rf-wall{overflow:visible;padding:12px 12px calc(var(--rf-player-h,0px) + 30px)}
+  .rf-wall-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+  .rf-tile b{font-size:12px;margin-top:6px}
+  .rf-tile>span{font-size:11px}
+  body.rf .stats-bar>.rf-viewsw{order:2;margin-left:auto}
+}
+
+/* the player bar opens what's playing */
+.rf-npdig{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:34vw;padding:0 12px;font-size:12px;color:var(--rf-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center}
+.rf-npdig[hidden]{display:none}
+.rf-npdig-k{font:700 9.5px var(--rf-sans);letter-spacing:.13em;text-transform:uppercase;color:var(--rf-mute);flex:none}
+.rf-npdig .rf-l{color:var(--rf-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto;max-width:16em}
+.rf-npdig .rf-dot{flex:none}
+body:not(.rf) .rf-npdig{display:none}
+@media(max-width:900px){.rf-npdig{position:absolute;left:0;right:0;bottom:100%;max-width:none;padding:6px 12px;background:#121212;border-top:1px solid var(--rf-line);z-index:2}}
+
+/* Mac: Connect to Spotify on the title line */
+body.rf .collection-context .cc-welcome.rf-has-connect{align-items:center;flex-wrap:wrap;padding-right:26px}
+body.rf .cc-welcome.rf-has-connect .cc-text{flex:1 1 0;min-width:120px;overflow:hidden;text-overflow:ellipsis}
+body.rf .cc-welcome.rf-has-connect .cc-spotify-connect{flex:none}
+body.rf .cc-welcome.rf-has-connect .cc-footer{flex:none;white-space:nowrap}
+
+/* Stats you can drill into */
+.stats-dash .rf-drill{cursor:pointer;text-decoration:underline dotted;text-decoration-color:rgba(255,255,255,.5);text-underline-offset:3px}
+.stats-dash .rf-drill:hover,.stats-dash .rf-drill:focus-visible{text-decoration-style:solid;text-decoration-color:currentColor;color:var(--rf-text,#fff)}
+
+/* ===== fast scrubber (28 Nov 2026) ===== */
+.rf-scrub{position:fixed;z-index:70;width:22px;touch-action:none;cursor:grab;display:none;user-select:none;-webkit-user-select:none}
+body.rf .rf-scrub.is-on{display:block}
+body.rf.rf-wall-on .rf-scrub,body:not(.rf) .rf-scrub{display:none !important}
+.rf-scrub::before{content:'';position:absolute;top:0;bottom:0;right:8px;width:3px;border-radius:2px;background:rgba(255,255,255,.07);transition:background .15s}
+.rf-scrub:hover::before,.rf-scrub.is-drag::before{background:rgba(255,255,255,.14)}
+.rf-scrub.is-drag{cursor:grabbing}
+.rf-scrub-thumb{position:absolute;right:4px;width:11px;height:46px;margin-top:-23px;border-radius:6px;background:rgba(255,255,255,.32);box-shadow:0 2px 8px rgba(0,0,0,.4);transition:background .15s}
+.rf-scrub:hover .rf-scrub-thumb,.rf-scrub.is-drag .rf-scrub-thumb{background:var(--rf-green)}
+.rf-scrub-bub{position:absolute;right:30px;transform:translateY(-50%);min-width:130px;max-width:280px;padding:9px 13px;border-radius:8px;background:#282828;box-shadow:0 12px 30px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .1s;white-space:nowrap}
+.rf-scrub.is-drag .rf-scrub-bub{opacity:1}
+.rf-scrub-bub b{display:block;font:800 22px/1.1 var(--rf-sans);color:var(--rf-text);letter-spacing:-0.01em}
+.rf-scrub-bub span{display:block;margin-top:3px;font-size:12px;color:var(--rf-sub);overflow:hidden;text-overflow:ellipsis}
+.rf-scrub-bub small{display:block;margin-top:2px;font:400 10.5px var(--rf-num);color:var(--rf-mute)}
+body.rf #tbody tr.rf-earlier td{height:auto !important;padding:10px 0 !important;text-align:center;background:transparent}
+body.rf #tbody tr.rf-earlier td::before,body.rf #tbody tr.rf-earlier td::after{content:none !important}
+.rf-earlier button{background:transparent;border:1px solid var(--rf-line2);border-radius:999px;color:var(--rf-sub);font:600 12px var(--rf-sans);padding:5px 14px;cursor:pointer}
+.rf-earlier button:hover{border-color:var(--rf-text);color:var(--rf-text)}
+@media(max-width:900px){
+  .rf-scrub{width:40px}
+  .rf-scrub::before{right:12px;background:transparent}
+  .rf-scrub-thumb{right:6px;width:16px;height:54px;margin-top:-27px;background:rgba(255,255,255,.5);opacity:0;transition:opacity .25s,background .15s}
+  .rf-scrub.is-awake .rf-scrub-thumb,.rf-scrub.is-drag .rf-scrub-thumb{opacity:1}
+  .rf-scrub.is-awake::before,.rf-scrub.is-drag::before{background:rgba(255,255,255,.1)}
+  .rf-scrub-bub{right:44px}
+}
+@media(max-width:900px){.rf-scrub{pointer-events:none}.rf-scrub.is-awake,.rf-scrub.is-drag{pointer-events:auto}}
+
+/* ===== bar pass (28 Nov 2026) ===== */
+/* the top bar stays clickable over Stats */
+body.rf .stats-dash-overlay{top:52px}
+@media(max-width:900px){body.rf .stats-dash-overlay{top:40px}}
+
+/* player bar, tidied */
+body.rf .mini-player.rf-mp.visible{display:grid !important;grid-template-columns:minmax(240px,340px) minmax(0,1fr) minmax(220px,auto);align-items:center;gap:0 24px;height:88px;padding:0 14px 0 10px}
+body.rf .rf-mp .mp-controls.rf-mp-emptied{display:none !important}
+body.rf .rf-mp #mini-player-embed{grid-column:1;width:100%;min-width:0;flex:none !important}
+body.rf .rf-mp-mid{grid-column:2;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;max-width:600px;min-width:0}
+body.rf .rf-mp-tr{display:flex;align-items:center;gap:16px}
+body.rf .rf-mp-tr .mp-skip{width:32px;height:32px}
+body.rf .rf-mp-tr .mp-skip svg{width:17px;height:17px}
+body.rf .rf-mp-tr .rf-pp{width:38px;height:38px;margin:0}
+body.rf .rf-mp-tr .rf-pp svg{width:15px;height:15px}
+body.rf .rf-mp .rf-prog{position:relative;top:auto;left:auto;right:auto;width:100%;height:12px;z-index:auto}
+body.rf .rf-mp .rf-prog::before{top:5px;height:3px;border-radius:2px;background:rgba(255,255,255,.16)}
+body.rf .rf-mp .rf-prog i{top:5px;height:3px;border-radius:2px;background:#fff}
+body.rf .rf-mp .rf-prog:hover::before{top:4px;height:5px}
+body.rf .rf-mp .rf-prog:hover i{top:4px;height:5px;background:var(--rf-green)}
+body.rf .rf-mp .rf-npdig{max-width:100%;justify-content:center;padding:0}
+body.rf .rf-mp-right{grid-column:3;display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+body.rf .rf-mp-right .rf-next-mode{margin-right:8px;padding:4px 10px;border:1px solid var(--rf-line2);border-radius:999px;font-size:11.5px}
+body.rf .rf-mp-right .rf-next-mode:not(:disabled):hover{border-color:var(--rf-text);text-decoration:none}
+body.rf .rf-mp-right .mp-skip,body.rf .rf-mp-right .mini-player-close{width:32px;height:32px}
+@media(max-width:900px){
+  body.rf .mini-player.rf-mp.visible{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:80px 38px;height:auto;gap:4px 6px;padding:6px 6px calc(4px + env(safe-area-inset-bottom)) 8px}
+  body.rf .rf-mp #mini-player-embed{grid-column:1 / -1;grid-row:1;height:80px !important}
+  body.rf .rf-mp-mid{grid-column:1;grid-row:2;justify-self:start;flex-direction:row;gap:0;max-width:none;width:auto}
+  body.rf .rf-mp .rf-prog{position:absolute;left:0;right:0;top:-5px;width:auto;z-index:2}
+  body.rf .rf-mp-tr{gap:4px}
+  body.rf .rf-mp-tr .mp-skip{width:34px;height:34px}
+  body.rf .rf-mp-tr .rf-pp{width:34px;height:34px}
+  body.rf .rf-mp-right{grid-column:2;grid-row:2;gap:0}
+  body.rf .rf-mp-right .rf-next-mode{margin-right:4px;padding:3px 8px;font-size:11px}
+  body.rf .rf-mp-right .mp-skip,body.rf .rf-mp-right .mini-player-close{width:30px;height:34px}
+}

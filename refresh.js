@@ -480,6 +480,9 @@
     zs.forEach(function (z, i) { z.dataset.zone = zoneOf(+z.dataset.bmin + 1); z.style.setProperty('--zw', mx ? (cts[i] / mx).toFixed(3) : '0'); });
     $$('#tag-chips .chip').forEach(function (c) { var f = famOf(c.textContent); if (f) c.dataset.fam = f; });
   }
+  /* genre chips looked up once per genre word, not once per row (a whole-page search per row slowed long lists) */
+  var SGSEEN = {};
+  function hasSg(v) { if (!(v in SGSEEN)) SGSEEN[v] = !!chipFor.sg(v); return SGSEEN[v]; }
   var VIBES = {};
   function enhanceRows(scope) {
     $$('tr:not([data-rf])', scope).forEach(function (tr) {
@@ -498,7 +501,7 @@
       crates.forEach(function (c, k) { c.classList.add('rf-f'); c.dataset.k = 'crate'; c.dataset.v = c.textContent; if (/^uncategori[sz]ed$/i.test(c.textContent)) c.classList.add('rf-uncat'); if (k > 0) c.classList.add('rf-xtra'); });
       if (crates.length > 1) crates[0].insertAdjacentHTML('afterend', '<span class="rf-plus" title="Also in ' + E(crates.slice(1).map(function (c) { return c.textContent; }).join(', ')) + '">+' + (crates.length - 1) + '</span>');
       var vb = $('.vibe-tag', tr); if (vb && vb.textContent) { vb.classList.add('rf-f'); vb.dataset.k = 'vibe'; vb.dataset.v = vb.textContent; vb.dataset.vibe = norm(vb.textContent).replace(/ /g, '-'); }
-      $$('.genre-tag', tr).forEach(function (g) { if (chipFor.sg(g.textContent)) { g.classList.add('rf-f'); g.dataset.k = 'sg'; g.dataset.v = g.textContent; } });
+      $$('.genre-tag', tr).forEach(function (g) { if (hasSg(g.textContent)) { g.classList.add('rf-f'); g.dataset.k = 'sg'; g.dataset.v = g.textContent; } });
       colourRow(tr);
       ['col-al', 'col-yr', 'col-da', 'col-bpm', 'col-pc', 'col-vb', 'col-cr', 'col-gr'].forEach(function (c) { var td = $('.' + c, tr); if (td && !td.textContent.trim()) td.classList.add('rf-empty'); });
       var tp = $('.play-btn', tr); if (tp) tr.classList.add(tp.classList.contains('yt') ? 'rf-src-yt' : tp.classList.contains('sp-search') ? 'rf-src-search' : 'rf-src-sp');
@@ -511,7 +514,7 @@
     $$('#tbody tr.rf-sel').forEach(function (x) { x.classList.remove('rf-sel'); });
     sel = i; if (i == null) return;
     var tr = $('#tbody tr[data-i="' + i + '"]');
-    if (!tr) { while (typeof page !== 'undefined' && (page + 1) * PAGE_SZ <= i && (page + 1) * PAGE_SZ < filtered.length) loadMore(); tr = $('#tbody tr[data-i="' + i + '"]'); }
+    if (!tr) { jumpToIndex(i, true); tr = $('#tbody tr[data-i="' + i + '"]'); }
     if (tr) { tr.classList.add('rf-sel'); if (scroll) tr.scrollIntoView({ block: scroll === 'center' ? 'center' : 'nearest' }); }
   }
   doc.addEventListener('click', function (e) {
@@ -775,7 +778,7 @@
       else if (k2 === 'filter-artist') { keepList = true; snap = null; showSimilar(v); if (!wide()) shut(); }
       else if (k2 === 'dig') { keepList = true; digDeeper(v); if (!wide()) shut(); }
       else if (k2 === 'map') { openArtistMap(v); }
-      else if (k2 === 'jump') { keepList = true; jumpTo(+v); }
+      else if (k2 === 'jump') { keepList = true; if (wallOn) setWall(false); jumpTo(+v); }
       else if (k2 === 'view') { view = v; render(current); }
       else if (k2 === 'sort') { sortBy = v; render(current); }
       else if (k2 === 'more') { showAll = true; render(current); }
@@ -880,7 +883,7 @@
     return '<article class="rf-rec' + (opt && opt.focus ? ' is-focus' : '') + '">' +
       '<div class="rf-rec-h">' + sleeve(tracks, rec.did, 52, '', rec) + '<div class="rf-rec-t"><h4>' + title + (rec.vinyl ? ' <span class="rf-mk rf-vy">LP</span>' : '') + '</h4>' +
       (opt && opt.showArtist ? '<p class="rf-recby">' + (rec.various ? 'Various Artists' : link('artist', rec.artist)) + '</p>' : '') + catLine(rec, opt && opt.here) + '</div>' +
-      '<div class="rf-rec-r">' + (rq.length ? '<button type="button" class="rf-recplay rf-play" data-q="' + E(JSON.stringify(rq)) + '" data-qi="0" title="Play this record" aria-label="Play ' + E(rec.album) + '">' + SVG.play + '</button>' : '') + (rec.plays ? '<span class="rf-pcs">' + fmt(rec.plays) + '<small>plays</small></span>' : '') + src + '</div></div>' +
+      '<div class="rf-rec-r">' + (rq.length ? '<button type="button" class="rf-recplay rf-play" data-q="' + E(JSON.stringify(rq)) + '" data-qi="0" title="Play this record" aria-label="Play ' + E(rec.album) + '">' + SVG.play + '</button>' : '') + (rec.plays ? '<span class="rf-pcs">' + fmt(rec.plays) + '<small>' + (rec.plays === 1 ? 'play' : 'plays') + '</small></span>' : '') + src + '</div></div>' +
       creditsGrid(rec, opt && opt.here) +
       '<ol class="rf-tracks">' + rec.lines.map(function (l) { return lineRow(l, q, saved, opt); }).join('') + '</ol>' +
       (hasMore(rec) ? '<button type="button" class="rf-open" data-go="recopen" data-r="' + ri + '" aria-expanded="false">' + openLabel(rec) + '</button><div class="rf-rec-more" hidden></div>' : '') + '</article>';
@@ -925,17 +928,17 @@
   function moments(nameKeys) {
     var out = [];
     function mine(a) { return names(a).some(function (n) { return nameKeys.indexOf(norm(n)) >= 0; }); }
-    (window.BINGES || []).filter(function (b) { return mine(b.a); }).forEach(function (b) { out.push('<li><span class="rf-k">Binge</span>' + E(b.al) + ' <span class="rf-mute">· ' + fmt(b.n) + ' plays on ' + E(b.dl) + '</span></li>'); });
+    (window.BINGES || []).filter(function (b) { return mine(b.a); }).forEach(function (b) { out.push('<li><span class="rf-k">Binge</span>' + E(b.al) + ' <span class="rf-mute">· ' + plural(b.n, 'play') + ' on ' + E(b.dl) + '</span></li>'); });
     (window.OBSESS || []).filter(function (o) { return mine(String(o.l).split(' — ')[0]); }).slice(0, 4).forEach(function (o) {
       var peak = o.c.indexOf(Math.max.apply(null, o.c)), sy = +o.start.slice(0, 4), sm = +o.start.slice(5, 7) - 1 + peak;
-      out.push('<li><span class="rf-k">Obsession</span>' + E(String(o.l).split(' — ').slice(1).join(' — ')) + ' ' + arcSvg(o) + ' <span class="rf-mute">· ' + fmt(o.pc) + ' plays, peaked ' + MON[sm % 12] + ' ' + (sy + Math.floor(sm / 12)) + '</span></li>');
+      out.push('<li><span class="rf-k">Obsession</span>' + E(String(o.l).split(' — ').slice(1).join(' — ')) + ' ' + arcSvg(o) + ' <span class="rf-mute">· ' + plural(o.pc, 'play') + ', peaked ' + MON[sm % 12] + ' ' + (sy + Math.floor(sm / 12)) + '</span></li>');
     });
     (window.TRIPS && TRIPS.items || []).filter(function (tr) { return (tr.arts || []).some(function (a) { return nameKeys.indexOf(norm(a)) >= 0; }); }).slice(0, 4).forEach(function (tr) {
       var others = tr.arts.filter(function (a) { return nameKeys.indexOf(norm(a)) < 0; });
-      out.push('<li><span class="rf-k">Trip</span>' + E(tr.s) + ' → ' + E(tr.e) + ' <span class="rf-mute">· ' + fmt(tr.n) + ' plays' + (others.length ? ', with ' : '') + '</span>' + others.map(function (a) { return artistIndex()[norm(a)] ? link('artist', a) : E(a); }).join(', ') + '</li>');
+      out.push('<li><span class="rf-k">Trip</span>' + E(tr.s) + ' → ' + E(tr.e) + ' <span class="rf-mute">· ' + plural(tr.n, 'play') + (others.length ? ', with ' : '') + '</span>' + others.map(function (a) { return artistIndex()[norm(a)] ? link('artist', a) : E(a); }).join(', ') + '</li>');
     });
     (window.PLAYLISTED && PLAYLISTED.items || []).filter(function (p) { return mine(p.a); }).forEach(function (p) { out.push('<li><span class="rf-k">Banker</span>' + E(p.t) + ' <span class="rf-mute">· in ' + p.n + ' of ' + PLAYLISTED.total + ' playlists</span></li>'); });
-    (window.HUNT && HUNT.items || []).filter(function (h) { return mine(h.a); }).forEach(function (h) { out.push('<li><span class="rf-k">Hunted</span>' + E(h.t) + ' <span class="rf-mute">· searched ' + E(h.d) + ', ' + fmt(h.n) + ' plays since</span></li>'); });
+    (window.HUNT && HUNT.items || []).filter(function (h) { return mine(h.a); }).forEach(function (h) { out.push('<li><span class="rf-k">Hunted</span>' + E(h.t) + ' <span class="rf-mute">· searched ' + E(h.d) + ', ' + plural(h.n, 'play') + ' since</span></li>'); });
     return out;
   }
   function band(idxs, nameKeys) {
@@ -943,7 +946,7 @@
     var w = windows(idxs), add = addedByYear(idxs), mo = nameKeys ? moments(nameKeys) : [];
     var first = Infinity, last = 0; idxs.forEach(function (i) { var t = DATA[i]; if (t.fp && t.fp < first) first = t.fp; if (t.lp && t.lp > last) last = t.lp; });
     var bits = [];
-    if (w.total) bits.push('<b>' + fmt(w.total) + '</b> plays ' + mini(w.v));
+    if (w.total) bits.push('<b>' + fmt(w.total) + '</b> ' + (w.total === 1 ? 'play' : 'plays') + ' ' + mini(w.v));
     if (first < Infinity) bits.push('first ' + ym(first) + (last ? ', last ' + ym(last) : ''));
     if (add) bits.push('added ' + mini(add.v) + ' ' + add.l[0] + '–' + add.l[add.l.length - 1]);
     if (mo.length) bits.push(mo.length + ' listening moment' + (mo.length > 1 ? 's' : ''));
@@ -1154,7 +1157,7 @@
     var arts = counts(lines, function (t) { return names(t.a); });
     var facts = [plural(lines.length, 'track'), plural(arts.length, 'artist')];
     if (r0.year) facts.push(r0.year);
-    var pc = lines.reduce(function (s, l) { return s + l.pc; }, 0); if (pc) facts.push(fmt(pc) + ' plays');
+    var pc = lines.reduce(function (s, l) { return s + l.pc; }, 0); if (pc) facts.push(plural(pc, 'play'));
     var by = recs.length === 1 && !r0.various ? link('artist', r0.artist) : 'Various Artists';
     var body1 = recs.map(function (r) { return recordBlock(r, q, saved, { showArtist: recs.length > 1 || r.various, here: here }); }).join('');
     var tp = topPerson(recs), tl = topLabel(recs), ty = topYear(recs);
@@ -1181,7 +1184,7 @@
     var vy = lines.filter(function (l) { return l.vy; }).length, pc = lines.reduce(function (s, l) { return s + l.pc; }, 0);
     var facts = [plural(recs.length, 'record'), plural(lines.length, 'track'), plural(arts.length, 'artist')];
     if (ys.length) facts.push(Math.min.apply(null, ys) === Math.max.apply(null, ys) ? String(ys[0]) : Math.min.apply(null, ys) + '–' + Math.max.apply(null, ys));
-    if (vy) facts.push(vy + ' on vinyl'); if (pc) facts.push(fmt(pc) + ' plays');
+    if (vy) facts.push(vy + ' on vinyl'); if (pc) facts.push(plural(pc, 'play'));
     var jump = '';
     if (recs.length > 20) {
       var letters = {}; recs.forEach(function (r, i) { var c = (r.artist[0] || '#').toUpperCase(); if (!/[A-Z]/.test(c)) c = '#'; if (letters[c] == null) letters[c] = i; });
@@ -1239,7 +1242,7 @@
     var lines = allLines(recs), q = queueOf(lines);
     var vy = lines.filter(function (l) { return l.vy; }).length, pc = lines.reduce(function (s2, l) { return s2 + l.pc; }, 0);
     var dec = Math.floor(y / 10) * 10 + 's';
-    var facts = [plural(lines.length, 'track'), plural(recs.length, 'record')]; if (vy) facts.push(vy + ' on vinyl'); if (pc) facts.push(fmt(pc) + ' plays');
+    var facts = [plural(lines.length, 'track'), plural(recs.length, 'record')]; if (vy) facts.push(vy + ' on vinyl'); if (pc) facts.push(plural(pc, 'play'));
     var shown = showAll ? recs : recs.slice(0, 24);
     var sorts = '<div class="rf-switch"><button type="button" data-go="sort" data-v="plays"' + (s === 'plays' ? ' class="is-on"' : '') + '>Most played</button><button type="button" data-go="sort" data-v="added"' + (s === 'added' ? ' class="is-on"' : '') + '>First added</button><button type="button" data-go="sort" data-v="az"' + (s === 'az' ? ' class="is-on"' : '') + '>A–Z</button></div>';
     var more = recs.length > shown.length ? '<button type="button" class="rf-btn rf-showall" data-go="more">Show all ' + recs.length + ' records</button>' : '';
@@ -1342,7 +1345,280 @@
   /* sidebar colours follow the sidebar as it re-renders */
   colourSidebar();
   var sideEl = $('.sidebar'), sideQ = 0;
-  if (sideEl) new MutationObserver(function () { if (!sideQ) sideQ = requestAnimationFrame(function () { sideQ = 0; colourSidebar(); }); }).observe(sideEl, { childList: true, subtree: true });
+  if (sideEl) new MutationObserver(function () { SGSEEN = {}; if (!sideQ) sideQ = requestAnimationFrame(function () { sideQ = 0; colourSidebar(); }); }).observe(sideEl, { childList: true, subtree: true });
+
+  /* ---------- wall of covers: the current list as sleeves, one per record (old iTunes album view) ---------- */
+  var wallOn = false, wallEl = null, wallRecs = [], wallShown = 0, wallSig = '', wallQ = 0, viewSw = null;
+  try { wallOn = localStorage.getItem('rf_view') === 'wall'; } catch (e) {}
+  function wallGroups() {
+    var by = {}, out = [];
+    filtered.forEach(function (t) {
+      if (!t) return;
+      var k = t.al ? albumKey(t) : 'x:' + trackKey(t), g = by[k];
+      if (!g) { g = by[k] = { tracks: [], al: t.al ? norm(t.al) : '' }; out.push(g); }
+      g.tracks.push(t);
+    });
+    /* one tile per compilation: the same album name across 3 or more artists (the rule the record pages use) */
+    var byAl = {};
+    out.forEach(function (g) { if (g.al) (byAl[g.al] = byAl[g.al] || []).push(g); });
+    Object.keys(byAl).forEach(function (al) {
+      var gs = byAl[al]; if (gs.length < 3) return;
+      var first = gs[0]; first.various = true;
+      gs.slice(1).forEach(function (g) { first.tracks = first.tracks.concat(g.tracks); g.dead = true; });
+    });
+    return out.filter(function (g) { return !g.dead; });
+  }
+  function tileHtml(g, n) {
+    var t = g.tracks[0], did = (g.tracks.filter(function (x) { return x.did; })[0] || {}).did, u = artFor(g.tracks, did);
+    var sp = g.tracks.some(isSp), vy = g.tracks.some(function (x) { return x.vy; }), title = t.al || t.t;
+    return '<div class="rf-tile" data-n="' + n + '" title="' + E(title + ' · ' + primary(t)) + '">' +
+      '<div class="rf-tile-c' + (u ? '' : ' is-none') + '" style="' + (u ? 'background-image:url(&quot;' + E(u) + '&quot;)' : '--cc:' + E(crateColor(t))) + '">' + (u ? '' : '<em>' + E(title) + '</em>') +
+      (vy ? '<span class="rf-mk rf-vy">LP</span>' : '') +
+      (sp ? '<button type="button" class="rf-tile-play" data-n="' + n + '" aria-label="Play ' + E(title) + '">' + SVG.play + '</button>' : '') + '</div>' +
+      '<b>' + E(title) + '</b><span>' + (g.various ? 'Various Artists' : '<a href="#" class="rf-tile-a" data-n="' + n + '">' + E(primary(t)) + '</a>') + (yr(t) ? ' · ' + yr(t) : '') + (g.tracks.length > 1 ? ' · ' + g.tracks.length + ' tracks' : '') + '</span></div>';
+  }
+  function wallSigNow() { return filtered.length + '|' + filtered.slice(0, 3).concat(filtered.slice(-1)).map(trackKey).join('|'); }
+  function buildWall(force) {
+    if (!wallEl || !wallOn) return;
+    var s = wallSigNow(); if (!force && s === wallSig) return; wallSig = s;
+    wallRecs = wallGroups(); wallShown = 0;
+    wallEl.innerHTML = wallRecs.length ? '<div class="rf-wall-grid"></div><div class="rf-wall-more"></div>' : '<p class="rf-wall-empty">Nothing in this list.</p>';
+    wallEl.scrollTop = 0; moreWall();
+  }
+  function moreWall() {
+    var grid = $('.rf-wall-grid', wallEl); if (!grid) return;
+    var next = wallRecs.slice(wallShown, wallShown + 120);
+    grid.insertAdjacentHTML('beforeend', next.map(function (g, i) { return tileHtml(g, wallShown + i); }).join(''));
+    wallShown += next.length;
+    var more = $('.rf-wall-more', wallEl); if (more) { more.textContent = wallShown < wallRecs.length ? 'Loading more records…' : wallRecs.length + ' records'; if (wallIO) { wallIO.disconnect(); if (wallShown < wallRecs.length) wallIO.observe(more); } }
+  }
+  var wallIO = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) moreWall(); }); }, { rootMargin: '800px 0px' }) : null;
+  function setWall(on) {
+    wallOn = !!on; try { localStorage.setItem('rf_view', wallOn ? 'wall' : 'list'); } catch (e) {}
+    body.classList.toggle('rf-wall-on', wallOn);
+    if (viewSw) $$('button', viewSw).forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.v === 'wall') === wallOn)); });
+    if (wallOn) { if (!ART) loadArt().then(function () { buildWall(true); }); buildWall(true); }
+  }
+  (function () {
+    var tw = $('#table-wrap'), sc = $('.stats-bar .sort-controls'); if (!tw || !sc) return;
+    wallEl = doc.createElement('div'); wallEl.className = 'rf-wall'; wallEl.setAttribute('aria-label', 'Records in this list');
+    tw.parentNode.insertBefore(wallEl, tw.nextSibling);
+    viewSw = doc.createElement('div'); viewSw.className = 'rf-viewsw'; viewSw.setAttribute('role', 'group'); viewSw.setAttribute('aria-label', 'Show as');
+    viewSw.innerHTML = '<button type="button" data-v="list" aria-pressed="true">List</button><button type="button" data-v="wall" aria-pressed="false">Covers</button>';
+    sc.parentNode.insertBefore(viewSw, sc);
+    viewSw.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setWall(b.dataset.v === 'wall'); });
+    wallEl.addEventListener('click', function (e) {
+      var tile = e.target.closest('.rf-tile'); if (!tile) return; e.preventDefault();
+      var g = wallRecs[+tile.dataset.n]; if (!g) return; var t = g.tracks[0];
+      if (e.target.closest('.rf-tile-play')) { playQueue(g.tracks.filter(isSp).map(function (x) { return x.sid; }), 0); return; }
+      if (e.target.closest('.rf-tile-a')) { go('artist', primary(t)); return; }
+      if (t.al) go('record', recordId(t)); else go('artist', primary(t));
+    });
+    if (tbody) new MutationObserver(function () { if (wallOn && !wallQ) wallQ = setTimeout(function () { wallQ = 0; buildWall(); }, 30); }).observe(tbody, { childList: true });
+    function nearEnd() { if (!wallOn || wallShown >= wallRecs.length) return; var m = $('.rf-wall-more', wallEl); if (m && m.getBoundingClientRect().top < innerHeight + 800) moreWall(); }
+    wallEl.addEventListener('scroll', nearEnd, { passive: true }); addEventListener('scroll', nearEnd, { passive: true });
+    if (wallOn) setWall(true);
+  })();
+
+  /* ---------- the player bar opens what's playing ---------- */
+  var digEl = null, digSid = '';
+  if (mp && ctr) {
+    digEl = doc.createElement('div'); digEl.className = 'rf-npdig'; digEl.hidden = true;
+    mp.insertBefore(digEl, ctr);
+    digEl.addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); go(a.dataset.go, a.dataset.v); });
+  }
+  function paintDig() {
+    if (!digEl) return;
+    var sid = (typeof _nowPlayingSid !== 'undefined' && _nowPlayingSid) || '';
+    if (sid === digSid) return; digSid = sid;
+    var t = sid && trackBySid(sid);
+    digEl.innerHTML = t ? '<span class="rf-npdig-k">Dig in</span>' + link('artist', primary(t)) + (t.al ? dot() + link('record', recordId(t), t.al) : '') + (yr(t) ? dot() + link('year', yr(t)) : '') : '';
+    digEl.hidden = !t;
+  }
+  setInterval(paintDig, 700);
+
+  /* ---------- Mac: Connect to Spotify and the vinyl links share the title line instead of a row of their own ---------- */
+  var ccConn = $('.rf-ccrow > .cc-spotify-connect'), ccFoot = $('.rf-ccrow > .cc-footer'), ccWel = $('.collection-context .cc-welcome'), ccRowEl = $('.rf-ccrow');
+  function placeConnect() {
+    if (!ccConn || !ccWel || !ccRowEl) return;
+    var up = innerWidth > 900 && !body.classList.contains('rf-filtered'), parent = up ? ccWel : ccRowEl;
+    if (ccConn.parentNode !== parent) { parent.appendChild(ccConn); if (ccFoot) parent.appendChild(ccFoot); }
+    ccWel.classList.toggle('rf-has-connect', up);
+  }
+  placeConnect();
+  addEventListener('resize', placeConnect);
+  new MutationObserver(placeConnect).observe(body, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- Stats you can drill into: names, crates, moods, genres, decades and tracks open their page or filter ---------- */
+  function drillOf(el) {
+    var txt = el.textContent.replace(/\s+/g, ' ').trim(); if (!txt || txt.length > 90) return null;
+    if (txt.indexOf(' — ') > 0) {
+      var p = txt.split(' — '), a = p[0].trim(), ti = p.slice(1).join(' — ').trim(), ak = norm(names(a)[0] || a), tk = normTitle(ti);
+      var hit = (artistIndex()[ak] || []).map(function (i) { return DATA[i]; }).filter(function (t) { return normTitle(t.t) === tk; })[0];
+      if (hit && hit.al) return ['record', recordId(hit), 'Open ' + hit.al];
+      return artistIndex()[ak] ? ['artist', artistName[ak] || a, 'Open ' + a] : null;
+    }
+    txt = txt.replace(/\s*\(\d[\d,]*\)$/, '');
+    if (/^(mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/i.test(txt) || /^(spring|summer|autumn|winter)\b/i.test(txt)) return null;
+    for (var hx = el; hx && !hx.classList.contains('stats-dash'); hx = hx.parentElement) { var h3 = hx.querySelector && hx.querySelector('h3'); if (h3) { if (/abroad|clock|season|when you dig/i.test(h3.textContent)) return null; break; } }
+    if (/^(?:19|20)\d0s$/.test(txt) && chipFor.decade(txt)) return ['decade', txt, 'Show the ' + txt];
+    if (chipFor.crate(txt)) return ['crate', txt, 'Show the ' + txt + ' crate'];
+    if (chipFor.vibe(txt)) return ['vibe', txt, 'Show ' + txt];
+    if (chipFor.sg(txt)) return ['sg', txt, 'Show ' + txt];
+    if (artistIndex()[norm(txt)]) return ['artist', artistName[norm(txt)] || txt, 'Open ' + txt];
+    return null;
+  }
+  function markDrills() {
+    var dash = $('.stats-dash'); if (!dash) return;
+    $$('*', dash).forEach(function (el) {
+      if (el.children.length || el.dataset.rfd || el.matches('h1,h2,h3,h4,.sd-tab,.sd-num,.sd-label,.sd-bar-count,button,a,input,svg *') || (function () { var oc = el.closest('a,button,[onclick]'); return oc && dash.contains(oc); })()) return;
+      el.dataset.rfd = '1';
+      var d = drillOf(el); if (!d) return;
+      el.classList.add('rf-drill'); el.dataset.dk = d[0]; el.dataset.dv = d[1]; el.title = d[2]; el.setAttribute('role', 'link'); el.tabIndex = 0;
+    });
+  }
+  (function () {
+    var ov = $('#stats-dash-overlay'); if (!ov) return;
+    var q = 0;
+    new MutationObserver(function () { if (!q) q = setTimeout(function () { q = 0; if (ov.classList.contains('visible')) markDrills(); }, 60); }).observe(ov, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    function drill(el) {
+      var k = el.dataset.dk, v = el.dataset.dv;
+      if (typeof closeStatsDash === 'function') closeStatsDash();
+      if (k === 'artist' || k === 'record' || k === 'label' || k === 'year') go(k, v); else { if (wallOn) buildWall(true); applyChip(k, v); }
+    }
+    ov.addEventListener('click', function (e) { var el = e.target.closest('.rf-drill'); if (!el) return; e.preventDefault(); e.stopPropagation(); drill(el); }, true);
+    ov.addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; var el = e.target.closest && e.target.closest('.rf-drill'); if (el) { e.preventDefault(); drill(el); } });
+  })();
+
+  /* ---------- fast scrubber: drag down the long list, see where you are, land anywhere ---------- */
+  var winStart = 0, scrubEl = null, scrubThumb = null, scrubBub = null, scrubDrag = false, scrubIdx = 0, scrubIO = null, scrubIdle = 0;
+  function scrubLabel(t) {
+    if (!t) return '';
+    var k = typeof sorted_key !== 'undefined' ? sorted_key : 'recent';
+    if (k === 'recent') return t.da && typeof daFmt === 'function' ? daFmt(t.da) : 'Undated';
+    if (k === 'tempo') return t.tp > 0 ? Math.round(t.tp) + ' BPM' : 'No BPM';
+    if (k === 'year') return yr(t) ? String(yr(t)) : 'No year';
+    if (k === 'album') return (String(t.al || '#').trim().charAt(0) || '#').toUpperCase();
+    if (k === 'plays') return plural(t.pc || 0, 'play');
+    if (k === 'playsY') return plural(t.py || 0, 'play') + ', past year';
+    if (k === 'playsM') return plural(t.pm || 0, 'play') + ', 30 days';
+    if (k === 'playsW') return plural(t.pw || 0, 'play') + ', 7 days';
+    return (String(primary(t) || '#').trim().charAt(0) || '#').toUpperCase();
+  }
+  function listScroller() { var tw = $('#table-wrap'); return tw && getComputedStyle(tw).overflowY !== 'visible' && tw.scrollHeight > tw.clientHeight + 2 ? tw : (doc.scrollingElement || doc.documentElement); }
+  function headH() { var th = $('#table-wrap thead'); return th ? th.offsetHeight : 0; }
+  function scrollRowTop(tr) {
+    var sc = listScroller(), tw = $('#table-wrap');
+    if (sc === tw) sc.scrollTop = tr.offsetTop - headH();
+    else { var ms = $('.rf-msearch'), off = (ms ? ms.offsetHeight : 0) + headH(); window.scrollTo(0, tr.getBoundingClientRect().top + window.scrollY - off); }
+  }
+  function earlierRow() { return '<tr class="rf-earlier" data-rf="1"><td colspan="11"><button type="button">↑ ' + fmt(winStart) + ' earlier tracks · load the ' + Math.min(PAGE_SZ, winStart) + ' before these</button></td></tr>'; }
+  function jumpToIndex(i, noScroll) {
+    if (!tbody || typeof rows !== 'function' || !filtered.length) return;
+    i = Math.max(0, Math.min(filtered.length - 1, +i));
+    if (!(i >= 0)) return;
+    var tr = $('#tbody tr[data-i="' + i + '"]');
+    if (!tr) {
+      var p = Math.floor(i / PAGE_SZ), s = p * PAGE_SZ;
+      if (winStart === 0 && p <= page + 2) { while (page < p && (page + 1) * PAGE_SZ < filtered.length) loadMore(); }
+      else { winStart = s; page = p; tbody.innerHTML = (s > 0 ? earlierRow() : '') + rows(filtered.slice(s, s + PAGE_SZ), s); }
+      tr = $('#tbody tr[data-i="' + i + '"]');
+    }
+    if (tr && !noScroll) scrollRowTop(tr);
+  }
+  function prependEarlier() {
+    if (winStart <= 0) return;
+    var sc = listScroller(), before = sc.scrollHeight, top0 = sc.scrollTop, s = Math.max(0, winStart - PAGE_SZ), er = $('#tbody tr.rf-earlier');
+    if (er) er.remove();
+    tbody.insertAdjacentHTML('afterbegin', rows(filtered.slice(s, winStart), s));
+    winStart = s;
+    if (s > 0) tbody.insertAdjacentHTML('afterbegin', earlierRow());
+    sc.scrollTop = top0 + (sc.scrollHeight - before);
+  }
+  function firstVisibleIndex() {
+    var tw = $('#table-wrap'); if (!tw) return 0;
+    var r = tw.getBoundingClientRect(), ms = $('.rf-msearch'), y = Math.max(r.top + headH() + 4, (ms && ms.getBoundingClientRect().bottom || 0) + headH() + 4);
+    var el = doc.elementFromPoint(Math.min(r.left + 80, innerWidth - 40), Math.min(y, innerHeight - 10)), tr = el && el.closest && el.closest('#tbody tr[data-i]');
+    return tr ? +tr.dataset.i : (winStart || 0);
+  }
+  function placeScrub() {
+    if (!scrubEl) return;
+    var tw = $('#table-wrap'), phoneNow = innerWidth <= 900, show = !!tw && body.classList.contains('rf') && !body.classList.contains('rf-wall-on') && filtered.length > PAGE_SZ;
+    if (show && !phoneNow) {
+      var r = tw.getBoundingClientRect(), sb = tw.offsetWidth - tw.clientWidth, h = headH();
+      scrubEl.style.top = (r.top + h + 4) + 'px'; scrubEl.style.height = Math.max(60, r.height - h - 12) + 'px'; scrubEl.style.left = (r.right - sb - 26) + 'px'; scrubEl.style.right = 'auto'; scrubEl.style.bottom = 'auto';
+      show = r.height > 120;
+    } else if (show) {
+      var r2 = tw.getBoundingClientRect(), ms = $('.rf-msearch'), top = (ms ? ms.getBoundingClientRect().bottom : 0) + 12;
+      scrubEl.style.top = top + 'px'; scrubEl.style.left = 'auto'; scrubEl.style.right = '2px'; scrubEl.style.height = 'auto';
+      scrubEl.style.bottom = 'calc(var(--rf-player-h, 0px) + 16px)';
+      show = r2.top < innerHeight * 0.55;
+    }
+    scrubEl.classList.toggle('is-on', show);
+    if (show && !scrubDrag) { var n = Math.max(1, filtered.length - 1), f = Math.min(1, firstVisibleIndex() / n); scrubThumb.style.top = (f * 100) + '%'; }
+    if (phoneNow && show && !scrubDrag) { scrubEl.classList.add('is-awake'); clearTimeout(scrubIdle); scrubIdle = setTimeout(function () { if (!scrubDrag) scrubEl.classList.remove('is-awake'); }, 1800); }
+  }
+  function moveScrub(e) {
+    var r = scrubEl.getBoundingClientRect(); if (!(r.height > 0)) return;
+    var f = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    scrubIdx = Math.round(f * (filtered.length - 1));
+    var t = filtered[scrubIdx];
+    scrubThumb.style.top = (f * 100) + '%'; scrubBub.style.top = (f * 100) + '%';
+    scrubBub.innerHTML = '<b>' + E(scrubLabel(t)) + '</b><span>' + E(t ? primary(t) + ' · ' + t.t : '') + '</span><small>' + fmt(scrubIdx + 1) + ' of ' + fmt(filtered.length) + '</small>';
+    var tr = $('#tbody tr[data-i="' + scrubIdx + '"]'); if (tr) scrollRowTop(tr);
+  }
+  (function () {
+    if (!tbody) return;
+    scrubEl = doc.createElement('div'); scrubEl.className = 'rf-scrub'; scrubEl.setAttribute('aria-hidden', 'true'); scrubEl.title = 'Drag to move fast through the list';
+    scrubEl.innerHTML = '<div class="rf-scrub-thumb"></div><div class="rf-scrub-bub"></div>';
+    body.appendChild(scrubEl); scrubThumb = scrubEl.firstChild; scrubBub = scrubEl.lastChild;
+    scrubEl.addEventListener('pointerdown', function (e) { e.preventDefault(); scrubDrag = true; try { scrubEl.setPointerCapture(e.pointerId); } catch (er) {} scrubEl.classList.add('is-drag', 'is-awake'); moveScrub(e); });
+    scrubEl.addEventListener('pointermove', function (e) { if (scrubDrag) moveScrub(e); });
+    function endScrub() { if (!scrubDrag) return; scrubDrag = false; scrubEl.classList.remove('is-drag'); jumpToIndex(scrubIdx); setTimeout(placeScrub, 60); }
+    scrubEl.addEventListener('pointerup', endScrub); scrubEl.addEventListener('pointercancel', endScrub); scrubEl.addEventListener('lostpointercapture', endScrub);
+    var q = 0; function soon() { if (!q) q = setTimeout(function () { q = 0; placeScrub(); }, 50); }
+    var tw = $('#table-wrap'); if (tw) tw.addEventListener('scroll', soon, { passive: true });
+    addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon);
+    if (window.ResizeObserver && tw) new ResizeObserver(soon).observe(tw);
+    new MutationObserver(soon).observe(body, { attributes: true, attributeFilter: ['class'] });
+    scrubIO = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) prependEarlier(); }); }, { rootMargin: '300px 0px' }) : null;
+    new MutationObserver(function () {
+      var f = $('#tbody tr[data-i]'); winStart = f ? +f.dataset.i : 0;
+      var er = $('#tbody tr.rf-earlier'); if (er && scrubIO && !er.dataset.obs) { er.dataset.obs = '1'; scrubIO.observe(er); }
+      soon();
+    }).observe(tbody, { childList: true });
+    tbody.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.rf-earlier')) { e.preventDefault(); e.stopPropagation(); prependEarlier(); } });
+    setTimeout(placeScrub, 400);
+  })();
+
+  /* ---------- one click back to the start: the Full archive tab, when you're already on it ---------- */
+  (function () {
+    var tab = $('.music-nav a[href="?view=records"]'); if (!tab) return;
+    tab.title = 'Full archive. Click again to go back to the start';
+    tab.addEventListener('click', function (e) {
+      if (!body.classList.contains('rf') || body.classList.contains('guest-focus')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      location.href = location.pathname + '?view=records';
+    }, true);
+  })();
+
+  /* ---------- player bar, tidied: Spotify's panel left, transport and progress centre, the rest right ---------- */
+  (function () {
+    if (!mp || !ctr) return;
+    var kids = [].slice.call(ctr.children);
+    function by(re) { return kids.filter(function (s) { return re.test(s.getAttribute('onclick') || ''); })[0]; }
+    var prevB = by(/skipTrack\(-1\)/), nextB = by(/skipTrack\(1\)/);
+    var mid = doc.createElement('div'); mid.className = 'rf-mp-mid';
+    var trn = doc.createElement('div'); trn.className = 'rf-mp-tr';
+    var right = doc.createElement('div'); right.className = 'rf-mp-right';
+    [prevB, pp, nextB].forEach(function (el) { if (el) trn.appendChild(el); });
+    mid.appendChild(trn); if (prog) mid.appendChild(prog); if (digEl) mid.appendChild(digEl);
+    var upn = $('#mp-up-next', mp); if (upn) right.appendChild(upn);
+    kids.forEach(function (el) { if (el !== prevB && el !== nextB && el !== pp && el.parentNode === ctr) right.appendChild(el); });
+    mp.insertBefore(mid, ctr); mp.insertBefore(right, ctr);
+    ctr.classList.add('rf-mp-emptied'); mp.classList.add('rf-mp');
+    paintBar();
+  })();
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();
