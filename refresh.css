@@ -1212,3 +1212,80 @@ body.rf-sn-open{overflow:hidden}
   .rf-sn-cols{grid-template-columns:1fr;gap:22px}
   .rf-sn h1{font-size:30px}
 }
+
+/* ===== Fable's final review: bugs, then the quieter look (28 Nov 2026, Ben: "go quieter, all of it") ===== */
+/* section headings never wrap; a long note drops below */
+.rf-s>h3{flex-wrap:wrap;gap:2px 10px}
+.rf-s-t{white-space:nowrap}
+/* the plays line: two tidy rows and Details apart */
+.rf-band{display:grid !important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px}
+.rf-band-rows{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rf-band-r{display:flex;flex-wrap:wrap;align-items:center;row-gap:2px}
+.rf-band-c{margin-left:0 !important;padding-left:12px;align-self:center;white-space:nowrap}
+/* walk the map: lines stop behind the centre, captions get a halo not a box, buttons never wrap */
+.rf-wnode.is-centre{background:#000;padding:8px 12px 10px;border-radius:14px}
+.rf-wnode b,.rf-wnode span{background:none !important;box-shadow:none !important;text-shadow:0 0 6px #000,0 0 2px #000,0 0 2px #000}
+.rf-wbtns .rf-btn{white-space:nowrap}
+.rf-wbar{position:absolute;left:50%;bottom:calc(var(--rf-player-h,0px) + 18px);transform:translateX(-50%);z-index:4;margin:0;padding:6px;border-radius:999px;background:rgba(0,0,0,.85)}
+@media(max-width:900px){.rf-wnode.is-centre{width:170px}.rf-wnode.is-centre i{width:96px;height:96px}.rf-wnode.is-centre b{font-size:17px;max-width:170px}}
+/* Taste drift playlist grid on phones: every other year labelled */
+.rf-plg-h span{white-space:nowrap;overflow:visible}
+@media(max-width:560px){.rf-plg-h span:nth-child(2n+3){visibility:hidden}}
+/* the list header keeps its words */
+body.rf #s-sort-ctx{min-width:16ch}
+body.rf .stats-bar .rf-try{flex:1 1 100% !important;flex-wrap:wrap;white-space:normal !important;row-gap:2px}
+body.rf .stats-bar .rf-try>*{white-space:nowrap}
+/* track lists that have no cover beside them start at the edge */
+.rf-s>.rf-tracks{margin-left:0}
+/* drift readout sits inside the chart */
+.rf-dtip{top:4px !important;transform:none !important}
+/* Stats: tempo and mood as small columns */
+.rf-sdcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:8px}
+@media(max-width:700px){.rf-sdcols{grid-template-columns:1fr}}
+.rf-sdc h4{margin:0 0 8px !important;font:700 10px var(--rf-sans,inherit) !important;letter-spacing:.13em;text-transform:uppercase;color:var(--rf-mute,#7c7c7c) !important}
+.rf-sdc-bars{display:flex;align-items:flex-end;gap:2px;height:56px}
+.rf-sdc-bars span{flex:1;height:100%;display:flex;align-items:flex-end}
+.rf-sdc-bars i{display:block;width:100%;border-radius:2px 2px 0 0;background:rgba(255,255,255,.55)}
+.rf-sdc-bars span:hover i{background:#fff}
+.rf-sdc-ends{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--rf-mute,#7c7c7c)}
+.rf-sdc-ends b{color:var(--rf-text,#fff);font-weight:600}
+
+/* the quieter look: colour lives in the covers, a glow from the cover behind each page, the genre dots, Taste drift, and green for playing */
+.rf-room.rf-tinted .rf-room-bar{background:var(--rf-elev)}
+.rf-room.rf-tinted .rf-room-body{background:linear-gradient(180deg,color-mix(in srgb,var(--rf-tint) 30%,var(--rf-elev)) 0,color-mix(in srgb,var(--rf-tint) 9%,var(--rf-elev)) 220px,var(--rf-elev) 340px) no-repeat local}
+body.rf .genre-tag[data-fam]{color:var(--rf-sub) !important}
+body.rf td.col-bpm[data-zone]{color:var(--rf-sub) !important}
+.rf-bpmline b{color:var(--rf-text) !important}
+body.rf .sidebar .bpm-zone[data-zone]::after{background:#fff;opacity:.25}
+body.rf .sidebar #tag-chips .chip,body.rf .sidebar #tag-chips .chip[data-fam]{background:rgba(255,255,255,.06) !important;color:var(--rf-text) !important}
+body.rf .sidebar #tag-chips .chip:hover,body.rf .sidebar #tag-chips .chip[data-fam]:hover{background:rgba(255,255,255,.12) !important}
+body.rf .crate-tag{-webkit-text-fill-color:var(--rf-sub) !important}
+body.rf .tag.vibe-tag{background:rgba(255,255,255,.06) !important;color:var(--rf-text) !important}
+body.rf .cc-btn-spotify{color:#fff !important;border-color:rgba(255,255,255,.28) !important;background:transparent !important}
+body.rf .cc-btn-spotify:hover{border-color:#fff !important}
+body.rf .cc-btn-spotify img,body.rf .cc-btn-spotify svg,body.rf .cc-footer svg,body.rf .cc-footer img{filter:grayscale(1)}
+body.rf .save-spotify{color:var(--rf-text) !important;border-color:rgba(255,255,255,.28) !important;background:transparent !important}
+body.rf .sp-app-link{filter:grayscale(1);opacity:.55}
+body.rf .vinyl-badge-wrap{filter:grayscale(1);opacity:.8}
+/* underlines: faint at rest, full on hover; years and plays in the list open without one */
+body.rf .rf-name,body.rf .rf-alb{text-decoration-color:rgba(255,255,255,.16) !important}
+body.rf .rf-yr,body.rf td.col-pc,body.rf td.col-pc *{text-decoration:none !important}
+.rf-l,.rf-ndline a,.rf-sn .rf-l{text-decoration-color:rgba(255,255,255,.16) !important}
+.rf-l:hover,.rf-l:focus-visible,.rf-ndline a:hover{text-decoration-color:currentColor !important}
+/* one type voice: sans with even figures for numbers; mono only for catalogue numbers and matrix lines */
+:root{--rf-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--rf-num:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+body.rf,.rf-room,.rf-sn,.rf-keys,.rf-peek,.stats-dash,.rf-walk,.rf-suggest{font-feature-settings:'tnum' 1}
+.rf-cat,.rf-catline .rf-cat,.rf-sn-top,.rf-sn-cat,.rf-pos,.rf-sn-pos{font-family:var(--rf-mono) !important}
+body.rf .stats-dash .sd-num,body.rf .stats-dash .sd-bar-count{font-family:var(--rf-sans) !important;font-feature-settings:'tnum' 1}
+/* with a page open on a wide screen, sort and tool buttons each keep to one sideways line (nothing hidden) */
+body.rf.rf-split .stats-bar>.sort-controls{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none}
+body.rf.rf-split .rf-ccrow,body.rf.rf-split .rf-ccrow>*{flex-wrap:nowrap !important}
+body.rf.rf-split .rf-ccrow{overflow-x:auto;scrollbar-width:none}
+body.rf.rf-split .rf-ccrow::-webkit-scrollbar,body.rf.rf-split .sort-controls::-webkit-scrollbar{display:none}
+body.rf.rf-split .rf-ccrow>*{flex:none !important;max-width:none !important}
+body.rf.rf-split .rf-ccrow>.cc-footer{margin-left:12px !important}
+body.rf .collection-context .cc-btn-spotify:not(.connected){color:#fff !important;border-color:rgba(255,255,255,.28) !important;background:transparent !important}
+body.rf .collection-context .cc-btn-spotify:not(.connected):hover{border-color:#fff !important}
+body.rf .collection-context .cc-btn-spotify.connected::before{background:var(--rf-sub)}
+/* empty cells read blank, not a column of dashes */
+body.rf td.rf-empty::after{content:none}
