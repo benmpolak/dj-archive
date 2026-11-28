@@ -419,7 +419,7 @@ body:not(.rf) .rf-room{top:0}
 .rf-nav:hover:not(:disabled),.rf-x:hover{background:var(--rf-elev2);color:var(--rf-text)}
 .rf-nav:disabled{opacity:.3;cursor:default}
 .rf-x{margin-left:2px}
-.rf-dice{margin-left:auto}
+.rf-room-bar .rf-x{margin-left:auto}
 .rf-crumbs{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;font:500 12px var(--rf-sans);color:var(--rf-mute);padding-left:6px}
 .rf-crumbs.is-over{mask-image:linear-gradient(90deg,transparent 0,#000 24px)}
 .rf-c{color:var(--rf-mute);text-decoration:none;overflow:hidden;text-overflow:ellipsis;max-width:160px;flex:none}
@@ -1639,4 +1639,10 @@ body.guest-focus .music-nav{position:sticky;top:0;z-index:60}
 .rf-nd.has-art>b,.rf-nd.has-art>span:not(.rf-nd-art){grid-column:2}
 .rf-nd-art{grid-column:1;grid-row:1 / span 2;width:56px;height:56px;border-radius:3px;background:#222 center/cover no-repeat}
 .rf-nd-art.is-none{background:#1f1f1f}
-.rf-nd-art.is-q{display:grid;place-items:center;font:850 30px/1 var(--rf-dot);color:#fff;background:#111;border:1px solid #333}
+
+/* ===== phone tap areas: 44px without changing the look (28 Nov 2026) ===== */
+@media(max-width:900px){
+  body.rf .rf-add,body.rf .sp-app-link,body.rf .rf-tadd{position:relative}
+  body.rf .rf-add::after,body.rf .sp-app-link::after,body.rf .rf-tadd::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .rf-contents-link{display:inline-block;padding:14px 0;margin:-14px 0}
+}

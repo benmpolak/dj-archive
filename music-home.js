@@ -534,7 +534,7 @@
       list.className = 'archive-track-metadata';
       const metadata = [
         ['Album', track.al], ['Released', track.r], ['Added', daFmt(track.da)],
-        ['BPM', track.tp > 0 ? Math.round(track.tp) : ''], ['Plays', track.pc || 0],
+        ['BPM', track.tp > 0 ? (track.tq ? '~' : '') + Math.round(track.tp) : ''], ['Plays', track.pc || 0],
         ['Plays this year', track.py || 0], ['Plays in 30 days', track.pm || 0], ['Plays in 7 days', track.pw || 0],
         ['Vibe', track.vb], ['Crates', (track.c || []).join(', ')],
         ['Genre', track.g], ['Subgenre', (track.sg || []).join(', ')], ['Vinyl', track.vy ? 'In the collection' : '']
