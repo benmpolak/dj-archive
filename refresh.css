@@ -1398,3 +1398,15 @@ body .music-nav a[hidden]{display:none !important}
 @view-transition{navigation:auto}
 .music-nav{view-transition-name:music-nav}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+
+/* ===== shelf through time (28 Nov 2026) ===== */
+.rf-wall-yb{position:sticky;top:-18px;z-index:3;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:-18px -20px 16px;padding:10px 20px;background:var(--rf-main,#121212);border-bottom:1px solid var(--rf-line)}
+.rf-wall-yb::-webkit-scrollbar{display:none}
+.rf-wall-yb button{flex:none;border:0;background:none;color:var(--rf-sub);font:600 12px var(--rf-sans);padding:5px 8px;cursor:pointer;white-space:nowrap}
+.rf-wall-yb button:hover{color:var(--rf-text)}
+.rf-wall-yb button.on{color:var(--rf-text);box-shadow:inset 0 -2px 0 #fff}
+.rf-wall-y{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;padding:18px 0 4px;border-top:1px solid var(--rf-line);scroll-margin-top:46px}
+.rf-wall-grid>.rf-wall-y:first-child{border-top:0;padding-top:2px}
+.rf-wall-y b{font:800 30px/1 var(--rf-sans);letter-spacing:-.025em;color:var(--rf-text)}
+.rf-wall-y span{font-size:12px;color:var(--rf-mute)}
+@media(max-width:900px){.rf-wall-yb{top:0;margin:-12px -12px 12px;padding:8px 12px}.rf-wall-y b{font-size:24px}}

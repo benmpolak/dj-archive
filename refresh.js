@@ -1373,6 +1373,26 @@
   if (sideEl) new MutationObserver(function () { SGSEEN = {}; if (!sideQ) sideQ = requestAnimationFrame(function () { sideQ = 0; colourSidebar(); }); }).observe(sideEl, { childList: true, subtree: true });
 
   /* ---------- wall of covers: the current list as sleeves, one per record (old iTunes album view) ---------- */
+  var wallLastY = null, wallMode = '', wallYears = [], wallCount = {}, wallSeen = {};
+  function timeMode() { var k = typeof sorted_key !== 'undefined' ? sorted_key : ''; return k === 'recent' ? 'recent' : k === 'year' ? 'year' : ''; }
+  function timeKey(g) {
+    if (wallMode === 'recent') { var d = g.tracks[0].da; return d ? String(Math.floor(d / 100)) : null; }
+    var y = +yr(g.tracks[0]); return y >= 1920 ? Math.floor(y / 10) * 10 + 's' : null;
+  }
+  function timeLabel(k, short) { return wallMode === 'recent' && short ? '’' + String(k).slice(2) : String(k); }
+  function markYear() {
+    if (!wallEl || !wallOn) return; var yb = $('.rf-wall-yb', wallEl); if (!yb) return;
+    var lim = yb.getBoundingClientRect().bottom + 40, cur = null;
+    $$('.rf-wall-y', wallEl).forEach(function (d) { if (d.getBoundingClientRect().top <= lim) cur = d.dataset.y; });
+    if (!cur && wallYears.length) cur = wallYears[0];
+    $$('button', yb).forEach(function (b) { var on = b.dataset.y === cur; if (on !== b.classList.contains('on')) { b.classList.toggle('on', on); if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } });
+  }
+  function jumpYear(k) {
+    var guard = 0, sel = '.rf-wall-y[data-y="' + k + '"]';
+    while (!$(sel, wallEl) && wallShown < wallRecs.length && guard++ < 400) moreWall();
+    var d = $(sel, wallEl); if (d) d.scrollIntoView({ block: 'start' });
+    setTimeout(markYear, 60);
+  }
   var wallOn = false, wallEl = null, wallRecs = [], wallShown = 0, wallSig = '', wallQ = 0, viewSw = null;
   try { wallOn = localStorage.getItem('rf_view') === 'wall'; } catch (e) {}
   function wallGroups() {
@@ -1406,14 +1426,19 @@
   function buildWall(force) {
     if (!wallEl || !wallOn) return;
     var s = wallSigNow(); if (!force && s === wallSig) return; wallSig = s;
-    wallRecs = wallGroups(); wallShown = 0;
-    wallEl.innerHTML = wallRecs.length ? '<div class="rf-wall-grid"></div><div class="rf-wall-more"></div>' : '<p class="rf-wall-empty">Nothing in this list.</p>';
-    wallEl.scrollTop = 0; moreWall();
+    wallRecs = wallGroups(); wallShown = 0; wallLastY = null; wallSeen = {}; wallMode = timeMode(); wallYears = [];
+    if (wallMode) { var cnt = {}; wallRecs.forEach(function (g) { var k = timeKey(g); if (k == null) return; if (!(k in cnt)) { cnt[k] = 0; wallYears.push(k); } cnt[k]++; }); wallCount = cnt; }
+    wallEl.innerHTML = wallRecs.length ? (wallYears.length > 1 ? '<nav class="rf-wall-yb" aria-label="Jump to a year">' + wallYears.map(function (k) { return '<button type="button" data-y="' + E(k) + '">' + E(timeLabel(k, true)) + '</button>'; }).join('') + '</nav>' : '') + '<div class="rf-wall-grid"></div><div class="rf-wall-more"></div>' : '<p class="rf-wall-empty">Nothing in this list.</p>';
+    wallEl.scrollTop = 0; moreWall(); markYear();
   }
   function moreWall() {
     var grid = $('.rf-wall-grid', wallEl); if (!grid) return;
     var next = wallRecs.slice(wallShown, wallShown + 120);
-    grid.insertAdjacentHTML('beforeend', next.map(function (g, i) { return tileHtml(g, wallShown + i); }).join(''));
+    grid.insertAdjacentHTML('beforeend', next.map(function (g, i) {
+      var k = wallMode ? timeKey(g) : null, div = '';
+      if (k != null && k !== wallLastY && !wallSeen[k] && wallYears.length > 1) { wallSeen[k] = 1; div = '<div class="rf-wall-y" data-y="' + E(k) + '"><b>' + E(timeLabel(k)) + '</b><span>' + plural(wallCount[k], 'record') + (wallMode === 'recent' ? ' came in' : '') + '</span></div>'; wallLastY = k; }
+      return div + tileHtml(g, wallShown + i);
+    }).join(''));
     wallShown += next.length;
     var more = $('.rf-wall-more', wallEl); if (more) { more.textContent = wallShown < wallRecs.length ? 'Loading more records…' : wallRecs.length + ' records'; if (wallIO) { wallIO.disconnect(); if (wallShown < wallRecs.length) wallIO.observe(more); } }
   }
@@ -1433,6 +1458,7 @@
     sc.parentNode.insertBefore(viewSw, sc);
     viewSw.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setWall(b.dataset.v === 'wall'); });
     wallEl.addEventListener('click', function (e) {
+      var yb = e.target.closest('.rf-wall-yb button'); if (yb) { e.preventDefault(); jumpYear(yb.dataset.y); return; }
       var tile = e.target.closest('.rf-tile'); if (!tile) return; e.preventDefault();
       var g = wallRecs[+tile.dataset.n]; if (!g) return; var t = g.tracks[0];
       if (e.target.closest('.rf-tile-play')) { playQueue(g.tracks.filter(isSp).map(function (x) { return x.sid; }), 0); return; }
@@ -1442,6 +1468,8 @@
     if (tbody) new MutationObserver(function () { if (wallOn && !wallQ) wallQ = setTimeout(function () { wallQ = 0; buildWall(); }, 30); }).observe(tbody, { childList: true });
     function nearEnd() { if (!wallOn || wallShown >= wallRecs.length) return; var m = $('.rf-wall-more', wallEl); if (m && m.getBoundingClientRect().top < innerHeight + 800) moreWall(); }
     wallEl.addEventListener('scroll', nearEnd, { passive: true }); addEventListener('scroll', nearEnd, { passive: true });
+    var myT = 0, onScrollY = function () { if (!myT) myT = setTimeout(function () { myT = 0; markYear(); }, 80); };
+    wallEl.addEventListener('scroll', onScrollY, { passive: true }); addEventListener('scroll', onScrollY, { passive: true });
     if (wallOn) setWall(true);
   })();
 
