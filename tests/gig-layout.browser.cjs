@@ -97,11 +97,14 @@ for public in [False,True]:
       }
       assert(!await page.locator('.fc-c[data-c="Uncategorized"]').count());
       await page.evaluate(()=>window.scrollTo(0,2500));
-      expectEqual(Math.round((await page.locator('.filters').boundingBox()).y),0,'quick bar stays at viewport top while scrolling');
-      assert(await page.locator('.music-nav').evaluate(e=>e.getBoundingClientRect().bottom<0),'header navigation scrolls clear of pinned controls');
+      const navBox=await page.locator('.music-nav').boundingBox();
+      expectEqual(Math.round(navBox.y),0,'the app bar stays on screen while scrolling (seamless switching, 28 Nov)');
+      expectEqual(Math.round((await page.locator('.filters').boundingBox()).y),Math.round(navBox.height),'quick bar pinned right under the app bar');
+      expectEqual(await page.locator('.filters').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)','pinned rows are solid black');
+      assert(!(await page.locator('.music-nav a[href*="the-dial"]').getAttribute('target')),'The Dial opens in the same tab');
       if(!wide){
         await page.locator('#filters-toggle').click();
-        const scrolledPanel=await page.locator('#filter-more').boundingBox();assert(scrolledPanel.y>=56&&scrolledPanel.y+scrolledPanel.height<=844,'scrolled drawer opens inside viewport below quickbar');
+        const scrolledPanel=await page.locator('#filter-more').boundingBox();assert(scrolledPanel.y>=navBox.height+56&&scrolledPanel.y+scrolledPanel.height<=844,'scrolled drawer opens inside viewport below quickbar');
         await page.keyboard.press('Escape');
       }
       await page.evaluate(()=>window.scrollTo(0,0));
