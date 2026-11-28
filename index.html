@@ -2618,11 +2618,14 @@ function openStatsDash(){
   var vinylCount=DATA.filter(function(t){return t.vy}).length;
   var linkedCount=DATA.filter(function(t){return t.sid&&t.sid.length===22}).length;
   var artistCounts={};
-  DATA.forEach(function(t){var a=t.a.split(';')[0].trim();artistCounts[a]=(artistCounts[a]||0)+1});
+  /* one row per artist whatever the capitals (Sault / SAULT): count under the most used spelling */
+  var _sp={};DATA.forEach(function(t){var a=t.a.split(';')[0].trim(),k=a.toLowerCase(),o=_sp[k]||(_sp[k]={});o[a]=(o[a]||0)+1});
+  var canonA=function(a){var o=_sp[a.toLowerCase()];return o?Object.keys(o).sort(function(x,y){return o[y]-o[x]})[0]:a};
+  DATA.forEach(function(t){var a=canonA(t.a.split(';')[0].trim());artistCounts[a]=(artistCounts[a]||0)+1});
   var totalArtists=Object.keys(artistCounts).length;
   /* Decade breakdown */
   var decadeCounts={};
-  DATA.forEach(function(t){var y=parseInt(t.r)||0;if(y>0){var dec=Math.floor(y/10)*10+'s';decadeCounts[dec]=(decadeCounts[dec]||0)+1}});
+  DATA.forEach(function(t){var y=parseInt(t.r)||0;if(y>=1920){var dec=Math.floor(y/10)*10+'s';decadeCounts[dec]=(decadeCounts[dec]||0)+1}});
   var decades=Object.entries(decadeCounts).sort(function(a,b){return a[0].localeCompare(b[0])});
   var maxDecade=decades.reduce(function(m,d){return Math.max(m,d[1])},1);
   var topDecade=decades.slice().sort(function(a,b){return b[1]-a[1]})[0];
@@ -2656,7 +2659,7 @@ function openStatsDash(){
   /* Vinyl collection stats */
   var vinylTracks=DATA.filter(function(t){return t.vy});
   var vinylDecades={};
-  vinylTracks.forEach(function(t){var y=parseInt(t.r)||0;if(y>0){var dec=Math.floor(y/10)*10+'s';vinylDecades[dec]=(vinylDecades[dec]||0)+1}});
+  vinylTracks.forEach(function(t){var y=parseInt(t.r)||0;if(y>=1920){var dec=Math.floor(y/10)*10+'s';vinylDecades[dec]=(vinylDecades[dec]||0)+1}});
   var vinylDecPairs=Object.entries(vinylDecades).sort(function(a,b){return a[0].localeCompare(b[0])});
   var maxVinylDec=vinylDecPairs.reduce(function(m,d){return Math.max(m,d[1])},1);
   var vinylGenres={};
@@ -2664,7 +2667,7 @@ function openStatsDash(){
   var vinylTopGenres=Object.entries(vinylGenres).sort(function(a,b){return b[1]-a[1]}).slice(0,8);
   var maxVinylGenre=vinylTopGenres.length?vinylTopGenres[0][1]:1;
   var vinylArtists={};
-  vinylTracks.forEach(function(t){var a=t.a.split(';')[0].trim();vinylArtists[a]=(vinylArtists[a]||0)+1});
+  vinylTracks.forEach(function(t){var a=canonA(t.a.split(';')[0].trim());vinylArtists[a]=(vinylArtists[a]||0)+1});
   var vinylArtistCount=Object.keys(vinylArtists).length;
   var topVinylArtists=Object.entries(vinylArtists).sort(function(a,b){return b[1]-a[1]}).slice(0,5);
   var vinylCrates={};
@@ -2795,7 +2798,7 @@ function openStatsDash(){
   h+='<p>'+vinylPct+'% of the archive is on vinyl — '+vinylCount.toLocaleString()+' tracks you can hold in your hands.</p>';
   if(topDecade)h+='<p>Your heaviest decade is the <b style="color:var(--accent)">'+topDecade[0]+'</b> with '+topDecade[1].toLocaleString()+' tracks — '+Math.round(topDecade[1]/total*100)+'% of the collection.</p>';
   h+='<p>Your DNA is <b style="color:var(--accent2)">'+topGenres.map(function(g){return g[0]}).join('</b>, <b style="color:var(--accent2)">')+'</b>.</p>';
-  if(thisYearTopGenre)h+='<p>In '+thisYear+' so far, you\'ve added '+thisYearTracks.length+' tracks. Most of it: <b style="color:var(--accent)">'+thisYearTopGenre[0]+'</b>.</p>';
+  if(thisYearTopGenre)h+='<p>In '+thisYear+' so far, you\'ve added '+thisYearTracks.length.toLocaleString()+' tracks. Most of it: <b style="color:var(--accent)">'+thisYearTopGenre[0]+'</b>.</p>';
   if(recentTop.length)h+='<p>Your recent digging leans <b style="color:var(--accent2)">'+recentTop.map(function(g){return g[0]}).join('</b>, <b style="color:var(--accent2)">')+'</b>.</p>';
   if(biggestYear)h+='<p>Your biggest year was <b style="color:var(--accent)">'+biggestYear[0]+'</b> — '+biggestYear[1].toLocaleString()+' tracks added.</p>';
   h+='<p>'+oneHitPct+'% of artists appear only once. '+oneHits.toLocaleString()+' one-track wonders — that\'s a lot of digging.</p>';
@@ -6975,7 +6978,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=2e5eda3105"><script src="refresh.js?v=784b59a3cc"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=1283033db8"><script src="refresh.js?v=6c9a818dbe"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

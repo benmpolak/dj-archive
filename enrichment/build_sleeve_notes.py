@@ -29,7 +29,7 @@ def clean_name(person):
 
 
 def clean_role(role):
-    role = re.sub(r'\s*\[[^\]]*\]', '', role or '').strip()
+    role = re.sub(r'\s*\[[^\]]*(?:\]|$)', '', role or '').strip()  # also an unclosed [.. from Discogs
     return role.rstrip(',').strip()
 
 
@@ -48,7 +48,7 @@ def group(people, limit_names=6):
     """[(role, [names])] in a useful reading order, roles merged, duplicates dropped."""
     roles = {}
     for p in people:
-        for role in (clean_role(r) for r in (p.get('role') or '').split(',')):
+        for role in (clean_role(r) for r in re.split(r',(?![^\[]*\])', p.get('role') or '')):  # commas inside [..] belong to one role
             if not role or SKIP_ROLES.search(role):
                 continue
             name = clean_name(p)
