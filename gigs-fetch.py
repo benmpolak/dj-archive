@@ -1313,6 +1313,7 @@ p{margin:0}
 .music-nav a[hidden]{display:none}
 .music-nav .music-brand{color:#fff;font:700 14px var(--sans);padding-left:0;margin-right:auto}
 @media(max-width:768px){.music-nav{height:auto;min-height:56px;padding:6px 8px;gap:2px}.music-nav .music-brand{display:none}.music-nav a{height:42px;font-weight:500}}
+@media(min-width:769px) and (max-width:900px){.music-nav{height:auto;min-height:62px;padding:10px 22px}.music-nav a{height:auto;padding:10px 14px;font-size:14px;font-weight:500;line-height:1.4}.music-nav .music-brand{font-size:19px;font-weight:850;line-height:1.4;padding:10px 14px 10px 0}}
 .gig-radar header.hero{background:#000;padding:34px 0 18px}
 .gig-radar h1{margin:0;font-size:38px;line-height:1.05;font-weight:800;letter-spacing:-.025em}
 .gig-radar .sub{margin:10px 0 0;color:var(--sub);font-size:13px}
