@@ -2657,3 +2657,10 @@ body.rf-immersive,body.rf-immersive .rf-room-body{overflow:hidden}
   .rf-sw-who li .rf-l{display:inline-block;padding:6px 0}
   .rf-sw-who-r small{font-size:12px}
 }
+
+/* ===== The tools row folds and comes back (29 Nov 2026) ===== */
+.collection-context.rf-cc-shut{display:none !important}
+.rf-cc-reopen{appearance:none;display:inline-flex;align-items:center;gap:6px;margin:8px 0 4px;padding:6px 12px;border:1px solid var(--rf-line,#ffffff26);border-radius:999px;background:none;color:#d8d8d8;font:500 12px/1.2 var(--rf-sans);cursor:pointer}
+.rf-cc-reopen::after{content:'▾';font-size:10px;color:#9a9a9a}
+.rf-cc-reopen:hover{color:#fff;border-color:#ffffff55}
+.rf-cc-reopen[hidden]{display:none}

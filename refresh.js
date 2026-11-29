@@ -709,6 +709,18 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { furniture(); paintBar(); }); else furniture();
   setTimeout(furniture, 1500);
+  /* The tools row folds away and comes back: the × leaves a "Show the tools" button in its place. */
+  (function () {
+    var ccx = $('.collection-context'), ccd = ccx && $('.cc-dismiss', ccx); if (!ccx || !ccd) return;
+    ccd.removeAttribute('onclick'); ccd.setAttribute('role','button'); ccd.tabIndex = 0; ccd.setAttribute('aria-label','Hide the tools'); ccd.title = 'Hide the tools';
+    var reopen = doc.createElement('button'); reopen.type = 'button'; reopen.className = 'rf-cc-reopen'; reopen.textContent = 'Show the tools'; reopen.hidden = true;
+    ccx.parentNode.insertBefore(reopen, ccx);
+    function setShut(on, quiet) { ccx.classList.toggle('rf-cc-shut', on); reopen.hidden = !on; if (!quiet) { try { localStorage.setItem('rf_cc_shut', on ? '1' : '0'); } catch (e) {} } }
+    ccd.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); setShut(true); reopen.focus(); });
+    ccd.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShut(true); reopen.focus(); } });
+    reopen.addEventListener('click', function () { setShut(false); var first = $('button, a', ccx); if (first) first.focus(); });
+    try { if (localStorage.getItem('rf_cc_shut') === '1') setShut(true, true); } catch (e) {}
+  })();
   /* one tool row in the context panel */
   var inner = $('.collection-context .cc-inner');
   if (inner) {
@@ -3838,7 +3850,7 @@
     ].forEach(function (edge) { connection.apply(null,edge); });
     /* Next, the strongest person this record shares with another artist's record: played, sang, wrote or produced on both. */
     var shelf = shelfPeople(records);
-    function strong(h) { return rankRoles(hitRoles(h)).filter(function (x) { return roleWord(x) && roleTier(x) <= 2 && !pressingRole(x); }); }
+    function strong(h) { return rankRoles(hitRoles(h)).filter(function (x) { return (roleWord(x) || x === 'Artist') && roleTier(x) <= 2 && !pressingRole(x); }); }
     records.filter(Boolean).forEach(function (r) {
       var id = String(r.did); if ((links.get(id) || []).length) return;
       var best = null;
@@ -3856,7 +3868,7 @@
       if (!best) return;
       var cue = best.h2.cues.find(function (c) { return c.role === best.theirs; });
       var row = cue && (best.b.n.tl || []).find(function (t) { return t[0] === cue.pos; });
-      var w1 = roleWord(best.mine), w2 = roleWord(best.theirs), there = row ? '“' + String(row[1]).trim() + '” on ' + best.b.al : best.b.al;
+      var w1 = roleWord(best.mine) || 'artist', w2 = roleWord(best.theirs) || 'artist', there = row ? '“' + String(row[1]).trim() + '” on ' + best.b.al : best.b.al;
       append(links,id,{ r:best.b, by:best.p.name, cue:row ? cue.pos : '', role:best.theirs, detail:best.p.name + ' · ' + (w1 === w2 ? w1 + ' on ' + r.al + ' and ' + there : w1 + ' on ' + r.al + ', ' + w2 + ' on ' + there) + '.', credit:true });
     });
     records.filter(Boolean).forEach(function (r) {
@@ -4025,6 +4037,11 @@
       });
     }
     records.filter(Boolean).forEach(function (r) {
+      /* The record's own artists count as a credit, so a pressing with no Discogs credits still links. */
+      if (r.a && !/^various/i.test(String(r.a))) {
+        var arts = String(r.a).split(/\s+\/\s+|\s+(?:feat\.?|featuring|ft\.?|with)\s+/i).map(function (x) { return x.trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        add(r,'Artist',arts,'');
+      }
       (r.n.cr || []).forEach(function (c) { add(r,c[0],c[1],''); });
       Object.values(r.n.tc || {}).forEach(function (t) { (t.cr || []).forEach(function (c) { add(r,c[0],c[1],t.p); }); });
       (r.n.ocr || []).forEach(function (c) { add(r,c[0],c[1],'',true); });
@@ -4139,7 +4156,7 @@
   }
 
   var CREDIT_GROUPS = [
-    ['Played', function (r) { return PERFORMED.has(r) || /vocal|piano|bass|drum|guitar|sax|trumpet|percussion|keyboard|synth|organ|flute|strings|horn|brass|reed|woodwind|violin|cello|conga|clarinet|harmonica|vibra|trombone|tuba|banjo|accordion/i.test(r); }],
+    ['Played', function (r) { return r === 'Artist' || PERFORMED.has(r) || /vocal|piano|bass|drum|guitar|sax|trumpet|percussion|keyboard|synth|organ|flute|strings|horn|brass|reed|woodwind|violin|cello|conga|clarinet|harmonica|vibra|trombone|tuba|banjo|accordion/i.test(r); }],
     ['Wrote and produced', function (r) { return /produc|written|writer|compos|arrang|lyric|music by|songwriter|conduct/i.test(r); }],
     ['Engineered', function (r) { return /engineer|record|mix/i.test(r); }],
     ['Sleeve', function (r) { return /design|art direction|artwork|photo|cover|illustrat|layout|liner|notes/i.test(r); }],
@@ -4147,6 +4164,7 @@
   ];
   function rolePriority(r) {
     var x = String(r).toLowerCase();
+    if (x === 'artist') return 0;
     if (/compos|written|writer|lyric|songwriter|music by|words by/.test(x)) return 3;
     if (/produc/.test(x)) return 4;
     if (/lead vocal|^vocals$|^voice$|^rap$/.test(x)) return 0;
@@ -4158,7 +4176,7 @@
   function roleWord(r) {
     var x = String(r || '').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();
     if (/^(written by|written|writer|songwriter|composed by|composer|music by|lyrics by|words by|words and music by)$/.test(x)) return 'wrote';
-    if (x === 'created by' || x === 'accompanied by' || x === 'accompanied') return '';
+    if (x === 'created by' || x === 'accompanied by' || x === 'accompanied' || x === 'artist') return '';
     if (x === 'lead vocals') return 'vocals';
     if (x === 'producer') return 'produced';
     if (x === 'co producer') return 'co-produced';
@@ -4207,7 +4225,7 @@
     var host = $('.rf-sw-playershelf',state.shell), hit = panel.hits[index];
     if (!hit) return;
     panel.i = index; var self = String(hit.r.did) === String(state.record.did);
-    var via = (roleWord(hit.role) || 'credited') + (hit.cue ? ' · ' + hit.cue + ' “' + hit.title + '”' : ' · Album credit') + (hit.orig ? ' · on the first release' : '');
+    var via = (roleWord(hit.role) || (hit.role === 'Artist' ? 'artist' : 'credited')) + (hit.cue ? ' · ' + hit.cue + ' “' + hit.title + '”' : ' · Album credit') + (hit.orig ? ' · on the first release' : '');
     var yrs = panel.hits.map(function (h) { return h.year; }).filter(Boolean), allRoles = [], pp = shelfPeople(state.records).get(canonName(panel.name));
     panel.hits.forEach(function (h) { var x = pp && pp.hits.get(String(h.r.did)); if (x) allRoles = allRoles.concat(hitRoles(x)); else if (h.role) allRoles.push(h.role); });
     var mainRole = roleLine(allRoles), hereHit = pp && pp.hits.get(String(state.record.did)), hereRole = hereHit ? roleLine(hitRoles(hereHit)) : '';
@@ -5062,11 +5080,11 @@
     var did = String(r.did), rows = [];
     shelfPeople(state.records).forEach(function (p) {
       var h = p.hits.get(did); if (!h) return;
-      var roles = rankRoles(hitRoles(h)).filter(function (x) { return roleWord(x); }); if (!roles.length) return;
+      var roles = rankRoles(hitRoles(h)).filter(function (x) { return roleWord(x); }); var artistOnly = !roles.length && hitRoles(h).indexOf('Artist') >= 0; if (artistOnly) roles = ['Artist']; if (!roles.length) return;
       var pos = {}; h.cues.forEach(function (c) { (pos[c.role] = pos[c.role] || []).indexOf(c.pos) < 0 && pos[c.role].push(c.pos); });
       var lead = roles[0], tier = roleTier(lead);
       var words = [];
-      roles.forEach(function (x) { var w = roleWord(x); if (!w || words.some(function (v) { return v.w === w || w.slice(-(v.w.length + 1)) === ' ' + v.w; })) return; var ps = (pos[x] || []).filter(Boolean).sort(function (a, b) { return String(a).localeCompare(String(b), undefined, {numeric:true}); }); words.push({ w:w, ps:ps }); });
+      roles.forEach(function (x) { var w = roleWord(x) || (x === 'Artist' ? 'artist' : ''); if (!w || words.some(function (v) { return v.w === w || w.slice(-(v.w.length + 1)) === ' ' + v.w; })) return; var ps = (pos[x] || []).filter(Boolean).sort(function (a, b) { return String(a).localeCompare(String(b), undefined, {numeric:true}); }); words.push({ w:w, ps:ps }); });
       rows.push({ p:p, tier:norm(p.name) === norm(r.a) ? -1 : tier, rank:norm(p.name) === norm(r.a) ? -1 : tier === 0 ? whoRank(lead) : 0, g:(CREDIT_GROUPS.find(function (g) { return g[1](lead); }) || ['Also credited'])[0], words:words });
     });
     if (!rows.length) return '';
