@@ -2670,3 +2670,101 @@ body.rf-immersive,body.rf-immersive .rf-room-body{overflow:hidden}
 .rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:'Back';font:500 13px/1 var(--rf-sans);margin-left:5px}
 .rf-room-bar .rf-nav[data-nav="back"]:not(:disabled):hover{border-color:#ffffff66;color:#fff}
 @media(max-width:900px){.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:'';margin:0}.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled){padding:0 10px}}
+
+/* ===== The list remembers the row you left (29 Nov 2026) ===== */
+#tbody tr.rf-came td:first-child{box-shadow:inset 3px 0 0 #9a9a9a}
+#tbody tr.rf-came{background:#ffffff0a}
+
+/* ===== Credits you can search and follow (29 Nov 2026) ===== */
+#tbody .rf-crole{display:inline-block;margin-right:8px;padding:1px 7px;border:1px solid #ffffff2e;border-radius:999px;font-size:11px;line-height:16px;color:#d6d6d6;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;vertical-align:1px}
+.rf-active button.is-cred{border-color:#ffffff55}
+.rf-active button.is-add{border-style:dashed;color:#bdbdbd}
+.rf-active button.is-add:hover{color:#fff;border-color:#ffffff88}
+.rf-sideman{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:#cfcfcf}
+.rf-sideman .rf-mute{font-size:11.5px}
+.rf-via{margin:2px 0 6px;font-size:13px;color:#a9a9a9}
+.rf-via a{color:#e6e6e6}
+.rf-cr-key{grid-column:1/-1;margin:4px 0 2px;font-size:11.5px;color:#8a8a8a}
+.rf-credits.is-folded{margin-top:2px}
+.rf-sg-f{padding:7px 12px 8px;border-top:1px solid #ffffff1a;font-size:11.5px;color:#8f8f8f}
+
+/* ===== Getting around (29 Nov 2026) ===== */
+body.rf-room-open .music-nav:focus-within{z-index:1300}
+.rf-c-list{color:var(--rf-sub)}
+.rf-ck{font-style:normal;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#7d7d7d;margin-right:5px}
+.rf-c.is-on .rf-ck{color:#9a9a9a}
+.rf-c.is-ahead,.rf-cs.is-ahead{opacity:.45}
+.rf-c.is-ahead:hover{opacity:.9}
+.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:attr(data-to);display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:-2px}
+.rf-findbtn,.rf-barfind{display:none}
+.rf-sn-nav em{font-style:normal;color:#8d8d8d;margin-right:6px;white-space:nowrap}
+@media(max-width:900px){
+  .rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:attr(data-to);margin-left:4px;max-width:34vw}
+  .rf-room-bar .rf-nav[data-nav="back"]:not(:disabled){padding:0 10px 0 8px}
+  .rf-findbtn{display:inline-flex}
+  .rf-room.rf-finding .rf-barfind{display:block;position:absolute;left:8px;right:8px;top:calc(100% + 4px);z-index:5}
+  .rf-room-bar{position:relative}
+  .rf-barfind-i{width:100%;height:42px;padding:0 14px;border:1px solid #ffffff3a;border-radius:10px;background:#141414;color:#fff;font:500 16px var(--rf-sans)}
+  .rf-barfind .rf-suggest{position:static;margin-top:4px;max-width:none;width:auto}
+  .rf-sn-nav em{margin:0 2px}
+  .rf-crumbs .rf-ck{display:none}
+}
+
+/* ===== The phone (29 Nov 2026) ===== */
+.rf-trailbtn,.rf-mline,.rf-showbtn{display:none}
+@media(min-width:901px){
+  body.rf-room-full .rf-h .rf-mosaic:not(.rf-isscover)>.rf-sl:not(:first-child){display:none !important}
+  body.rf-room-full .rf-h .rf-mosaic:not(.rf-isscover){display:block !important;max-width:320px}
+}
+@media(max-width:900px){
+  /* a small cover beside the name */
+  .rf-room .rf-h:not(:has(.rf-isscover)){display:grid !important;grid-template-columns:84px minmax(0,1fr);gap:0 14px;align-items:start}
+  .rf-room .rf-h:not(:has(.rf-isscover)) .rf-mosaic{width:84px !important;max-width:84px !important;margin:2px 0 0 !important}
+  .rf-room .rf-h:not(:has(.rf-isscover)) .rf-mosaic>.rf-sl:first-child{width:84px !important;max-width:84px !important;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+  .rf-room .rf-h:not(:has(.rf-isscover)) .rf-actions{grid-column:1/-1}
+  .rf-room .rf-h:not(:has(.rf-isscover)) h2{font-size:26px;line-height:1.1}
+  /* the trail: a button, the full list on tap */
+  .rf-room-bar .rf-crumbs{display:none}
+  .rf-trailbtn{display:inline-flex;align-items:center;gap:3px}
+  .rf-trailbtn b{font:600 11px var(--rf-sans);color:var(--rf-sub)}
+  .rf-room-bar [data-nav="fwd"]:disabled{display:none}
+  .rf-room.rf-trail-open .rf-room-bar .rf-crumbs{display:flex;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:calc(100% + 4px);left:8px;right:8px;z-index:6;max-height:60vh;overflow-y:auto;white-space:normal;padding:6px;background:#151515;border:1px solid #ffffff2e;border-radius:12px;box-shadow:0 18px 40px #000a;mask-image:none !important}
+  .rf-room.rf-trail-open .rf-crumbs .rf-cs{display:none}
+  .rf-room.rf-trail-open .rf-crumbs .rf-c{display:block;padding:11px 10px;border-radius:8px;font-size:15px;max-width:none;overflow:hidden;text-overflow:ellipsis}
+  .rf-room.rf-trail-open .rf-crumbs .rf-c.is-on{background:#ffffff12}
+  .rf-room.rf-trail-open .rf-crumbs .rf-ck{display:inline}
+  /* the list: a second line, and the controls step aside while you scroll down */
+  #tbody .rf-mline{display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;font-size:11.5px;color:#8c8c8c;font-weight:400}
+  #s-sort-ctx{display:none !important}
+  #mobile-bar,.rf-phline,#collection-context{transition:max-height .22s ease,opacity .18s ease,margin .22s ease,padding .22s ease;max-height:220px;overflow:hidden}
+  body.rf-compact #mobile-bar,body.rf-compact .rf-phline,body.rf-compact #collection-context{max-height:0 !important;opacity:0;margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;pointer-events:none}
+  /* Filters: show the result */
+  .sidebar.open .rf-showbtn{display:block;position:sticky;bottom:0;width:100%;margin:12px 0 0;height:46px;border:0;border-radius:10px;background:#f2f2f2;color:#0a0a0a;font:700 15px var(--rf-sans);z-index:2;box-shadow:0 -10px 20px #000c}
+}
+
+/* ===== Page detail (29 Nov 2026) ===== */
+.rf-s>h3{font-size:12px}
+.rf-rtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 10px}
+.rf-rtools .rf-switch{margin:0}
+.rf-jumprec{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.rf-jumprec a{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border:1px solid #ffffff22;border-radius:999px;font-size:12px;color:#dcdcdc;text-decoration:none;white-space:nowrap}
+.rf-jumprec a:hover{border-color:#ffffff66;color:#fff}
+.rf-jumprec small{color:#8a8a8a;font-size:11px}
+.rf-subh-oth{margin-top:22px}
+.rf-rec-h.is-solo{grid-template-columns:minmax(0,1fr) auto}
+.rf-tracks .rf-pos{display:inline-block;min-width:26px;margin-right:6px;font:500 11px var(--rf-mono, ui-monospace, monospace);color:#8a8a8a}
+.rf-tracks .rf-tlcr-row{white-space:normal;margin-top:2px;line-height:1.4}
+.rf-tracks .rf-tlcr-row a{color:#bdbdbd}
+.rf-tracks .rf-pcl,#tbody .col-pc.rf-pcl{text-decoration:underline dotted #ffffff4d;text-underline-offset:3px}
+.rf-chip.rf-filterchip{border-style:dashed}
+.rf .play-btn.sp-search,.rf .play-btn.yt{color:#cfcfcf !important}
+.rf-band-rows .rf-band-r{white-space:normal}
+
+/* ===== Names, tools and the list (29 Nov 2026) ===== */
+#btn-dealer{background:transparent !important;border-color:#ffffff40 !important;color:#fff !important;font-weight:600 !important}
+#btn-full-az{display:inline-block !important}
+#btn-back-recent{display:none !important}
+@media(min-width:901px){.cc-quick-actions,.cc-inner{flex-wrap:wrap !important}}
+.rf-tile-c{position:relative}
+.rf-tile-bpm{position:absolute;left:6px;bottom:6px;padding:1px 6px;border-radius:3px;background:#000c;color:#fff;font:600 11px var(--rf-sans)}
+button.set-btn[onclick^="playSet"]{background:#f2f2f2 !important;color:#0a0a0a !important;border-color:#f2f2f2 !important}

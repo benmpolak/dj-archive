@@ -1169,7 +1169,7 @@ function _renderTransitions(){
     /* BPM proximity — tightest weight, DJs care most about this */
     if(lastBpm>0&&t.tp>0){
       var diff=Math.abs(t.tp-lastBpm);
-      if(diff<=2)s+=8;else if(diff<=5)s+=5;else if(diff<=10)s+=2;else if(diff<=15)s-=1;else s-=4;
+      if(diff<=2)s+=8;else if(diff<=5)s+=5;else if(diff<=10)s+=2;else if(diff<=15)s-=2;else s-=25;
     }
     /* Energy continuity — favour the set's direction */
     var eDiff=t.e-lastE;
@@ -4016,7 +4016,7 @@ function syncFromInput(){
   var rp=relaxedPool();var pool=rp.pool;_poolSize=pool.length;
   var pc=document.getElementById('dlr-poolct');
   var relaxNote=rp.notes.length?' <span style="color:var(--accent2)">(thin slice — '+rp.notes.join(', ')+')</span>':'';
-  if(!inp.value.trim()){pc.innerHTML='No slice named — the Selector will draw from the <b>whole archive</b> ('+pool.length.toLocaleString()+' tracks).'}
+  if(!inp.value.trim()){pc.innerHTML='No slice named — the Selector will draw from the <b>whole archive</b>: the '+pool.length.toLocaleString()+' tracks it can choose from, of '+DATA.length.toLocaleString()+'.'}
   else if(pool.length<8){pc.innerHTML='<span style="color:var(--red)">Only '+pool.length+' tracks in that slice, even after loosening it — name something broader.</span>'}
   else{pc.innerHTML='Selecting <b>'+dlrTitle()+'</b> from <b>'+pool.length.toLocaleString()+'</b> tracks'+relaxNote
     +(DLR.ignored.length?' <span style="opacity:0.6">(ignored: '+DLR.ignored.join(', ')+')</span>':'')}
@@ -6978,7 +6978,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js"></script>
 <script src="music-home.js"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=60e993746b"><script src="refresh.js?v=9096dea99f"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=8a68dd4be9"><script src="refresh.js?v=2b38b031d8"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>
