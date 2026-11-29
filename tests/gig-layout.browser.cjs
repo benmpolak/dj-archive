@@ -132,7 +132,20 @@ for public in [False,True]:
         const venues=await page.locator(visible).evaluateAll(rows=>rows.flatMap(r=>[...r.querySelectorAll('.gig-date-detail:not([hidden])')].map(x=>x.dataset.v)));
         assert(venues.length>0&&venues.every(v=>room.names.includes(v)),'room tile shows only that room');
         assert(await page.locator('#picks-w').isHidden());assert(page.url().includes('room='),'room kept in the link');
-        await page.locator('.room[data-room="'+room.name+'"]').click();expectEqual(await page.locator(visible).count(),measurement.allRows,'room tile toggles off');}
+        assert(await page.locator('#rooms-w').isHidden(),'one venue at a time: the rooms shelf steps aside');
+        await page.locator('#venue-back').click();await page.waitForTimeout(100);expectEqual(await page.locator(visible).count(),measurement.allRows,'All gigs returns from a room');assert(await page.locator('#rooms-w').isVisible());}
+      // a venue name opens everything on at that venue, with Back and "All gigs" returning to the board
+      await page.goto(origin+'/'+file);
+      const vlink=page.locator(visible+' .r-venue.venue-link').first();const vinfo=await vlink.evaluate(a=>({v:a.dataset.venue,room:a.dataset.room||''}));
+      const roomNames=vinfo.room?await page.evaluate(r=>JSON.parse(document.querySelector('.room[data-room="'+r+'"]').dataset.names),vinfo.room):[vinfo.v];
+      await vlink.click();
+      assert(await page.locator('#venue-view').isVisible(),'venue header shows');expectEqual(await page.locator('#venue-name').textContent(),vinfo.room||vinfo.v);
+      const vvenues=await page.locator(visible).evaluateAll(rows=>rows.flatMap(r=>[...r.querySelectorAll('.gig-date-detail:not([hidden])')].map(x=>x.dataset.v)));
+      assert(vvenues.length>0&&vvenues.every(v=>roomNames.includes(v)),'only that venue');assert(await page.locator('#picks-w').isHidden());
+      assert(await page.evaluate(()=>!document.querySelector('.gig-row[open]')),'the click opened no row');
+      await page.goBack();await page.waitForTimeout(100);expectEqual(await page.locator(visible).count(),measurement.allRows,'browser Back returns to the board');assert(await page.locator('#venue-view').isHidden());
+      await page.locator(visible+' .r-venue.venue-link').first().click();await page.locator('#venue-back').click();await page.waitForTimeout(100);
+      expectEqual(await page.locator(visible).count(),measurement.allRows,'All gigs returns to the board');
       const pickKey=await page.evaluate(()=>{const c=document.querySelector('.pick');return c&&c.dataset.key});
       if(pickKey){await page.goto(origin+'/'+file);await page.locator('.pick .pick-save').first().click();
         expectEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))),{[pickKey]:1},'Top pick save uses the date key');

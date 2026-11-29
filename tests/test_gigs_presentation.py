@@ -162,5 +162,14 @@ class GigPresentationTests(unittest.TestCase):
         self.assertIn('class="cv cv-p" src="https://img.test/image/ab67616d0000b273abc"', html)
         self.assertIn('data-fallback="' + small + '"', html)
 
+    def test_venue_names_open_that_venues_list(self):
+        # Ben, 29 Nov 2026: click a venue to see what's on there
+        html = self.render([item('2026-11-11', artist='One', venue='Blue Note Jazz Club London'),
+                            item('2026-11-12', artist='Two', venue='The Steel Yard')])
+        self.assertIn('href="?room=Blue%20Note" data-venue="Blue Note Jazz Club London" data-room="Blue Note"', html)
+        self.assertIn('href="?v=The%20Steel%20Yard" data-venue="The Steel Yard" title=', html)
+        self.assertIn('id="venue-view" hidden', html)
+        self.assertIn('← All gigs', html)
+
 if __name__ == '__main__':
     unittest.main()
