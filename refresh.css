@@ -2575,3 +2575,11 @@ body.rf-room-full .rf-room-body:has(>.rf-sleeve-wall),.rf-room-body:has(>.rf-sle
   .rf-tk-artist{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
   .rf-take .rf-tk-open{align-self:flex-start;justify-self:start;width:auto;text-align:left}
 }
+
+/* ===== Awe: full screen, no hairline (29 Nov 2026) ===== */
+.rf-sw-frame{box-shadow:0 30px 90px #000000d0 !important}
+.rf-sw-fullbtn{margin-left:auto}
+.rf-sw-work:fullscreen{background:#000;width:100vw !important;height:100vh;max-width:none !important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 0 10px;box-sizing:border-box}
+.rf-sw-work:fullscreen .rf-sw-frame{width:min(calc(100vh - 70px),calc(100vw - 32px)) !important;max-width:none;flex:none}
+.rf-sw-work:fullscreen .rf-sw-view{width:min(calc(100vh - 70px),calc(100vw - 32px));margin:0}
+.rf-sw-work::backdrop{background:#000}

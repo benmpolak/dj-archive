@@ -3364,7 +3364,8 @@
       var made = Promise.all([sheetReady,options.assignment(record)]).then(function (values) {
         var sheet = values[0], order = Array.from(values[1]), id = byId.get(did);
         if (order.length !== 400 || id == null) throw new Error('This pressing is outside the sleeve wall.');
-        var raw = boxCanvas(1200), g = raw.getContext('2d'), tile = sheet.width/side, cell = raw.width/side;
+        var px = Math.min(2240, Math.max(1200, Math.ceil(canvas.width * 1.3 / 112) * 112));
+        var raw = boxCanvas(px), g = raw.getContext('2d'), tile = sheet.width/side, cell = raw.width/side;
         for (var i=0;i<order.length;i++) {
           var k=order[i]; g.drawImage(sheet,(k%side)*tile,Math.floor(k/side)*tile,tile,tile,(i%side)*cell,Math.floor(i/side)*cell,cell,cell);
         }
@@ -3569,7 +3570,7 @@
         if((s.big==='loading' && t<900) || (!img && t<650)){invalidate();return;}
         intro.seen=now;intro.bare=!img;t=0;
       } else t=now-intro.seen;
-      var hold=intro.bare?120:700, spread=1050, each=430, n=r.n/side, src=s.poster.width/side, done=true;
+      var hold=intro.bare?160:1150, spread=1700, each=640, n=r.n/side, src=s.poster.width/side, done=true;
       if(!intro.bare)cropped(ctx,img,r.x,r.y,r.n);
       for(var i=0;i<side*side;i++){
         var cx=(i%side+.5)/side-.5, cy=(Math.floor(i/side)+.5)/side-.5, d=Math.min(1,Math.hypot(cx,cy)/.7071);
@@ -5063,7 +5064,7 @@
     var shell = doc.createElement('section'); shell.className = 'rf-sleeve-wall';
     shell.style.setProperty('--wall-atlas','url("' + pressingAtlas.url + '")');
     shell.innerHTML = '<div class="rf-sw-work"><div class="rf-sw-frame"><canvas class="rf-sw-art" tabindex="0" role="group" aria-label="A mosaic of record sleeves. Arrow keys select a sleeve. Enter opens it."></canvas></div>' +
-      '<div class="rf-sw-playershelf" hidden><p data-player-caption></p><div class="rf-sw-playerfocus" aria-live="polite" aria-atomic="true"><strong data-player-title></strong><small data-player-detail></small></div><div class="rf-sw-playernav"><button type="button" data-player-step="-1" aria-label="Previous credited pressing">←</button><button type="button" data-player-step="1" aria-label="Next credited pressing">→</button><button type="button" data-player-enter>Open sleeve →</button><button type="button" data-player-exit>Close</button></div></div><div class="rf-sw-view"><span class="rf-sw-locator" hidden aria-hidden="true"><i></i></span><button type="button" data-sw-peek aria-pressed="false">Hold for the cover</button><button type="button" data-sw-depth="0">Whole cover</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Magnify the sleeves"><button type="button" data-sw-depth="1">Close up</button></div></div>' +
+      '<div class="rf-sw-playershelf" hidden><p data-player-caption></p><div class="rf-sw-playerfocus" aria-live="polite" aria-atomic="true"><strong data-player-title></strong><small data-player-detail></small></div><div class="rf-sw-playernav"><button type="button" data-player-step="-1" aria-label="Previous credited pressing">←</button><button type="button" data-player-step="1" aria-label="Next credited pressing">→</button><button type="button" data-player-enter>Open sleeve →</button><button type="button" data-player-exit>Close</button></div></div><div class="rf-sw-view"><span class="rf-sw-locator" hidden aria-hidden="true"><i></i></span><button type="button" data-sw-peek aria-pressed="false">Hold for the cover</button><button type="button" data-sw-depth="0">Whole cover</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Magnify the sleeves"><button type="button" data-sw-depth="1">Close up</button><button type="button" class="rf-sw-fullbtn" data-sw-full aria-pressed="false">Full screen</button></div></div>' +
       '<div class="rf-sw-copy"><header><button type="button" class="rf-sw-back" hidden></button><p class="rf-sw-kicker">The sleeve wall</p><p class="rf-sw-artist"></p><h1 aria-live="polite" aria-atomic="true"></h1><p class="rf-sw-imprint"></p><div class="rf-sw-arrival" hidden></div></header>' +
       '<div class="rf-sw-entry"><p class="rf-sw-premise"></p><div class="rf-sw-guide"><p class="rf-sw-instructions"></p>' +
       '<div class="rf-sw-target" hidden><div class="rf-sw-target-art" aria-hidden="true"></div><button type="button" class="rf-sw-inspect"><small>Inside this cover</small><span></span><i></i></button></div></div>' +
@@ -5071,6 +5072,15 @@
       '<div class="rf-sw-credit" hidden></div><div class="rf-sw-rail"><div class="rf-sw-rail-head"><h2>On the wall</h2><button type="button" data-sw-take>The long take →</button></div><nav aria-label="Featured covers"></nav></div></div>' +
       '<aside class="rf-sw-window" hidden tabindex="-1" aria-label="Record"><div class="rf-sw-win-bar"><button type="button" class="rf-sw-win-step" data-sw-win-step>Step inside this cover</button><button type="button" data-sw-win-full>Open full page →</button><button type="button" class="rf-sw-win-x" data-sw-win-close aria-label="Close the record">×</button></div><div class="rf-sw-win-body"></div></aside>';
     var canvas = $('.rf-sw-art', shell), rail = $('.rf-sw-rail nav',shell);
+    var fullBtn = $('[data-sw-full]',shell), work = $('.rf-sw-work',shell);
+    if (!(doc.fullscreenEnabled && work.requestFullscreen)) fullBtn.hidden = true;
+    function toggleFull() {
+      if (doc.fullscreenElement === work) { doc.exitFullscreen(); return; }
+      try { work.requestFullscreen().then(function () { canvas.focus({preventScroll:true}); }, function () {}); } catch (err) {}
+    }
+    fullBtn.addEventListener('click',function (ev) { ev.stopPropagation(); toggleFull(); });
+    canvas.addEventListener('keydown',function (ev) { if ((ev.key === 'f' || ev.key === 'F') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); toggleFull(); } });
+    doc.addEventListener('fullscreenchange',function () { var on = doc.fullscreenElement === work; fullBtn.textContent = on ? 'Leave full screen' : 'Full screen'; fullBtn.setAttribute('aria-pressed',String(on)); shell.classList.toggle('is-full',on); });
     var winEl = $('.rf-sw-window',shell);
     winEl.addEventListener('click',function (ev) {
       var st = sleeveWallCache, b = ev.target.closest('button,a'); if (!b || !st) return;
