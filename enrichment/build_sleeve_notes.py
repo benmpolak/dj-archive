@@ -5,7 +5,11 @@ Offline only: reads the Discogs files already in this folder and the archive's
 DATA line, writes ../sleeve-notes.json. No network, no tokens.
 
 Vinyl tracks (with a Discogs release id) use the exact pressing Ben owns
-(discogs-releases.json), plus the original pressing from discogs-masters.json.
+(discogs-releases.json), plus the original pressing from discogs-masters.json:
+its year and label, and (since 29 Nov 2026) its credits where the copy on the
+shelf is a reissue that does not print them ('ocr' for the record, 'otc' by
+track title), so the sleeve wall and Sleeve notes can show who played on the
+first release.
 Other tracks use the earliest matching pressing found by discogs_search.py, and
 are marked as such so the page never claims it is the copy on the shelf.
 """
@@ -108,6 +112,34 @@ def from_owned(rel, masters, originals):
         olabel = label_line(orig.get('labels')[:1]) if orig and orig.get('labels') else ''
         if oy and (oy != rel.get('year') or (olabel and olabel.split(' ')[0] not in note['l'])):
             note['o'] = {'y': oy, 'l': olabel or None, 'co': (orig or {}).get('country') or None}
+        if orig and str(orig.get('id')) != str(rel.get('id')):
+            have = {(r, n) for r, ns in note['cr'] for n in ns}
+            for t in rel.get('tracklist') or []:
+                for p in t.get('extraartists') or []:
+                    for r in re.split(r',(?![^\[]*\])', p.get('role') or ''):
+                        have.add((clean_role(r), clean_name(p)))
+            for p in rel.get('extraartists') or []:
+                for r in re.split(r',(?![^\[]*\])', p.get('role') or ''):
+                    have.add((clean_role(r), clean_name(p)))
+            ocr = [[r, [n for n in ns if (r, n) not in have]] for r, ns in group([p for p in orig.get('extraartists') or [] if not p.get('tracks')])]
+            ocr = [x for x in ocr if x[1]]
+            if ocr:
+                note['ocr'] = ocr
+            obp = {}
+            for p in orig.get('extraartists') or []:
+                for pos in positions(p.get('tracks')):
+                    obp.setdefault(pos, []).append(p)
+            otc = {}
+            for t in orig.get('tracklist') or []:
+                if t.get('type', 'track') != 'track':
+                    continue
+                g = [[r, [n for n in ns if (r, n) not in have]] for r, ns in group(list(t.get('extraartists') or []) + obp.get(t.get('position', ''), []))]
+                g = [x for x in g if x[1]]
+                key = norm_title(t.get('title'))
+                if key and g:
+                    otc[key] = g
+            if otc:
+                note['otc'] = otc
     tc = {}
     by_pos = {}
     for p in rel.get('extraartists') or []:
@@ -188,7 +220,8 @@ def main():
     out = {'version': 1, 'source': 'Discogs (owned pressings for vinyl; earliest matching pressing otherwise)',
            'notes': notes, 'did': by_did, 'sid': by_sid}
     text = json.dumps(out, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-    (ROOT / 'sleeve-notes.json').write_text(text)
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'sleeve-notes.json'
+    out_path.write_text(text)
     print(f'{len(notes)} records, {len(by_did)} owned pressings, {len(by_sid)} tracks; {len(text.encode()) / 1e6:.2f} MB')
 
 

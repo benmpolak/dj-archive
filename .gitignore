@@ -11,3 +11,6 @@ enrichment/*.json
 # ...except the two the Full archive pages read on the live site
 !enrichment/discogs-connections.json
 !enrichment/discogs-artists.json
+
+# Sleeve wall cover cache, rebuilt by build-wall.mjs
+.wall-cache/

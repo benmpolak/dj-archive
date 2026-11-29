@@ -70,6 +70,13 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 - Reuse existing recordings when verified; preserve their Spotify IDs, album metadata, listening counts, archive dates and any prior vinyl ownership. Store the physical purchase date on the release rather than replacing an older archive date. Do not substitute a different remix or Spotify-only bonus track for the actual pressing's tracklist.
 - Stage Discogs imports and compare against the prior archive before applying. Keep raw exports, API responses and backups out of commits. For music-only imports use `python3 build.py --catalogue-only`, preserving Gig Radar. Check the actual desktop/mobile shelves and publication before reporting completion.
 
+## Sleeve wall
+
+- The sleeve wall (`#room=wall:<did>`) and the long take (`#room=take:all`) read `wall/`: `manifest.json`, `atlas.webp` and `arrangements.bin` from `node build-wall.mjs`, and the long take's own `take-plates.webp` and `take-designs.webp`.
+- After a vinyl import, `discogs_covers.py` and `enrichment/build_sleeve_notes.py`, run `node build-wall.mjs` (headless Chrome; covers cached in `.wall-cache/`, which stays out of git). `tests/test_wall.py` fails with that command if the wall no longer matches the shelf.
+- `node build-wall.mjs --csv collection.csv --covers covers.json --out somewhere` builds a wall from any Discogs collection export; the archive itself uses the default sources.
+- The shop floor is built but hidden from the release (no tool row button, Contents line, search entry or wall link) until Ben says otherwise.
+
 ## Listening history refresh
 
 - When a new Spotify Extended Streaming History export arrives, unzip it outside the repository and run `python3 refresh-listening.py "/path/to/Spotify Extended Streaming History"`. Without `--apply` it is a dry run. It reruns the original panel calculations (play counts and windows, Biggest Binges, Trips, Your Eras, Obsession Arcs, This Time of Year) on a scratch copy and refuses to touch anything but those data lines. Then run `python3 build.py --catalogue-only` and the tests.
