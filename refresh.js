@@ -558,7 +558,7 @@
       $$('.genre-tag', tr).forEach(function (g) { if (hasSg(g.textContent)) { g.classList.add('rf-f'); g.dataset.k = 'sg'; g.dataset.v = g.textContent; } });
       colourRow(tr);
       ['col-al', 'col-yr', 'col-da', 'col-bpm', 'col-pc', 'col-vb', 'col-cr', 'col-gr'].forEach(function (c) { var td = $('.' + c, tr); if (td && !td.textContent.trim()) td.classList.add('rf-empty'); });
-      var tp = $('.play-btn', tr); if (tp) tr.classList.add(tp.classList.contains('yt') ? 'rf-src-yt' : tp.classList.contains('sp-search') ? 'rf-src-search' : 'rf-src-sp');
+      var tp = $('.play-btn', tr); if (tp) { tr.classList.add(tp.classList.contains('yt') ? 'rf-src-yt' : tp.classList.contains('sp-search') ? 'rf-src-search' : 'rf-src-sp'); var cpl = $('.col-play', tr); if (cpl && !cpl.title && !tr.classList.contains('rf-src-sp')) cpl.title = tp.classList.contains('yt') ? 'Not on Spotify: play searches YouTube' : 'Not matched on Spotify: play searches Spotify'; }
       if (sel != null && +tr.dataset.i === sel) tr.classList.add('rf-sel');
     });
   }
@@ -2535,6 +2535,8 @@
     });
   }
   toolsTidy(); setTimeout(toolsTidy, 1500); setTimeout(toolsTidy, 4000);
+  function dnaTips() { $$('.tag-chip').forEach(function (c) { if (!c.title) c.title = 'Tracks in your playlist “' + (c.dataset.tag || c.textContent.replace(/[\d,]+$/, '').trim()) + '”'; }); }
+  dnaTips(); setTimeout(dnaTips, 1500); setTimeout(dnaTips, 4000);
 
   /* ---------- Taste drift: what you added each year, by genre family ---------- */
   var DRIFT_FAM = [['jazz', 'Jazz', '#2d62af'], ['soul', 'Soul, funk & disco', '#9d5800'], ['dance', 'House & dance', '#8765be'], ['world', 'Afro, Latin & world', '#c26b4c'],
@@ -6075,7 +6077,7 @@
   function paintFull() {
     body.classList.toggle('rf-room-full', fullRoom && !phone());
     var b = $('.rf-fullbtn', room);
-    if (b) { b.innerHTML = fullRoom ? SVG.contract : SVG.expand; b.title = fullRoom ? 'Side panel (f)' : 'Full screen (f)'; b.setAttribute('aria-label', fullRoom ? 'Show as a side panel' : 'Show full screen'); b.hidden = phone(); }
+    if (b) { b.innerHTML = (fullRoom ? SVG.contract : SVG.expand) + '<span>' + (fullRoom ? 'Side by side' : 'Full screen') + '</span>'; b.title = fullRoom ? 'Show the page side by side with the list (f)' : 'Show the page full screen (f)'; b.setAttribute('aria-label', fullRoom ? 'Show as a side panel' : 'Show full screen'); b.hidden = phone(); }
   }
   /* a cover column taller than the screen scrolls until its last line shows, then holds */
   function fitHead() {

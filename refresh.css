@@ -2768,3 +2768,12 @@ body.rf-room-open .music-nav:focus-within{z-index:1300}
 .rf-tile-c{position:relative}
 .rf-tile-bpm{position:absolute;left:6px;bottom:6px;padding:1px 6px;border-radius:3px;background:#000c;color:#fff;font:600 11px var(--rf-sans)}
 button.set-btn[onclick^="playSet"]{background:#f2f2f2 !important;color:#0a0a0a !important;border-color:#f2f2f2 !important}
+
+/* ===== Last of the panel's list (29 Nov 2026) ===== */
+.rf-room-bar .rf-fullbtn{width:auto;gap:6px;padding:0 10px}
+.rf-room-bar .rf-fullbtn span{font:500 12px var(--rf-sans);white-space:nowrap}
+body.rf tr.rf-src-yt td.col-play::after{background:#8a8a8a}
+body.rf tr.rf-src-search td.col-play::after{box-shadow:inset 0 0 0 1.5px #8a8a8a}
+body.rf .set-actions button.set-btn[onclick="playSet()"]{background:#f2f2f2 !important;border-color:#f2f2f2 !important;color:#0a0a0a !important}
+body.rf .th-add{color:#e6e6e6}
+@media(min-width:901px){.stats-bar .rf-otd,.rf-try{font-size:12px !important;opacity:.72}.stats-bar .rf-otd:hover,.rf-try:hover{opacity:1}}
