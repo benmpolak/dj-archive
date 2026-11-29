@@ -546,9 +546,8 @@
       var tr = t.closest('tr'), d = tr && filtered[+tr.dataset.i];
       if (add && d) { e.preventDefault(); e.stopPropagation(); addToSet(d); return; }
       if (name || link) {
-        /* one click: the old handler still filters the list to this artist; the page opens too. Alt-click filters only.
-           Closing the page puts the list back as it was, unless "Filter list to this artist" (or another list action) was used. */
-        if (!e.altKey) { if (!snap) snapList(); var nm = name ? name.dataset.name : names(link.dataset.artist)[0]; setTimeout(function () { go('artist', nm); }, 0); }
+        /* one click opens the artist's page and leaves the list and the search box alone; Alt-click filters the list only. */
+        if (!e.altKey) { e.preventDefault(); e.stopPropagation(); var nm = name ? name.dataset.name : names(link.dataset.artist)[0]; go('artist', nm); }
         if (link) caseOf[String(link.dataset.artist || '').toLowerCase()] = link.dataset.artist;
         return;
       }
