@@ -76,6 +76,8 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 - After a vinyl import, `discogs_covers.py` and `enrichment/build_sleeve_notes.py`, run `node build-wall.mjs` (headless Chrome; covers cached in `.wall-cache/`, which stays out of git). `tests/test_wall.py` fails with that command if the wall no longer matches the shelf.
 - `node build-wall.mjs --csv collection.csv --covers covers.json --out somewhere` builds a wall from any Discogs collection export; the archive itself uses the default sources.
 - The shop floor is built but hidden from the release (no tool row button, Contents line, search entry or wall link) until Ben says otherwise.
+- `wall/take-hd/<did>.webp` are 1200px close-ups for six of the long take's ten sleeves: the 1440px Spotify art aligned to the 600px jacket photograph in `take-plates.webp` (scale, shift, rotation; correlation 0.95 or better) and colour-matched to it. The film fades them in only past 1.25x zoom, so the photographed pressing still shows at full view. Donald Byrd, Stevie Wonder, House Of Spirits and Azymuth keep their photographs (their digital art is softer or a different design). Remake them only if the film's sleeves change, and check every join still lines up.
+- The wall's full-size cover is the record's own: the Spotify art of a track whose album title matches the pressing. Compilations and records with no matching title use the pressing's Discogs cover, because a track's Spotify art belongs to the release it came from.
 
 ## Listening history refresh
 

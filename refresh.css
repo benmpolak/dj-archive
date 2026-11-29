@@ -2533,3 +2533,7 @@ body.rf-room-full .rf-room-body:has(>.rf-sleeve-wall),.rf-room-body:has(>.rf-sle
   .rf-tk-match-head,.rf-tk-chapter{font-size:12px;letter-spacing:.1em}
   .rf-tk-imprint,.rf-tk-hint,.rf-tk-head p,.rf-take .rf-tk-motifs small,.rf-tk-transport time,.rf-tk-total{font-size:12px}
 }
+
+/* ===== Plain names (29 Nov 2026, panel round 5) ===== */
+.rf-sn-aka{color:#8f8f8f}
+.rf-sw-people-note{margin:2px 0 8px;color:#a6a6a6;font:400 12px/1.4 var(--rf-sans);max-width:56ch}

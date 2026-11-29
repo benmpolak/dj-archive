@@ -1048,7 +1048,7 @@
       var mus = rl.filter(function (x) { return !NONMUSIC.test(x); }), score = (mus.length ? 1e6 : 0) + total * 10 + here;
       if (!best || score > best.score) best = { name: p.name, here: here, total: total, score: score, roles: mus.length ? mus : rl };
     });
-    if (best) { best.total = recCount('person', best.name); }
+    if (best) { var pp = NOTES.people[norm(best.name)], credited = pp ? groupRecords(personIdxs(pp)).length : 0; best.total = credited || recCount('person', best.name); }
     return best;
   }
   function topLabel(recs, excludeKey) {
@@ -2444,6 +2444,11 @@
     return idxs.length ? groupRecords(idxs) : [];
   }
   function bigArt(r) { var tracks = r.idx.map(function (i) { return DATA[i]; }), u = r.pressing ? pressingArt(r.did, tracks, r.note) : artFor(tracks, r.did); return u ? String(u).replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273') : ''; }
+  function snAka(nm) {
+    var k = String(nm || '').replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase(), a = typeof CREDIT_ALIAS !== 'undefined' && CREDIT_ALIAS[k];
+    if (!a || a === k) return '';
+    return ' <span class="rf-sn-aka">(' + E(a.replace(/(^|\s|-)([a-z])/g, function (m, s, c) { return s + c.toUpperCase(); })) + ')</span>';
+  }
   function snTrackCredits(n, title) {
     var key = snKey(title), own = (n.tc && n.tc[key] && n.tc[key].cr) || [], first = (n.otc && n.otc[key]) || [];
     /* Credits from the first release join the line unless the same person is already there for the same thing. */
@@ -2456,7 +2461,7 @@
       if (have) have[1] = have[1].concat(add); else merged.push([c[0], add]);
     });
     own = merged; first = [];
-    function line(list) { return list.map(function (c) { return '<i>' + E(String(c[0]).toLowerCase()) + '</i> ' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>'; }).join(', '); }).join(' · '); }
+    function line(list) { return list.map(function (c) { return '<i>' + E(String(c[0]).toLowerCase()) + '</i> ' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>' + snAka(nm); }).join(', '); }).join(' · '); }
     if (!own.length && !first.length) return '';
     return '<span class="rf-sn-tcr">' + line(own) + (first.length ? (own.length ? ' · ' : '') + '<i>first release:</i> ' + line(first) : '') + '</span>';
   }
@@ -2526,7 +2531,7 @@
       }).join('') + '</ol>';
     }).join('');
     /* every credit a door */
-    var crs = (n.cr || []).map(function (c) { return '<div class="rf-sn-cr"><span>' + E(c[0]) + '</span><span>' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>'; }).join(', ') + '</span></div>'; }).join('');
+    var crs = (n.cr || []).map(function (c) { return '<div class="rf-sn-cr"><span>' + E(c[0]) + '</span><span>' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>' + snAka(nm); }).join(', ') + '</span></div>'; }).join('');
     /* the pressing, your copy, your listening */
     var facts = [];
     if (n.co) facts.push(['Country', E(n.co)]);
@@ -2548,7 +2553,7 @@
       '<button type="button" class="rf-sn-x" aria-label="Close" title="Close (Esc)">' + SVG.x + '</button></div>' +
       '<div class="rf-sn-in"><div class="rf-sn-art"><div class="rf-sn-turnbox"><div class="rf-turn rf-sn-turn" title="Turn it over"><div class="rf-turn-f">' + art + '</div><div class="rf-turn-b">' + backSleeve({ a: r.various ? 'Various Artists' : r.artist, al: r.album, art: u, n: n }) + '</div></div></div><button type="button" class="rf-btn rf-turn-btn">Turn it over</button>' + (current && current.t === 'jacket' && !(current.o && current.o.under && current.o.under.t === 'wall') && r.did && SHOP && SHOP.recs.some(function (item) { return item.did === String(r.did); }) ? '<button type="button" class="rf-btn rf-sn-deck-btn" data-sleeve-deck>Put it on the deck</button>' : '') + (r.did && typeof pressingAtlas !== 'undefined' && pressingAtlas.ids.indexOf(String(r.did)) >= 0 && !(current && current.t === 'jacket' && current.o && current.o.under && current.o.under.t === 'wall') ? '<button type="button" class="rf-btn rf-sn-wall" data-go="wall" data-v="' + E(r.did) + '">See it on the wall</button>' : '') + '</div><div class="rf-sn-back">' +
       (top ? '<div class="rf-sn-top">' + top + '</div>' : '') + '<h1>' + E(r.album) + '</h1><p class="rf-sn-by">' + by + '</p>' +
-      '<div class="rf-sn-cols"><section class="rf-sn-tl"><h3>Tracks</h3>' + tlHtml + '</section>' + (crs || n.ocr ? '<section class="rf-sn-crs">' + (crs ? '<h3>Credits</h3>' + crs : '') + (n.ocr ? '<h3 class="rf-sn-orig">On the original release' + (n.o && n.o.y ? ' (' + E(n.o.y) + ')' : '') + '</h3>' + n.ocr.map(function (c) { return '<div class="rf-sn-cr"><span>' + E(c[0]) + '</span><span>' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>'; }).join(', ') + '</span></div>'; }).join('') : '') + '</section>' : '') + '</div>' +
+      '<div class="rf-sn-cols"><section class="rf-sn-tl"><h3>Tracks</h3>' + tlHtml + '</section>' + (crs || n.ocr ? '<section class="rf-sn-crs">' + (crs ? '<h3>Credits</h3>' + crs : '') + (n.ocr ? '<h3 class="rf-sn-orig">On the original release' + (n.o && n.o.y ? ' (' + E(n.o.y) + ')' : '') + '</h3>' + n.ocr.map(function (c) { return '<div class="rf-sn-cr"><span>' + E(c[0]) + '</span><span>' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>' + snAka(nm); }).join(', ') + '</span></div>'; }).join('') : '') + '</section>' : '') + '</div>' +
       (facts.length ? '<dl class="rf-sn-facts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl>' : '') + plHtml +
       (r.did ? '<p class="rf-sn-src"><a href="https://www.discogs.com/release/' + E(r.did) + '" target="_blank" rel="noopener">Discogs ↗</a></p>' : '') +
       '</div></div>';
@@ -3865,7 +3870,7 @@
       var nextRecord = state.byId.get(next), nextStory = nextRecord && wallListening(nextRecord);
       if (nextStory) routes = [{r:nextRecord,by:'Listening history',detail:nextStory.title,short:true}];
     }
-    var histLine = mode === 'sleeve' && story ? '<button type="button" class="rf-sw-histline" data-wall-mode="history"><span>Listening history</span> ' + E(story.title) + ' →</button>' : '';
+    var histLine = mode === 'sleeve' && story && state.premiseStory !== story.title ? '<button type="button" class="rf-sw-histline" data-wall-mode="history"><span>Listening history</span> ' + E(story.title) + ' →</button>' : '';
     if (panelTitle) article = '<p class="rf-sw-fork">' + E(panelTitle) + '</p>' + article;
     var visible = routes.slice(0,2);
     host.innerHTML = buttons + article + '<div class="rf-sw-routes">' + visible.map(function (edge, i) {
@@ -4105,7 +4110,7 @@
     }).join('');
     if (!html) return '';
     if (!state.playerLists) state.playerLists = new Map();
-    return '<div class="rf-sw-people"><p class="rf-sw-people-h">Find them on the wall</p><div class="rf-sw-people-list">' + html + '</div></div>';
+    return '<div class="rf-sw-people"><p class="rf-sw-people-h">Find them on the wall</p><p class="rf-sw-people-note">Everyone credited on this record and on at least one other here. Pick a name to light up their records.</p><div class="rf-sw-people-list">' + html + '</div></div>';
   }
 
   function wallShowPlayer(state,panel,index,fromControl) {
@@ -4223,7 +4228,7 @@
   const longTakeSequence = {"title":"The long take","selection":"Ten unranked sleeves from Ben’s collection","opening":{"title":"A New Perspective","caption":"Chrome catches the light along the edge of a car grille.","from":{"x":0.18,"y":0.586,"size":0.3,"angle":-48},"to":{"x":0.5,"y":0.5,"size":1,"angle":0},"note":"Open with the actual jacket visible, then take up the chrome glint. Ivory and black, no graphic flare."},"shots":[{"did":30095996,"atlasIndex":315,"artist":"Donald Byrd","title":"A New Perspective","note":"A bright bonnet falls away to a chrome-rimmed oval grille."},{"did":32419512,"atlasIndex":341,"artist":"Tom Noble Presents House Of Spirits","title":"House Of Spirits","note":"A pale hand balances a glass. A tiny pink figure sits in its bowl."},{"did":700471,"atlasIndex":13,"artist":"Chaka Khan","title":"I Feel For You","note":"A long pink glove rises in front of dark glasses and painted gold hair."},{"did":32545953,"atlasIndex":343,"artist":"Lynda Dawn","title":"11th Hour","note":"A gold face in left profile fills a black circle on burnt orange."},{"did":13965784,"atlasIndex":131,"artist":"Zero 7","title":"When It Falls","note":"Inside a left-facing gold head, coloured bands descend through the neck."},{"did":15564568,"atlasIndex":172,"artist":"Greg Foat","title":"Symphonie Pacifique","note":"A broad cream curve cuts through blue bands above a little fan of warm triangles."},{"did":23003426,"atlasIndex":247,"artist":"Azymuth","title":"Light As A Feather","note":"A triangular white plane meets blue and red faces above the desert floor."},{"did":14660713,"atlasIndex":150,"artist":"Rainer Trüby","title":"Soulgliding","note":"One pilot hangs below a gold wing, against a tilted band of blue."},{"did":16076927,"atlasIndex":184,"artist":"Family Of Swede","title":"Set You Free","note":"A white-hot sun and its reflection cut through bands of orange and brown."},{"did":5415885,"atlasIndex":39,"artist":"Stevie Wonder","title":"Songs In The Key Of Life","note":"A small pale centre sits inside ragged, concentric rings of red and ochre."}],"joins":[{"title":"Chrome into crystal","caption":"Follow the chrome around the grille. The same glint runs up the bowl of a glass.","type":"rim","from":{"x":0.125,"y":0.655,"size":0.4,"angle":-68,"line":[[0.066,0.782],[0.04,0.705],[0.051,0.626],[0.096,0.561],[0.158,0.52],[0.232,0.503],[0.3,0.509]]},"to":{"x":0.225,"y":0.342,"size":0.32,"angle":-73,"line":[[0.252,0.479],[0.216,0.446],[0.2,0.389],[0.201,0.328],[0.219,0.256],[0.248,0.196],[0.286,0.156]]},"focus":{"x":0.35,"y":0.53},"direction":[0.2,-1],"matchSize":0.76,"roll":-4,"seconds":5.4,"cue":0.55,"rhythm":{"push":[0.13,0.5],"cut":[0.34,0.74],"pull":[0.56,0.94],"travel":[-0.095,-0.035],"turn":1,"zoom":[4.8,4.8]}},{"title":"A show of hands","caption":"The pale hand under the glass turns into Chaka Khan’s long pink glove.","type":"hand","from":{"x":0.432,"y":0.666,"size":0.63,"angle":-24,"polygon":[[0.073,0.784],[0.132,0.739],[0.252,0.621],[0.356,0.558],[0.471,0.508],[0.5,0.513],[0.5,0.55],[0.428,0.59],[0.495,0.596],[0.568,0.583],[0.709,0.535],[0.726,0.552],[0.696,0.59],[0.576,0.648],[0.737,0.599],[0.758,0.627],[0.743,0.649],[0.59,0.71],[0.698,0.691],[0.708,0.712],[0.67,0.752],[0.566,0.791],[0.327,0.811],[0.239,0.853],[0.225,0.941],[0.115,0.895]]},"to":{"x":0.285,"y":0.482,"size":0.58,"angle":-81,"polygon":[[0,0.82],[0.076,0.72],[0.174,0.666],[0.191,0.614],[0.18,0.568],[0.218,0.446],[0.215,0.198],[0.234,0.181],[0.262,0.216],[0.286,0.4],[0.336,0.181],[0.363,0.156],[0.386,0.176],[0.333,0.407],[0.434,0.225],[0.467,0.218],[0.471,0.255],[0.378,0.444],[0.473,0.367],[0.506,0.359],[0.501,0.394],[0.397,0.511],[0.472,0.502],[0.5,0.521],[0.494,0.54],[0.373,0.57],[0.317,0.664],[0.238,0.715],[0.141,1],[0,1]]},"focus":{"x":0.38,"y":0.555},"direction":[0.36,-0.93],"matchSize":0.69,"seconds":4.3,"cue":0.47,"rhythm":{"push":[0.035,0.38],"cut":[0.24,0.69],"pull":[0.55,0.94],"travel":[0.155,-0.115],"turn":0.42,"zoom":[1.46,1.44]}},{"title":"Into the eye","caption":"Chaka Khan’s shadowed eye opens onto Lynda Dawn’s circular portrait.","type":"iris","from":{"x":0.539,"y":0.35,"size":0.218,"angle":-46},"to":{"x":0.505,"y":0.511,"size":0.505,"angle":0},"focus":{"x":0.5,"y":0.475},"direction":[0.5,0.5],"matchSize":0.64,"aspect":0.88,"seconds":5.8,"cue":0.56,"rhythm":{"push":[0.07,0.43],"cut":[0.4,0.72],"pull":[0.64,0.965],"travel":[0.045,-0.05],"turn":1,"zoom":[4.8,4.8]}},{"title":"In profile","caption":"Lynda’s forehead, nose and chin find the same outline in Zero 7’s painted head.","type":"silhouette","from":{"x":0.399,"y":0.522,"size":0.316,"angle":0,"polygon":[[0.335,0.696],[0.351,0.654],[0.407,0.635],[0.443,0.632],[0.428,0.602],[0.379,0.598],[0.353,0.586],[0.349,0.556],[0.342,0.546],[0.351,0.533],[0.338,0.526],[0.342,0.507],[0.327,0.499],[0.328,0.483],[0.345,0.464],[0.347,0.414],[0.356,0.386],[0.38,0.358],[0.425,0.326],[0.492,0.302],[0.552,0.315],[0.606,0.362],[0.655,0.425],[0.706,0.526],[0.731,0.599],[0.712,0.653],[0.663,0.721],[0.58,0.755],[0.496,0.757],[0.403,0.739]]},"to":{"x":0.441,"y":0.639,"size":0.51,"angle":0,"polygon":[[0.507,0.999],[0.535,0.922],[0.539,0.855],[0.515,0.838],[0.468,0.838],[0.426,0.858],[0.382,0.862],[0.364,0.844],[0.359,0.818],[0.365,0.799],[0.354,0.786],[0.36,0.765],[0.352,0.754],[0.357,0.731],[0.35,0.718],[0.356,0.695],[0.32,0.67],[0.323,0.653],[0.35,0.64],[0.377,0.566],[0.381,0.471],[0.405,0.384],[0.461,0.319],[0.536,0.27],[0.623,0.254],[0.746,0.254],[0.834,0.278],[0.893,0.322],[0.944,0.401],[0.956,0.495],[0.951,0.59],[0.92,0.668],[0.909,0.733],[0.94,0.825],[1,0.896],[1,1]]},"focus":{"x":0.332,"y":0.64},"direction":[-1,0.06],"matchSize":0.53,"seconds":2.9,"cue":0.465,"rhythm":{"push":[0.065,0.37],"cut":[0.37,0.56],"pull":[0.54,0.78],"travel":[-0.024,0],"turn":0,"zoom":[1.75,1.1]}},{"title":"Follow the blue","caption":"The coloured strands in Zero 7’s neck turn sideways and run through Greg Foat’s painting.","type":"ribbon","from":{"x":0.758,"y":0.846,"size":0.36,"angle":77,"line":[[0.71,0.681],[0.729,0.764],[0.747,0.857],[0.758,0.935],[0.756,1]]},"to":{"x":0.699,"y":0.39,"size":0.57,"angle":0,"line":[[0.416,0.409],[0.485,0.355],[0.565,0.322],[0.661,0.313],[0.821,0.313],[0.988,0.313]]},"focus":{"x":0.6,"y":0.54},"direction":[0.98,-0.12],"matchSize":0.74,"roll":-2,"seconds":4.7,"cue":0.47,"rhythm":{"push":[0,0.33],"cut":[0.27,0.7],"pull":[0.49,0.99],"travel":[-0.148,-0.024],"turn":1,"zoom":[4.5,3.0]}},{"title":"A folded corner","caption":"The warm triangles at the foot of Greg Foat’s painting become the faces of Azymuth’s sculpture.","type":"fold","from":{"x":0.662,"y":0.821,"size":0.43,"angle":37,"polygon":[[0.521,0.637],[0.995,0.997],[0.529,0.997]]},"to":{"x":0.326,"y":0.414,"size":0.381,"angle":35,"polygon":[[0.208,0.208],[0.512,0.406],[0.334,0.404],[0.168,0.585]]},"focus":{"x":0.47,"y":0.62},"direction":[-0.63,-0.78],"matchSize":0.49,"seconds":4.1,"cue":0.62,"rhythm":{"push":[0.055,0.45],"cut":[0.465,0.78],"pull":[0.71,0.945],"travel":[0.028,0.02],"turn":0.65,"zoom":[1.24,1.22]}},{"title":"Lift-off","caption":"Azymuth’s white wedge lifts out of the sand as the gold wing of a hang glider.","type":"wing","from":{"x":0.326,"y":0.36,"size":0.344,"angle":28,"polygon":[[0.202,0.214],[0.244,0.192],[0.326,0.205],[0.266,0.229],[0.512,0.403],[0.336,0.398]]},"to":{"x":0.516,"y":0.657,"size":0.79,"angle":-13,"polygon":[[0.108,0.832],[0.501,0.52],[0.892,0.623],[0.862,0.652],[0.528,0.637]]},"focus":{"x":0.5,"y":0.55},"direction":[0.86,-0.51],"matchSize":1.04,"seconds":5.0,"cue":0.46,"rhythm":{"push":[0.018,0.345],"cut":[0.27,0.64],"pull":[0.57,0.97],"travel":[0.19,-0.125],"turn":1,"zoom":[3.75,1.48]}},{"title":"Over the water","caption":"The tilted blue band behind the pilot levels out at the far edge of Family Of Swede’s water.","type":"line","from":{"x":0.505,"y":0.357,"size":0.86,"angle":-8,"line":[[0.05,0.43],[0.961,0.282]]},"to":{"x":0.5,"y":0.621,"size":0.88,"angle":0,"line":[[0.046,0.625],[0.958,0.622]]},"focus":{"x":0.49,"y":0.495},"direction":[0,1],"matchSize":1.13,"seconds":4.9,"cue":0.53,"rhythm":{"push":[0.055,0.275],"cut":[0.245,0.83],"pull":[0.76,0.97],"travel":[0.215,0],"turn":1,"zoom":[1.62,1.64]}},{"title":"The sun on paper","caption":"The sun on Set You Free lands on the little face at the centre of Stevie Wonder’s printed rings.","type":"sun","from":{"x":0.438,"y":0.352,"size":0.269,"angle":0},"to":{"x":0.51,"y":0.353,"size":0.268,"angle":0},"focus":{"x":0.5,"y":0.43},"direction":[0,-1],"matchSize":0.75,"aspect":1,"seconds":9.7,"cue":0.31,"rhythm":{"push":[0.06,0.267],"cut":[0.207,0.365],"pull":[0.525,0.765],"travel":[0,0],"turn":0,"zoom":[4.8,4.8]}}],"ending":{"title":"Songs In The Key Of Life","caption":"Hold on the whole sleeve. The little sun sits just above the middle.","note":"Ease all the way back from the pale central ring, then settle in a long, motionless full-cover hold. Make the hand-off to the wall available after the image has resolved."}};
   const designPlates = {"ids":["14130525","16941774","20316430","26441327","28647442","28940779","29810041","30095996","31488536"],"side":3,"url":"wall/take-designs.webp"};
 
-  const longTakePlates = {"ids":["30095996","32419512","700471","32545953","13965784","15564568","23003426","14660713","16076927","5415885"],"columns":5,"rows":2,"url":"wall/take-plates.webp"};
+  const longTakePlates = {"ids":["30095996","32419512","700471","32545953","13965784","15564568","23003426","14660713","16076927","5415885"],"columns":5,"rows":2,"url":"wall/take-plates.webp","hd":["700471", "32545953", "13965784", "15564568", "14660713", "16076927"],"hdUrl":"wall/take-hd/{id}.webp"};
   /* All geometry is normalised to the jacket. A frame can be painted in either direction. */
   function mountLongTakeCanvas(canvas, options) {
     const sequence = options.sequence;
@@ -4298,11 +4303,21 @@
     function project(cam,x,y) {
       return { x:.5+cam.z*(cam.c*(x-cam.cx)-cam.s*(y-cam.cy)), y:.5+cam.z*(cam.s*(x-cam.cx)+cam.c*(y-cam.cy)) };
     }
+    const hd = [];
     function paint(ctx,i,cam) {
       ctx.save();
       ctx.translate(.5,.5);
       ctx.transform(cam.z*cam.c,cam.z*cam.s,-cam.z*cam.s,cam.z*cam.c,0,0);
       print(ctx,i,-cam.cx,-cam.cy,1,1);
+      /* Pushing in, the aligned full-size art fades in over the jacket photograph. */
+      const sharp = plates ? hd[i] : null, blend = sharp ? ease((cam.z - 1.25) / .9) : 0;
+      if (blend > .01) {
+        const op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha;
+        if (op === 'source-in') ctx.globalCompositeOperation = 'source-atop';
+        ctx.globalAlpha = alpha * blend;
+        ctx.drawImage(sharp,0,0,sharp.width,sharp.height,-cam.cx,-cam.cy,1,1);
+        ctx.globalCompositeOperation = op; ctx.globalAlpha = alpha;
+      }
       ctx.restore();
     }
     const still={z:1,c:1,s:0,cx:.5,cy:.5};
@@ -4375,8 +4390,15 @@
     }
     function transitionLine(j,f,q) {
       const a=projected(f.ca,j.from.line),b=projected(f.cb,j.to.line);
-      return Array.from({length:33},(_,n)=>{
-        const p=between(a,n/32),r=between(b,n/32);
+      /* A smooth curve through the traced points, so a wide stroke has no facets. */
+      const smoothAt=(points,t)=>{
+        const m=points.length-1, p=clamp(t,0,1)*m, k=Math.min(m-1,Math.floor(p)), u=p-k;
+        const P0=points[Math.max(0,k-1)],P1=points[k],P2=points[k+1],P3=points[Math.min(m,k+2)];
+        const cr=(w,x,y,z)=>.5*(2*x+(-w+y)*u+(2*w-5*x+4*y-z)*u*u+(-w+3*x-3*y+z)*u*u*u);
+        return {x:cr(P0.x,P1.x,P2.x,P3.x),y:cr(P0.y,P1.y,P2.y,P3.y)};
+      };
+      return Array.from({length:65},(_,n)=>{
+        const p=smoothAt(a,n/64),r=smoothAt(b,n/64);
         return {x:lerp(p.x,r.x,q),y:lerp(p.y,r.y,q)};
       });
     }
@@ -4603,6 +4625,10 @@
       sheetInfo ? load(sheetInfo.url).then(im=>{plates=im;castMasks.clear();draw();}).catch(()=>{}) : Promise.resolve()
     ]).then(()=>{
       if(disposed)return;
+      if(plates && sheetInfo.hd) shots.forEach((shot,i)=>{
+        const id=shotId(i);
+        if(sheetInfo.hd.indexOf(id)>=0) load(sheetInfo.hdUrl.replace('{id}',id)).then(im=>{if(!disposed){hd[i]=im;draw();}},()=>{});
+      });
       if(!plates) shots.forEach((shot,i)=>{
         const r=records.get(shotId(i));
         if(r && r.art)load(r.art).then(im=>{if(!disposed){photos[i]=im;castMasks.delete(i);draw();}},()=>{});
@@ -4925,14 +4951,11 @@
     var exact = ts.filter(function (t) { return t && String(t.al || '').trim().toLowerCase() === String(r.al || '').trim().toLowerCase(); });
     if (exact.length) return exact;
     var want = snKey(r.al), same = ts.filter(function (t) { return t && snKey(t.al) === want; });
-    if (same.length) return same;
-    var count = {}; ts.forEach(function (t) { var k = snKey(t && t.al); count[k] = (count[k] || 0) + 1; });
-    var top = Object.keys(count).sort(function (a,b) { return count[b] - count[a]; })[0];
-    return ts.filter(function (t) { return snKey(t && t.al) === top; });
+    return same;
   }
   function buildSleeveWall() {
     var recs = shelfRecs(), byId = new Map(recs.map(function (r) { return [String(r.did), r]; }));
-    var heroFor = function (r) { if (!r || r.gone) return r; var ts = (didIndex()[String(r.did)] || []).map(function (i) { return DATA[i]; }); ts = heroTracks(r, ts); var u = ts.length ? artFor(ts) : ''; if (u) r.heroArt = String(u).replace(/^https:\/\/image-cdn-(?:fa|ak)\.spotifycdn\.com\/image\//, 'https://i.scdn.co/image/').replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273'); return r; };
+    var heroFor = function (r) { if (!r || r.gone) return r; var ts = (didIndex()[String(r.did)] || []).map(function (i) { return DATA[i]; }); ts = heroTracks(r, ts); if (/^various/i.test(String(r.a || '')) || new Set(ts.map(function (t) { return norm(primary(t)); })).size > 1) ts = []; var u = ts.length ? artFor(ts) : ''; if (u) r.heroArt = String(u).replace(/^https:\/\/image-cdn-(?:fa|ak)\.spotifycdn\.com\/image\//, 'https://i.scdn.co/image/').replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273'); return r; };
     var ordered = pressingAtlas.ids.map(function (id) { return byId.get(String(id)) || { did:String(id), a:'', al:'No longer on the shelf', c:'', rid:'', art:'', n:{ tl:[], cr:[], tc:{} }, pc:0, py:0, gone:true }; });
     ordered.forEach(heroFor);
     var picks = recs.slice().sort(function (a,b) { return b.pc - a.pc; }).slice(0,8);
@@ -5059,7 +5082,12 @@
           digNav.hidden = false;
         } else digNav.hidden = true;
         wallEndPlayer(state,true); state.record = rec;
-        var premise = $('.rf-sw-premise',shell); if (!state.homeDid) state.homeDid = String(rec.did); var shortP = String(rec.did) !== state.homeDid; premise.classList.toggle('is-short', shortP); premise.textContent = shortP ? 'Built from the same ' + fmt(state.records.length) + ' records.' : 'One cover, built from the ' + fmt(state.records.length) + ' records on the shelf.'; state.premiseSeen = true;
+        var premise = $('.rf-sw-premise',shell); if (!state.homeDid) state.homeDid = String(rec.did); var shortP = String(rec.did) !== state.homeDid; var told = shortP ? wallListening(rec) : null, peakN = told && /^(\d+) plays? in one day$/.exec(told.title);
+        if (told && !(/without a logged play|to buying the vinyl|bought on vinyl/.test(told.title) || (peakN && +peakN[1] >= 5))) told = null;
+        state.premiseStory = told ? told.title : '';
+        premise.classList.toggle('is-short', shortP && !told); premise.classList.toggle('is-story', !!told);
+        premise.textContent = told ? told.title + '.' : shortP ? 'Built from the same ' + fmt(state.records.length) + ' records.' : 'One cover, built from the ' + fmt(state.records.length) + ' records on the shelf.'; state.premiseSeen = true;
+        var guideLine = $('.rf-sw-instructions',shell); if (guideLine) { if (!guideLine.dataset.base) guideLine.dataset.base = guideLine.textContent; guideLine.textContent = (told ? 'Built from the same ' + fmt(state.records.length) + ' records. ' : '') + guideLine.dataset.base; }
         var peekB = $('[data-sw-peek]',shell); delete peekB.dataset.lock; peekB.setAttribute('aria-pressed','false'); state.engine.setPeek(false); makeWallThumb($('.rf-sw-locator',shell),rec); $('.rf-sw-locator',shell).hidden = true; state.highlight(null,null); wallConnection(state,rec);
         $('.rf-sw-artist',shell).innerHTML = '<a href="#" class="rf-l rf-sw-out" data-go="artist" data-v="' + E(rec.a) + '">' + E(rec.a) + '</a>';
         $('h1',shell).textContent = rec.al; $('h1',shell).classList.toggle('is-long', Math.max.apply(null, String(rec.al).split(/\s+/).map(function (w) { return w.length; })) >= 11);
