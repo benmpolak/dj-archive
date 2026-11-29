@@ -2513,3 +2513,23 @@ body.rf-room-full .rf-room-body:has(>.rf-sleeve-wall),.rf-room-body:has(>.rf-sle
   .rf-tk-edit{margin-top:12px}
 }
 .rf-cr-threads{margin:4px 0 14px;color:#bdbdbd;font:400 13px/1.45 var(--rf-sans)}
+
+/* ===== Long take layout (29 Nov 2026, panel round 5) ===== */
+@media(min-width:901px){
+  .rf-tk-body{grid-template-columns:auto minmax(320px,1fr);justify-content:start}
+  .rf-tk-stage{justify-self:start;width:min(calc(100svh - 240px),calc(100vw - 560px),1000px)}
+  .rf-tk-score,.rf-tk-edit{max-width:540px}
+  .rf-tk-label{justify-content:flex-end;min-height:clamp(222px,27vh,252px)}
+  .rf-tk-edit{justify-self:start}
+  .rf-tk-match{margin-top:18px}
+  .rf-tk-chapter{margin-bottom:auto}
+}
+@media(max-width:670px){
+  .rf-take .rf-tk-strip{grid-row:3;margin:8px 0 12px;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+  .rf-take .rf-tk-strip button{min-width:0;min-height:0}
+  .rf-take .rf-tk-match{grid-row:4}
+  .rf-take .rf-tk-label{grid-row:5}
+  .rf-take .rf-tk-hint{grid-row:6}
+  .rf-tk-match-head,.rf-tk-chapter{font-size:12px;letter-spacing:.1em}
+  .rf-tk-imprint,.rf-tk-hint,.rf-tk-head p,.rf-take .rf-tk-motifs small,.rf-tk-transport time,.rf-tk-total{font-size:12px}
+}

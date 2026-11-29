@@ -2446,7 +2446,17 @@
   function bigArt(r) { var tracks = r.idx.map(function (i) { return DATA[i]; }), u = r.pressing ? pressingArt(r.did, tracks, r.note) : artFor(tracks, r.did); return u ? String(u).replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273') : ''; }
   function snTrackCredits(n, title) {
     var key = snKey(title), own = (n.tc && n.tc[key] && n.tc[key].cr) || [], first = (n.otc && n.otc[key]) || [];
-    function line(list) { return list.slice(0,5).map(function (c) { return '<i>' + E(String(c[0]).toLowerCase()) + '</i> ' + c[1].slice(0,3).map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>'; }).join(', '); }).join(' · '); }
+    /* Credits from the first release join the line unless the same person is already there for the same thing. */
+    var merged = own.map(function (c) { return [c[0], c[1].slice()]; });
+    first.forEach(function (c) {
+      var role = String(c[0]).toLowerCase(), have = merged.find(function (m) { return String(m[0]).toLowerCase() === role; });
+      var known = function (nm) { return merged.some(function (m) { return m[1].some(function (x) { var a = canonName(x), b = canonName(nm); return a === b || sameNameVariant(a, b); }) && (String(m[0]).toLowerCase() === role || roleWord(m[0]) === roleWord(c[0])); }); };
+      var add = c[1].filter(function (nm) { return !known(nm); });
+      if (!add.length) return;
+      if (have) have[1] = have[1].concat(add); else merged.push([c[0], add]);
+    });
+    own = merged; first = [];
+    function line(list) { return list.map(function (c) { return '<i>' + E(String(c[0]).toLowerCase()) + '</i> ' + c[1].map(function (nm) { return '<a href="#" class="rf-l" data-go="' + (artistIndex()[norm(nm)] ? 'artist' : 'person') + '" data-v="' + E(nm) + '">' + E(nm) + '</a>'; }).join(', '); }).join(' · '); }
     if (!own.length && !first.length) return '';
     return '<span class="rf-sn-tcr">' + line(own) + (first.length ? (own.length ? ' · ' : '') + '<i>first release:</i> ' + line(first) : '') + '</span>';
   }
@@ -3310,8 +3320,11 @@
       var dark = false;
       try { var probe = boxCanvas(12), pg = probe.getContext('2d'), st = s.sheet.width / side; pg.drawImage(s.sheet,(s.id%side)*st,Math.floor(s.id/side)*st,st,st,0,0,12,12); var px = pg.getImageData(0,0,12,12).data, lum = 0; for (var q=0;q<px.length;q+=4) lum += .299*px[q]+.587*px[q+1]+.114*px[q+2]; dark = lum/144 < 62; s.dim = lum/144 < 108; var sq = 0; for (var q2=0;q2<px.length;q2+=4) { var l2 = .299*px[q2]+.587*px[q2+1]+.114*px[q2+2]; sq += (l2-lum/144)*(l2-lum/144); } s.weak = dark || Math.sqrt(sq/144) < 38; } catch (err) {}
       if (s.weak) {
-        g.globalCompositeOperation = 'multiply'; g.globalAlpha = dark ? .8 : .62; g.drawImage(tone,0,0,n,n);
-        g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .6; g.drawImage(tone,0,0,n,n);
+        /* Lift the cover's black to a deep grey before it shades the jackets, so none of them drops to nothing. */
+        var lift = boxCanvas(tone.width), lg = lift.getContext('2d'), lv = dark ? 96 : 60;
+        lg.drawImage(tone,0,0); lg.globalCompositeOperation = 'screen'; lg.fillStyle = 'rgb(' + lv + ',' + lv + ',' + lv + ')'; lg.fillRect(0,0,lift.width,lift.height);
+        g.globalCompositeOperation = 'multiply'; g.globalAlpha = dark ? .8 : .62; g.drawImage(lift,0,0,n,n);
+        g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .45; g.drawImage(tone,0,0,n,n);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = .12; g.drawImage(tone,0,0,n,n);
       } else {
         g.globalCompositeOperation = 'hard-light'; g.globalAlpha = .91; g.drawImage(tone,0,0,n,n);
@@ -3733,6 +3746,29 @@
       ['100002','496781','Nile Rodgers','Producer','','Producer',''],
       ['496781','100002','Nile Rodgers','Producer','','Producer','']
     ].forEach(function (edge) { connection.apply(null,edge); });
+    /* Next, the strongest person this record shares with another artist's record: played, sang, wrote or produced on both. */
+    var shelf = shelfPeople(records);
+    function strong(h) { return rankRoles(hitRoles(h)).filter(function (x) { return roleWord(x) && roleTier(x) <= 2 && !pressingRole(x); }); }
+    records.filter(Boolean).forEach(function (r) {
+      var id = String(r.did); if ((links.get(id) || []).length) return;
+      var best = null;
+      shelf.forEach(function (p) {
+        var h = p.hits.get(id); if (!h || p.hits.size < 2 || !/\s/.test(p.key)) return;
+        var mine = strong(h); if (!mine.length) return;
+        p.hits.forEach(function (h2, did2) {
+          if (did2 === id) return;
+          var b = byId.get(did2); if (!b || norm(b.a) === norm(r.a) || norm(b.al) === norm(r.al)) return;
+          var theirs = strong(h2); if (!theirs.length) return;
+          var score = (roleTier(mine[0]) + roleTier(theirs[0])) * 10 - Math.min(p.hits.size, 9);
+          if (!best || score < best.score) best = { score:score, p:p, b:b, mine:mine[0], theirs:theirs[0], h2:h2 };
+        });
+      });
+      if (!best) return;
+      var cue = best.h2.cues.find(function (c) { return c.role === best.theirs; });
+      var row = cue && (best.b.n.tl || []).find(function (t) { return t[0] === cue.pos; });
+      var w1 = roleWord(best.mine), w2 = roleWord(best.theirs), there = row ? '“' + String(row[1]).trim() + '” on ' + best.b.al : best.b.al;
+      append(links,id,{ r:best.b, by:best.p.name, cue:row ? cue.pos : '', role:best.theirs, detail:best.p.name + ' · ' + (w1 === w2 ? w1 + ' on ' + r.al + ' and ' + there : w1 + ' on ' + r.al + ', ' + w2 + ' on ' + there) + '.', credit:true });
+    });
     records.filter(Boolean).forEach(function (r) {
       (r.n.at || []).forEach(function (place) {
         if (place[0] === 'Recorded' && place[1]) append(rooms,place[1],r);
@@ -3795,7 +3831,7 @@
       if (delta >= 1) {
         var years = Math.floor(delta/12), remainder = delta%12;
         var span = years ? plural(years,'year') + (remainder ? ' and '+plural(remainder,'month') : '') : plural(delta,'month');
-        return { title:span + ' to the shelf', detail:'“' + first.t.trim() + '” first appears in the listening history in ' + ym(first.fp) + '. The copy entered the collection on ' + printDate(purchase) + '.' };
+        return { title:'First played ' + ym(first.fp) + ', bought on vinyl ' + span + ' later', detail:'“' + first.t.trim() + '” first appears in the listening history in ' + ym(first.fp) + '. The copy entered the collection on ' + printDate(purchase) + '.' };
       }
     }
     if (peak) return { title:plural(peak.n,'play') + ' in one day', detail:'Track plays logged from “' + record.al + '” on ' + peak.dl + '.' };
@@ -3843,9 +3879,35 @@
   var CREDIT_ALIAS = { 'pretty purdie':'bernard purdie', 'bernard pretty purdie':'bernard purdie', 'dan casimir':'daniel casimir', 'bob powers':'bob power', 'joey negro':'dave lee' };
   var COMMON_SURNAMES = /^(williams|smith|jones|brown|johnson|davis|miller|wilson|taylor|moore|thomas|jackson|white|harris|martin|thompson|robinson|clark|lewis|lee|walker|hall|allen|young|king|wright|scott|green|baker|adams|hill|wood|evans|ward|turner|parker|collins|edwards|stewart|morris|james|bell|cook|carter|cooper|bailey|reed|kelly|howard|cox|ward|gray|grey|james|watson|brooks|price|bennett|wood|barnes|ross|henderson|coleman|jenkins|perry|powell|long|patterson|hughes|flores|washington|butler|simmons|foster|bryant|alexander|russell|griffin|hayes|myers|ford|hamilton|graham|sullivan|wallace|woods|cole|west|jordan|owens|reynolds|fisher|ellis|harrison|gibson|mcdonald|cruz|marshall|gomez|murray|freeman|wells|webb|simpson|stevens|tucker|porter|hunter|hicks|crawford|henry|boyd|mason|morales|kennedy|warren|dixon|ramos|reyes|burns|gordon|shaw|holmes|rice|robertson|hunt|black|daniels|palmer|mills|nichols|grant|knight|ferguson|rose|stone|hawkins|dunn|perkins|hudson|spencer|gardner|stephens|payne|pierce|berry|matthews|arnold|wagner|willis|ray|watkins|olson|carroll|duncan|snyder|hart|cunningham|bradley|lane|andrews|ruiz|harper|fox|riley|armstrong|carpenter|weaver|greene|lawrence|elliott|chavez|sims|austin|peters|kelley|franklin|lawson)$/i;
   var PERFORMED = new Set(['Bass','Electric Bass','Double Bass','Acoustic Bass','Vocals','Lead Vocals','Backing Vocals','Piano','Electric Piano','Organ','Keyboards','Synthesizer','Guitar','Electric Guitar','Rhythm Guitar','Lead Guitar','Acoustic Guitar','Drums','Percussion','Congas','Handclaps','Trumpet','Flugelhorn','Saxophone','Tenor Saxophone','Alto Saxophone','Soprano Saxophone','Baritone Saxophone','Trombone','Flute','Vibraphone','Strings','Violin','Cello','Harp','Clavinet','Rhodes','Moog']);
+  var NAME_VARIANT = {};
   function canonName(x) {
     var k = String(x || '').replace(/\s*\(\d+\)\s*$/, '').replace(/\s*["“”][^"“”]*["“”]\s*/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-    return CREDIT_ALIAS[k] || k;
+    k = CREDIT_ALIAS[k] || k;
+    return NAME_VARIANT[k] || k;
+  }
+  /* Two spellings of one person: same surname with a short form or one added/dropped letter in the first name, or
+     the same first name with one added/dropped letter in the surname. Groups and joint credits never merge. */
+  function nameTokens(k) {
+    var s = String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/,?\s+(jr|sr|ii|iii)\.?$/, '').replace(/['´‘’]/g, '');
+    if (/,|&|\band\b|^the\s|orchestra|choir|ensemble|brothers|sisters|quartet|quintet|trio|singers|band$|strings$|horns$/.test(s)) return null;
+    var t = s.replace(/\./g, ' ').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean);
+    return t.length >= 2 ? t : null;
+  }
+  function oneIndel(a, b) {
+    if (Math.abs(a.length - b.length) !== 1) return false;
+    var s = a.length < b.length ? a : b, l = a.length < b.length ? b : a, i = 0;
+    while (i < s.length && s[i] === l[i]) i++;
+    return s.slice(i) === l.slice(i + 1);
+  }
+  function sameNameVariant(a, b) {
+    var ta = nameTokens(a), tb = nameTokens(b); if (!ta || !tb) return false;
+    var fa = ta[0], fb = tb[0], la = ta[ta.length-1], lb = tb[tb.length-1];
+    if (la === lb) {
+      if (fa === fb) return ta.length === 2 || tb.length === 2 || ta.join(' ') === tb.join(' ');
+      if (Math.min(fa.length, fb.length) >= 3 && (fa.indexOf(fb) === 0 || fb.indexOf(fa) === 0)) return true;
+      return Math.min(fa.length, fb.length) >= 4 && oneIndel(fa, fb);
+    }
+    return fa === fb && fa.length >= 3 && Math.min(la.length, lb.length) >= 4 && oneIndel(la, lb);
   }
   function creditNames(list) {
     var out = [];
@@ -3883,6 +3945,17 @@
       var fits = full.filter(function (q) { var parts = q.key.split(' '); return parts.length >= 2 && parts[0][0] === m[1] && parts.slice(1).join(' ') === m[2]; });
       if (fits.length === 1) { var q = fits[0]; p.names.forEach(function (c,nm) { q.names.set(nm,(q.names.get(nm) || 0) + c); }); p.hits.forEach(function (h,did) { var t = q.hits.get(did); if (!t) q.hits.set(did,h); else { h.album.forEach(function (r) { if (t.album.indexOf(r) < 0) t.album.push(r); }); t.cues = t.cues.concat(h.cues); } }); }
       people.delete(p.key);
+    });
+    /* Spellings of one person merge into the one credited most. */
+    var byCount = Array.from(people.values()).sort(function (a,b) { return b.hits.size - a.hits.size || a.key.localeCompare(b.key); });
+    byCount.forEach(function (p, i) {
+      if (!people.has(p.key)) return;
+      for (var j = i + 1; j < byCount.length; j++) {
+        var q = byCount[j]; if (!people.has(q.key) || !sameNameVariant(p.key, q.key)) continue;
+        q.names.forEach(function (c,nm) { p.names.set(nm,(p.names.get(nm) || 0) + c); });
+        q.hits.forEach(function (h,did) { var t = p.hits.get(did); if (!t) p.hits.set(did,h); else { h.album.forEach(function (r) { if (t.album.indexOf(r) < 0) t.album.push(r); }); t.cues = t.cues.concat(h.cues); if (h.owned) t.owned = true; if (h.orig) t.orig = true; } });
+        people.delete(q.key); NAME_VARIANT[q.key] = p.key;
+      }
     });
     people.forEach(function (p, key) {
       if (/\s/.test(key)) return;
@@ -3923,7 +3996,7 @@
     host.innerHTML = '<button type="button" class="rf-sw-cuestrip" data-sw-cue aria-label="' + E(action + '. ' + credits) + '">' +
       '<span class="rf-sw-cuecode"><b>' + E(pos || 'LP') + '</b>' + bands + '</span>' +
       '<span class="rf-sw-cuecopy"><strong>' + E(title) + '</strong><small>' + E(credits) + '</small></span>' +
-      '<span class="rf-sw-cuelink">Sleeve notes ↗</span></button>';
+      '<span class="rf-sw-cuelink">Sleeve notes</span></button>';
     state.arrival = {person:person, role:role, pos:pos, title:title};
     host.hidden = false;
   }
@@ -3991,7 +4064,7 @@
   function roleWord(r) {
     var x = String(r || '').toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim();
     if (/^(written by|written|writer|songwriter|composed by|composer|music by|lyrics by|words by|words and music by)$/.test(x)) return 'wrote';
-    if (x === 'created by') return '';
+    if (x === 'created by' || x === 'accompanied by' || x === 'accompanied') return '';
     if (x === 'lead vocals') return 'vocals';
     if (x === 'producer') return 'produced';
     if (x === 'co producer') return 'co-produced';
@@ -4001,6 +4074,7 @@
   }
   function roleLine(list) {
     var words = rankRoles(list).map(roleWord).filter(function (w,i,a) { return w && a.indexOf(w) === i; });
+    words = words.filter(function (w) { return !words.some(function (v) { return v !== w && w.slice(-(v.length + 1)) === ' ' + v; }); });
     if (!words.length) return '';
     var second = words[0] !== 'wrote' && words.indexOf('wrote') > 0 ? 'wrote' : words[1];
     return [words[0], second].filter(Boolean).join(', ');
@@ -4017,9 +4091,10 @@
     var groups = CREDIT_GROUPS.map(function (g) { return { name:g[0], test:g[1], people:[] }; }), other = { name:'Also credited', people:[] };
     shelfPeople(state.records).forEach(function (p) {
       var h = p.hits.get(String(rec.did)); if (!h || p.hits.size < 2) return;
-      var roles = rankRoles(hitRoles(h));
+      var every = []; p.hits.forEach(function (x) { every = every.concat(hitRoles(x)); });
+      var roles = rankRoles(every);
       var lead = roles.find(function (r) { return roleWord(r); }) || roles[0] || ''; var g = groups.find(function (x) { return x.test(lead); }) || other;
-      g.people.push({ p:p, role:roleLine(roles) });
+      g.people.push({ p:p, role:roleLine(every) });
     });
     groups.push(other);
     var html = groups.filter(function (g) { return g.people.length; }).map(function (g) {
@@ -4042,14 +4117,15 @@
     panel.hits.forEach(function (h) { var x = pp && pp.hits.get(String(h.r.did)); if (x) allRoles = allRoles.concat(hitRoles(x)); else if (h.role) allRoles.push(h.role); });
     var mainRole = roleLine(allRoles);
     var span = yrs.length ? (Math.min.apply(null,yrs) === Math.max.apply(null,yrs) ? String(yrs[0]) : Math.min.apply(null,yrs) + ' to ' + Math.max.apply(null,yrs)) : '';
-    $('[data-player-caption]',host).innerHTML = E([panel.name, mainRole.toLowerCase(), span, 'on ' + plural(panel.hits.length,'record') + ' here'].filter(Boolean).join(' · ')) + ' <a href="#" class="rf-l rf-sw-out" data-go="person" data-v="' + E(panel.name) + '">Their page ↗</a>';
+    $('[data-player-caption]',host).innerHTML = E([panel.name, mainRole.toLowerCase(), span, 'on ' + plural(panel.hits.length,'record') + ' here'].filter(Boolean).join(' · ')) + ' <a href="#" class="rf-l rf-sw-out" data-go="person" data-v="' + E(panel.name) + '">Their page →</a>';
     var hop = $('.rf-sw-hop',host), lit = new Set(panel.hits.map(function (h) { return String(h.r.did); })), also = [];
     shelfPeople(state.records).forEach(function (p) {
       if (canonName(p.name) === canonName(panel.name)) return;
       var n = 0; p.hits.forEach(function (h,did) { if (lit.has(did)) n++; });
       if (n >= 2) { var rs = []; p.hits.forEach(function (h,did) { if (lit.has(did)) rs = rs.concat(hitRoles(h)); }); also.push([p.name,n,roleLine(rs)]); }
     });
-    also.sort(function (a,b) { return b[1]-a[1] || a[0].localeCompare(b[0]); });
+    var tierOf = function (line) { var w = String(line || '').split(',')[0].trim(); return !w ? 9 : /^(wrote|produced|co-produced)$/.test(w) ? 1 : /engineer|mix|master|cut|record|design|photo|art|cover|liner|consult|assist/.test(w) ? 3 : /arrang|conduct/.test(w) ? 2 : 0; };
+    also.sort(function (a,b) { return (tierOf(a[2]) > 1) - (tierOf(b[2]) > 1) || b[1]-a[1] || tierOf(a[2]) - tierOf(b[2]) || a[0].localeCompare(b[0]); });
     var showAll = state.hopAll === panel.name, shown = showAll ? also : also.slice(0,6);
     hop.innerHTML = also.length ? '<span>Also on these</span>' + shown.map(function (x) { return '<button type="button" class="rf-sw-findplayer" data-sw-player="' + E(x[0]) + '" aria-expanded="false"><b>' + E(x[0]) + '</b><i>' + E(x[2]) + '</i><em>on ' + x[1] + '</em></button>'; }).join('') + (also.length > 6 && !showAll ? '<button type="button" class="rf-sw-hopmore" data-sw-hopmore>' + (also.length - 6) + ' more</button>' : '') : '';
     hop.hidden = !also.length;
@@ -4563,10 +4639,10 @@
     var dur = times[last], shell = doc.createElement('section');
     shell.className = 'rf-take';
     shell.style.setProperty('--wall-atlas','url("' + pressingAtlas.url + '")');
-    shell.innerHTML = '<header class="rf-tk-head"><h1>The long take</h1><p>Ten sleeves from the collection</p><nav class="rf-tk-doors" aria-label="Explore the collection"><button type="button" data-tk-credits>Follow the credits ↗</button><button type="button" data-tk-wall>The sleeve wall ↗</button></nav></header>' +
+    shell.innerHTML = '<header class="rf-tk-head"><h1>The long take</h1><p>Ten sleeves from the collection</p><nav class="rf-tk-doors" aria-label="Explore the collection"><button type="button" data-tk-credits>Follow the credits</button><button type="button" data-tk-wall>The sleeve wall →</button></nav></header>' +
       '<div class="rf-tk-body"><div class="rf-tk-stage"><canvas class="rf-tk-art" tabindex="0" aria-label="The long take. Drag sideways to wind the film, or use the time slider below."></canvas></div>' +
-      '<div class="rf-tk-score"><div class="rf-tk-label"><span class="rf-tk-chapter"></span><p class="rf-tk-artist"></p><h2></h2><p class="rf-tk-imprint"></p><button type="button" class="rf-tk-open" data-tk-pressing>Explore this sleeve ↗</button></div>' +
-      '<div class="rf-tk-match"><div class="rf-tk-match-head"><span>At the join</span><span class="rf-tk-join-count"></span></div><button type="button" class="rf-tk-motifs" data-tk-trace aria-label="Trace this match on both original sleeves"><canvas width="200" height="200" aria-hidden="true"></canvas><span aria-hidden="true">→</span><canvas width="200" height="200" aria-hidden="true"></canvas><small>Trace match ↗</small></button><h3></h3><p class="rf-tk-caption"></p><button type="button" data-tk-loop>Watch this join ↻</button></div></div>' +
+      '<div class="rf-tk-score"><div class="rf-tk-label"><span class="rf-tk-chapter"></span><p class="rf-tk-artist"></p><h2></h2><p class="rf-tk-imprint"></p><button type="button" class="rf-tk-open" data-tk-pressing>Explore this sleeve →</button></div>' +
+      '<div class="rf-tk-match"><div class="rf-tk-match-head"><span>At the join</span><span class="rf-tk-join-count"></span></div><button type="button" class="rf-tk-motifs" data-tk-trace aria-label="Trace this match on both original sleeves"><canvas width="200" height="200" aria-hidden="true"></canvas><span aria-hidden="true">→</span><canvas width="200" height="200" aria-hidden="true"></canvas><small>Trace match</small></button><h3></h3><p class="rf-tk-caption"></p><button type="button" data-tk-loop>Watch this join ↻</button></div></div>' +
       '<div class="rf-tk-edit"><div class="rf-tk-transport"><button type="button" data-tk-play>Play film</button><button type="button" data-tk-reverse aria-label="Play backwards" title="Play backwards">◀◀</button><time></time><input type="range" min="0" max="'+last+'" value="0" step="0.001" aria-label="Wind the film"><span class="rf-tk-total"></span></div>' +
       '<nav class="rf-tk-strip" aria-label="Jump to a sleeve"></nav><p class="rf-tk-hint">Drag the picture to wind the film.</p></div></div>';
     var $one = s => shell.querySelector(s), art = $one('.rf-tk-art'), slider = $one('input'), strip = $one('.rf-tk-strip');
@@ -4682,7 +4758,7 @@
         [back,edge].forEach(function(e,k) {
           var b=doc.createElement('button');b.type='button';b.dataset.crMusic=k;
           var cue=e.cue|| (k?'D3':''), role=e.role||(k?'Keyboards':'Piano');
-          b.innerHTML='<span aria-hidden="true"></span><small>'+E(e.r.a)+'</small><strong>'+E(e.r.al)+'</strong><i>'+E(cue?cue+' · As · '+role:role+' · LP credit')+' ↗</i>';
+          var rw=roleWord(role)||String(role).toLowerCase();b.innerHTML='<span aria-hidden="true"></span><small>'+E(e.r.a)+'</small><strong>'+E(e.r.al)+'</strong><i>'+E(cue?cue+' · As · '+rw:rw+' · album credit')+' →</i>';
           b.creditEdge={r:e.r,by:e.by,cue:cue,role:role};
           var plateIndex=longTakePlates.ids.indexOf(String(e.r.did)), cover=b.firstElementChild;
           if(plateIndex>=0){
@@ -4766,7 +4842,7 @@
       if (dir>0 && p>=last) setProgress(0);
       if (dir<0 && p<=0) setProgress(last);
       direction = dir; limit = to ?? null;
-      $one('[data-tk-play]').textContent = 'Pause';
+      $one('[data-tk-play]').textContent = 'Pause film';
       $one('[data-tk-reverse]').setAttribute('aria-pressed',String(dir<0));
       raf = requestAnimationFrame(tick);
     }
@@ -4870,7 +4946,7 @@
       '<div class="rf-sw-entry"><p class="rf-sw-premise"></p><div class="rf-sw-guide"><p class="rf-sw-instructions"></p>' +
       '<div class="rf-sw-target" hidden><div class="rf-sw-target-art" aria-hidden="true"></div><button type="button" class="rf-sw-inspect"><small>Inside this cover</small><span></span><i></i></button></div></div>' +
       '<div class="rf-sw-actions"><button type="button" data-sw-reveal>Replay reveal</button><button type="button" data-sw-notes>Sleeve notes</button><button type="button" data-sw-bin></button></div></div>' +
-      '<div class="rf-sw-credit" hidden></div><div class="rf-sw-rail"><div class="rf-sw-rail-head"><h2>On the wall</h2><button type="button" data-sw-take>The long take ↗</button></div><nav aria-label="Featured covers"></nav></div></div>';
+      '<div class="rf-sw-credit" hidden></div><div class="rf-sw-rail"><div class="rf-sw-rail-head"><h2>On the wall</h2><button type="button" data-sw-take>The long take →</button></div><nav aria-label="Featured covers"></nav></div></div>';
     var canvas = $('.rf-sw-art', shell), rail = $('.rf-sw-rail nav',shell);
     if (window.matchMedia && matchMedia('(max-width: 900px)').matches) $('.rf-sw-frame',shell).after($('.rf-sw-playershelf',shell)); else $('.rf-sw-frame',shell).appendChild($('.rf-sw-playershelf',shell));
     $('.rf-sw-playershelf',shell).insertAdjacentHTML('beforeend','<div class="rf-sw-hop" hidden></div>');
@@ -5004,6 +5080,7 @@
       }
       if (notes) openSleeve(dest.v);
       else if (floorNoteFocus && floorNoteFocus.isConnected && floorNoteFocus.closest('.rf-sleeve-wall') && (returningFromSleeve || doc.activeElement === doc.body)) floorNoteFocus.focus({preventScroll:true});
+      else if (previous && previous !== rec && (doc.activeElement === doc.body || !shell.contains(doc.activeElement))) { var artFocus = $('.rf-sw-art',shell); if (artFocus) artFocus.focus({preventScroll:true}); }
       paintCrumbs(); paintTint(entry); document.title = rec.al + ' · The sleeve wall';
     });
   }
