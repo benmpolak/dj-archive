@@ -812,6 +812,8 @@
     if (!current || !same(current, e)) { view = 'records'; sortBy = ''; showAll = false; }
     if (room.classList.contains('open') && same(stack[pos], e)) { current = e; render(e); return; }
     if (!room.classList.contains('open')) { stack = []; pos = -1; pushed = 0; }
+    /* A page already behind you in the trail: step back to it rather than add it again. */
+    if (!opt && pos > 0) { for (var back = pos - 1; back >= 0; back--) { if (same(stack[back], e)) { history.go(back - pos); return; } } }
     stack = stack.slice(0, pos + 1); stack.push(e); pos = stack.length - 1; current = e;
     try { history.pushState({ rf: { pos: pos, e: e } }, ''); pushed++; } catch (er) {}
     fixUrl();
@@ -953,8 +955,10 @@
       else cr.push([c[0], c[1].slice()]);
     });
     cr = cr.map(function (c, i) { return [c, i]; }).sort(function (a, b) { var ta = Math.min(roleTier(String(a[0][0]).split(',')[0]), 4), tb = Math.min(roleTier(String(b[0][0]).split(',')[0]), 4); return ta - tb || a[1] - b[1]; }).map(function (x) { return x[0]; });
-    var first = cr.slice(0, 5).map(row).join(''), rest = cr.slice(5).map(row).join('');
-    return '<div class="rf-credits">' + first + (rest ? '<div class="rf-cr-more" hidden>' + rest + '</div><button type="button" class="rf-morebtn" data-go="credits" data-l="All ' + cr.length + ' credits">All ' + cr.length + ' credits</button>' : '') + '</div>';
+    var techRole = function (c) { return /master|lacquer|cut by|engineer|recorded|mix|design|art direction|artwork|photo|cover|illustrat|layout|liner|notes|a&r|coordinat|management|assist|consult|stylist|executive|legal|copyright|other/i.test(String(c[0])); };
+    var musical = cr.filter(function (c) { return !techRole(c); }), techs = cr.filter(techRole);
+    var first = musical.slice(0, 5).map(row).join(''), rest = musical.slice(5).concat(techs).map(row).join('');
+    return '<div class="rf-credits">' + first + (rest ? '<div class="rf-cr-more" hidden>' + rest + '</div><button type="button" class="rf-morebtn" data-go="credits" data-l="' + (cr.length === 1 ? 'The credit' : 'All ' + cr.length + ' credits') + '">' + (cr.length === 1 ? 'The credit' : 'All ' + cr.length + ' credits') + '</button>' : '') + '</div>';
   }
   function recordBlock(rec, q, saved, opt) {
     var src = rec.did ? '<a class="rf-ext" href="https://www.discogs.com/release/' + E(rec.did) + '" target="_blank" rel="noopener">Discogs ↗</a>' : '';
@@ -1237,9 +1241,10 @@
         also = sec('Also credited on', aRecs.map(function (r) { var o = pp2.on[r.key], rl = o ? Object.keys(o.roles) : []; return recordBlock(r, aq, saved, { showArtist: true, here: here }).replace('<p class="rf-catline">', '<p class="rf-catline"><span class="rf-role">' + E(rl.join(', ')) + '</span>' + dot()); }).join(''), plural(aRecs.length, 'record') + ' by others, from the sleeve notes');
       }
     }
-    return head('Artist', shown, standHtml(artistStand(idxs), true) + facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key) + artistBio(key) + artistGigs(shown)) + artistStory(key, idxs, shown) + artistLabels(idxs) + groupPlaylists(idxs) +
+    return head('Artist', shown, standHtml(artistStand(idxs), true) + facts.join(dot()), actions, mosaic(recs), ndLine(ndl) + listNote + fitArtist(key) + artistBio(key) + artistGigs(shown)) +
       band(idxs, [key]) +
       sec(view === 'tracks' ? 'All tracks' : 'Records', viewSwitch() + body1, view === 'tracks' ? 'click a heading to sort' : 'oldest first', 'rf-records') + also +
+      artistStory(key, idxs, shown) + artistLabels(idxs) + groupPlaylists(idxs) +
       sec('Connected', conn.join(''), conn.length ? 'from the sleeve notes' : '') +
       sec('Where it sits', shelfChips(lines, here), 'tap to filter the list') + nextDoor(ndl);
   }

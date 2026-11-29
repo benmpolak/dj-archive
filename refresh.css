@@ -2664,3 +2664,9 @@ body.rf-immersive,body.rf-immersive .rf-room-body{overflow:hidden}
 .rf-cc-reopen::after{content:'▾';font-size:10px;color:#9a9a9a}
 .rf-cc-reopen:hover{color:#fff;border-color:#ffffff55}
 .rf-cc-reopen[hidden]{display:none}
+
+/* ===== Moving around the archive (29 Nov 2026) ===== */
+.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled){width:auto;min-width:0;padding:0 12px 0 9px;border:1px solid var(--rf-line,#ffffff2b);border-radius:999px;color:#ececec;gap:4px}
+.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:'Back';font:500 13px/1 var(--rf-sans);margin-left:5px}
+.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled):hover{border-color:#ffffff66;color:#fff}
+@media(max-width:900px){.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled)::after{content:'';margin:0}.rf-room-bar .rf-nav[data-nav="back"]:not(:disabled){padding:0 10px}}
