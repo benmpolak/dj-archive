@@ -82,6 +82,18 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 - Clicking a sleeve on the wall opens the record window: the archive's own `recordPage` for that pressing beside the wall (plays, tracks with play buttons, credits, playlists, Keep digging). A second click, Enter or "Step inside this cover" rebuilds the wall from it. The window pushes a `swWin` history state; leaving from it stores `entry.swWin` so Back reopens it. Whatever is playing gets a green frame on the wall (`engine.setPlaying`, fed by `markPlaying`). New wall features should reuse archive pages and data like this rather than stand alone.
 - The wall's full-size cover is the record's own: the Spotify art of a track whose album title matches the pressing. Compilations and records with no matching title use the pressing's Discogs cover, because a track's Spotify art belongs to the release it came from.
 
+## Full archive (the list and its pages)
+
+- Ben calls the Full archive "the main thing". Getting around and depth of detail come before effects.
+- Credits in the list: a search that names a credited player, producer or writer (exactly, or by surname when four or fewer people share it) also brings in the tracks on records they are credited on. Each of those rows is marked with the role. A chip takes them out again. This lives in the `applyFilters` wrapper (`credSet`, `credPeople`, `roleOn`).
+- `mergeInitials()` joins "L. Mizell" to "Larry Mizell", and Laurence to Larry, only when one person fits and they share an artist. It does this through `CREDIT_ALIAS`, so pages, links and the list agree.
+- The trail starts with List, labels each step by kind and keeps the pages ahead (greyed). Back names where it goes, and a page reached from a credit says "From <record>, where the credit reads …". Keep these when adding new page types: give them a label in `paintCrumbs`'s KIND table.
+- Credits read producer, arranger, writer, rhythm, horns, vocals, strings (`crOrd`). Mastering, cutting, engineering, sleeve, compilation and reissue credits sit under "All N credits".
+- Ranks below the top 250 are not shown ("6,995th most-played" read as a put-down). Green is only for what is playing: rows off Spotify carry grey markers.
+- On the phone, pages open with a small cover beside the name, the trail sits behind a button, and the list's filter and tool strips step aside while scrolling down. Nothing is removed.
+- One name per feature: Your years, Remember these?, The Selector, Similar artists. The Rediscover overlay is still reachable from Remember these?.
+- Two data slips are mended at load in refresh.js (Blue Note Sessions filed under Duke Pearson; Spotify's year 1900). For a real data fix, change the source data and drop the runtime mend.
+
 ## Listening history refresh
 
 - When a new Spotify Extended Streaming History export arrives, unzip it outside the repository and run `python3 refresh-listening.py "/path/to/Spotify Extended Streaming History"`. Without `--apply` it is a dry run. It reruns the original panel calculations (play counts and windows, Biggest Binges, Trips, Your Eras, Obsession Arcs, This Time of Year) on a scratch copy and refuses to touch anything but those data lines. Then run `python3 build.py --catalogue-only` and the tests.
