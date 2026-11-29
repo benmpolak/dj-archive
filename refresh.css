@@ -2622,3 +2622,21 @@ body.rf-room-full .rf-room-body:has(>.rf-sleeve-wall),.rf-room-body:has(>.rf-sle
 @media(max-width:900px){
   .rf-sleeve-wall .rf-sw-actions{order:1;margin:12px 0 6px;flex-wrap:wrap;gap:4px 18px}
 }
+
+/* ===== iPhone (29 Nov 2026) ===== */
+.rf-sw-win-grab{display:none}
+body.rf-sheet-open .rf-room-body{overflow:hidden}
+body.rf-immersive,body.rf-immersive .rf-room-body{overflow:hidden}
+.rf-sleeve-wall.is-immersive .rf-sw-work{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:auto !important;max-width:none !important;margin:0 !important;padding:12px 0}
+.rf-sleeve-wall.is-immersive .rf-sw-frame{width:min(100vw,calc(100svh - 120px)) !important;margin:0 !important;max-width:none;flex:none}
+.rf-sleeve-wall.is-immersive .rf-sw-view{width:min(calc(100vw - 24px),calc(100svh - 120px));margin:0}
+@keyframes rfSheetIn{from{transform:translateY(48px);opacity:.4}to{transform:none;opacity:1}}
+@media(max-width:900px){
+  .rf-sw-window:not([hidden]){animation:rfSheetIn .22s ease-out}
+  .rf-sw-win-grab{display:block;position:absolute;left:50%;top:7px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#ffffff4d}
+  .rf-sw-win-bar{position:relative;padding-top:18px;touch-action:none}
+  .rf-sw-imprint{font-size:12px;line-height:1.6}
+  .rf-sw-imprint a,.rf-sw-artist a{display:inline-block;padding:8px 0;margin:-8px 0}
+  .rf-sw-people-h,.rf-sw-people-k,.rf-sw-dig span,.rf-sw-who .rf-sw-who-g,.rf-tk-chapter{font-size:12px}
+  .rf-sleeve-wall button,.rf-sw-window button,.rf-sw-window a,.rf-take button{touch-action:manipulation}
+}

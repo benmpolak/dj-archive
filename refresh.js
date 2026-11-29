@@ -594,6 +594,9 @@
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); stepSleeve(e.key === 'ArrowRight' ? 1 : -1); }
       return;
     }
+    if (e.key === 'Escape' && current && current.t === 'wall' && sleeveWallCache && sleeveWallCache.shell.classList.contains('is-immersive')) {
+      e.preventDefault(); e.stopImmediatePropagation(); $('[data-sw-full]',sleeveWallCache.shell).click(); return;
+    }
     if (e.key === 'Escape' && current && current.t === 'wall' && sleeveWallCache && sleeveWallCache.win) {
       e.preventDefault(); e.stopImmediatePropagation(); wallWindowClose(sleeveWallCache); return;
     }
@@ -5018,7 +5021,7 @@
     $('[data-sw-win-step]',win).hidden = !!self; $('[data-sw-win-full]',win).hidden = !key;
     state.win = { did:String(r.did), r:r, cell:Number.isInteger(cell) ? cell : -1, match:match || null, key:key };
     if (!matchMedia('(max-width:900px)').matches) { var top = Math.max(0, Math.round(state.shell.getBoundingClientRect().top)); var body0 = state.shell.closest('.rf-room-body'); if (body0) top = Math.max(0, Math.round(body0.getBoundingClientRect().top)); win.style.top = top + 'px'; } else win.style.top = '';
-    win.hidden = false; state.shell.classList.add('has-window');
+    win.hidden = false; state.shell.classList.add('has-window'); if (matchMedia('(max-width:900px)').matches) body.classList.add('rf-sheet-open');
     if (state.engine.setChosen) state.engine.setChosen(self ? -1 : state.win.cell);
     if (!(history.state && history.state.swWin)) { try { history.pushState(Object.assign({}, history.state || {}, { swWin:1 }), ''); } catch (err) {} }
     markPlaying();
@@ -5052,7 +5055,7 @@
   }
   function wallWindowHide(state) {
     var win = state && $('.rf-sw-window',state.shell); if (!win) return;
-    win.hidden = true; state.shell.classList.remove('has-window'); state.win = null;
+    win.hidden = true; state.shell.classList.remove('has-window'); state.win = null; body.classList.remove('rf-sheet-open'); win.style.transform = ''; win.style.transition = '';
     if (state.engine && state.engine.setChosen) state.engine.setChosen(-1);
   }
   function wallWindowClose(state, viaHistory) {
@@ -5119,11 +5122,21 @@
       '<div class="rf-sw-target" hidden><div class="rf-sw-target-art" aria-hidden="true"></div><button type="button" class="rf-sw-inspect"><small>Inside this cover</small><span></span><i></i></button></div></div>' +
       '<div class="rf-sw-actions"><button type="button" data-sw-play>Play</button><button type="button" data-sw-win-open>The record</button><button type="button" data-sw-reveal>Replay reveal</button><button type="button" data-sw-notes>Sleeve notes</button><button type="button" data-sw-bin></button></div></div>' +
       '<div class="rf-sw-credit" hidden></div><div class="rf-sw-rail"><div class="rf-sw-rail-head"><h2>On the wall</h2><button type="button" data-sw-take>The long take →</button></div><nav aria-label="Featured covers"></nav></div></div>' +
-      '<aside class="rf-sw-window" hidden tabindex="-1" aria-label="Record"><div class="rf-sw-win-bar"><button type="button" class="rf-sw-win-step" data-sw-win-step>Step inside this cover</button><button type="button" data-sw-win-full>Open full page →</button><button type="button" class="rf-sw-win-x" data-sw-win-close aria-label="Close the record">×</button></div><div class="rf-sw-win-body"></div></aside>';
+      '<aside class="rf-sw-window" hidden tabindex="-1" aria-label="Record"><div class="rf-sw-win-bar"><span class="rf-sw-win-grab" aria-hidden="true"></span><button type="button" class="rf-sw-win-step" data-sw-win-step>Step inside this cover</button><button type="button" data-sw-win-full>Open full page →</button><button type="button" class="rf-sw-win-x" data-sw-win-close aria-label="Close the record">×</button></div><div class="rf-sw-win-body"></div></aside>';
     var canvas = $('.rf-sw-art', shell), rail = $('.rf-sw-rail nav',shell);
     var fullBtn = $('[data-sw-full]',shell), work = $('.rf-sw-work',shell);
-    if (!(doc.fullscreenEnabled && work.requestFullscreen)) fullBtn.hidden = true;
+    var nativeFull = !!(doc.fullscreenEnabled && work.requestFullscreen), immSkip = false;
+    function setFullLabel(on) { $('span',fullBtn).textContent = on ? 'Leave full screen' : 'Full screen'; fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); fullBtn.setAttribute('aria-pressed',String(on)); shell.classList.toggle('is-full',on); }
+    /* Where the browser cannot go full screen (iPhone), the wall fills the screen on its own. */
+    function immersive(on, viaHistory) {
+      if (on === shell.classList.contains('is-immersive')) return;
+      shell.classList.toggle('is-immersive',on); body.classList.toggle('rf-immersive',on); setFullLabel(on);
+      if (on) { try { history.pushState(Object.assign({}, history.state || {}, { swImm:1 }), ''); } catch (err) {} canvas.focus({preventScroll:true}); }
+      else if (!viaHistory && history.state && history.state.swImm) { immSkip = true; history.back(); }
+    }
+    window.addEventListener('popstate',function () { if (immSkip) { immSkip = false; return; } if (history.state && history.state.swImm) return; if (shell.classList.contains('is-immersive')) immersive(false,true); }, true);
     function toggleFull() {
+      if (!nativeFull) { immersive(!shell.classList.contains('is-immersive')); return; }
       if (doc.fullscreenElement === work) { doc.exitFullscreen(); return; }
       try { work.requestFullscreen().then(function () { canvas.focus({preventScroll:true}); }, function () {}); } catch (err) {}
     }
@@ -5139,6 +5152,15 @@
       if (b.closest('[data-go]')) { var here = current, w = st.win; if (w && here) { here.swWin = { did:w.did, cell:w.cell, scroll:$('.rf-sw-win-body',st.shell).scrollTop }; setTimeout(function () { if (current === here) delete here.swWin; else if (st.win) wallWindowHide(st); }, 0); } }
     });
     winEl.addEventListener('keydown',function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); wallWindowClose(sleeveWallCache); } });
+    /* Phone: pull the sheet down by its bar to close it. */
+    var sheetDrag = null, sheetBar = $('.rf-sw-win-bar',winEl);
+    sheetBar.addEventListener('pointerdown',function (ev) { if (ev.pointerType === 'mouse' || !matchMedia('(max-width:900px)').matches || ev.target.closest('button')) return; sheetDrag = { y:ev.clientY, id:ev.pointerId }; winEl.style.transition = 'none'; try { sheetBar.setPointerCapture(ev.pointerId); } catch (err) {} });
+    sheetBar.addEventListener('pointermove',function (ev) { if (!sheetDrag || ev.pointerId !== sheetDrag.id) return; winEl.style.transform = 'translateY(' + Math.max(0, ev.clientY - sheetDrag.y) + 'px)'; });
+    function sheetDrop(ev) {
+      if (!sheetDrag) return; var dy = Math.max(0, ev.clientY - sheetDrag.y); sheetDrag = null; winEl.style.transition = 'transform .2s ease';
+      if (dy > 90) { winEl.style.transform = 'translateY(100%)'; setTimeout(function () { wallWindowClose(sleeveWallCache); }, 190); } else winEl.style.transform = '';
+    }
+    sheetBar.addEventListener('pointerup',sheetDrop); sheetBar.addEventListener('pointercancel',sheetDrop);
     if (window.matchMedia && matchMedia('(max-width: 900px)').matches) $('.rf-sw-frame',shell).after($('.rf-sw-playershelf',shell)); else $('.rf-sw-frame',shell).appendChild($('.rf-sw-playershelf',shell));
     $('.rf-sw-playershelf',shell).insertAdjacentHTML('beforeend','<div class="rf-sw-hop" hidden></div>');
     $('.rf-sw-copy',shell).insertAdjacentHTML('afterbegin','<nav class="rf-sw-dig" aria-label="Your dig so far" hidden></nav>');
