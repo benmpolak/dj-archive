@@ -2640,3 +2640,20 @@ body.rf-immersive,body.rf-immersive .rf-room-body{overflow:hidden}
   .rf-sw-people-h,.rf-sw-people-k,.rf-sw-dig span,.rf-sw-who .rf-sw-who-g,.rf-tk-chapter{font-size:12px}
   .rf-sleeve-wall button,.rf-sw-window button,.rf-sw-window a,.rf-take button{touch-action:manipulation}
 }
+
+/* ===== Thread the person (29 Nov 2026, panel round 8) ===== */
+.rf-sw-window .rf-l small{margin-left:3px}
+.rf-sw-underprompt{display:none}
+.rf-tk-bigplay{background:#0b0b0bb8;padding:16px 20px 13px;border-radius:18px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:none}
+@media(max-width:900px){
+  .rf-sw-underprompt:not([hidden]){display:block;margin:12px 0 0}
+  .rf-sw-underprompt .rf-sw-people-prompt{margin:0}
+}
+
+/* ===== Round eight (29 Nov 2026) ===== */
+@media(max-width:900px){
+  .rf-sw-who-lit{display:inline-block;grid-column:1/-1;justify-self:start;min-height:36px;padding:8px 0}
+  .rf-sw-who li{padding:8px 0}
+  .rf-sw-who li .rf-l{display:inline-block;padding:6px 0}
+  .rf-sw-who-r small{font-size:12px}
+}
