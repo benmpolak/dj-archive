@@ -2583,3 +2583,42 @@ body.rf-room-full .rf-room-body:has(>.rf-sleeve-wall),.rf-room-body:has(>.rf-sle
 .rf-sw-work:fullscreen .rf-sw-frame{width:min(calc(100vh - 70px),calc(100vw - 32px)) !important;max-width:none;flex:none}
 .rf-sw-work:fullscreen .rf-sw-view{width:min(calc(100vh - 70px),calc(100vw - 32px));margin:0}
 .rf-sw-work::backdrop{background:#000}
+
+/* ===== Awe in the detail (29 Nov 2026, panel round 7) ===== */
+.rf-sw-who{margin-top:18px}
+.rf-sw-who .rf-sw-who-g{margin:14px 0 4px;font:600 10px/1.3 var(--rf-num,monospace);letter-spacing:.14em;text-transform:uppercase;color:#8d8d8d}
+.rf-sw-who ul{list-style:none;margin:0;padding:0}
+.rf-sw-who li{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:4px 12px;align-items:baseline;padding:6px 0;border-bottom:1px solid #ffffff12;font:400 13px/1.4 var(--rf-sans)}
+.rf-sw-who li .rf-l{color:#f2f2f2;font-weight:500}
+.rf-sw-who-r{color:#bdbdbd}
+.rf-sw-who-r small{color:#7f7f7f;font:500 11px/1 var(--rf-num,monospace);margin-left:3px}
+.rf-sw-who-lit{appearance:none;border:0;background:none;color:#cfcfcf;font:500 11px/1.2 var(--rf-sans);cursor:pointer;padding:4px 0;border-bottom:1px solid #ffffff40;white-space:nowrap}
+.rf-sw-who-lit:hover{color:#fff}
+.rf-sw-dig{order:-1;margin:0 0 14px}
+.rf-sw-fullbtn{display:inline-flex;align-items:center;gap:6px}
+.rf-sw-fullbtn svg{width:16px;height:16px;display:none}
+.rf-tk-stage{position:relative}
+.rf-tk-bigplay{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;appearance:none;border:0;background:none;color:#fff;font:600 14px/1.2 var(--rf-sans);cursor:pointer;text-shadow:0 1px 8px #000c}
+.rf-tk-bigplay span{width:84px;height:84px;border-radius:50%;background:#ffffffeb;box-shadow:0 10px 40px #000a;position:relative}
+.rf-tk-bigplay span::after{content:'';position:absolute;left:34px;top:26px;border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #0b0b0b}
+.rf-tk-bigplay:hover span{background:#fff}
+.rf-tk-bigplay[hidden]{display:none}
+@media(max-width:900px){
+  .rf-sw-frame{margin-inline:-16px;width:calc(100% + 32px) !important;max-width:none}
+  .rf-sw-kicker{display:none}
+  .rf-sw-fullbtn svg{display:block}
+  .rf-sw-fullbtn span{display:none}
+  .rf-sw-fullbtn{min-width:44px;justify-content:center}
+  .rf-sw-view{flex-wrap:nowrap;gap:10px}
+  .rf-sw-hop .rf-sw-findplayer{font-size:12px;padding:5px 10px;min-height:36px}
+  .rf-sw-who li{grid-template-columns:1fr auto;font-size:14px}
+  .rf-sw-who-r{grid-column:1/-1}
+  .rf-sw-who-lit{display:none}
+  .rf-tk-bigplay span{width:72px;height:72px}
+  .rf-tk-bigplay span::after{left:29px;top:22px;border-width:14px 0 14px 22px}
+}
+
+/* ===== Phone: actions under the picture (29 Nov 2026) ===== */
+@media(max-width:900px){
+  .rf-sleeve-wall .rf-sw-actions{order:1;margin:12px 0 6px;flex-wrap:wrap;gap:4px 18px}
+}

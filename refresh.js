@@ -594,6 +594,9 @@
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); stepSleeve(e.key === 'ArrowRight' ? 1 : -1); }
       return;
     }
+    if (e.key === 'Escape' && current && current.t === 'wall' && sleeveWallCache && sleeveWallCache.win) {
+      e.preventDefault(); e.stopImmediatePropagation(); wallWindowClose(sleeveWallCache); return;
+    }
     if (e.key === 'Escape' && current && current.t === 'wall' && sleeveWallCache && sleeveWallCache.player) {
       e.preventDefault(); e.stopImmediatePropagation(); $('[data-player-exit]',sleeveWallCache.shell).click(); return;
     }
@@ -931,6 +934,7 @@
     rec.note.cr.forEach(function (c) {
       var same = cr.find(function (d) { var a = String(d[0]).toLowerCase(), b = String(c[0]).toLowerCase(); return d[1].join('|') === c[1].join('|') && (a.slice(-(b.length + 1)) === ' ' + b || b.slice(-(a.length + 1)) === ' ' + a); });
       if (same) { if (String(c[0]).length < String(same[0]).length) same[0] = c[0]; }
+      else if ((same = cr.find(function (d) { return d[1].join('|') === c[1].join('|'); }))) same[0] = same[0] + ', ' + String(c[0]).toLowerCase();
       else cr.push([c[0], c[1].slice()]);
     });
     cr = cr.map(function (c, i) { return [c, i]; }).sort(function (a, b) { var ta = Math.min(roleTier(String(a[0][0]).split(',')[0]), 4), tb = Math.min(roleTier(String(b[0][0]).split(',')[0]), 4); return ta - tb || a[1] - b[1]; }).map(function (x) { return x[0]; });
@@ -3276,7 +3280,7 @@
     var state = null, focused = -1, showLens = false, lens = null, transition = null, move = null, intro = null, firstWall = true, frame = 0;
     var camera = { x:.5, y:.5, z:1 }, depth = 0, size = 1, ratio = 1, serial = 0, dead = false, drag = null, pinch = null;
     var motion = matchMedia('(prefers-reduced-motion: reduce)'), pointers = new Map(), events = [];
-    var playingDid = '', chosenCell = -1;
+    var playingDid = '', chosenCell = -1, tour = null;
     var photos = new Map(), pendingPhotos = new Set(), failedPhotos = new Set(), waitingPhotos = [], loadingPhotos = 0, inspectTimer = 0, sharpenedView = '';
     var defaultLabel = canvas.getAttribute('aria-label') || 'The sleeve wall';
     function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
@@ -3470,11 +3474,12 @@
         var rec=records[b.id];
         if(rec && !chosen && b.i!==focused && !many){
           ctx.font='600 11px Inter,-apple-system,sans-serif';
-          var quiet=rec.al, qmax=Math.max(b.n+24,96);
+          var qyr=rec.n && ((rec.n.o && rec.n.o.y) || rec.n.y), quiet=rec.al+(qyr?' · '+qyr:''), qfull=quiet, qmax=Math.max(b.n+24,96);
           while(quiet.length>4 && ctx.measureText(quiet).width>qmax) quiet=quiet.slice(0,-2);
-          if(quiet!==rec.al) quiet=quiet.replace(/\s+\S*$/,'')+'…';
+          if(quiet!==qfull) quiet=quiet.replace(/\s+\S*$/,'')+'…';
           var qw=ctx.measureText(quiet).width, qx=clamp(b.x+b.n/2-qw/2-5,2,size-qw-12), qy=b.y+b.n+5;
-          ctx.fillStyle='rgba(10,10,10,.86)';ctx.fillRect(qx,qy,qw+10,16);ctx.fillStyle='#f0f0f0';ctx.fillText(quiet,qx+5,qy+12);
+          var covers=boxes.some(function(o){return o!==b && qx<o.x+o.n && qx+qw+10>o.x && qy<o.y+o.n && qy+16>o.y;});
+          if(!covers){ctx.fillStyle='rgba(10,10,10,.86)';ctx.fillRect(qx,qy,qw+10,16);ctx.fillStyle='#f0f0f0';ctx.fillText(quiet,qx+5,qy+12);}
         }
         if(rec && (chosen || b.i===focused)){
           ctx.font='700 12px Inter,-apple-system,sans-serif';
@@ -3581,20 +3586,24 @@
         ctx.globalAlpha=k;ctx.drawImage(s.poster,(i%side)*src,Math.floor(i/side)*src,src,src,x,y,w,w);
       }
       ctx.globalAlpha=1;
-      if(done){intro=null;settle=now;depth=0;if(options.onDepth)options.onDepth(0);wall(s,loc(camera),coating(1));paintGhost();invalidate();}
+      if(done){var wantTour=intro.tour;intro=null;settle=now;depth=0;if(options.onDepth)options.onDepth(0);wall(s,loc(camera),coating(1));paintGhost();if(wantTour && !motion.matches)tour={start:now+700,dur:5200,x:.5,y:.44};invalidate();}
       else invalidate();
     }
     function paintGhost(){
       if(!state || playerCells.length)return;
-      var a=(state.weak?(state.dark?.5:.3):0)*(1-smooth((camera.z-1)/1.4)); if(a<=.01)return;
+      var fade=1-smooth((camera.z-1)/1.4); if(fade<=.01)return;
       var img=state.photo || photos.get(state.id), r=loc(camera);
       if(!img)return;
-      /* Screen adds only the cover's light: the window, the ribbon, the lettering. Its black leaves the sleeves alone. */
-      ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=a;cropped(ctx,img,r.x,r.y,r.n);ctx.restore();
+      /* Dark and flat covers: screen adds only the cover's light (the window, the ribbon, the lettering).
+         Every other cover: its own light and shade, in grey, so the face and the lettering survive the settle. */
+      if(state.weak){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=(state.dark?.5:.3)*fade;cropped(ctx,img,r.x,r.y,r.n);ctx.restore();return;}
+      if(!state.shade || state.shade.src!==img){var sh=boxCanvas(512),sg=sh.getContext('2d');sg.filter='grayscale(1) contrast(1.15)';cropped(sg,img,0,0,512);state.shade={src:img,c:sh};}
+      ctx.save();ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.6*fade;ctx.drawImage(state.shade.c,r.x,r.y,r.n,r.n);ctx.restore();
     }
     var settle=0;
     function paintSettle(now){ if(!settle)return; var k=(now-settle)/420; if(k>=1){settle=0;return;} ctx.fillStyle='rgba(255,255,255,'+(.07*(1-k))+')';ctx.fillRect(0,0,size,size);invalidate(); }
     var peek=0, peekTarget=0;
+    function stopTour(){tour=null;}
     function setPeek(on){peekTarget=on?1:0;if(on && state)sharpen(state.id,true);invalidate();}
     function paintPeek(){
       if(peek!==peekTarget){peek+=(peekTarget-peek)*(motion.matches?1:.22);if(Math.abs(peekTarget-peek)<.02)peek=peekTarget;else invalidate();}
@@ -3608,6 +3617,16 @@
       ctx.fillStyle='#101112';ctx.fillRect(0,0,size,size);
       if (transition) { passage(transition,now);return; } if (!state)return;
       if (intro) {if(intro.wave)waveIntro(now);else pullBack(now);return;}
+      if (tour) {
+        var tt=(now-tour.start)/tour.dur;
+        if (tt>=0) {
+          var lvl=smooth(clamp(tt/.36,0,1))*(1-smooth(clamp((tt-.64)/.36,0,1))), tz=1+lvl*2.4;
+          camera=clippedCamera(.5+(tour.x-.5)*lvl,.5+(tour.y-.5)*lvl,tz);
+          var tl=clamp(Math.log(tz)/Math.log(5),0,1); if(Math.round(tl*100)!==Math.round(depth*100) && options.onDepth)options.onDepth(tl); depth=tl;
+          if (tt>=1) { tour=null; camera={x:.5,y:.5,z:1}; depth=0; if(options.onDepth)options.onDepth(0); }
+        }
+        invalidate();
+      }
       if (move) {
         var f=clamp((now-move.start)/move.duration,0,1), p=smooth(f);
         camera=clippedCamera(mix(move.from.x,move.to.x,p),mix(move.from.y,move.to.y,p),mix(move.from.z,move.to.z,p));
@@ -3643,7 +3662,7 @@
           state=next;camera={x:.5,y:.5,z:1};depth=0;focused=-1;lens=null;
           canvas.setAttribute('aria-label',defaultLabel);
           if (options.onDepth) options.onDepth(0);
-          if(firstWall){firstWall=false;reveal();}else invalidate();return true;
+          if(firstWall){firstWall=false;reveal();if(intro)intro.tour=true;}else invalidate();return true;
         }
         var old=state, cam=back?prev.cam:{x:camera.x,y:camera.y,z:camera.z}, index=back?prev.index:fromIndex;
         if (back) trail.pop();else {trail.push({id:old.record.did,child:next.id,index:index,cam:cam});if(trail.length>60)trail.shift();}
@@ -3750,10 +3769,11 @@
       if(move){camera=move.to;move=null;}
       invalidate();
     });
+    ['pointerdown','wheel','keydown'].forEach(function(ev){listen(canvas,ev,function(){tour=null;},{passive:true});});
     var observer=window.ResizeObserver ? new ResizeObserver(resize) : null;
     if(observer)observer.observe(canvas);else listen(window,'resize',resize);
     resize();
-    return {show:show,setPlaying:function(d){playingDid=String(d||'');invalidate();},setChosen:function(c){chosenCell=c==null||c<0?-1:c;invalidate();},setDepth:setDepth,focusCell:focusCell,reveal:reveal,playerMap:playerMap,setPeek:setPeek,destroy:function(){dead=true;serial++;cancelTransition();cancelAnimationFrame(frame);clearTimeout(inspectTimer);if(observer)observer.disconnect();events.forEach(function(off){off();});scenes.clear();photos.clear();waitingPhotos.length=0;pointers.clear();state=null;}};
+    return {stopTour:stopTour,show:show,setPlaying:function(d){playingDid=String(d||'');invalidate();},setChosen:function(c){chosenCell=c==null||c<0?-1:c;invalidate();},setDepth:setDepth,focusCell:focusCell,reveal:reveal,playerMap:playerMap,setPeek:setPeek,destroy:function(){dead=true;serial++;cancelTransition();cancelAnimationFrame(frame);clearTimeout(inspectTimer);if(observer)observer.disconnect();events.forEach(function(off){off();});scenes.clear();photos.clear();waitingPhotos.length=0;pointers.clear();state=null;}};
   }
 
   /* The printed personnel, physical sides and listening history are independent sources. */
@@ -4171,7 +4191,7 @@
       var n = 0; p.hits.forEach(function (h,did) { if (lit.has(did)) n++; });
       if (n >= 2) { var rs = []; p.hits.forEach(function (h,did) { if (lit.has(did)) rs = rs.concat(hitRoles(h)); }); also.push([p.name,n,roleLine(rs)]); }
     });
-    var tierOf = function (line) { var w = String(line || '').split(',')[0].trim(); return !w ? 9 : /^(wrote|produced|co-produced)$/.test(w) ? 1 : /engineer|mix|master|cut|record|design|photo|art|cover|liner|consult|assist/.test(w) ? 3 : /arrang|conduct/.test(w) ? 2 : 0; };
+    var tierOf = function (line) { var w = String(line || '').split(',')[0].trim(); return !w ? 9 : /choir|backing|chorus|handclap/.test(w) ? 1.5 : /^(wrote|produced|co-produced)$/.test(w) ? 1 : /engineer|mix|master|cut|record|design|photo|art|cover|liner|consult|assist/.test(w) ? 3 : /arrang|conduct/.test(w) ? 2 : 0; };
     also.sort(function (a,b) { return (tierOf(a[2]) > 1) - (tierOf(b[2]) > 1) || b[1]-a[1] || tierOf(a[2]) - tierOf(b[2]) || a[0].localeCompare(b[0]); });
     var showAll = state.hopAll === panel.name, shown = showAll ? also : also.slice(0,6);
     hop.innerHTML = also.length ? '<span>Also on these</span>' + shown.map(function (x) { return '<button type="button" class="rf-sw-findplayer" data-sw-player="' + E(x[0]) + '" aria-expanded="false"><b>' + E(x[0]) + '</b><i>' + E(x[2]) + '</i><em>on ' + x[1] + '</em></button>'; }).join('') + (also.length > 6 && !showAll ? '<button type="button" class="rf-sw-hopmore" data-sw-hopmore>' + (also.length - 6) + ' more</button>' : '') : '';
@@ -4708,7 +4728,7 @@
     shell.className = 'rf-take';
     shell.style.setProperty('--wall-atlas','url("' + pressingAtlas.url + '")');
     shell.innerHTML = '<header class="rf-tk-head"><h1>The long take</h1><p>A 47-second film through ten sleeves, each cut to the next on a shape they share.</p><nav class="rf-tk-doors" aria-label="Explore the collection"><button type="button" data-tk-credits>Follow the credits</button><button type="button" data-tk-wall>The sleeve wall →</button></nav></header>' +
-      '<div class="rf-tk-body"><div class="rf-tk-stage"><canvas class="rf-tk-art" tabindex="0" aria-label="The long take. Drag sideways to wind the film, or use the time slider below."></canvas></div>' +
+      '<div class="rf-tk-body"><div class="rf-tk-stage"><button type="button" class="rf-tk-bigplay" data-tk-bigplay aria-label="Play the film"><span aria-hidden="true"></span>Play the film</button><canvas class="rf-tk-art" tabindex="0" aria-label="The long take. Drag sideways to wind the film, or use the time slider below."></canvas></div>' +
       '<div class="rf-tk-score"><div class="rf-tk-label"><span class="rf-tk-chapter"></span><p class="rf-tk-artist"></p><h2></h2><p class="rf-tk-imprint"></p><button type="button" class="rf-tk-open" data-tk-pressing>Explore this sleeve →</button></div>' +
       '<div class="rf-tk-match"><div class="rf-tk-match-head"><span>At the join</span><span class="rf-tk-join-count"></span></div><button type="button" class="rf-tk-motifs" data-tk-trace aria-label="Trace this match on both original sleeves"><canvas width="200" height="200" aria-hidden="true"></canvas><span aria-hidden="true">→</span><canvas width="200" height="200" aria-hidden="true"></canvas><small>Trace match</small></button><h3></h3><p class="rf-tk-caption"></p><button type="button" data-tk-loop>Watch this join ↻</button></div></div>' +
       '<div class="rf-tk-edit"><div class="rf-tk-transport"><button type="button" data-tk-play>Play film</button><button type="button" data-tk-reverse aria-label="Play backwards" title="Play backwards">◀◀</button><time></time><input type="range" min="0" max="'+last+'" value="0" step="0.001" aria-label="Wind the film"><span class="rf-tk-total"></span></div>' +
@@ -4879,7 +4899,7 @@
       if (index !== active) {
         active = index; var r = records[index];
         $one('.rf-tk-chapter').textContent = 'Sleeve ' + String(index+1).padStart(2,'0') + ' / ' + String(last+1);
-        $one('.rf-tk-artist').textContent = r.a;
+        $one('.rf-tk-artist').textContent = (r.a.length > r.al.length + 3 && r.a.slice(-r.al.length) === r.al) ? r.a.slice(0, -r.al.length).trim().replace(/\bPresents$/, 'presents') : r.a;
         $one('h2').textContent = r.al;
         (function (h) { h.style.fontSize = ''; if (!matchMedia('(min-width:901px)').matches) return; var fs = parseFloat(getComputedStyle(h).fontSize), guard = 0; while (h.scrollWidth > h.clientWidth + 1 && fs > 24 && guard++ < 40) { fs -= 2; h.style.fontSize = fs + 'px'; } })($one('h2'));
         $one('.rf-tk-imprint').textContent = [String(r.n.l || '').split(' / ')[0],[r.n.y,r.n.co,'pressing'].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
@@ -4907,6 +4927,7 @@
       if (done) stop(); else raf = requestAnimationFrame(tick);
     }
     function play(dir,to) {
+      var bigPlay=shell.querySelector('.rf-tk-bigplay'); if(bigPlay) bigPlay.hidden=true;
       stop(); if (!ready || doc.hidden) return;
       if (dir>0 && p>=last) setProgress(0);
       if (dir<0 && p<=0) setProgress(last);
@@ -4921,6 +4942,7 @@
       if ('tkCredits' in b.dataset) openCredits(b);
       if ('tkTrace' in b.dataset) openTrace(b);
       if ('tkPlay' in b.dataset) direction ? stop() : play(1);
+      if ('tkBigplay' in b.dataset) play(1);
       if ('tkReverse' in b.dataset) direction<0 ? stop() : play(-1);
       if ('tkStep' in b.dataset) seek(+b.dataset.tkStep);
       if ('tkLoop' in b.dataset) { var j=join; if(j>=0){ seek(j); play(1,j+1); } }
@@ -4991,6 +5013,7 @@
     if (!html) html = '<header class="rf-h"><div class="rf-h-t"><div class="rf-eyebrow">Record</div><h2>' + E(r.al) + '</h2><p class="rf-facts">' + E(r.a) + '</p></div></header>';
     $('.rf-sw-win-body',win).innerHTML = html; $('.rf-sw-win-body',win).scrollTop = 0;
     $$('.rf-sw-win-body [data-go="wall"]',win).forEach(function (x) { x.remove(); });
+    var who = wallWho(state, r); if (who) { var hd = $('.rf-sw-win-body .rf-h',win); if (hd) hd.insertAdjacentHTML('afterend', who); else $('.rf-sw-win-body',win).insertAdjacentHTML('afterbegin', who); }
     var self = state.record && String(state.record.did) === String(r.did);
     $('[data-sw-win-step]',win).hidden = !!self; $('[data-sw-win-full]',win).hidden = !key;
     state.win = { did:String(r.did), r:r, cell:Number.isInteger(cell) ? cell : -1, match:match || null, key:key };
@@ -5000,6 +5023,32 @@
     if (!(history.state && history.state.swWin)) { try { history.pushState(Object.assign({}, history.state || {}, { swWin:1 }), ''); } catch (err) {} }
     markPlaying();
     win.focus({preventScroll:true});
+  }
+  /* The back of the sleeve: everyone credited on this pressing, in the order a sleeve lists them. */
+  var WHO_ORDER = [/vocal|voice|rap|sing/, /drum/, /bass/, /piano|keyboard|organ|synth|clavinet|rhodes|wurlitzer|mellotron/, /guitar|banjo|sitar|ukulele/, /sax|trumpet|trombone|horn|brass|flute|reed|woodwind|clarinet|flugel|tuba|cornet|lyricon/, /percussion|conga|bongo|vibra|marimba|timbal|tambourine|cowbell|shaker/, /string|violin|viola|cello|harp/, /solo/];
+  function whoRank(role) { var x = String(role).toLowerCase(); if (/backing|choir|chorus|harmony|handclap/.test(x)) return WHO_ORDER.length - .5; var i = WHO_ORDER.findIndex(function (re) { return re.test(x); }); return i < 0 ? WHO_ORDER.length : i; }
+  function wallWho(state, r) {
+    var did = String(r.did), rows = [];
+    shelfPeople(state.records).forEach(function (p) {
+      var h = p.hits.get(did); if (!h) return;
+      var roles = rankRoles(hitRoles(h)).filter(function (x) { return roleWord(x); }); if (!roles.length) return;
+      var pos = {}; h.cues.forEach(function (c) { (pos[c.role] = pos[c.role] || []).indexOf(c.pos) < 0 && pos[c.role].push(c.pos); });
+      var lead = roles[0], tier = roleTier(lead);
+      var words = [];
+      roles.forEach(function (x) { var w = roleWord(x); if (!w || words.some(function (v) { return v.w === w || w.slice(-(v.w.length + 1)) === ' ' + v.w; })) return; var ps = (pos[x] || []).filter(Boolean).sort(function (a, b) { return String(a).localeCompare(String(b), undefined, {numeric:true}); }); words.push({ w:w, ps:ps }); });
+      rows.push({ p:p, tier:tier, rank:tier === 0 ? whoRank(lead) : 0, g:(CREDIT_GROUPS.find(function (g) { return g[1](lead); }) || ['Also credited'])[0], words:words });
+    });
+    if (!rows.length) return '';
+    var gi = function (g) { var i = ['Played','Wrote and produced','Engineered','Cut and mastered','Sleeve','Also credited'].indexOf(g); return i < 0 ? 9 : i; };
+    rows.sort(function (a, b) { return gi(a.g) - gi(b.g) || a.rank - b.rank || b.p.hits.size - a.p.hits.size || a.p.name.localeCompare(b.p.name); });
+    var html = '', last = '';
+    rows.forEach(function (x) {
+      if (x.g !== last) { html += (last ? '</ul>' : '') + '<p class="rf-sw-who-g">' + E(x.g) + '</p><ul>'; last = x.g; }
+      var roles = x.words.map(function (v) { var ps = v.ps.slice(0, 4); return E(v.w) + (ps.length ? ' <small>' + E(ps.join(' ')) + (v.ps.length > 4 ? ' +' + (v.ps.length - 4) : '') + '</small>' : ''); }).join(', ');
+      var n = x.p.hits.size;
+      html += '<li><a href="#" class="rf-l" data-go="person" data-v="' + E(x.p.name) + '">' + E(x.p.name) + '</a><span class="rf-sw-who-r">' + roles + '</span>' + (n > 1 ? '<button type="button" class="rf-sw-who-lit" data-sw-player="' + E(x.p.name) + '">on ' + n + ' shelf records · light up</button>' : '') + '</li>';
+    });
+    return '<section class="rf-s rf-sw-who"><h3><span class="rf-s-t">On this record</span><small>as the sleeve credits them</small></h3>' + html + '</ul></section>';
   }
   function wallWindowHide(state) {
     var win = state && $('.rf-sw-window',state.shell); if (!win) return;
@@ -5015,7 +5064,7 @@
   /* Leaving from the window keeps it in the history: Back returns to the wall with it open. */
   function wallWindowLeave(state) {
     if (!state || !state.win || !current) return;
-    current.swWin = { did:state.win.did, cell:state.win.cell };
+    var bodyW = $('.rf-sw-win-body',state.shell); current.swWin = { did:state.win.did, cell:state.win.cell, scroll:bodyW ? bodyW.scrollTop : 0 };
     wallWindowHide(state);
   }
   window.addEventListener('popstate', function () {
@@ -5064,7 +5113,7 @@
     var shell = doc.createElement('section'); shell.className = 'rf-sleeve-wall';
     shell.style.setProperty('--wall-atlas','url("' + pressingAtlas.url + '")');
     shell.innerHTML = '<div class="rf-sw-work"><div class="rf-sw-frame"><canvas class="rf-sw-art" tabindex="0" role="group" aria-label="A mosaic of record sleeves. Arrow keys select a sleeve. Enter opens it."></canvas></div>' +
-      '<div class="rf-sw-playershelf" hidden><p data-player-caption></p><div class="rf-sw-playerfocus" aria-live="polite" aria-atomic="true"><strong data-player-title></strong><small data-player-detail></small></div><div class="rf-sw-playernav"><button type="button" data-player-step="-1" aria-label="Previous credited pressing">←</button><button type="button" data-player-step="1" aria-label="Next credited pressing">→</button><button type="button" data-player-enter>Open sleeve →</button><button type="button" data-player-exit>Close</button></div></div><div class="rf-sw-view"><span class="rf-sw-locator" hidden aria-hidden="true"><i></i></span><button type="button" data-sw-peek aria-pressed="false">Hold for the cover</button><button type="button" data-sw-depth="0">Whole cover</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Magnify the sleeves"><button type="button" data-sw-depth="1">Close up</button><button type="button" class="rf-sw-fullbtn" data-sw-full aria-pressed="false">Full screen</button></div></div>' +
+      '<div class="rf-sw-playershelf" hidden><p data-player-caption></p><div class="rf-sw-playerfocus" aria-live="polite" aria-atomic="true"><strong data-player-title></strong><small data-player-detail></small></div><div class="rf-sw-playernav"><button type="button" data-player-step="-1" aria-label="Previous credited pressing">←</button><button type="button" data-player-step="1" aria-label="Next credited pressing">→</button><button type="button" data-player-enter>Open sleeve →</button><button type="button" data-player-exit>Close</button></div></div><div class="rf-sw-view"><span class="rf-sw-locator" hidden aria-hidden="true"><i></i></span><button type="button" data-sw-peek aria-pressed="false">Hold for the cover</button><button type="button" data-sw-depth="0">Whole cover</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Magnify the sleeves"><button type="button" data-sw-depth="1">Close up</button><button type="button" class="rf-sw-fullbtn" data-sw-full aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Full screen</span></button></div></div>' +
       '<div class="rf-sw-copy"><header><button type="button" class="rf-sw-back" hidden></button><p class="rf-sw-kicker">The sleeve wall</p><p class="rf-sw-artist"></p><h1 aria-live="polite" aria-atomic="true"></h1><p class="rf-sw-imprint"></p><div class="rf-sw-arrival" hidden></div></header>' +
       '<div class="rf-sw-entry"><p class="rf-sw-premise"></p><div class="rf-sw-guide"><p class="rf-sw-instructions"></p>' +
       '<div class="rf-sw-target" hidden><div class="rf-sw-target-art" aria-hidden="true"></div><button type="button" class="rf-sw-inspect"><small>Inside this cover</small><span></span><i></i></button></div></div>' +
@@ -5080,22 +5129,22 @@
     }
     fullBtn.addEventListener('click',function (ev) { ev.stopPropagation(); toggleFull(); });
     canvas.addEventListener('keydown',function (ev) { if ((ev.key === 'f' || ev.key === 'F') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); toggleFull(); } });
-    doc.addEventListener('fullscreenchange',function () { var on = doc.fullscreenElement === work; fullBtn.textContent = on ? 'Leave full screen' : 'Full screen'; fullBtn.setAttribute('aria-pressed',String(on)); shell.classList.toggle('is-full',on); });
+    doc.addEventListener('fullscreenchange',function () { var on = doc.fullscreenElement === work; $('span',fullBtn).textContent = on ? 'Leave full screen' : 'Full screen'; fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); fullBtn.setAttribute('aria-pressed',String(on)); shell.classList.toggle('is-full',on); });
     var winEl = $('.rf-sw-window',shell);
     winEl.addEventListener('click',function (ev) {
       var st = sleeveWallCache, b = ev.target.closest('button,a'); if (!b || !st) return;
       if (b.hasAttribute('data-sw-win-close')) { ev.stopPropagation(); wallWindowClose(st); return; }
       if (b.hasAttribute('data-sw-win-step')) { ev.stopPropagation(); wallWindowStep(st); return; }
       if (b.hasAttribute('data-sw-win-full')) { ev.stopPropagation(); var k = st.win && st.win.key; wallWindowLeave(st); if (k) go('record',k); return; }
-      if (b.closest('[data-go]')) { var here = current, w = st.win; if (w && here) { here.swWin = { did:w.did, cell:w.cell }; setTimeout(function () { if (current === here) delete here.swWin; else if (st.win) wallWindowHide(st); }, 0); } }
+      if (b.closest('[data-go]')) { var here = current, w = st.win; if (w && here) { here.swWin = { did:w.did, cell:w.cell, scroll:$('.rf-sw-win-body',st.shell).scrollTop }; setTimeout(function () { if (current === here) delete here.swWin; else if (st.win) wallWindowHide(st); }, 0); } }
     });
     winEl.addEventListener('keydown',function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); wallWindowClose(sleeveWallCache); } });
     if (window.matchMedia && matchMedia('(max-width: 900px)').matches) $('.rf-sw-frame',shell).after($('.rf-sw-playershelf',shell)); else $('.rf-sw-frame',shell).appendChild($('.rf-sw-playershelf',shell));
     $('.rf-sw-playershelf',shell).insertAdjacentHTML('beforeend','<div class="rf-sw-hop" hidden></div>');
-    $('.rf-sw-rail',shell).insertAdjacentHTML('beforebegin','<nav class="rf-sw-dig" aria-label="Your dig so far" hidden></nav>');
+    $('.rf-sw-copy',shell).insertAdjacentHTML('afterbegin','<nav class="rf-sw-dig" aria-label="Your dig so far" hidden></nav>');
     var state = { shell:shell, record:null, picked:null, cell:null, records:ordered, byId:byId, first:preferred, featured:featured, connections:wallCreditIndex(ordered) };
     $('.rf-sw-premise',shell).textContent = 'One cover, built from the ' + fmt(ordered.length) + ' records on the shelf.';
-    $('.rf-sw-instructions',shell).textContent = coarse || innerWidth < 620 ? 'Pinch to zoom. Tap a sleeve to inspect it, tap again to open the record.' : 'Move across the cover to find a sleeve. Click it to open the record, click again to step inside.';
+    $('.rf-sw-instructions',shell).textContent = coarse || innerWidth < 620 ? 'Pinch to zoom. Tap a sleeve to see it. Tap again to open its record.' : 'Move across the cover to find a sleeve. Click a sleeve to open its record. Click again to step inside.';
     featured.forEach(function (r) {
       var b = doc.createElement('button'); b.type = 'button'; b.dataset.swRecord = r.did;
       b.setAttribute('aria-label', r.a + ', ' + r.al); b.title = r.a + ' · ' + r.al;
@@ -5137,7 +5186,7 @@
         else wallWindow(state,r,i,match);
       }, onDepth:function (value) { range.value = Math.round(value*100); range.setAttribute('aria-valuetext',Math.round(value*100) + ' per cent closer'); } });
     state.highlight = highlight;
-    range.addEventListener('input',function () { state.engine.setDepth(Number(range.value)/100); });
+    range.addEventListener('input',function () { if (state.engine.stopTour) state.engine.stopTour(); state.engine.setDepth(Number(range.value)/100); });
     var peekBtn = $('[data-sw-peek]',shell);
     function peekOn(e) { if (e.button > 0) return; state.engine.setPeek(true); peekBtn.setAttribute('aria-pressed','true'); }
     function peekOff() { if (peekBtn.dataset.lock) return; state.engine.setPeek(false); peekBtn.setAttribute('aria-pressed','false'); }
@@ -5203,7 +5252,7 @@
         if (at < 0) { state.dig.push(rec); if (state.dig.length > 14) state.dig.shift(); }
         var digNav = $('.rf-sw-dig',shell);
         if (state.dig.length > 1) {
-          digNav.innerHTML = '<span>Your dig</span>' + state.dig.map(function (r) { return '<button type="button" data-sw-record="' + E(r.did) + '"' + (r === rec ? ' aria-current="true"' : '') + ' title="' + E(r.a + ' · ' + r.al) + '" aria-label="' + E(r.a + ', ' + r.al) + '"></button>'; }).join('<i aria-hidden="true">›</i>');
+          digNav.innerHTML = '<span>Your dig · ' + state.dig.length + ' records</span>' + state.dig.map(function (r) { return '<button type="button" data-sw-record="' + E(r.did) + '"' + (r === rec ? ' aria-current="true"' : '') + ' title="' + E(r.a + ' · ' + r.al) + '" aria-label="' + E(r.a + ', ' + r.al) + '"></button>'; }).join('<i aria-hidden="true">›</i>');
           $$('button',digNav).forEach(function (b) { makeWallThumb(b, state.byId.get(b.dataset.swRecord)); });
           digNav.hidden = false;
         } else digNav.hidden = true;
@@ -5235,7 +5284,7 @@
       if (notes) openSleeve(dest.v);
       else if (floorNoteFocus && floorNoteFocus.isConnected && floorNoteFocus.closest('.rf-sleeve-wall') && (returningFromSleeve || doc.activeElement === doc.body)) floorNoteFocus.focus({preventScroll:true});
       else if (previous && previous !== rec && (doc.activeElement === doc.body || !shell.contains(doc.activeElement))) { var artFocus = $('.rf-sw-art',shell); if (artFocus) artFocus.focus({preventScroll:true}); }
-      if (entry.swWin) { var back = entry.swWin; delete entry.swWin; var backRec = state.byId.get(String(back.did)); if (backRec) setTimeout(function () { if (current === entry) wallWindow(state,backRec,back.cell); }, 0); }
+      if (entry.swWin) { var back = entry.swWin; delete entry.swWin; var backRec = state.byId.get(String(back.did)); if (backRec) setTimeout(function () { if (current === entry) { wallWindow(state,backRec,back.cell); if (back.scroll) $('.rf-sw-win-body',state.shell).scrollTop = back.scroll; } }, 0); }
       else if (state.win && !(history.state && history.state.swWin)) wallWindowHide(state);
       paintCrumbs(); paintTint(entry); document.title = rec.al + ' · The sleeve wall';
     });
