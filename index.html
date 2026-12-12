@@ -739,24 +739,31 @@ function pushState(){
 function readState(hash){
   /* On load init() has already rewritten the hash, so the caller passes the one the page was opened with */
   var h=(hash!=null?hash:window.location.hash||'').slice(1);if(!h)return false;
-  var params={};h.split('&').forEach(function(kv){var parts=kv.split('=');if(parts.length===2)params[parts[0]]=decodeURIComponent(parts[1])});
+  // Split encoded lists before decoding. A literal comma or percent sign in a
+  // crate belongs to the name, and a broken link must not stop the page loading.
+  const params=Object.create(null),lists=new Set(['cr','vb','dec','g','tag','era','sg']);
+  h.split('&').forEach(kv=>{
+    const at=kv.indexOf('=');if(at<1)return;
+    const key=kv.slice(0,at),v=kv.slice(at+1);
+    try{params[key]=lists.has(key)?v.split(',').map(decodeURIComponent):decodeURIComponent(v)}catch{}
+  });
   var applied=false;
   if(params.q){F.search=params.q.toLowerCase();q('#search').value=params.q;if(q('#mobile-search'))q('#mobile-search').value=params.q;applied=true}
-  if(params.mood){F.mood=params.mood;document.querySelectorAll('.mood-chip[data-mood="'+params.mood+'"]').forEach(function(c){c.classList.add('active-mood')});applied=true}
-  if(params.qk){F.quick=params.qk;document.querySelectorAll('[data-q="'+params.qk+'"]').forEach(function(c){c.classList.add('active')});applied=true}
-  if(params.days){F.timeDays=parseInt(params.days);document.querySelectorAll('.time-chip[data-days="'+params.days+'"]').forEach(function(c){c.classList.add('active')});applied=true}
-  if(params.cr){params.cr.split(',').forEach(function(c){F.crates.add(decodeURIComponent(c));var el=document.querySelector('.crate-chip[data-c="'+decodeURIComponent(c)+'"]');if(el)el.classList.add('active')});applied=true}
-  if(params.vb){params.vb.split(',').forEach(function(v){F.vibes.add(decodeURIComponent(v));var el=document.querySelector('.vibe-chip[data-v="'+decodeURIComponent(v)+'"]');if(el)el.classList.add('active-blue')});applied=true}
-  if(params.dec){params.dec.split(',').forEach(function(d){F.decades.add(decodeURIComponent(d));var el=document.querySelector('.decade-chip[data-d="'+decodeURIComponent(d)+'"]');if(el)el.classList.add('active')});applied=true}
-  if(params.g){params.g.split(',').forEach(function(g){F.genres.add(decodeURIComponent(g));var el=document.querySelector('.genre-chip[data-g="'+decodeURIComponent(g)+'"]');if(el)el.classList.add('active')});applied=true}
-  if(params.tag){params.tag.split(',').forEach(function(t){F.tags.add(decodeURIComponent(t));var el=document.querySelector('.tag-chip[data-tag="'+decodeURIComponent(t)+'"]');if(el)el.classList.add('active-tag')});applied=true}
-  if(params.era){params.era.split(',').forEach(function(e){F.eras.add(decodeURIComponent(e));var el=document.querySelector('.era-chip[data-era="'+decodeURIComponent(e)+'"]');if(el)el.classList.add('active-era')});applied=true}
-  if(params.sg){params.sg.split(',').forEach(function(s){F.subgenres.add(decodeURIComponent(s));var el=document.querySelector('.sg-chip[data-sg="'+decodeURIComponent(s)+'"]');if(el)el.classList.add('active-sg')});applied=true}
+  if(params.mood){F.mood=params.mood;document.querySelectorAll('.mood-chip[data-mood="'+CSS.escape(params.mood)+'"]').forEach(function(c){c.classList.add('active-mood')});applied=true}
+  if(params.qk){F.quick=params.qk;document.querySelectorAll('[data-q="'+CSS.escape(params.qk)+'"]').forEach(function(c){c.classList.add('active')});applied=true}
+  if(/^[1-9]\d{0,4}$/.test(params.days)){F.timeDays=Number(params.days);document.querySelectorAll('.time-chip[data-days="'+params.days+'"]').forEach(function(c){c.classList.add('active')});applied=true}
+  if(params.cr){params.cr.forEach(function(c){F.crates.add(c);var el=document.querySelector('.crate-chip[data-c="'+CSS.escape(c)+'"]');if(el)el.classList.add('active')});applied=true}
+  if(params.vb){params.vb.forEach(function(v){F.vibes.add(v);var el=document.querySelector('.vibe-chip[data-v="'+CSS.escape(v)+'"]');if(el)el.classList.add('active-blue')});applied=true}
+  if(params.dec){params.dec.forEach(function(d){F.decades.add(d);var el=document.querySelector('.decade-chip[data-d="'+CSS.escape(d)+'"]');if(el)el.classList.add('active')});applied=true}
+  if(params.g){params.g.forEach(function(g){F.genres.add(g);var el=document.querySelector('.genre-chip[data-g="'+CSS.escape(g)+'"]');if(el)el.classList.add('active')});applied=true}
+  if(params.tag){params.tag.forEach(function(t){F.tags.add(t);var el=document.querySelector('.tag-chip[data-tag="'+CSS.escape(t)+'"]');if(el)el.classList.add('active-tag')});applied=true}
+  if(params.era){params.era.forEach(function(e){F.eras.add(e);var el=document.querySelector('.era-chip[data-era="'+CSS.escape(e)+'"]');if(el)el.classList.add('active-era')});applied=true}
+  if(params.sg){params.sg.forEach(function(s){F.subgenres.add(s);var el=document.querySelector('.sg-chip[data-sg="'+CSS.escape(s)+'"]');if(el)el.classList.add('active-sg')});applied=true}
   if(params.vinyl==='1'){_vinylOnly=true;var vt=q('#vinyl-toggle');if(vt)vt.classList.add('active');applied=true}
-  if(params.sort){sorted_key=params.sort;document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.toggle('active',b.dataset.s===params.sort)})}
-  if(params.sort&&params.sort!=='recent')sdir=1;
-  if(params.asc)sdir=1;
-  if(params.desc)sdir=-1;
+  if(params.sort&&Array.from(document.querySelectorAll('[data-s]')).some(b=>b.dataset.s===params.sort)){applied=true;sorted_key=params.sort;document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.toggle('active',b.dataset.s===params.sort)})}
+  if(params.sort===sorted_key&&sorted_key!=='recent')sdir=1;
+  if(params.asc){sdir=1;applied=true;}
+  if(params.desc){sdir=-1;applied=true;}
   return applied;
 }
 function init(){
@@ -842,7 +849,9 @@ function init(){
       /* Count will update after applyFilters */
     }else{
       if(ccTitle)ccTitle.textContent='Recently Added to the Archive';
-      var _rc6=DATA.filter(function(t){var sa=new Date();sa.setMonth(sa.getMonth()-6);var co=sa.getFullYear()*100+(sa.getMonth()+1);return t.da>=co}).length;
+      const sixAgo=new Date();sixAgo.setMonth(sixAgo.getMonth()-6,1);
+      const cutoff=sixAgo.getFullYear()*100+sixAgo.getMonth()+1;
+      var _rc6=DATA.filter(t=>t.da>=cutoff).length;
       if(ccText)ccText.innerHTML='You\u2019re looking at the newest additions \u2014 <b>'+_rc6+'</b> tracks added in the last 6 months, from a collection of '+DATA.length+' tracks spanning 14 years. Not an algorithm \u2014 one DJ\u2019s ears.';
     }
     applyFilters();pushState();
@@ -863,8 +872,16 @@ function init(){
   }));
   /* clear-set now handled by onclick="clearSet()" */
   q('#mobile-toggle').addEventListener('click',()=>{document.querySelector('.sidebar').classList.toggle('open')});
-  q('#table-wrap').addEventListener('scroll',function(){if(this.scrollTop+this.clientHeight>=this.scrollHeight-100)loadMore()});
-  window.addEventListener('scroll',function(){if(window.innerWidth<=900&&window.innerHeight+window.scrollY>=document.body.scrollHeight-200)loadMore()});
+  q('#table-wrap').addEventListener('scroll',function(){
+    if(this.clientHeight>0&&this.scrollHeight>this.clientHeight&&this.scrollTop+this.clientHeight>=this.scrollHeight-100)loadMore();
+  },{passive:true});
+  window.addEventListener('scroll',function(){
+    if(window.innerWidth>900||document.body.classList.contains('guest-focus'))return;
+    const list=q('#table-wrap');
+    if(!list||!list.clientHeight)return;
+    const bottom=list.getBoundingClientRect().bottom;
+    if(bottom>0&&bottom<=window.innerHeight+200)loadMore();
+  },{passive:true});
   document.querySelector('tbody').addEventListener('click',function(ev){
     const link=ev.target.closest('.artist-link');
     if(link){ev.preventDefault();showSimilar(link.dataset.artist);return}
@@ -912,19 +929,42 @@ function init(){
   });
 }
 
-function applyFilters(){
+// Reuse folded text while the underlying fields are unchanged. Leave the
+// original spelling, imported metadata and exported DATA untouched.
+const searchFields=new WeakMap();
+function searchText(value){
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/\s+/g,' ').trim();
+}
+function matchesTrack(t,key){
+ let fields=searchFields.get(t);
+ if(!fields||fields.artist!==t.a||fields.title!==t.t||fields.album!==t.al){
+  fields={artist:t.a,title:t.t,album:t.al,text:[t.a,t.t,t.al].map(searchText).join('\n')};
+  searchFields.set(t,fields);
+ }
+ return fields.text.includes(key);
+}
+function applyFilters(creditTracks){
+  const search=searchText(F.search);
+  const credits=creditTracks instanceof Map?creditTracks:null;
+  const genres=Array.from(F.genres),subgenres=Array.from(F.subgenres);
+  let addedSince=0;
+  if(F.timeDays){
+    const now=new Date();
+    const cutoff=F.timeDays===365?new Date(now.getFullYear(),0,1):new Date(now.getFullYear(),now.getMonth(),now.getDate()-F.timeDays);
+    addedSince=cutoff.getFullYear()*100+cutoff.getMonth()+1;
+  }
   const tmin=parseInt(q('#tmin').value)||0,tmax=parseInt(q('#tmax').value)||999;
   const bpmActive=document.querySelector('.bpm-zone.active');
   const mood=F.mood?MOODS[F.mood]:null;
   filtered=DATA.filter(t=>{
-    if(F.search){const s=F.search;if(!t.a.toLowerCase().includes(s)&&!t.t.toLowerCase().includes(s)&&!(t.al&&t.al.toLowerCase().includes(s)))return false}
+    if(search&&!credits?.has(t)&&!matchesTrack(t,search))return false;
     if(F.crates.size&&!t.c.some(c=>F.crates.has(c)))return false;
     if(F.vibes.size&&!F.vibes.has(t.vb))return false;
     if(F.decades.size){const dec=t.r?Math.floor(parseInt(t.r)/10)*10+'s':'';if(!F.decades.has(dec))return false}
     if(bpmActive&&t.tp>0&&(t.tp<tmin||t.tp>tmax))return false;
-    if(bpmActive&&t.tp===0)return false;
-    if(F.genres.size){const gl=t.g.toLowerCase();if(![...F.genres].some(g=>gl.includes(g)))return false}
-    if(F.subgenres.size){if(!t.sg||!t.sg.length||![...F.subgenres].some(sg=>t.sg.includes(sg)))return false}
+    if(bpmActive&&!(t.tp>0))return false;
+    if(genres.length){const gl=(t.g||'').toLowerCase();if(!genres.some(g=>gl.includes(g)))return false}
+    if(subgenres.length&&(!t.sg||!subgenres.some(sg=>t.sg.includes(sg))))return false;
     if(mood){if(mood.gf||mood.tf){let gfOk=false,tfOk=false;if(mood.gf){const gl=(t.g||'').toLowerCase();gfOk=mood.gf.some(g=>gl.includes(g))}if(mood.tf){tfOk=t.tags&&mood.tf.some(mt=>t.tags.includes(mt))}if(!gfOk&&!tfOk)return false}if(mood.yr){const ry=parseInt(t.r)||0;if(!ry||ry<mood.yr[0]||ry>mood.yr[1])return false}if(_noFig(t)){if(!(mood.gf||mood.tf))return false}else{if(t.e<mood.e[0]||t.e>mood.e[1])return false;if(t.v<mood.v[0]||t.v>mood.v[1])return false;if(t.d<mood.d[0]||t.d>mood.d[1])return false}if(t.tp>0&&(t.tp<mood.tp[0]||t.tp>mood.tp[1]))return false;if(mood.pop&&t.p<mood.pop)return false}
     if(F.quick==='gems'&&t.p>30)return false;
     if(F.quick==='classics'&&t.p<50)return false;
@@ -934,7 +974,7 @@ function applyFilters(){
     if(F.eras.size&&!F.eras.has(t.era))return false;
     if(F.tags.size){if(!t.tags||!t.tags.some(tg=>F.tags.has(tg)))return false}
     if(_vinylOnly&&!t.vy)return false;
-    if(F.timeDays){const _now=new Date();var _cutoff;if(F.timeDays===365){_cutoff=_now.getFullYear()*100+1}else{const _cutDate=new Date(_now.getFullYear(),_now.getMonth(),_now.getDate()-F.timeDays);_cutoff=_cutDate.getFullYear()*100+(_cutDate.getMonth()+1)}if(!t.da||t.da<_cutoff)return false}
+    if(addedSince&&(!t.da||t.da<addedSince))return false;
     return true;
   });
   const sorters={recent:(a,b)=>((a.da||0)-(b.da||0))*sdir,artist:(a,b)=>a.a.localeCompare(b.a)*sdir,tempo:(a,b)=>((!(a.tp>0))-(!(b.tp>0)))||(a.tp-b.tp)*sdir,year:(a,b)=>((!(parseInt(a.r)>0))-(!(parseInt(b.r)>0)))||((parseInt(a.r)||0)-(parseInt(b.r)||0))*sdir,album:(a,b)=>(a.al||'').localeCompare(b.al||'')*sdir,plays:(a,b)=>((a.pc||0)-(b.pc||0))*sdir,playsY:(a,b)=>((a.py||0)-(b.py||0))*sdir,playsM:(a,b)=>((a.pm||0)-(b.pm||0))*sdir,playsW:(a,b)=>((a.pw||0)-(b.pw||0))*sdir};
@@ -972,7 +1012,13 @@ function rows(tracks,off){
 function stats(){
   q('#s-count').textContent=filtered.length.toLocaleString();
   var mc=q('#mob-count');if(mc)mc.textContent=filtered.length.toLocaleString()+' tracks';
-  if(!filtered.length){q('#playlist-actions').style.display='none';return}
+  if(!filtered.length){
+    q('#playlist-actions').style.display='none';
+    q('#s-bpm').textContent='—';
+    q('#s-sort-ctx').style.display='none';
+    const recent=q('#save-recent-btn');if(recent)recent.style.display='none';
+    return;
+  }
   const wt=filtered.filter(t=>t.tp>0);
   q('#s-bpm').textContent=wt.length?(wt.reduce((s,t)=>s+t.tp,0)/wt.length).toFixed(0):'—';
   const hasActiveFilter=F.mood||F.search||F.quick||F.tags.size||F.eras.size||F.crates.size||F.vibes.size||F.decades.size||F.genres.size||F.subgenres.size;
@@ -1513,7 +1559,7 @@ function describeSet(seed){
 
 function copySetList(){const txt=djSet.map((t,i)=>(i+1)+'. '+t.a+' — '+t.t+(t.tp>0?' ('+t.tp.toFixed(0)+' BPM)':'')).join('\n');navigator.clipboard.writeText(txt).then(()=>showToast('List copied!')).catch(()=>showToast('Copy failed'))}
 function showToast(m){const t=q('#set-toast');t.textContent=m;t.style.bottom=q('#mini-player').classList.contains('visible')?'100px':'20px';t.classList.add('show');const dur=m.toLowerCase().includes('error')||m.toLowerCase().includes('403')||m.toLowerCase().includes('fail')?5000:2500;setTimeout(()=>t.classList.remove('show'),dur)}
-function loadMore(){page++;const s=page*PAGE_SZ;if(s>=filtered.length)return;q('#tbody').insertAdjacentHTML('beforeend',rows(filtered.slice(s,s+PAGE_SZ),s))}
+function loadMore(){const s=(page+1)*PAGE_SZ;if(s>=filtered.length)return;page++;q('#tbody').insertAdjacentHTML('beforeend',rows(filtered.slice(s,s+PAGE_SZ),s))}
 async function saveAllRecentToSpotify(){
   const now=new Date(),threeAgo=new Date(now.getFullYear(),now.getMonth()-3,1);
   const cutoff=threeAgo.getFullYear()*100+(threeAgo.getMonth()+1);
@@ -6192,6 +6238,7 @@ window.addEventListener('hashchange',go);})();
   "5JRcLUruulE29pXI4tCNAF": "https://i.scdn.co/image/ab67616d0000b27368be32c910ce1dfc64d667b1"
 };
   var _artCache={};try{_artCache=JSON.parse(localStorage.getItem('gh_art_cache')||'{}')}catch(e){}
+  if(!_artCache||typeof _artCache!=='object'||Array.isArray(_artCache))_artCache={};
   var _artCacheT=null;
   function cacheArt(key,url){
     _artCache[key]=url;
@@ -6209,26 +6256,32 @@ window.addEventListener('hashchange',go);})();
     if(!el.style.backgroundPosition||el.style.backgroundPosition==='0% 0%')el.style.backgroundPosition='center';
     el.classList.add('has-art');
   }
+  var _artRequest=0;
   function itunesArt(el){
     var q=el.dataset.artQ;if(!q)return Promise.resolve(false);
     return new Promise(function(res){
-      var cb='_itArt'+Math.floor(Math.random()*1e9);
+      var cb='_itArt'+(++_artRequest),s=document.createElement('script'),done=false;
+      function finish(found){
+        if(done)return;
+        done=true;clearTimeout(timer);s.onerror=null;s.remove();delete window[cb];res(found);
+      }
+      // A stalled lookup must not permanently occupy one of the eight workers.
+      var timer=setTimeout(function(){finish(false)},7000);
       window[cb]=function(d){
         var found=false;
         try{var r=d&&d.results&&d.results[0];
           if(r&&r.artworkUrl100){var u=r.artworkUrl100.replace('100x100bb','400x400bb');setArt(el,u);cacheArt(el.dataset.artKey||q,u);found=true}
-        }finally{delete window[cb];res(found)}
+        }finally{finish(found)}
       };
-      var s=document.createElement('script');
       s.src='https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=album&limit=1&callback='+cb;
-      s.onerror=function(){delete window[cb];res(false)};
+      s.onerror=function(){finish(false)};
       document.head.appendChild(s);
     });
   }
   function spotifyArt(el){
     if(!el.dataset.artSid)return Promise.resolve(false);
-    return fetch('https://open.spotify.com/oembed?url=https://open.spotify.com/track/'+el.dataset.artSid)
-      .then(function(r){return r.json()})
+    return fetch('https://open.spotify.com/oembed?url=https://open.spotify.com/track/'+el.dataset.artSid,{signal:AbortSignal.timeout(7000)})
+      .then(function(r){return r.ok?r.json():null})
       .then(function(j){if(j&&j.thumbnail_url){setArt(el,j.thumbnail_url);cacheArt(el.dataset.artKey,j.thumbnail_url);return true}return false})
       .catch(function(){return false});
   }
@@ -6377,7 +6430,7 @@ window.addEventListener('hashchange',go);})();
     });
     return gs;
   }
-  function newReleasesShelf(){
+  function newReleasesShelf(groups=groupRecords()){
     /* brand-new MUSIC: this year's releases added in the archive's last three months,
        newest archive month first, then pinned records and listening rank.
        (Archive stores release year only, so "past 90 days" = this year's releases.) */
@@ -6388,7 +6441,7 @@ window.addEventListener('hashchange',go);})();
     var prevDa=Math.floor(m/12)*100+(m%12)+1;
     /* rank on the artist's plays across ALL their releases this year, not just the
        rack window — Curió Curió's played April singles should lift their July ones */
-    var yearGs=groupRecords().filter(function(g){
+    var yearGs=groups.filter(function(g){
       return !g.vy&&hasSpotify(g)&&g.tracks.some(function(t){return (parseInt(t.r)||0)>=yr});
     });
     var yearTotals={};
@@ -6401,7 +6454,7 @@ window.addEventListener('hashchange',go);})();
     /* pinned records go to the front, in list order, from the whole archive —
        and are exempt from the one-per-artist rule the rest of the rack obeys */
     if(SHELF_PIN.length){
-      var byKey={};groupRecords().forEach(function(g){byKey[pinKey(g)]=g});
+      var byKey={};groups.forEach(function(g){byKey[pinKey(g)]=g});
       var pinned=SHELF_PIN.map(function(k){return byKey[k]})
         .filter(function(g){return g&&hasSpotify(g)});
       var pinnedArtists={};pinned.forEach(function(g){pinnedArtists[artistKey(g)]=1});
@@ -6413,7 +6466,7 @@ window.addEventListener('hashchange',go);})();
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+'archived '+fmtDa(g.da)});
     }).join('');
   }
-  function unearthedShelf(){
+  function unearthedShelf(groups=groupRecords()){
     /* The second-hand bin: older records dug up in the current archive month and
        two before it. Broad enough to keep 50 choices without pretending they are
        all from this week. */
@@ -6421,7 +6474,7 @@ window.addEventListener('hashchange',go);})();
     var maxDa=0;DATA.forEach(function(t){if((t.da||0)>maxDa)maxDa=t.da});
     var m=Math.floor(maxDa/100)*12+(maxDa%100)-1-2;
     var cutoffDa=Math.floor(m/12)*100+(m%12)+1;
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       return g.da>=cutoffDa&&!g.vy&&hasSpotify(g)&&g.tracks.every(function(t){return (parseInt(t.r)||0)<yr});
     });
     /* New imports have no listening history yet; put fresh discoveries first. */
@@ -6459,7 +6512,7 @@ window.addEventListener('hashchange',go);})();
   /* 2-track 12"s allowed onto the vinyl shelf despite the albums-only rule —
      keyed by Discogs release id. Ben asks by name; add ids here. */
   var VINYL_PIN={'37291038':1}; // Ron Trent — Electric Jungle
-  function vinylShelfGroups(){
+  function vinylShelfGroups(groups=groupRecords()){
     /* artist|album grouping shatters a various-artists comp (Ariwa Sounds)
        into one-track fragments that can never clear the 4-track bar — so on
        top of the normal groups, synthesize ONE group per Discogs release for
@@ -6477,7 +6530,7 @@ window.addEventListener('hashchange',go);})();
     var managed={};_vinylRecords.forEach(function(r){managed[r.did]=1});
     /* A compilation purchase owns its tracks, not each track's original album.
        Keep legacy groups only when they also have independent vinyl ownership. */
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       return !g.tracks.some(function(t){return t.vy&&managed[t.did]})||
         g.tracks.some(function(t){return t.vy&&!managed[t.did]});
     });
@@ -6505,10 +6558,10 @@ window.addEventListener('hashchange',go);})();
     });
     return gs.concat(ownedRecordGroups().filter(function(g){return !SHELF_COMP_EXCLUDE[g.record.did]}));
   }
-  function freshVinylShelf(){
+  function freshVinylShelf(groups=groupRecords()){
     /* albums and EPs only (4+ tracks, or VINYL_PIN), bought THIS year — 45s make loose, one-song cards */
     var thisYr=new Date().getFullYear()*100+1;
-    var gs=vinylShelfGroups().filter(function(g){
+    var gs=vinylShelfGroups(groups).filter(function(g){
       return g.da>=thisYr&&g.vy&&hasSpotify(g)&&(!g.record||g.record.art)&&
         (g.tracks.length>=4||g.tracks.some(function(t){return VINYL_PIN[t.did]}));
     });
@@ -6523,9 +6576,9 @@ window.addEventListener('hashchange',go);})();
     items.sort(function(a,b){return b.da-a.da});
     return items.map(function(x){return x.html}).join('');
   }
-  function onRepeatShelf(){
+  function onRepeatShelf(groups=groupRecords()){
     var yr=new Date().getFullYear();
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return g.p1>=3&&hasSpotify(g)&&(r===yr||r===yr-1);
     });
@@ -6540,12 +6593,12 @@ window.addEventListener('hashchange',go);})();
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.p1+(g.p1===1?' play':' plays')});
     }).join('');
   }
-  function prevYearShelf(){
+  function prevYearShelf(groups=groupRecords()){
     /* p2-p1 = plays in the year before the current 12-month window.
        Keep this to releases from that year and the year before; records already
        used by a fresher shelf remain excluded. */
     var yr=new Date().getFullYear();
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return r===yr-1||r===yr-2;
     });
@@ -6569,9 +6622,9 @@ window.addEventListener('hashchange',go);})();
     }
     return records;
   }
-  function decadeShelf(){
+  function decadeShelf(groups=groupRecords()){
     var yr=new Date().getFullYear(),start=Math.floor(yr/10)*10;
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return g.pc>=3&&hasSpotify(g)&&r>=start&&r<=yr;
     });
@@ -6583,8 +6636,8 @@ window.addEventListener('hashchange',go);})();
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
     }).join('');
   }
-  function allTimeShelf(){
-    var gs=groupRecords().filter(function(g){return g.pc>=3&&hasSpotify(g)});
+  function allTimeShelf(groups=groupRecords()){
+    var gs=groups.filter(function(g){return g.pc>=3&&hasSpotify(g)});
     gs.sort(function(a,b){return b.pc-a.pc});
     gs=onePerArtist(gs);
     return shuffleShelf(takeUnseen(gs,50)).map(function(g){
@@ -6920,6 +6973,8 @@ window.addEventListener('hashchange',go);})();
     var yr=new Date().getFullYear();
     var el=document.createElement('div');
     el.id='guest-hero';
+    // Each shelf filters into its own array before sorting. Group the catalogue once per render.
+    var groups=groupRecords();
     el.innerHTML=
       '<div class="gh-brand">The DJ Archive</div>'
       +'<div class="gh-proofline">17,000+ tracks &middot; 14 years &middot; chosen by ear</div>'
@@ -6940,16 +6995,16 @@ window.addEventListener('hashchange',go);})();
       +'<div class="gh-recommend-intro"><div class="gh-shelf-title">Recommended from Ben&rsquo;s shelves<span class="gh-shelf-note">records Ben is buying, playing and returning to &middot; tap any cover to listen</span></div></div>'
       +'<div class="gh-shelf" id="gh-rifle-results" hidden><div class="gh-rifle-result-head"><div><div class="gh-shelf-title gh-rifle-result-title"></div><div class="gh-rifle-result-note"></div></div>'
       +'<div class="gh-rifle-result-actions"><button class="gh-rifle-pick" type="button">Pull one for me</button><button class="gh-rifle-clear" type="button">Clear</button></div></div><div class="gh-bin"></div></div>'
-      +'<div class="gh-shelf gh-new-source gh-shelf-first"><div class="gh-shelf-title">New in<span class="gh-shelf-note">brand-new music &mdash; released this year, straight into the archive</span></div><div class="gh-bin">'+newReleasesShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Just bought on vinyl<span class="gh-shelf-note">actual physical records, straight into Ben&rsquo;s crates</span></div><div class="gh-bin">'+freshVinylShelf()+'</div></div>'
+      +'<div class="gh-shelf gh-new-source gh-shelf-first"><div class="gh-shelf-title">New in<span class="gh-shelf-note">brand-new music &mdash; released this year, straight into the archive</span></div><div class="gh-bin">'+newReleasesShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Just bought on vinyl<span class="gh-shelf-note">actual physical records, straight into Ben&rsquo;s crates</span></div><div class="gh-bin">'+freshVinylShelf(groups)+'</div></div>'
       +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; this year<span class="gh-shelf-note">'+(yr-1)+'–'+yr+' releases Ben has played relentlessly</span>'
-      +'</div><div class="gh-bin">'+onRepeatShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last year<span class="gh-shelf-note">'+(yr-2)+'–'+(yr-1)+' releases Ben played relentlessly</span></div><div class="gh-bin">'+prevYearShelf()+'</div></div>'
-      +'<div class="gh-shelf"><div class="gh-shelf-title">Unearthed recently<span class="gh-shelf-note">older records Ben dug up in the last three months</span></div><div class="gh-bin">'+unearthedShelf()+'</div></div>'
+      +'</div><div class="gh-bin">'+onRepeatShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last year<span class="gh-shelf-note">'+(yr-2)+'–'+(yr-1)+' releases Ben played relentlessly</span></div><div class="gh-bin">'+prevYearShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf"><div class="gh-shelf-title">Unearthed recently<span class="gh-shelf-note">older records Ben dug up in the last three months</span></div><div class="gh-bin">'+unearthedShelf(groups)+'</div></div>'
       +'<details class="gh-longview"><summary><span><b>Heavy rotation &mdash; the long view</b><small>This decade and ever &middot; shuffled each visit</small></span><span class="gh-fold-mark">+</span></summary>'
       +'<div class="gh-longview-body"><div class="gh-long-tabs"><button class="gh-long-tab active" data-long="decade" type="button">This decade</button><button class="gh-long-tab" data-long="ever" type="button">Ever</button></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+decadeShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+allTimeShelf()+'</div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+decadeShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+allTimeShelf(groups)+'</div></div>'
       +'</div></details>'
       +'<button class="gh-explore" onclick="_ghExplore()">Explore the full archive ↓</button>';
     // Keep the introduction focused; artwork belongs on the record shelves.
@@ -7007,10 +7062,10 @@ window.addEventListener('hashchange',go);})();
 })();
 
 </script>
-<script src="music-core.js"></script>
-<script src="music-home.js"></script>
+<script src="music-core.js?v=589f04fe76"></script>
+<script src="music-home.js?v=6b7b9cb90a"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=b694f05575"><script src="refresh.js?v=a6595e8a89"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=b694f05575"><script src="refresh.js?v=5e9ee9969e"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

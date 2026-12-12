@@ -30,8 +30,8 @@ const allowed = new Set(['index.html', 'music-home.css', 'music-home.js', 'music
     await page.goto(origin + '/index.html?view=records');
     // Stable random choices in the existing real catalogue, rather than mocked tracks.
     await page.evaluate(() => { let seed = 177; Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296); });
-    await page.locator('#archive-tools summary').click();
-    await page.locator('.archive-tool-actions').getByRole('button', {name:'Random Mix', exact:true}).click();
+    // Full archive restored its original tools strip after the November toolbar trial.
+    await page.locator('button[onclick="generateSet()"]:visible').first().click({timeout:4000});
     const generated = await page.evaluate(() => ({
       ids:djSet.map(MusicCore.trackId), description:setDesc,
       stored:JSON.parse(localStorage.getItem('dj_music_home_v1'))

@@ -55,6 +55,7 @@
   function persist() {
     try {
       localStorage.setItem(STORAGE, JSON.stringify(state));
+      window.dispatchEvent(new Event("archive-saved"));
       return true;
     } catch (e) {
       showToast(
@@ -672,38 +673,39 @@
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", mount);
   else mount();
-  let gigsPromise;
+  let gigsPromise, expiresAt = 0;
   function gigs() {
-    if (!gigsPromise)
-      gigsPromise = fetch("gigs-data.json").then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      });
+    // Share a request across Discover and Full archive, and let the next
+    // visit try again after a failed or incomplete load.
+    if (!gigsPromise || Date.now() >= expiresAt) {
+      expiresAt = Infinity;
+      gigsPromise = fetch("gigs-data.json", {signal: AbortSignal.timeout(10000)})
+        .then(r => {
+          if (!r.ok) throw Error();
+          return r.json();
+        })
+        .then(data => {
+          if (!Array.isArray(data?.matches)) throw Error();
+          expiresAt = Date.now() + 15 * 60000;
+          return data;
+        })
+        .catch(error => {
+          gigsPromise = null;
+          throw error;
+        });
+    }
     return gigsPromise;
   }
+  window.MusicHome.gigs = gigs;
   window.MusicHome.artistGigs = async function (artist, host) {
     host.replaceChildren();
     host.hidden = true;
     host.dataset.artist = artist;
-    const name = C.normaliseArtist(artist);
     try {
-      const data = await gigs();
-      const now = new Date(),
-        today =
-          now.getFullYear() +
-          "-" +
-          String(now.getMonth() + 1).padStart(2, "0") +
-          "-" +
-          String(now.getDate()).padStart(2, "0");
-      const matches = data.matches
-        .filter(
-          (g) =>
-            g.date >= today &&
-            (g.performers || []).some((a) => C.normaliseArtist(a) === name),
-        )
-        .slice(0, 3);
+      const matches = C.artistDates(await gigs(), artist).slice(0, 3);
       if (!matches.length) return;
       if (host.dataset.artist !== artist) return;
+      host.replaceChildren();
       const heading = document.createElement("strong");
       heading.textContent = "Playing London";
       host.append(heading);

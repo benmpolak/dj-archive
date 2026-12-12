@@ -25,7 +25,7 @@ class RefreshBootTest(unittest.TestCase):
         self.assertIn("if(!/[?&]og(?:[=&]|$)/.test(location.search))", self.head)
 
     def test_refresh_files_are_versioned_to_their_contents(self):
-        for name, attr in (('refresh.css', 'href'), ('refresh.js', 'src')):
+        for name, attr in (('refresh.css', 'href'), ('refresh.js', 'src'), ('music-core.js', 'src'), ('music-home.js', 'src')):
             v = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:10]
             found = re.findall(rf'{attr}="{re.escape(name)}\?v=([0-9a-f]+)"', self.html)
             self.assertEqual(found, [v], f'{name}: run build.py to restamp the hook')

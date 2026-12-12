@@ -131,6 +131,7 @@
      anonymous API responses carry no images. */
   var _bakedArt=/*__GUEST_ART__*/{};
   var _artCache={};try{_artCache=JSON.parse(localStorage.getItem('gh_art_cache')||'{}')}catch(e){}
+  if(!_artCache||typeof _artCache!=='object'||Array.isArray(_artCache))_artCache={};
   var _artCacheT=null;
   function cacheArt(key,url){
     _artCache[key]=url;
@@ -148,26 +149,32 @@
     if(!el.style.backgroundPosition||el.style.backgroundPosition==='0% 0%')el.style.backgroundPosition='center';
     el.classList.add('has-art');
   }
+  var _artRequest=0;
   function itunesArt(el){
     var q=el.dataset.artQ;if(!q)return Promise.resolve(false);
     return new Promise(function(res){
-      var cb='_itArt'+Math.floor(Math.random()*1e9);
+      var cb='_itArt'+(++_artRequest),s=document.createElement('script'),done=false;
+      function finish(found){
+        if(done)return;
+        done=true;clearTimeout(timer);s.onerror=null;s.remove();delete window[cb];res(found);
+      }
+      // A stalled lookup must not permanently occupy one of the eight workers.
+      var timer=setTimeout(function(){finish(false)},7000);
       window[cb]=function(d){
         var found=false;
         try{var r=d&&d.results&&d.results[0];
           if(r&&r.artworkUrl100){var u=r.artworkUrl100.replace('100x100bb','400x400bb');setArt(el,u);cacheArt(el.dataset.artKey||q,u);found=true}
-        }finally{delete window[cb];res(found)}
+        }finally{finish(found)}
       };
-      var s=document.createElement('script');
       s.src='https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=album&limit=1&callback='+cb;
-      s.onerror=function(){delete window[cb];res(false)};
+      s.onerror=function(){finish(false)};
       document.head.appendChild(s);
     });
   }
   function spotifyArt(el){
     if(!el.dataset.artSid)return Promise.resolve(false);
-    return fetch('https://open.spotify.com/oembed?url=https://open.spotify.com/track/'+el.dataset.artSid)
-      .then(function(r){return r.json()})
+    return fetch('https://open.spotify.com/oembed?url=https://open.spotify.com/track/'+el.dataset.artSid,{signal:AbortSignal.timeout(7000)})
+      .then(function(r){return r.ok?r.json():null})
       .then(function(j){if(j&&j.thumbnail_url){setArt(el,j.thumbnail_url);cacheArt(el.dataset.artKey,j.thumbnail_url);return true}return false})
       .catch(function(){return false});
   }
@@ -316,7 +323,7 @@
     });
     return gs;
   }
-  function newReleasesShelf(){
+  function newReleasesShelf(groups=groupRecords()){
     /* brand-new MUSIC: this year's releases added in the archive's last three months,
        newest archive month first, then pinned records and listening rank.
        (Archive stores release year only, so "past 90 days" = this year's releases.) */
@@ -327,7 +334,7 @@
     var prevDa=Math.floor(m/12)*100+(m%12)+1;
     /* rank on the artist's plays across ALL their releases this year, not just the
        rack window — Curió Curió's played April singles should lift their July ones */
-    var yearGs=groupRecords().filter(function(g){
+    var yearGs=groups.filter(function(g){
       return !g.vy&&hasSpotify(g)&&g.tracks.some(function(t){return (parseInt(t.r)||0)>=yr});
     });
     var yearTotals={};
@@ -340,7 +347,7 @@
     /* pinned records go to the front, in list order, from the whole archive —
        and are exempt from the one-per-artist rule the rest of the rack obeys */
     if(SHELF_PIN.length){
-      var byKey={};groupRecords().forEach(function(g){byKey[pinKey(g)]=g});
+      var byKey={};groups.forEach(function(g){byKey[pinKey(g)]=g});
       var pinned=SHELF_PIN.map(function(k){return byKey[k]})
         .filter(function(g){return g&&hasSpotify(g)});
       var pinnedArtists={};pinned.forEach(function(g){pinnedArtists[artistKey(g)]=1});
@@ -352,7 +359,7 @@
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+'archived '+fmtDa(g.da)});
     }).join('');
   }
-  function unearthedShelf(){
+  function unearthedShelf(groups=groupRecords()){
     /* The second-hand bin: older records dug up in the current archive month and
        two before it. Broad enough to keep 50 choices without pretending they are
        all from this week. */
@@ -360,7 +367,7 @@
     var maxDa=0;DATA.forEach(function(t){if((t.da||0)>maxDa)maxDa=t.da});
     var m=Math.floor(maxDa/100)*12+(maxDa%100)-1-2;
     var cutoffDa=Math.floor(m/12)*100+(m%12)+1;
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       return g.da>=cutoffDa&&!g.vy&&hasSpotify(g)&&g.tracks.every(function(t){return (parseInt(t.r)||0)<yr});
     });
     /* New imports have no listening history yet; put fresh discoveries first. */
@@ -398,7 +405,7 @@
   /* 2-track 12"s allowed onto the vinyl shelf despite the albums-only rule —
      keyed by Discogs release id. Ben asks by name; add ids here. */
   var VINYL_PIN={'37291038':1}; // Ron Trent — Electric Jungle
-  function vinylShelfGroups(){
+  function vinylShelfGroups(groups=groupRecords()){
     /* artist|album grouping shatters a various-artists comp (Ariwa Sounds)
        into one-track fragments that can never clear the 4-track bar — so on
        top of the normal groups, synthesize ONE group per Discogs release for
@@ -416,7 +423,7 @@
     var managed={};_vinylRecords.forEach(function(r){managed[r.did]=1});
     /* A compilation purchase owns its tracks, not each track's original album.
        Keep legacy groups only when they also have independent vinyl ownership. */
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       return !g.tracks.some(function(t){return t.vy&&managed[t.did]})||
         g.tracks.some(function(t){return t.vy&&!managed[t.did]});
     });
@@ -444,10 +451,10 @@
     });
     return gs.concat(ownedRecordGroups().filter(function(g){return !SHELF_COMP_EXCLUDE[g.record.did]}));
   }
-  function freshVinylShelf(){
+  function freshVinylShelf(groups=groupRecords()){
     /* albums and EPs only (4+ tracks, or VINYL_PIN), bought THIS year — 45s make loose, one-song cards */
     var thisYr=new Date().getFullYear()*100+1;
-    var gs=vinylShelfGroups().filter(function(g){
+    var gs=vinylShelfGroups(groups).filter(function(g){
       return g.da>=thisYr&&g.vy&&hasSpotify(g)&&(!g.record||g.record.art)&&
         (g.tracks.length>=4||g.tracks.some(function(t){return VINYL_PIN[t.did]}));
     });
@@ -462,9 +469,9 @@
     items.sort(function(a,b){return b.da-a.da});
     return items.map(function(x){return x.html}).join('');
   }
-  function onRepeatShelf(){
+  function onRepeatShelf(groups=groupRecords()){
     var yr=new Date().getFullYear();
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return g.p1>=3&&hasSpotify(g)&&(r===yr||r===yr-1);
     });
@@ -479,12 +486,12 @@
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.p1+(g.p1===1?' play':' plays')});
     }).join('');
   }
-  function prevYearShelf(){
+  function prevYearShelf(groups=groupRecords()){
     /* p2-p1 = plays in the year before the current 12-month window.
        Keep this to releases from that year and the year before; records already
        used by a fresher shelf remain excluded. */
     var yr=new Date().getFullYear();
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return r===yr-1||r===yr-2;
     });
@@ -508,9 +515,9 @@
     }
     return records;
   }
-  function decadeShelf(){
+  function decadeShelf(groups=groupRecords()){
     var yr=new Date().getFullYear(),start=Math.floor(yr/10)*10;
-    var gs=groupRecords().filter(function(g){
+    var gs=groups.filter(function(g){
       var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
       return g.pc>=3&&hasSpotify(g)&&r>=start&&r<=yr;
     });
@@ -522,8 +529,8 @@
       return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
     }).join('');
   }
-  function allTimeShelf(){
-    var gs=groupRecords().filter(function(g){return g.pc>=3&&hasSpotify(g)});
+  function allTimeShelf(groups=groupRecords()){
+    var gs=groups.filter(function(g){return g.pc>=3&&hasSpotify(g)});
     gs.sort(function(a,b){return b.pc-a.pc});
     gs=onePerArtist(gs);
     return shuffleShelf(takeUnseen(gs,50)).map(function(g){
@@ -859,6 +866,8 @@
     var yr=new Date().getFullYear();
     var el=document.createElement('div');
     el.id='guest-hero';
+    // Each shelf filters into its own array before sorting. Group the catalogue once per render.
+    var groups=groupRecords();
     el.innerHTML=
       '<div class="gh-brand">The DJ Archive</div>'
       +'<div class="gh-proofline">17,000+ tracks &middot; 14 years &middot; chosen by ear</div>'
@@ -879,16 +888,16 @@
       +'<div class="gh-recommend-intro"><div class="gh-shelf-title">Recommended from Ben&rsquo;s shelves<span class="gh-shelf-note">records Ben is buying, playing and returning to &middot; tap any cover to listen</span></div></div>'
       +'<div class="gh-shelf" id="gh-rifle-results" hidden><div class="gh-rifle-result-head"><div><div class="gh-shelf-title gh-rifle-result-title"></div><div class="gh-rifle-result-note"></div></div>'
       +'<div class="gh-rifle-result-actions"><button class="gh-rifle-pick" type="button">Pull one for me</button><button class="gh-rifle-clear" type="button">Clear</button></div></div><div class="gh-bin"></div></div>'
-      +'<div class="gh-shelf gh-new-source gh-shelf-first"><div class="gh-shelf-title">New in<span class="gh-shelf-note">brand-new music &mdash; released this year, straight into the archive</span></div><div class="gh-bin">'+newReleasesShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Just bought on vinyl<span class="gh-shelf-note">actual physical records, straight into Ben&rsquo;s crates</span></div><div class="gh-bin">'+freshVinylShelf()+'</div></div>'
+      +'<div class="gh-shelf gh-new-source gh-shelf-first"><div class="gh-shelf-title">New in<span class="gh-shelf-note">brand-new music &mdash; released this year, straight into the archive</span></div><div class="gh-bin">'+newReleasesShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Just bought on vinyl<span class="gh-shelf-note">actual physical records, straight into Ben&rsquo;s crates</span></div><div class="gh-bin">'+freshVinylShelf(groups)+'</div></div>'
       +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; this year<span class="gh-shelf-note">'+(yr-1)+'–'+yr+' releases Ben has played relentlessly</span>'
-      +'</div><div class="gh-bin">'+onRepeatShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last year<span class="gh-shelf-note">'+(yr-2)+'–'+(yr-1)+' releases Ben played relentlessly</span></div><div class="gh-bin">'+prevYearShelf()+'</div></div>'
-      +'<div class="gh-shelf"><div class="gh-shelf-title">Unearthed recently<span class="gh-shelf-note">older records Ben dug up in the last three months</span></div><div class="gh-bin">'+unearthedShelf()+'</div></div>'
+      +'</div><div class="gh-bin">'+onRepeatShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last year<span class="gh-shelf-note">'+(yr-2)+'–'+(yr-1)+' releases Ben played relentlessly</span></div><div class="gh-bin">'+prevYearShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf"><div class="gh-shelf-title">Unearthed recently<span class="gh-shelf-note">older records Ben dug up in the last three months</span></div><div class="gh-bin">'+unearthedShelf(groups)+'</div></div>'
       +'<details class="gh-longview"><summary><span><b>Heavy rotation &mdash; the long view</b><small>This decade and ever &middot; shuffled each visit</small></span><span class="gh-fold-mark">+</span></summary>'
       +'<div class="gh-longview-body"><div class="gh-long-tabs"><button class="gh-long-tab active" data-long="decade" type="button">This decade</button><button class="gh-long-tab" data-long="ever" type="button">Ever</button></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+decadeShelf()+'</div></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+allTimeShelf()+'</div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+decadeShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+allTimeShelf(groups)+'</div></div>'
       +'</div></details>'
       +'<button class="gh-explore" onclick="_ghExplore()">Explore the full archive ↓</button>';
     // Keep the introduction focused; artwork belongs on the record shelves.

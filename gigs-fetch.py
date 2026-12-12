@@ -1151,12 +1151,11 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 
     def cover(name, size):
         url = covers.get(normalize(name))
+        initials = ''.join(w[0] for w in re.findall(r'[^\W_]+', name)[:2]).upper() or '♪'
         if url:
             big = url.replace('ab67616d00001e02', 'ab67616d0000b273') if size == 'cv-p' else url
-            back = (f' data-fallback="{esc(url)}" onerror="if(this.src!==this.dataset.fallback)this.src=this.dataset.fallback"'
-                    if big != url else '')
-            return f'<img class="cv {size}" src="{esc(big)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"{back}>'
-        initials = ''.join(w[0] for w in re.findall(r'[^\W_]+', name)[:2]).upper() or '♪'
+            back = f' data-fallback="{esc(url)}"' if big != url else ''
+            return f'<img class="cv {size}" src="{esc(big)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-initials="{esc(initials)}"{back}>'
         return f'<span class="cv cv-none {size}" aria-hidden="true">{esc(initials)}</span>'
 
     def venue_link(venue, cls):
@@ -1195,10 +1194,14 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
             return m['venue']
         return m['title'] if len(m['title']) <= 40 else m['title'][:38].rstrip() + '…'
 
-    def also(m):
+    def also_text(m):
         nm = normalize(m['artist']['name'])
         names = [x['name'] for x in m['co']] or [clean_name(a) for a in m['all_names'] if normalize(clean_name(a)) != nm]
-        return f'<span class="also">with {esc(", ".join(names[:4]))}</span>' if names else ''
+        return 'with ' + ', '.join(names[:4]) if names else ''
+
+    def also(m):
+        text = also_text(m)
+        return f'<span class="also">{esc(text)}</span>' if text else ''
 
     def badge_html(rows):
         h = ''.join(f'<span class="bdg bdg-{k}">{esc(lbl)}</span>' for k, lbl in badges(rows[0]['artist']))
@@ -1223,6 +1226,12 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
         first = rows[0]
         nm = first['artist']['name']
         items = [member(m) for m in rows]
+        # A filter can change the leading listing in a grouped row. Carry only
+        # its existing presentation fields; single listings never need a swap.
+        if len(rows) > 1:
+            for item, listing in zip(items, rows):
+                item.update(also=also_text(listing), label=TYPE_LABEL[listing['etype']],
+                            showTitle=normalize(listing['title']) != normalize(nm))
         payload = esc(json.dumps(items, ensure_ascii=False, separators=(',', ':')))
         sources = list(dict.fromkeys(x['source'] for x in items if x['source']))
         summary = sources[0] if len(sources) == 1 else 'Source dates vary · see each date below' if sources else ''
@@ -1458,7 +1467,22 @@ p{margin:0}
 @media(max-width:700px){.gig-radar .hero-in{display:block}.gig-radar h1{margin-bottom:8px}.gig-radar .sub{padding-top:0;text-align:left;line-height:16px}.gig-radar .gig-summary{flex-wrap:wrap;gap:10px 12px}.gig-radar .r-main{flex:1 1 calc(100% - 62px)}.gig-radar .row-actions{width:100%;justify-content:flex-start;padding-left:0}.gig-radar .mini-action,.gig-radar .tix{min-height:36px}.gig-radar .group-save,.gig-radar .pick-save{width:36px}.gig-radar .gig-expanded{margin-left:0}.gig-radar .day{display:block}.gig-radar .dh{position:sticky;top:calc(var(--nav-h) + var(--bar-h));z-index:5;flex-direction:row;align-items:baseline;gap:8px;padding:12px 0 8px;background:#000;border-bottom:1px solid var(--rule)}.gig-radar .dh-day{font-size:20px;margin:0}.gig-radar .dh-rel:not(:empty):after{content:" ·";color:var(--mute)}}
 @media(max-width:560px){:root{--bar-h:57px}.gig-radar .wrap,.gig-radar .f-inner{padding:0 18px}.gig-radar #q{height:48px;font-size:16px}.gig-radar header.hero{padding:20px 0 14px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}.gig-radar .mobile-months .f-line{margin:0 -18px;padding-left:18px;padding-right:18px}.gig-radar .picks,.gig-radar .rooms{display:flex;margin:0 -18px;padding:0 18px 4px;gap:10px;scroll-padding-inline:18px}.gig-radar .pk-stamp{padding:12px 14px 0}.gig-radar .pick{flex:0 0 90%}.gig-radar .room{flex:0 0 76%}.gig-radar .pk-body{padding:12px 14px 14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-main{flex-basis:calc(100% - 56px)}.gig-radar .mh{font-size:20px}}
 @media(max-width:360px){.gig-radar .row-actions{flex-wrap:wrap}.gig-radar .row-actions>*{flex-shrink:0}.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}}
-</style></head><body class="gig-radar">
+</style>
+<script>
+// Image errors do not bubble. Listen before the first poster loads, then
+// use the existing typographic cover if neither size is available.
+document.addEventListener('error',function(event){
+  const img=event.target;
+  if(!(img instanceof HTMLImageElement)||!img.hasAttribute('data-initials'))return;
+  const next=img.dataset.fallback;
+  if(next){delete img.dataset.fallback;img.src=next;return;}
+  const tile=document.createElement('span');
+  tile.className=img.className+' cv-none';
+  tile.setAttribute('aria-hidden','true');
+  tile.textContent=img.dataset.initials;
+  img.replaceWith(tile);
+},true);
+</script></head><body class="gig-radar">
 <nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a></nav>
 <header class="hero"><div class="wrap hero-in"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · __NEWCOUNT__ new this week · updated __UPDATED____SHARE__</p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
@@ -1480,18 +1504,23 @@ var F={q:'',v:'',t:null,mo:null,c:null,n:false,range:null,saved:false,strong:fal
 var TODAY=new Date();TODAY.setHours(0,0,0,0);
 var SAVED_KEY='gr_saved_gigs_v1',saved={};
 try{var stored=JSON.parse(localStorage.getItem(SAVED_KEY)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))saved=stored}catch(e){}
-var rows=Array.from(document.querySelectorAll('.gig-row')).map(function(el,i){el._i=i;return {el:el,i:i,items:JSON.parse(el.dataset.members),visible:[]}});
-var days=Array.from(document.querySelectorAll('.day')),rooms={};document.querySelectorAll('.room').forEach(function(b){rooms[b.dataset.room]=JSON.parse(b.dataset.names)});
+var rows=Array.from(document.querySelectorAll('.gig-row')).map(function(el,i){
+ el._i=i;
+ return {el:el,items:JSON.parse(el.dataset.members),details:Array.from(el.querySelectorAll('.gig-date-detail')),visible:null};
+});
+var days=Array.from(document.querySelectorAll('.day')),rooms=Object.create(null);document.querySelectorAll('.room').forEach(function(b){rooms[b.dataset.room]=JSON.parse(b.dataset.names)});
 var cut=iso(TODAY);
 var picks=Array.from(document.querySelectorAll('.pick'));picks.forEach(function(el){if(el.dataset.d<cut)el.remove()});picks=picks.filter(function(el){return el.isConnected});
 var picksWrap=document.getElementById('picks-w');if(picksWrap&&!picks.length)picksWrap.remove();
 var tomorrow=nextDay(cut);days.forEach(function(s){s.querySelector('.dh-rel').textContent=s.dataset.d===cut?'Today':s.dataset.d===tomorrow?'Tomorrow':''});
 function shortDay(d){return new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','')}
-document.querySelectorAll('.room').forEach(function(b){var names=rooms[b.dataset.room],items=rows.reduce(function(a,r){return a.concat(r.items)},[]).filter(function(x){return x.d>=cut&&names.indexOf(x.v)>-1}).sort(function(a,c){return a.d<c.d?-1:a.d>c.d?1:0});if(!items.length){b.hidden=true;return}b.querySelector('.room-n').textContent=items.length+' show'+(items.length===1?'':'s');b.querySelector('.room-next').textContent='Next: '+shortDay(items[0].d)+' · '+items[0].artist});
+var upcoming=rows.flatMap(function(row){return row.items}).filter(function(x){return x.d>=cut}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
+document.querySelectorAll('.room').forEach(function(b){var names=rooms[b.dataset.room],items=upcoming.filter(function(x){return names.includes(x.v)});if(!items.length){b.hidden=true;return}b.querySelector('.room-n').textContent=items.length+' show'+(items.length===1?'':'s');b.querySelector('.room-next').textContent='Next: '+shortDay(items[0].d)+' · '+items[0].artist});
 function on(sel,ev,fn){document.querySelectorAll(sel).forEach(function(el){el.addEventListener(ev,fn)})}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function nextDay(day){var d=new Date(day+'T12:00:00');d.setDate(d.getDate()+1);return iso(d)}
-function dayLabel(day,year){return new Date(day+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',...(year?{year:'numeric'}:{})})}
+var dayFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}),yearFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
+function dayLabel(day,year){return (year?yearFormat:dayFormat).format(new Date(day+'T12:00:00'))}
 function dateLabel(items){
  var dates=Array.from(new Set(items.map(function(x){return x.d}))).sort(),runs=[];
  dates.forEach(function(d){var last=runs[runs.length-1];if(last&&nextDay(last[last.length-1])===d)last.push(d);else runs.push([d])});
@@ -1509,9 +1538,9 @@ on('.fc-t','click',function(){toggle('t',this.dataset.t)});
 on('.fc-mo','click',function(){F.range=null;toggle('mo',this.dataset.mo)});
 on('.fc-c','click',function(){toggle('c',this.dataset.c)});
 on('.fc-range','click',function(){F.mo=null;toggle('range',this.dataset.range)});
-on('.room','click',function(){F.room=F.room===this.dataset.room?null:this.dataset.room;apply()});
+on('.room','click',function(){openVenue(this.dataset.room,'')});
 on('#fnew','click',function(){F.n=!F.n;apply()});on('#fsaved','click',function(){F.saved=!F.saved;apply()});on('#fstrong','click',function(){F.strong=!F.strong;apply()});
-on('#q','input',function(){F.q=this.value.toLowerCase().trim();apply()});on('#venue','change',function(){F.v=this.value;apply()});
+on('#q','input',function(){F.q=this.value.toLowerCase().trim();apply()});on('#venue','change',function(){F.room=null;F.v=this.value;apply()});
 var panel=document.getElementById('filter-more'),panelHome=panel.parentNode,months=document.querySelector('.f-months');
 function sizeDrawer(){if(!panel.hidden&&!panel.classList.contains('inline'))panel.style.maxHeight='min(65vh, '+Math.max(0,innerHeight-panel.getBoundingClientRect().top-12)+'px)'}
 function drawer(open,focus){panel.hidden=!open;document.getElementById('scrim').hidden=!(open&&!wide.matches);document.getElementById('filters-toggle').setAttribute('aria-expanded',String(open));sizeDrawer();if(focus)document.getElementById('filters-toggle').focus()}
@@ -1524,21 +1553,54 @@ placeFilters();wide.addEventListener('change',placeFilters);stackBars();
 on('#clear','click',function(){F={q:'',v:'',t:null,mo:null,c:null,n:false,range:null,saved:false,strong:false,room:null};document.getElementById('q').value='';document.getElementById('venue').value='';apply()});
 on('#copy-link','click',function(){var btn=this;function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy link'},1400)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(done).catch(function(){btn.textContent='Could not copy'});else{var ta=document.createElement('textarea');ta.value=location.href;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}});
 function urlFor(){var p=new URLSearchParams();['q','v','t','mo','c','range','room'].forEach(function(k){if(F[k])p.set(k,F[k])});if(F.n)p.set('new','1');if(F.saved)p.set('saved','1');if(F.strong)p.set('strong','1');return location.pathname+(p.toString()?'?'+p:'')+location.hash}
-function syncUrl(){var p=new URLSearchParams();['q','v','t','mo','c','range','room'].forEach(function(k){if(F[k])p.set(k,F[k])});if(F.n)p.set('new','1');if(F.saved)p.set('saved','1');if(F.strong)p.set('strong','1');history.replaceState(history.state,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}
-function pressed(el,on){el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))}
+function syncUrl(){history.replaceState(history.state,'',urlFor())}
+function pressed(el,on){if(el.getAttribute('aria-pressed')===String(on))return;el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))}
 function active(){return !!(F.q||F.v||F.t||F.mo||F.c||F.n||F.range||F.saved||F.strong||F.room)}
 function matching(x){return x.d>=cut&&(!F.q||x.s.indexOf(F.q)>-1)&&(!F.v||x.v===F.v)&&(!F.t||x.t===F.t)&&(!F.mo||x.d.slice(0,7)===F.mo)&&(!F.c||x.c===F.c)&&(!F.n||x.n)&&dateInRange(x.d,F.range)&&(!F.saved||saved[x.key])&&(!F.strong||x.tracks>=3)&&(!F.room||(rooms[F.room]||[]).indexOf(x.v)>-1)}
+function showLead(el,item){
+ var venue=el.querySelector('.r-venue'),room=Object.keys(rooms).find(function(name){return rooms[name].includes(item.v)});
+ venue.textContent=item.v;venue.dataset.venue=item.v;
+ if(room)venue.dataset.room=room;else delete venue.dataset.room;
+ venue.href=(room?'?room=':'?v=')+encodeURIComponent(room||item.v);
+ venue.title='Everything on at '+(room||item.v);
+ el.dataset.key=item.key;el.dataset.d=item.d;el.dataset.mo=item.d.slice(0,7);el.dataset.v=item.v;
+ el.querySelector('.r-type').textContent=item.label;
+ var title=el.querySelector('.ev-title'),also=el.querySelector('.also');
+ if(item.showTitle&&!title){
+  title=document.createElement('span');title.className='ev-title';
+  var dot=document.createElement('span');dot.className='dot';dot.textContent='·';venue.before(title,dot);
+ }
+ if(title){title.textContent=item.showTitle?item.title:'';title.hidden=title.nextElementSibling.hidden=!item.showTitle}
+ if(item.also&&!also){also=document.createElement('span');also.className='also';el.querySelector('.r-artist').after(also)}
+ if(also){also.textContent=item.also;also.style.display=item.also?'':'none'}
+}
 function apply(skipUrl){
- var total=0,count=0;
+ var total=0,count=0,byDay={},byMonth={};
  rows.forEach(function(row){
-  row.visible=row.items.filter(matching);row.el.hidden=!row.visible.length;row.el.style.display=row.visible.length?'':'none';
-  var visibleKeys=new Set(row.visible.map(function(x){return x.key}));row.el.querySelectorAll('.gig-date-detail').forEach(function(el){el.hidden=!visibleKeys.has(el.dataset.key)});
-  if(!row.visible.length){row.el.open=false;return}
-  total+=row.visible.length;count++;row.el.querySelector('.date-range').textContent=dateLabel(row.visible);
-  row.el.classList.toggle('multi',new Set(row.visible.map(function(x){return x.d})).size>1);
-  var sources=Array.from(new Set(row.visible.map(function(x){return x.source}).filter(Boolean)));
-  row.el.querySelector('.source-summary').textContent=sources.length===1?sources[0]:sources.length?'Source dates vary · see each date below':'';
-  row.el.querySelector('.gig-summary').setAttribute('aria-label','Details for '+row.visible[0].artist+' · '+dateLabel(row.visible)+' · '+row.visible[0].v);
+  var shown=row.items.filter(matching),previous=row.visible,first=shown[0],el=row.el;
+  if(first){
+   var month=first.d.slice(0,7);
+   count++;total+=shown.length;byMonth[month]=(byMonth[month]||0)+1;
+   (byDay[first.d]=byDay[first.d]||[]).push(row);
+  }
+  // The same listing objects survive most keystrokes. Keep their DOM, labels and focus intact.
+  if(previous&&previous.length===shown.length&&shown.every(function(x,i){return previous[i]===x}))return;
+  row.visible=shown;row.saveState=null;
+  if(el.hidden!==!first){el.hidden=!first;el.style.display=first?'':'none'}
+  // Listings sharing a saved date can still have different titles, line-ups and ticket links.
+  row.details.forEach(function(detail,i){detail.hidden=!shown.includes(row.items[i])});
+  if(!first){el.open=false;return}
+  var dates=dateLabel(shown),multi=shown[0].d!==shown[shown.length-1].d;
+  el.querySelector('.date-range').textContent=dates;
+  el.classList.toggle('multi',multi);
+  if(row.items.length>1){
+   if((previous?previous[0]:row.items[0])!==first)showLead(el,first);
+   el.querySelector('.detail-cue').textContent=multi?'More dates ↓':shown.length>1?shown.length+' listings ↓':'Details ↓';
+   var badge=el.querySelector('.bdg-just');if(badge)badge.style.display=shown.some(function(x){return x.n})?'':'none';
+  }
+  var sources=Array.from(new Set(shown.map(function(x){return x.source}).filter(Boolean)));
+  el.querySelector('.source-summary').textContent=sources.length===1?sources[0]:sources.length?'Source dates vary · see each date below':'';
+  el.querySelector('.gig-summary').setAttribute('aria-label','Details for '+first.artist+' · '+dates+' · '+first.v);
  });
  document.getElementById('result-count').textContent=(active()?'Showing ':'All ')+count+' listing'+(count===1?'':'s')+(total!==count?' · '+total+' dates':'')+(F.strong?' · 3+ archive tracks':'')+(F.room?' · '+F.room:'');
  if(picksWrap)picksWrap.hidden=active();
@@ -1546,16 +1608,20 @@ function apply(skipUrl){
  var vlabel=F.room||F.v,vv=document.getElementById('venue-view'),rw=document.getElementById('rooms-w');vv.hidden=!vlabel;if(rw)rw.hidden=!!vlabel;
  if(vlabel){var next=rows.reduce(function(a,r){return r.visible.length&&(!a||r.visible[0].d<a)?r.visible[0].d:a},'');document.getElementById('venue-name').textContent=vlabel;
   var also=F.room&&rooms[F.room].length>1?' · listed as '+rooms[F.room].join(', '):'';document.getElementById('venue-meta').textContent=total+' show'+(total===1?'':'s')+(next?' · next '+shortDay(next):'')+also}
- var byDay={};rows.forEach(function(r){if(r.visible.length)(byDay[r.visible[0].d]=byDay[r.visible[0].d]||[]).push(r)});
- days.forEach(function(s){var list=byDay[s.dataset.d]||[],box=s.querySelector('.day-rows'),moved=false;list.forEach(function(r){if(r.el.parentNode!==box){box.appendChild(r.el);moved=true}});if(moved)Array.from(box.children).sort(function(a,b){return a._i-b._i}).forEach(function(el){box.appendChild(el)});s.hidden=!list.length});
- document.querySelectorAll('.mh').forEach(function(h){var n=document.querySelectorAll('.day[data-mo="'+h.dataset.mo+'"] .gig-row:not([hidden])').length;h.style.display=n?'':'none';h.querySelector('.mh-n').textContent=n});
+ days.forEach(function(s){var list=byDay[s.dataset.d]||[],box=s.querySelector('.day-rows'),moved=false;list.forEach(function(r){if(r.el.parentNode!==box){box.appendChild(r.el);moved=true}});if(moved)Array.from(box.children).sort(function(a,b){return a._i-b._i}).forEach(function(el){box.appendChild(el)});if(s.hidden!==!list.length)s.hidden=!list.length});
+ document.querySelectorAll('.mh').forEach(function(h){var n=byMonth[h.dataset.mo]||0,label=h.querySelector('.mh-n');h.style.display=n?'':'none';if(label.textContent!==String(n))label.textContent=n});
  document.querySelectorAll('.room').forEach(function(b){pressed(b,F.room===b.dataset.room)});
  [['.fc-t','t'],['.fc-mo','mo'],['.fc-c','c'],['.fc-range','range']].forEach(function(pair){document.querySelectorAll(pair[0]).forEach(function(b){pressed(b,F[pair[1]]===b.dataset[pair[1]])})});
  pressed(document.getElementById('fnew'),F.n);pressed(document.getElementById('fsaved'),F.saved);pressed(document.getElementById('fstrong'),F.strong);
  var filterCount=[F.v,F.t,F.mo,F.c,F.n,F.strong].filter(Boolean).length;document.getElementById('filters-toggle').textContent='Filters'+(filterCount?' · '+filterCount:'');
  refreshSaves();if(!skipUrl)syncUrl();
 }
-function refreshSaves(){rows.forEach(function(row){var keys=row.visible.map(function(x){return x.key}),n=keys.filter(function(k){return saved[k]}).length,btn=row.el.querySelector('.group-save');btn.classList.toggle('saved',n>0);btn.textContent=n?'★':'☆';btn.setAttribute('aria-pressed',n&&n<keys.length?'mixed':String(n>0));btn.title=n&&n<keys.length?'Some dates saved; save all shown dates':n?'Remove shown saved dates':'Save shown dates';row.el.querySelectorAll('.date-save').forEach(function(b){var yes=!!saved[b.closest('.gig-date-detail').dataset.key];b.classList.toggle('saved',yes);b.textContent=yes?'Saved date':'Save date';b.setAttribute('aria-pressed',String(yes))})});
+function refreshSaves(){rows.forEach(function(row){
+ if(!row.visible.length)return;
+ var state=row.items.map(function(item){return saved[item.key]?'1':'0'}).join('');
+ if(row.saveState===state)return;
+ row.saveState=state;
+ var keys=row.visible.map(function(x){return x.key}),n=keys.filter(function(k){return saved[k]}).length,btn=row.el.querySelector('.group-save');btn.classList.toggle('saved',n>0);btn.textContent=n?'★':'☆';btn.setAttribute('aria-pressed',n&&n<keys.length?'mixed':String(n>0));btn.title=n&&n<keys.length?'Some dates saved; save all shown dates':n?'Remove shown saved dates':'Save shown dates';row.el.querySelectorAll('.date-save').forEach(function(b){var yes=!!saved[b.closest('.gig-date-detail').dataset.key];b.classList.toggle('saved',yes);b.textContent=yes?'Saved date':'Save date';b.setAttribute('aria-pressed',String(yes))})});
  picks.forEach(function(card){var yes=!!saved[card.dataset.key],b=card.querySelector('.pick-save');b.classList.toggle('saved',yes);b.textContent=yes?'★':'☆';b.setAttribute('aria-pressed',String(yes));b.title=yes?'Remove saved date':'Save'})}
 function persist(){try{localStorage.setItem(SAVED_KEY,JSON.stringify(saved))}catch(e){}if(F.saved)apply();else refreshSaves()}
 on('.group-save','click',function(e){e.preventDefault();e.stopPropagation();var row=rows.find(function(r){return r.el===e.target.closest('.gig-row')}),keys=row.visible.map(function(x){return x.key}),remove=keys.every(function(k){return saved[k]});keys.forEach(function(k){if(remove)delete saved[k];else saved[k]=1});persist()});
@@ -1565,7 +1631,7 @@ on('.dates-toggle','click',function(){var row=this.closest('.gig-row');row.open=
 function icsEscape(s){return (s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
 on('.cal-btn','click',function(e){e.preventDefault();var box=this.closest('.gig-date-detail')||this.closest('.pick')||this.closest('.gig-row').querySelector('.gig-date-detail:not([hidden])'),start=box.dataset.d.replace(/-/g,''),end=nextDay(box.dataset.d).replace(/-/g,''),title=box.dataset.title===box.dataset.artist?box.dataset.artist:box.dataset.artist+' — '+box.dataset.title;var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DJ Archive//Gig Radar//EN','BEGIN:VEVENT','UID:'+start+'-'+encodeURIComponent(box.dataset.key)+'@dj-archive','DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:'+icsEscape(title),'LOCATION:'+icsEscape(box.dataset.v),'DESCRIPTION:'+icsEscape('Tickets: '+box.dataset.url),'URL:'+box.dataset.url,'END:VEVENT','END:VCALENDAR'];var blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(box.dataset.artist+' '+box.dataset.d+'.ics').replace(/[^a-z0-9 ._-]/gi,'');document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},500)});
 window.addEventListener('storage',function(e){if(e.key===SAVED_KEY){try{var value=JSON.parse(e.newValue||'{}');saved=value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(err){saved={}}apply(true)}});
-function readUrl(){var p=new URLSearchParams(location.search);F.q=(p.get('q')||'').toLowerCase().trim();F.v=p.get('v')||'';F.t=p.get('t');F.mo=p.get('mo');F.c=p.get('c');F.range=p.get('range');F.n=p.get('new')==='1';F.saved=p.get('saved')==='1';F.strong=p.get('strong')==='1';F.room=rooms[p.get('room')]?p.get('room'):null;document.getElementById('q').value=F.q;document.getElementById('venue').value=F.v}
+function readUrl(){var p=new URLSearchParams(location.search);F.q=(p.get('q')||'').toLowerCase().trim();F.v=p.get('v')||'';F.t=p.get('t');F.mo=p.get('mo');F.c=p.get('c');F.range=p.get('range');F.n=p.get('new')==='1';F.saved=p.get('saved')==='1';F.strong=p.get('strong')==='1';F.room=!F.v&&rooms[p.get('room')]?p.get('room'):null;document.getElementById('q').value=F.q;document.getElementById('venue').value=F.v}
 readUrl();apply(true);
 function openVenue(room,venue){F.room=room||null;F.v=room?'':venue;document.getElementById('venue').value=F.v;apply(true);history.pushState({gr:'venue'},'',urlFor());window.scrollTo(0,0)}
 on('.venue-link','click',function(e){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();e.stopPropagation();openVenue(this.dataset.room,this.dataset.venue)});

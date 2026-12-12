@@ -42,13 +42,19 @@ const allowed = new Set(['index.html', 'gigs.html', 'gigs-data.json', 'music-hom
             };
           }
         });
-        await page.goto(origin + '/gigs.html?q=Ron%20Trent', {waitUntil: 'load'});
-        await page.locator('.a-link:visible').filter({hasText: 'Ron Trent'}).first().click();
+        // The next London date for a particular artist can pass between refreshes.
+        // Test a real link from the current board, keeping the fixed archive-only cases below.
+        await page.goto(origin + '/gigs.html', {waitUntil: 'load'});
+        const artist = await page.locator('.gig-row:not([hidden])').evaluateAll(rows =>
+          rows.find(r => Number(r.dataset.tracks) >= 5 && /^[A-Za-z]+ [A-Za-z]+$/.test(r.dataset.artist))?.dataset.artist);
+        assert(artist, 'An upcoming performer with an archive catalogue is required');
+        await page.goto(origin + '/gigs.html?q=' + encodeURIComponent(artist), {waitUntil: 'load'});
+        await page.locator('.gig-row:not([hidden])').getByRole('link', {name:artist, exact:true}).first().click();
         await page.waitForLoadState('load');
-        await page.waitForFunction(() => document.querySelector('#search')?.value === 'Ron Trent');
+        await page.waitForFunction(name => document.querySelector('#search')?.value === name, artist);
         assert(await page.locator('#table-wrap').isVisible(), mode + ': artist results must be visible, not behind Discover');
         assert.equal(await page.locator('.music-nav [aria-current]').innerText(), 'Full archive');
-        assert.match(await page.locator('#tbody tr').first().innerText(), /Ron Trent/);
+        assert((await page.locator('#tbody tr').first().innerText()).toLowerCase().includes(artist.toLowerCase()));
         assert.equal(await page.locator('body.guest-focus').count(), 0);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         if (mode === 'guest') {

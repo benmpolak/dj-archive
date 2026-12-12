@@ -36,3 +36,21 @@ test("artist bridge matches complete credited artists, never title substrings", 
   assert.deepEqual(C.artistTracks("Jorge", [a, b]), []);
   assert.deepEqual(C.artistTracks("Seu Jorge", [a, b]), [b]);
 });
+
+test("artist pages require a complete credited performer and use the London date", () => {
+  const match = {artist:"Omar",venue:"One",date:"2026-06-02",title:"Omar",performers:["Omar (Live)"]};
+  const data = {matches:[
+    {...match,date:"2026-06-05",venue:"Two"}, match, {...match},
+    {...match,venue:"Part",performers:["Omar S"]},
+    {...match,venue:"Title",performers:[]},
+    {...match,venue:"No listing",performers:"Omar"},
+    {...match,venue:"Cancelled",title:"Cancelled - Omar"},
+    {...match,venue:"Moved",status:"Postponed"},
+    {...match,venue:"Yesterday",date:"2026-06-01"}
+  ]};
+  const at=Date.parse("2026-06-01T23:01:00Z");
+  assert.deepEqual(C.artistDates(data,"Omar",at).map(g=>g.venue),["One","Two"]);
+  assert.equal(C.artistDates(data,"Mar",at).length,0);
+  assert.equal(C.artistDates({matches:[{...match,performers:["Rogê (Full Live Band)"]}]},"Roge",at).length,1);
+  assert.equal(data.matches[0].venue,"Two");
+});

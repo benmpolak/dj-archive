@@ -23,7 +23,7 @@ def main(catalogue_only=False):
         if n != 1:
             raise RuntimeError(f'Missing injection marker: {ident}')
     # Version the refresh files in the page's hook so a new page never runs with a cached old refresh.
-    for name, attr in (('refresh.css', 'href'), ('refresh.js', 'src')):
+    for name, attr in (('refresh.css', 'href'), ('refresh.js', 'src'), ('music-core.js', 'src'), ('music-home.js', 'src')):
         if (ROOT / name).exists():
             v = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()[:10]
             html = re.sub(rf'{attr}="{re.escape(name)}(?:\?v=[0-9a-f]+)?"', f'{attr}="{name}?v={v}"', html, count=1)

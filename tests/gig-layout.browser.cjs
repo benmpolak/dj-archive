@@ -30,6 +30,11 @@ for day in ['2026-12-09','2026-12-10']: rows.append(row(day,'Range Artist'))
 for day in ['2026-11-08','2026-11-09','2026-11-10']: rows.append(row(day,'Today Artist'))
 rows.append(row('2026-11-11','Calendar Artist',title='Special, duo; evening\\show',source='RonnieSongkick',checked_at='2026-11-06'))
 weak=row('2026-11-17','Weak Artist');weak['artist']['tracks']=1;rows.append(weak)
+# A saved key identifies a night. Two listings can still carry different ticket URLs.
+rows.append(row('2027-01-06','Split Artist',venue='Blue Note London',title='Split Artist',score=30,all_names=['Split Artist']))
+rows.append(row('2027-01-06','Split Artist',venue='Blue Note London',title='Late session',etype='dj',all_names=['Split Artist','Night Guest'],url='https://tickets.example.test/late'))
+rows.append(row('2027-01-07','Dual Artist',venue='Blue Note London',score=30))
+rows.append(row('2027-01-07','Dual Artist',venue='Other Hall',title='Evening set',url='https://tickets.example.test/hall'))
 for public in [False,True]:
  g.render(rows,50,10,'Existing source warning',str(Path(sys.argv[2])/('fixture-share.html' if public else 'fixture.html')),public=public,generated='2026-11-06')
 `, repo, temp], {stdio:'pipe'});
@@ -175,6 +180,38 @@ for public in [False,True]:
       expectEqual(await dates(page),['2026-11-17','2026-11-30','2026-12-02'],'Saved includes existing one-track match');
       await page.goto(origin+'/'+file+'?saved=1&mo=2026-12');expectEqual(await dates(page),['2026-12-02']);expectEqual(await label(page,'Month Artist'),'2 Dec');
       await page.goto(origin+'/'+file+'?q=Weak');expectEqual(await dates(page),['2026-11-17'],'direct search can retrieve weak existing artist');
+      await page.goto(origin+'/'+file+'?q=Late%20session');
+      const split=page.locator('.gig-row[data-artist="Split Artist"]');
+      const details=split.locator('.gig-date-detail:not([hidden])');
+      expectEqual(await details.count(),1,'a shared save key must not reveal an unrelated ticket link');
+      expectEqual(await details.locator('.tix').getAttribute('href'),'https://tickets.example.test/late');
+      expectEqual(await split.locator('.ev-title').innerText(),'Late session');
+      expectEqual(await split.locator('.r-type').textContent(),'DJ night');
+      expectEqual(await split.locator('.also').textContent(),'with Night Guest');
+      await split.locator('.group-save').click();
+      assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('gr_saved_gigs_v1'))['2027-01-06|Split Artist|Blue Note London']===1));
+      await page.locator('#q').fill('');
+      expectEqual(await details.count(),2,'clearing search restores both listings');
+      expectEqual(await split.locator('.group-save').getAttribute('aria-pressed'),'true','the date is still saved');
+      assert(await split.locator('.ev-title').isHidden());
+      assert(await split.locator('.also').isHidden());
+      expectEqual(await split.locator('.r-type').textContent(),'Live gig');
+      await page.locator('.room[data-room="Blue Note"]').click();
+      await page.locator('#filters-toggle').click();
+      await page.locator('#venue').selectOption('Other Hall');
+      await page.keyboard.press('Escape');
+      expectEqual(await page.locator(visible).count(),1,'venue selector replaces the room filter');
+      assert(!new URL(page.url()).searchParams.has('room'));
+      expectEqual(await page.locator('#venue-name').textContent(),'Other Hall');
+      const venue=page.locator(visible+' .r-venue');
+      expectEqual(await venue.innerText(),'Other Hall');
+      expectEqual(await venue.getAttribute('href'),'?v=Other%20Hall');
+      assert(!await venue.getAttribute('data-room'));
+      expectEqual(await page.locator(visible+' .ev-title').innerText(),'Evening set');
+      await page.goto(origin+'/'+file+'?room=Blue%20Note&v=Other%20Hall');
+      expectEqual(await page.locator(visible).count(),1,'older links carrying both filters prefer the explicit venue');
+      await page.goto(origin+'/'+file+'?room=constructor');
+      assert(await page.locator(visible).count()>1,'unknown room names are ignored');
       await page.goto(origin+'/'+file+'?q=Calendar');
       const cal=page.locator(visible);await cal.locator('.detail-cue').click();
       expectEqual(await cal.locator('.source-check').textContent(),'Songkick listing · checked 6 Nov');

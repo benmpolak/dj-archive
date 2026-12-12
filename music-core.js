@@ -95,6 +95,31 @@
     }
     return validate(JSON.parse(str));
   }
+  // Match the same explicit performer evidence as gigs-fetch.py. A title
+  // can rule a cancelled date out, but it can never qualify a performer.
+  function artistDates(data, artist, now = Date.now()) {
+    const name = normaliseArtist(artist);
+    if (!name || !Array.isArray(data?.matches)) return [];
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(now);
+    const today = ["year", "month", "day"].map(k => parts.find(p => p.type === k).value).join("-");
+    const seen = new Set();
+    return data.matches.filter(g =>
+      g && /^\d{4}-\d{2}-\d{2}$/.test(g.date) && g.date >= today &&
+      !/\bcancell?ed\b|\bpostponed\b/i.test(g.title) && !/cancel|postpon|movedonline/i.test(g.status) &&
+      Array.isArray(g.performers) && g.performers.some(value =>
+        typeof value === "string" && normaliseArtist(value
+          .replace(/\((?:dj set|live|full live band|band|solo|uk|album launch)[^)]*\)/gi, "")
+          .replace(/\b(?:dj set|full live band)\b/gi, "")) === name
+      )
+    ).sort((a,b) => a.date.localeCompare(b.date)).filter(g => {
+      const key = g.date + "|" + g.venue;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   function artistTracks(artist, catalogue, count = 5) {
     const key = normaliseArtist(artist);
     return catalogue
@@ -115,5 +140,6 @@
     encode,
     decode,
     artistTracks,
+    artistDates,
   };
 });
