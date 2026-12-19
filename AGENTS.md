@@ -73,6 +73,7 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 ## Filing (crates, tags, moods, genre words)
 
 - Every track added to the archive, by the Spotify sync or a vinyl import, is filed in the same turn: `python3 enrich.py queue`, add what you actually know to `filing-by-ear.json`, then `python3 enrich.py --apply`, `python3 filing.py --apply`, `python3 build.py --catalogue-only`. `SPOTIFY-SYNC.md` ("Filing new tracks", "Filing by ear") has the rules; the skill `dj-archive-filing` has the vocabulary and Ben's conventions.
+- Tempo for new tracks comes from `tempo.py` (`SPOTIFY-SYNC.md`, "Tempo"): only where independent readings agree in a way that was tested; the rest stay blank.
 - Only blanks are filled. Never overwrite a crate, mood or tag Ben set. Mood is by ear or blank, never by rule. Leave what you cannot place: the "Needs filing" chip in the Full archive shows it to Ben.
 - `tag_audit.py` fixes tags the record's own data proves wrong (a "new" tag on an old record, Classic Jazz or Soulful House on records that are neither). Every change is in `tag-fixes.json`; `--undo` puts them back. Run `python3 compare_published.py` before publishing any filing change.
 
