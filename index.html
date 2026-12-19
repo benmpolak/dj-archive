@@ -1388,8 +1388,12 @@ function showTrackPop(track,ev){
   pop.classList.add('visible');
 }
 function closeTrackPop(){q('#track-popover').classList.remove('visible');var bd=q('#tp-backdrop');if(bd)bd.classList.remove('visible')}
-/* Close popover when clicking outside */
-document.addEventListener('click',function(e){if(!e.target.closest('#track-popover')&&!e.target.closest('tr'))closeTrackPop()});
+/* Dismiss the old panel before a different row or a sort heading handles
+   the click. Some artist links consume the event before it bubbles. */
+window.addEventListener('click',function(e){
+  const panel=q('#track-popover.visible');
+  if(panel&&!panel.contains(e.target))closeTrackPop();
+},true);
 /* Double-tap on mobile opens Spotify */
 let _lastTapTime=0,_lastTapTarget=null;
 /* BPM zone toggle */

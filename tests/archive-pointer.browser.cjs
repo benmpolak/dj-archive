@@ -52,6 +52,17 @@ async function check(engine, width) {
       await p.locator('.rf-room.open').waitFor({state:'detached'});
       await p.waitForTimeout(250);
     }
+    const panel = p.locator('#track-popover');
+    const added = p.locator('#tbody tr[data-i="3"] .col-da');
+    await added.click();
+    await panel.waitFor();
+    await p.locator('#table-wrap th.col-a').click();
+    assert.equal(await panel.isVisible(), false, 'header sort closes the previous track panel');
+    await p.locator('#tbody tr[data-i="6"] .col-da').click();
+    await panel.waitFor();
+    await p.locator('#tbody tr[data-i="1"] .rf-name').first().click();
+    await p.locator('.rf-room.open').waitFor();
+    assert.equal(await panel.isVisible(), false, 'following an artist closes the previous track panel');
     assert.deepEqual(errors, []);
     console.log('PASS', engine.name(), width, 'Discover to Full archive, pointer on two artists and back');
   } finally {await browser.close()}
