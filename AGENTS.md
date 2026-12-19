@@ -70,6 +70,12 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 - Reuse existing recordings when verified; preserve their Spotify IDs, album metadata, listening counts, archive dates and any prior vinyl ownership. Store the physical purchase date on the release rather than replacing an older archive date. Do not substitute a different remix or Spotify-only bonus track for the actual pressing's tracklist.
 - Stage Discogs imports and compare against the prior archive before applying. Keep raw exports, API responses and backups out of commits. For music-only imports use `python3 build.py --catalogue-only`, preserving Gig Radar. Check the actual desktop/mobile shelves and publication before reporting completion.
 
+## Filing (crates, tags, moods, genre words)
+
+- Every track added to the archive, by the Spotify sync or a vinyl import, is filed in the same turn: `python3 enrich.py queue`, add what you actually know to `filing-by-ear.json`, then `python3 enrich.py --apply`, `python3 filing.py --apply`, `python3 build.py --catalogue-only`. `SPOTIFY-SYNC.md` ("Filing new tracks", "Filing by ear") has the rules; the skill `dj-archive-filing` has the vocabulary and Ben's conventions.
+- Only blanks are filled. Never overwrite a crate, mood or tag Ben set. Mood is by ear or blank, never by rule. Leave what you cannot place: the "Needs filing" chip in the Full archive shows it to Ben.
+- `tag_audit.py` fixes tags the record's own data proves wrong (a "new" tag on an old record, Classic Jazz or Soulful House on records that are neither). Every change is in `tag-fixes.json`; `--undo` puts them back. Run `python3 compare_published.py` before publishing any filing change.
+
 ## Sleeve wall
 
 - The sleeve wall (`#room=wall:<did>`) and the long take (`#room=take:all`) read `wall/`: `manifest.json`, `atlas.webp` and `arrangements.bin` from `node build-wall.mjs`, and the long take's own `take-plates.webp` and `take-designs.webp`.

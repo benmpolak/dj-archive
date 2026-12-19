@@ -20,6 +20,7 @@ Rules, approved 20 November 2026 for tracks added from September 2026:
     python3 filing.py            preview against index.html
     python3 filing.py --apply    back up index.html, write it and filing-ledger.json;
                                  then run: python3 build.py --catalogue-only
+    add --all to either          the whole archive, not only tracks added from September 2026
 """
 import collections
 import datetime as dt
@@ -193,8 +194,9 @@ def main():
     ledger = json.loads((root / 'add-ledger.json').read_text())
     ledger_path = root / 'filing-ledger.json'
     auto = json.loads(ledger_path.read_text()) if ledger_path.exists() else {}
-    changes = propose(data, ledger, auto)
-    since = [t for t in data if (t.get('da') or 0) >= SINCE]
+    start_from = 0 if '--all' in sys.argv else SINCE  # --all: fill blanks across the whole archive
+    changes = propose(data, ledger, auto, start_from)
+    since = [t for t in data if (t.get('da') or 0) >= start_from]
     summary = {'since_tracks': len(since), 'to_file': len(changes),
                'tags': sum('tags' in c for c in changes), 'crates': sum('c' in c for c in changes),
                'left_without_tags': sum(not labels(t, 'tags') for t in since) - sum('tags' in c for c in changes),

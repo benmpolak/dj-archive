@@ -32,6 +32,9 @@ from zoneinfo import ZoneInfo
 _filing_spec = importlib.util.spec_from_file_location('filing', Path(__file__).resolve().parent / 'filing.py')
 filing = importlib.util.module_from_spec(_filing_spec)
 _filing_spec.loader.exec_module(filing)
+_enrich_spec = importlib.util.spec_from_file_location('enrich', Path(__file__).resolve().parent / 'enrich.py')
+enrich = importlib.util.module_from_spec(_enrich_spec)
+_enrich_spec.loader.exec_module(enrich)
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE = Path.home() / 'desk-screen' / '.secrets' / 'archive-sync'
@@ -366,11 +369,18 @@ def prepare(root, snapshot, stage):
     added_sids = [t['sid'] for t in data[len(baseline):]]
     if len(added_sids) != len(set(added_sids)) or old_sids.intersection(added_sids):
         raise SyncError('Import would introduce duplicate tracks.')
-    # File unfiled tracks from the archive's own filing (playlists, same artist, genre words).
-    # Runs after the importer checks above: it only ever fills empty tags and Uncategorized crates.
+    # File unfiled tracks. Runs after the importer checks above and only ever fills blanks on tracks
+    # added from September 2026. First enrich.py: genre words from the same artist, then the by-ear
+    # list (filing-by-ear.json: mood, crate, tags, genre words filed by whoever ran an earlier import).
+    # Then filing.py: tags and crates from the archive's own filing (playlists, same artist, genre words).
     filing_path = root / 'filing-ledger.json'
     filed_auto = json.loads(filing_path.read_text()) if filing_path.exists() else {}
+    ear_path, genre_path = root / 'filing-by-ear.json', root / 'genre-ledger.json'
+    ear = json.loads(ear_path.read_text()) if ear_path.exists() else {}
+    genre_ledger = json.loads(genre_path.read_text()) if genre_path.exists() else {}
+    tracks_enriched = enrich.apply(data, enrich.propose(data, ear), filed_auto, genre_ledger, snapshot['date'])
     tracks_filed = filing.apply(data, filing.propose(data, ledger, filed_auto), filed_auto, snapshot['date'])
+    still_unfiled = len(enrich.unfiled(data))
     html = html[:start] + packed(data) + html[end:]
     by_month = collections.defaultdict(collections.Counter)
     for name, entries in ledger.items():
@@ -387,14 +397,19 @@ def prepare(root, snapshot, stage):
     (stage / 'add-ledger.json').write_text(json.dumps(ledger, ensure_ascii=False, indent=0))
     (stage / 'guest-art.json').write_text(json.dumps(art, ensure_ascii=False, indent=2) + '\n')
     (stage / 'filing-ledger.json').write_text(filing.dump_ledger(filed_auto))
+    if genre_ledger or genre_path.exists():
+        (stage / 'genre-ledger.json').write_text(enrich.dump_ledger(genre_ledger))
     # Explicitly avoid the Gig Radar pruning performed by a full build.
     subprocess.run([sys.executable, str(stage / 'build.py'), '--catalogue-only'], check=True, capture_output=True)
     outputs = ['index.html', 'add-ledger.json', 'guest-art.json', 'filing-ledger.json', 'music/manifest.json']
+    if (stage / 'genre-ledger.json').exists():
+        outputs.append('genre-ledger.json')
     outputs += sorted(str(p.relative_to(stage)) for p in (stage / 'music').glob('tracks-*.json'))
     changes = [name for name in outputs if not (root / name).exists() or (root / name).read_bytes() != (stage / name).read_bytes()]
     return {'date': snapshot['date'], 'tracks_added': len(data) - len(baseline), 'total': len(data),
             'playlist_links_added': sum(len(p) for p in ledger.values()) - sum(len(p) for p in old_ledger.values()),
-            'artwork_added': len(art) - len(baseline_art), 'tracks_filed': tracks_filed, 'changed_files': changes,
+            'artwork_added': len(art) - len(baseline_art), 'tracks_filed': tracks_filed, 'tracks_enriched': tracks_enriched,
+            'still_unfiled': still_unfiled, 'changed_files': changes,
             'playlists': [{'name': p['name'], 'total': p['total'], 'skipped': p['skipped']} for p in snapshot['playlists']],
             'missing_monthly': snapshot['missing_monthly']}
 

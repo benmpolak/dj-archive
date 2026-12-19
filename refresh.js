@@ -675,7 +675,7 @@
     if (typeof F === 'undefined') return out;
     if (F.search) { var raw = $('#search').value, orig = caseOf[F.search] || (raw.toLowerCase() === F.search && raw !== F.search ? raw : '') || artistName[norm(F.search)] || raw || F.search; if (orig !== raw && orig.toLowerCase() === F.search) $('#search').value = orig; out.push({ k: 'search', l: '“' + orig + '”' }); if (CRED && CRED.ppl) { var who = CRED.ppl.length === 1 ? CRED.ppl[0].name + '’s credits' : 'Credits for ' + CRED.ppl.map(function (p) { return p.name; }).join(', '); out.push(CRED.off ? { k: 'credon', add: true, l: '+ ' + who + ' · ' + plural(CRED.recs, 'record') } : { k: 'cred', l: who + ' · ' + plural(CRED.recs, 'record') }); } }
     if (F.mood) out.push({ k: 'mood', v: F.mood, l: F.mood });
-    if (F.quick) { var qc = chipFor.quick(F.quick); out.push({ k: 'quick', v: F.quick, l: qc ? qc.textContent.trim() : F.quick }); }
+    if (F.quick) { var qc = chipFor.quick(F.quick); out.push({ k: 'quick', v: F.quick, l: qc ? qc.textContent.replace(/\s*[\d,]+$/, '').trim() : F.quick }); }
     if (F.timeDays) out.push({ k: 'days', v: String(F.timeDays), l: F.timeDays === 365 ? 'This year' : 'Last ' + F.timeDays + ' days' });
     [['crates', 'crate'], ['vibes', 'vibe'], ['decades', 'decade'], ['genres', 'sg'], ['tags', 'tag'], ['eras', 'era'], ['subgenres', 'sg']].forEach(function (p) { (F[p[0]] ? [].concat(Array.from(F[p[0]])) : []).forEach(function (v) { out.push({ k: p[1], v: v, l: v, set: p[0] }); }); });
     if (typeof _vinylOnly !== 'undefined' && _vinylOnly) out.push({ k: 'vinyl', l: 'Vinyl only' });
