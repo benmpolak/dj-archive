@@ -6,7 +6,28 @@ import argparse, hashlib, importlib.util, json, re
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
+def assemble_wiki():
+    """Keep room helpers private to refresh.js. Playlist-only staging can omit the UI sources."""
+    if not (ROOT / 'wiki').is_dir():
+        return
+    for ext in ('js', 'css'):
+        target = ROOT / ('refresh.' + ext)
+        source = target.read_text()
+        begin, end = '/* BEGIN MUSIC WIKI (generated from wiki/) */', '/* END MUSIC WIKI */'
+        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe']
+        if ext == 'js':
+            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'sphere'])
+        parts = [(ROOT / 'wiki' / (module + '.' + ext)).read_text().rstrip() for module in modules]
+        body = '\n\n'.join([begin, *parts, end])
+        if source.count(begin) != 1 or source.count(end) != 1:
+            raise RuntimeError('Missing wiki markers in ' + target.name)
+        updated = source[:source.index(begin)] + body + source[source.index(end) + len(end):]
+        if updated != source:
+            target.write_text(updated)
+
+
 def main(catalogue_only=False):
+    assemble_wiki()
     path = ROOT / 'index.html'
     html = path.read_text()
     start = html.index('const DATA=') + len('const DATA=')
@@ -18,6 +39,13 @@ def main(catalogue_only=False):
             source = source.replace('/*__GUEST_ART__*/{}', (ROOT / 'guest-art.json').read_text().strip())
             records = ROOT / 'vinyl-records.json'
             source = source.replace('/*__VINYL_RECORDS__*/[]', records.read_text().strip().replace('<', '\\u003c') if records.exists() else '[]')
+            if '/*__ROTATION_EVIDENCE__*/{}' in source:
+                import rotation_evidence
+                notes = json.loads((ROOT / 'sleeve-notes.json').read_text())
+                vinyl = json.loads(records.read_text()) if records.exists() else []
+                joins = rotation_evidence.joins(data, notes, vinyl)
+                public = json.dumps(joins, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+                source = source.replace('/*__ROTATION_EVIDENCE__*/{}', public)
         pattern = rf'<{tag} id="{ident}">.*?</{tag}>'
         html, n = re.subn(pattern, lambda _: f'<{tag} id="{ident}">\n{source}\n</{tag}>', html, count=1, flags=re.S)
         if n != 1:

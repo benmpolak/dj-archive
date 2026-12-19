@@ -1,0 +1,51 @@
+.wm-head{display:grid;grid-template-columns:auto 1fr minmax(325px,41%);gap:24px;align-items:center;padding:10px 0 26px}
+.wm-head h1,.wm-summary h2,.we-head h1,.we-case h2{margin:4px 0 10px;font-size:clamp(28px,3.25vw,50px);font-weight:640;letter-spacing:-.04em;line-height:1.07;color:#faf9f6}
+.wm-sub,.wm-actions,.wm-inline,.wm-pages,.wm-tabs,.we-row,.we-foot,.we-head,.we-pair{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.wm-sub>.wk-link{margin-right:6px;font-size:19px}
+.wm-head dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin:0}
+.wm-head dt,.wm-row small,.wm-list small{display:block;color:var(--wk-muted);font-size:13px;font-weight:400;line-height:1.35}
+.wm-head dd{margin:0;font-size:15px}
+.wm-tabs{border-bottom:1px solid var(--wk-line);gap:4px 26px}
+.wm-tabs button,.wm-list button{cursor:pointer;font:inherit;font-weight:530;color:var(--wk-muted);background:none;border:0;padding:12px 0;border-bottom:2px solid transparent}
+.wm-tabs button[aria-pressed=true]{border-color:var(--wk-accent);color:var(--wk-accent)}
+.wm-tabs button:hover,.wm-list button:hover{color:white}
+.wm-body{display:grid;grid-template-columns:255px minmax(0,1fr);gap:36px;margin-top:28px}
+.wm-body p,.we-head p,.we-foot p{font-size:14px;color:var(--wk-muted);margin:0 0 16px}
+.wm-list{display:grid;gap:4px;margin-top:12px;max-height:70vh;overflow:auto}
+.wm-list button{padding:10px 14px;text-align:left;line-height:1.3;border:0;border-radius:7px;color:#eee;font-weight:470}
+.wm-list small{margin-top:3px}
+.wm-list button:hover,.wm-list button[aria-pressed=true]{background:#292821;color:var(--wk-accent)}
+.wm-body select,.wm-find input,.we-head select{width:100%;background:#1c1c19;color:#eee;font:inherit;font-size:15px;border:1px solid #494944;border-radius:8px;padding:10px;white-space:nowrap;text-overflow:ellipsis}
+.wm-summary{display:flex;align-items:start;justify-content:space-between;gap:18px}
+.wm-summary h2,.we-case h2{margin-top:0;font-size:clamp(24px,2.35vw,34px)}
+.wm-summary .wm-actions{flex:none}
+.wm-inline{margin:0 0 18px;gap:16px}
+.wm-inline .wk-link,.we-foot .wk-link{color:var(--wk-accent);font-size:14px}
+.wm-row{display:grid;grid-template-columns:54px 1fr minmax(135px,.78fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--wk-line)}
+.wm-name>.wk-link,.we-row strong{font-size:16px;line-height:1.3;font-weight:580}
+.wm-why{font-size:13px;color:#bbb9b1;white-space:pre-wrap}
+.wm-pages{justify-content:space-between;margin-top:16px;font-size:14px}
+.wm-pages button:disabled{opacity:.45;cursor:default}
+.wm-find{margin-bottom:16px}
+@media(max-width:1000px){
+ .wm-head{grid-template-columns:auto 1fr}.wm-head dl{grid-column:span 2;display:flex;justify-content:space-between;flex-wrap:wrap}
+ .wm-body{grid-template-columns:200px 1fr;gap:20px}
+ .wm-summary{display:block}.wm-summary .wm-actions{margin:0 0 12px}
+ .wm-row{grid-template-columns:auto 1fr auto;gap:6px 12px}
+ .wm-row .wk-cover{grid-row:span 2}.wm-why{grid-column:2}.wm-row .wm-actions{grid-column:3;grid-row:1/3}
+}
+@media(max-width:760px){
+ .wm-head{gap:12px;padding-top:0}.wm-head .wk-cover{width:84px!important;height:84px!important}.wm-head dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+ .wm-head dd{font-size:13px}.wm-sub{gap:7px}.wm-sub>.wk-link{font-size:16px}
+ .wm-tabs{gap:0 14px}.wm-tabs button{padding:8px 0;font-size:14px}
+ .wm-body{display:block;margin-top:16px}
+ .wm-body select,.wm-find input{font-size:16px}.wm-list{display:flex;overflow:auto;margin-bottom:20px}
+ .wm-list button{flex:0 0 auto;max-width:190px;padding:8px 11px;font-size:14px;background:#1b1b19}
+}
+@media(max-width:515px){
+ .wm-row{grid-template-columns:44px minmax(0,1fr);gap:6px 12px}
+ .wm-row .wm-actions{grid-column:2;grid-row:auto;padding-top:5px}
+ .wm-row .wk-cover{height:44px!important;width:44px!important;align-self:start}
+ .wm-head .wk-cover{align-self:start}
+ .wm-list button{max-width:160px}
+}

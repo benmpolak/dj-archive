@@ -101,6 +101,16 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 - One name per feature: Your years, Remember these?, The Selector, Similar artists. The Rediscover overlay is still reachable from Remember these?.
 - Two data slips are mended at load in refresh.js (Blue Note Sessions filed under Duke Pearson; Spotify's year 1900). For a real data fix, change the source data and drop the runtime mend.
 
+## Heavy rotation and music wiki
+
+Keep the play rankings independent of the rules for displaying sleeves. Every eligible record can rank, including one shown in New in or Just bought on vinyl. Count each Spotify ID once per record and once for each explicitly credited artist, across all release years. Use the rolling windows stored in the archive and the listening panel exclusions. A purchase contributes no plays.
+
+Use verified album tracklists to bring singles and album versions together. Keep different mixes, conflicting matches and compilation appearances separate. Preserve the original artist, album, IDs, dates and counts in DATA. Keep the inputs to rotation_evidence.py available in Spotify staging as well as normal builds. On a history refresh or import, run the rotation evidence and chart tests and check a chart breakdown against the deduplicated recordings.
+
+The wiki modules live in wiki/. Run python3 build.py --catalogue-only to assemble them into refresh.js and refresh.css and stamp the references. Personal finds, annotations, picks and studio versions belong in browser storage only.
+
+Check new artists and releases for origin and recording evidence. Keep source links in wiki/origins.js, wiki/recordings.js and wiki/atlas.js. Prefer explicit artist or label credits where databases disagree. Disambiguate artists by release, preserve country or region level uncertainty, and use only specific verified places for shared city suggestions. Never use pressing plants, sales markets, label addresses or Ben's listening location as an origin. Keep raw source dumps and personal data out of the repository.
+
 ## Listening history refresh
 
 - When a new Spotify Extended Streaming History export arrives, unzip it outside the repository and run `python3 refresh-listening.py "/path/to/Spotify Extended Streaming History"`. Without `--apply` it is a dry run. It reruns the original panel calculations (play counts and windows, Biggest Binges, Trips, Your Eras, Obsession Arcs, This Time of Year) on a scratch copy and refuses to touch anything but those data lines. Then run `python3 build.py --catalogue-only` and the tests.

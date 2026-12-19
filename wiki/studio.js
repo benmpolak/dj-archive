@@ -1,0 +1,553 @@
+/* Set studio. Keep the working order, pins and versions separate from the live player draft. */
+labViews.studio = function (host, seed, s, X) {
+  const KEY = 'dj_archive_studio_v1', MAX = 250;
+  const directions = { rise: 'Build up', level: 'Hold steady', arch: 'Peak and ease', fall: 'Wind down' };
+  const empty = () => ({ name: '', ids: [], pins: [], count: 10, direction: 'rise' });
+  const index = new Map(), keys = DATA.map(t => trackKey(t));
+  keys.forEach((k, i) => { if (!index.has(k)) index.set(k, i); });
+  const idOf = i => keys[i], resolve = k => index.get(k);
+  const playable = i => isSp(DATA[i]);
+  const bpm = i => DATA[i]?.tp > 0 ? DATA[i].tp : null;
+  // The archive stores 0 across all audio fields when readings are unavailable.
+  const energy = i => DATA[i]?.e > 0 && DATA[i].e <= 1 ? DATA[i].e : null;
+  const pace = i => bpm(i) ? bpmTxt(DATA[i]) : '–';
+  const watts = i => energy(i) == null ? '–' : String(Math.round(100 * energy(i)));
+  const time = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  const gap = (a, b) => bpm(a) && bpm(b) ? bpm(b) - bpm(a) : null;
+  function changeText(a, b) {
+    const n = gap(a, b);
+    if (n == null) return 'BPM unknown';
+    const value = Math.round(n * 10) / 10;
+    return (DATA[a].tq || DATA[b].tq ? '~' : '') + (value > 0 ? '+' : '') + value + ' BPM';
+  }
+  const copy = x => JSON.parse(JSON.stringify(x));
+  function valid(w) {
+    return w && typeof w.name === 'string' && Array.isArray(w.ids) && Array.isArray(w.pins)
+      && w.ids.length <= MAX && w.ids.every(k => typeof k === 'string')
+      && Number.isInteger(w.count) && w.count >= 2 && w.count <= 32
+      && Object.hasOwn(directions, w.direction);
+  }
+  let work = empty(), versions = [], disk, warning = '', undo = [], redo = [];
+  try {
+    disk = localStorage.getItem(KEY);
+    if (disk != null) {
+      const data = JSON.parse(disk);
+      if (!valid(data.work) || !Array.isArray(data.versions) || !data.versions.every(v => valid(v.work))) throw Error();
+      work = data.work;
+      versions = data.versions;
+    }
+  } catch (_) { warning = 'Storage unavailable. This session is unsaved. Export a tracklist before leaving.'; }
+
+  let selected = Math.max(0, work.ids.indexOf(idOf(seed))), mode = 'after', query = '', pool = 'all';
+  let drag = -1, message = '', timer;
+  const list = () => work.ids.map(resolve);
+  const has = i => work.ids.includes(idOf(i));
+  const title = () => work.name.trim() || 'Untitled set';
+  const pinned = n => work.pins.includes(work.ids[n]);
+  const archiveList = () => typeof filtered === 'undefined' ? [] : filtered;
+  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => resolve(trackKey(t))).filter(Number.isInteger);
+  const picks = () => X.picks().filter(i => DATA[i]);
+  function status() {
+    const el = $('.ws-status', host);
+    if (el) { el.textContent = warning || message || (disk ? 'Saved on this device' : 'Saves on this device'); el.classList.toggle('ws-warn', !!warning); }
+  }
+  function save() {
+    if (!warning) {
+      try {
+        if (localStorage.getItem(KEY) !== disk) warning = 'Changed in another window. Export these edits before reloading.';
+        else {
+          const next = JSON.stringify({ work, versions });
+          localStorage.setItem(KEY, next);
+          disk = next;
+        }
+      } catch (_) { warning = 'Could not save. Export a tracklist before leaving.'; }
+    }
+    status();
+    return !warning;
+  }
+  function say(text) {
+    message = text; status();
+    clearTimeout(timer);
+    timer = setTimeout(() => { message = ''; status(); }, 4500);
+  }
+  function mutate(fn, note) {
+    undo.push({ work: copy(work), selected });
+    if (undo.length > 50) undo.shift();
+    redo = [];
+    fn();
+    selected = Math.max(0, Math.min(selected, work.ids.length - 1));
+    work.pins = work.pins.filter(k => work.ids.includes(k));
+    mode = 'after'; query = '';
+    save(); draw(); say(note);
+  }
+  function historyStep(from, to, note) {
+    const entry = from.pop();
+    if (!entry) return;
+    to.push({ work, selected });
+    work = entry.work; selected = entry.selected; query = ''; mode = 'after';
+    save(); draw(); say(note);
+  }
+  function addMany(arr, initial = false) {
+    const incoming = [...new Set(arr.filter(i => DATA[i] && !has(i)).map(idOf))];
+    if (!incoming.length) { if (!initial) say('No new tracks to add.'); return; }
+    if (incoming.length + work.ids.length > MAX) { say('This would exceed 250 tracks. Choose fewer tracks.'); return; }
+    mutate(() => {
+      selected = work.ids.length;
+      work.ids.push(...incoming);
+    }, plural(incoming.length, 'track') + ' added');
+  }
+
+  // Rank against the adjoining tracks and the chosen contour. Missing readings never count as matches.
+  const features = new Map();
+  function facts(i) {
+    if (!features.has(i)) {
+      const t = DATA[i];
+      features.set(i, { artist: primary(t).toLowerCase(), crates: t.c || [], tags: t.tags || [], mood: t.vb });
+    }
+    return features.get(i);
+  }
+  function overlap(a, b) { return a.some(x => b.includes(x)); }
+  function affinity(a, b) {
+    if (a == null || b == null) return 0;
+    const x = facts(a), y = facts(b);
+    return (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
+      (x.mood && x.mood === y.mood ? 1.5 : 0) - (x.artist === y.artist ? 7 : 0);
+  }
+  const curve = p => ({ level: 0, rise: p, arch: Math.sin(Math.PI * p), fall: -p })[work.direction];
+  function poolIndices() {
+    if (pool === 'picks') return picks();
+    if (pool === 'list') return archiveList().map(t => resolve(trackKey(t))).filter(Number.isInteger);
+    return DATA.map((_, i) => i);
+  }
+  function pairings(...ends) {
+    const cues = new Map();
+    for (const i of ends) {
+      if (!DATA[i]) continue;
+      for(const {p,group} of wikiLocationIndex().get(i)||[]){
+        for(const neighbour of p.groups){
+          if(neighbour===group||group.broad||neighbour.broad)continue;
+          for(const to of neighbour.ids) if(!cues.has(to)) cues.set(to,{note:group.name+' · '+group.label+' / '+neighbour.name+' · '+neighbour.label,label:p.name, weight:2});
+        }
+      }
+      for (const {to, note} of X.ear(i)) if (DATA[to]) cues.set(to, {note, label:'By ear', weight:10});
+      for (const {to, note} of X.notes(i)) if (DATA[to]) cues.set(to, {note, label:'Your connection', weight:14});
+    }
+    return cues;
+  }
+  function ranked(left, right, excluded, used, targetBpm, targetEnergy, options, limit, bridge = false) {
+    const results = [], seen = new Set(), cues = pairings(left,right);
+    for (const i of options) {
+      if (i == null || excluded.has(keys[i]) || seen.has(keys[i]) || !wikiPanelTrack(DATA[i])) continue;
+      seen.add(keys[i]);
+      const before = gap(left, i), after = gap(i, right);
+      if (bridge && (before == null || after == null ||
+        Math.max(Math.abs(before), Math.abs(after)) >= Math.abs(gap(left, right)))) continue;
+      const tempo = bpm(i), power = energy(i);
+      let score = affinity(left, i) + affinity(right, i) - (used.has(facts(i).artist) ? 3 : 0);
+      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * 1.45 : 14;
+      if (targetEnergy != null) score -= power ? Math.abs(power - targetEnergy) * 12 : 3;
+      if (before != null) score -= Math.abs(before) * .55;
+      if (after != null) score -= Math.abs(after) * .55;
+      if (bridge) score -= Math.max(Math.abs(before), Math.abs(after));
+      if (DATA[i].tq) score -= .4;
+      if (cues.has(i)) score += cues.get(i).weight;
+      results.push({ i, score });
+    }
+    results.sort((a, b) => b.score - a.score);
+    const artists = new Set(), best = [];
+    for (const r of results) {
+      const name = facts(r.i).artist;
+      if (artists.has(name)) continue;
+      best.push(r.i); artists.add(name);
+      if (best.length >= limit) break;
+    }
+    return best;
+  }
+  function build() {
+    const tracks = list(), n = work.count;
+    if (!tracks.length || tracks.some(i => i == null)) return say('Choose a starting track first.');
+    if (tracks.some((i, j) => j >= n && pinned(j))) return say('Increase the count to include every pin.');
+    const plan = Array.from({length:n}, (_, j) => j === 0 || pinned(j) ? tracks[j] : null);
+    const fixed = plan.filter(i => i != null);
+    const used = new Set(fixed.map(i => facts(i).artist)), excluded = new Set(fixed.map(idOf));
+    const options = poolIndices(), anchor = tracks[0];
+    const previous = new Set(work.ids);
+    // Follow a straight path into the next pin. After the last pin, use the requested shape.
+    let start = 0;
+    for (let j = 1; j < n; j++) {
+      if (plan[j] != null) { start = j; continue; }
+      const end = plan.findIndex((i, k) => k > j && i != null);
+      function target(get, range) {
+        const a = get(plan[start]) ?? get(plan[j-1]) ?? get(anchor);
+        const b = end < 0 ? null : get(plan[end]);
+        if (a == null) return b;
+        if (b != null) return a + (b - a) * (j - start) / (end - start);
+        return a + range * (curve(j / (n-1)) - curve(start / (n-1)));
+      }
+      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, 6);
+      const best = rankedTracks.find(i => !previous.has(idOf(i))) ?? rankedTracks[0];
+      if (best == null) return say('Too few different tracks. Try the whole archive or a shorter set.');
+      plan[j] = best; excluded.add(idOf(best)); used.add(facts(best).artist);
+    }
+    mutate(() => { work.ids = plan.map(idOf); selected = 0; }, 'Opening track and pins kept. Undo to go back.');
+  }
+
+  const btn = (cmd, text, extra = '', hint = '') => '<button type="button" class="ws-btn" data-ws="' + cmd + '" ' + extra +
+    (hint ? ' title="' + E(hint) + '" aria-label="' + E(hint) + '"' : '') + '>' + text + '</button>';
+  const ix = i => 'data-idx="' + i + '"';
+  function info(i) {
+    const t = DATA[i];
+    const bits = [bpm(i) ? pace(i) + ' BPM' : 'BPM unknown',
+      energy(i) == null ? '' : 'Energy ' + watts(i) + '/100', t.duration > 0 ? time(t.duration) : ''];
+    return bits.filter(Boolean).join(' · ');
+  }
+  function plot(tracks) {
+    if (tracks.length === 1 && DATA[tracks[0]]) {
+      const i = tracks[0];
+      return '<div class="ws-anchor">' + X.cover(i,76) + '<div class="ws-name"><div class="wk-kicker">Opening track</div>' +
+        X.track(i) + '<span>' + X.artist(i) + '</span><small>' + info(i) + '</small></div></div>';
+    }
+    const values = tracks.map(bpm).filter(Boolean);
+    const low = Math.min(...values), high = Math.max(...values);
+    const floor = Math.max(0, low - 3), span = Math.max(6, high + 3 - floor);
+    const n = tracks.length, step = 42;
+    const y = i => 8 + 68 * (1 - (bpm(i) - floor) / span);
+    let lines = '', points = '', columns = '';
+    tracks.forEach((i, j) => {
+      const x = step * (j + .5), prev = tracks[j - 1];
+      if (energy(i) != null) {
+        const h = 68 * energy(i);
+        lines += '<rect x="' + (x-11) + '" y="' + (80-h) + '" width="22" height="' + h + '" rx="3" fill="#555451"/>';
+      }
+      if (bpm(i)) {
+        if (bpm(prev)) points += '<line x1="' + (x-step) + '" y1="' + y(prev) + '" x2="' + x + '" y2="' + y(i) + '" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke"/>';
+
+      }
+      const label = DATA[i] ? (j+1) + '. ' + primary(DATA[i]) + ' - ' + DATA[i].t + ' · ' + info(i) : 'Track unavailable';
+      columns += btn('select', '<b>' + pace(i) + '</b>' + (bpm(i) ? '<i class="' + (DATA[i].tq ? 'ws-est' : '') + '" style="top:' + (20+y(i)) + 'px"></i>' : '') + '<span>' + (j+1) + (pinned(j) ? ' ◆' : '') + '</span>',
+        ix(j) + ' aria-pressed="' + (j===selected) + '"', label);
+    });
+    return '<div class="ws-legend"><span><i></i> BPM</span><span><i></i> Energy</span><small>~ Estimated · – Unknown</small></div>' +
+      '<div class="ws-scroll"><div class="ws-graph" style="min-width:' + (n * step) + 'px">' +
+      '<svg viewBox="0 0 ' + (n * step) + ' 88" preserveAspectRatio="none" aria-hidden="true">' + lines + points + '</svg>' +
+      columns + '</div></div>';
+  }
+  function row(i, j, tracks) {
+    const t = DATA[i], tag = ix(j), lock = pinned(j), active = j === selected;
+    if (!t) return '<li class="ws-track"><span>Track unavailable in this archive</span>' + btn('remove', 'Remove', tag) + '</li>';
+    const prev = tracks[j-1], delta = gap(prev, i);
+    const diff = j === 0 ? 'Opener' : delta == null ? '–' : changeText(prev, i).replace(' BPM','');
+    return '<li class="ws-track' + (active ? ' ws-current' : '') + '" data-row="' + j + '" draggable="true">' +
+      btn('select', String(j+1).padStart(2,'0'), tag + ' aria-pressed="' + active + '"', 'Inspect track ' + (j+1)) +
+      X.cover(i, 38) +
+      '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span></div>' +
+      '<div class="ws-metric"><b>' + pace(i) + '</b><small class="' + (Math.abs(delta)>6 ? 'ws-jump' : '') + '">' + diff + '</small></div>' +
+      '<div class="ws-row-tools">' + X.play(i) +
+      btn('pin', lock ? '◆' : '◇', tag + ' aria-pressed="' + lock + '"', (lock ? 'Unpin' : 'Pin') + ' track ' + (j+1)) +
+      btn('up', '↑', tag + (!j ? ' disabled' : ''), 'Move track ' + (j+1) + ' up') +
+      btn('down', '↓', tag + (j===tracks.length-1 ? ' disabled' : ''), 'Move track ' + (j+1) + ' down') +
+      btn('remove', '×', tag + (lock ? ' disabled' : ''), 'Remove track ' + (j+1)) +
+      '</div></li>';
+  }
+  function neighbours() {
+    const tracks = list(), j = selected;
+    if (mode === 'after') return [tracks[j], tracks[j+1]];
+    return [tracks[j-1], tracks[mode === 'swap' ? j+1 : j]];
+  }
+  function proposals() {
+    const [left, right] = neighbours(), tracks = list();
+    if (mode === 'search') return X.find(query.trim(), 20).filter(i => !has(i)).slice(0, 9);
+    if (tracks.length === 0) {
+      const options = pool === 'all' ? archiveList().map(t => resolve(trackKey(t))) : poolIndices();
+      const artists = new Set(), starters = [];
+      for (const i of options) {
+        if (!DATA[i] || !bpm(i) || artists.has(primary(DATA[i]))) continue;
+        artists.add(primary(DATA[i])); starters.push(i);
+        if (starters.length === 5) break;
+      }
+      return starters;
+    }
+    const target = (get, step) => {
+      const a = get(left), b = get(right);
+      if (a != null && b != null) return (a+b) / 2;
+      if (a == null) return b ?? get(tracks[selected]);
+      const p = Math.min(1, (selected+1) / Math.max(1, work.count-1));
+      return a + step * (curve(p) - curve(Math.max(0,p-.15)));
+    };
+    const options = poolIndices();
+    const matches = ranked(left, right, new Set(work.ids), new Set(tracks.filter(i => DATA[i]).map(i => facts(i).artist)),
+      target(bpm,10), target(energy,.25), options, 5, mode === 'bridge');
+    if (mode !== 'bridge') {
+      // Leave a place for a musical connection even when its tempo is a long way off.
+      const linked = [...pairings(left,right).keys()].find(i => !has(i) && options.includes(i));
+      if (linked != null && !matches.includes(linked)) matches.splice(1,0,linked);
+    }
+    return matches;
+  }
+  function candidates() {
+    const box = $('.ws-candidates', host);
+    if (!box) return;
+    const [left, right] = neighbours();
+    const suggestions = proposals(), cues = mode === 'search' ? new Map() : pairings(left,right);
+    box.innerHTML = suggestions.map(i => {
+      const deltas = [];
+      if (left != null && mode !== 'search') deltas.push('In ' + changeText(left, i));
+      if (right != null && mode !== 'search') deltas.push('Out ' + changeText(i, right));
+      const act = mode === 'swap' ? 'Swap' : mode === 'bridge' ? 'Bridge' : mode === 'after' && work.ids.length ? 'Insert' : 'Add';
+      const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
+      const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
+      const queue = [left, i, right].filter(k => k != null);
+      const cue = cues.get(i);
+      const reason = cue ? '<p class="ws-reason"><b>' + E(cue.label) + '</b> ' + E(cue.note) + '</p>' : '';
+      return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
+        '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
+        '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
+        (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
+    }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
+      mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
+  }
+
+  function inspector() {
+    const current = list()[selected], t = DATA[current], n = selected + 1;
+    const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
+    if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
+    const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
+    const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
+      mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
+      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Follow on from track ' + n + '.';
+    return '<div class="ws-inside">' +
+      (t ? '<div class="ws-featured">' + X.cover(current,68) + '<div class="ws-name"><div class="wk-kicker">Track ' + n +
+        (pinned(selected) ? ' · Pinned' : '') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
+        '<small>' + info(current) + '</small></div>' + X.play(current) + '</div>' +
+        '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
+        (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
+          (d == null ? ' · Check by ear' : Math.abs(d)>6 ? ' · Check the change' : '') + '</div>' : '') +
+        '<div class="ws-tabs" role="group" aria-label="Try a change">' + tabs.map(([k, label]) =>
+          btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
+            (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
+          k === 'bridge' ? 'Bridge the tempo change into this track' : k === 'swap' && pinned(selected) ? 'Unpin before swapping' : label)).join('') + '</div>' +
+        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Search results go to the end of the set.' : summary) + '</p>' :
+        '<h3>Choose an opener</h3><p class="ws-hint">Search the collection, bring in your picks or start with a suggestion.</p>') +
+      '<label class="ws-search"><span>Search the archive</span><input type="search" autocomplete="off" data-field="query" placeholder="Artist, track or album" value="' + E(query) + '"></label>' +
+      '<div class="ws-candidates"></div></div>';
+  }
+  function versionsPanel() {
+    return versions.length ? '<details class="ws-history"><summary>' + plural(versions.length,'saved version') + '</summary>' +
+      versions.map((v,i) => '<div><span>' + E(v.work.name || 'Untitled set') + '<small>' +
+        E(new Date(v.when).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})) +
+        ' · ' + plural(v.work.ids.length, 'track') + '</small></span>' + btn('restore','Restore',ix(i)) + '</div>').join('') + '</details>' : '';
+  }
+  function draw() {
+    const tracks = list(), missing = tracks.some(i => i == null), n = tracks.length;
+    const times = tracks.map(i => DATA[i]?.duration).filter(ms => ms > 0);
+    const jumps = tracks.map((i, j) => [j, gap(tracks[j-1], i)]).filter(pair => pair[1] != null && Math.abs(pair[1])>6);
+    jumps.sort((a,b) => Math.abs(b[1])-Math.abs(a[1]));
+    const unknown = tracks.filter(i => !bpm(i)).length, available = tracks.filter(playable).length;
+    const poolNames = {all:'Whole archive',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
+    const opts = (obj,val) => Object.entries(obj).map(([k,label]) => '<option value="' + k + '"' + (k===val ? ' selected' : '') + '>' + E(label) + '</option>').join('');
+    const timer = times.length ? time(times.reduce((sum,x)=>sum+x,0)) + (times.length===n ? ' total' : ' across ' + times.length + ' of ' + n + ' timed tracks') : '';
+    const sleeves = !n ? archiveList().slice(0,100).map(t=>resolve(trackKey(t))).filter(i=>DATA[i] && X.art(i)).slice(0,4) : [];
+    const useSeed = DATA[seed] && !has(seed);
+    const useRoute = routeIds.filter(i=>!has(i));
+    const useDraft = draft().some(i => !has(i));
+    const usePicks = picks().some(i => !has(i));
+    host.innerHTML = '<section class="ws-shell">' +
+      '<div class="ws-head"><div class="ws-title"><h2>Set studio</h2><span class="ws-status" role="status"></span></div>' +
+      '<div class="ws-buttons">' + btn('undo','↶ Undo',undo.length ? '' : 'disabled') + btn('redo','↷ Redo',redo.length ? '' : 'disabled') +
+      (n ? btn('new','New set') : '') + '</div></div>' +
+      '<div class="ws-namebar"><input aria-label="Set name" data-field="name" type="text" maxlength="100" value="' + E(work.name) + '" placeholder="Name this set">' +
+      (n ? '<div class="ws-buttons">' + btn('snapshot','Keep version') + btn('export','Export .txt') +
+        btn('transfer','Use in set builder',missing ? 'disabled' : '') + '</div>' : '') + '</div>' + versionsPanel() +
+      (useRoute.length || useSeed || usePicks || useDraft ? '<div class="ws-source">' +
+        (useRoute.length ? btn('route','+ Add globe route ('+useRoute.length+')') : '') +
+        (useSeed ? btn('seed','+ ' + E(DATA[seed].t) + ' · ' + E(primary(DATA[seed]))) : '') +
+        (usePicks ? btn('picks','+ Add picks (' + picks().filter(i => !has(i)).length + ')') : '') +
+        (useDraft ? btn('draft','+ Add current draft (' + draft().filter(i => !has(i)).length + ')') : '') + '</div>' : '') +
+      (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
+      '<div class="ws-grid"><div class="ws-main">' +
+      (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
+        (timer ? '<span>' + timer + '</span>' : '') +
+        (unknown ? '<span>' + unknown + ' without BPM</span>' : '') +
+        btn('order','Order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
+        plot(tracks) : '<div class="ws-intro">' +
+        (sleeves.length ? '<div class="ws-sleeves" aria-hidden="true">' + sleeves.map(i=>X.cover(i,76)).join('') + '</div>' : '') +
+        '<div class="wk-kicker">From your collection</div><h3>Where does the first track take you?</h3>' +
+        '<p>Start with one track and build an order around it. Pin the records you want to keep, then listen to the changes.</p>' +
+        '<p>This working set is separate from your set builder draft.</p></div>') +
+      '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
+      '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
+      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + '</select></label>' +
+      btn('build', n > 1 ? 'Rebuild' : 'Build set', !n || missing ? 'disabled' : '') + '</div>' +
+      '<p class="ws-hint">Build keeps the opener and pinned tracks in place. Other slots are filled with suggestions. You can undo.</p>' +
+      (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
+        btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
+        '</div><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
+      '</div><aside class="ws-aside" aria-label="Suggestions and search">' + inspector() + '</aside></div></section>';
+    status(); candidates(); markPlaying();
+    const graph = $('.ws-scroll', host), active = $('.ws-graph button[aria-pressed="true"]', host);
+    if (graph && active) graph.scrollLeft = active.offsetLeft - (graph.clientWidth - active.offsetWidth)/2;
+  }
+  function select(n, action) {
+    selected = n; mode = action; query = '';
+    draw();
+    const el = $('.ws-aside', host);
+    if (host.clientWidth < 875) el.scrollIntoView({ block:'start' });
+  }
+  function move(from, to) {
+    if (from===to || from<0 || to<0 || from>=work.ids.length || to>=work.ids.length) return;
+    mutate(() => { work.ids.splice(to,0,work.ids.splice(from,1)[0]); selected = to; }, 'Moved to position ' + (to+1));
+  }
+  function download() {
+    const rows = list().map((i,j) => {
+      const t = DATA[i];
+      return (j+1) + '. ' + (t ? t.a + ' - ' + t.t + (t.al ? ' (' + t.al + ')' : '') + ' | ' + info(i) : 'Unavailable · ' + work.ids[j]);
+    });
+    const url = URL.createObjectURL(new Blob([[title(), '', ...rows, ''].join('\n')], {type:'text/plain;charset=utf-8'}));
+    const a = doc.createElement('a');
+    a.href = url; a.download = title().replace(/[\\/:*?"<>|]/g,'-') + '.txt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function transfer() {
+    const tracks = list().map(i => DATA[i]);
+    if (!tracks.length || tracks.some(t => !t)) return;
+    if (djSet.length) {
+      if (!window.confirm('Replace the current ' + plural(djSet.length,'track') + ' in Set builder with “' + title() + '”? A copy of the current draft will be kept in Set studio.')) return;
+      const old = draft();
+      if (old.length !== djSet.length || old.length > MAX) return say('Save the current draft separately first. Nothing was replaced.');
+      versions.unshift({ when: Date.now(), work: { ...empty(), name: setDesc || 'Previous draft', ids: old.map(idOf) } });
+      if (!save()) { versions.shift(); return; }
+    }
+    _setPlaying = false; _setIndex = -1; _mixSeed = tracks[0];
+    djSet = tracks; setDesc = title(); renderSet();
+    draw();
+    say('In set builder · ' + plural(tracks.length, 'track'));
+  }
+  function handle(e) {
+    const b = e.target.closest('[data-ws]'), row = e.target.closest('[data-row]');
+    if (!b) {
+      if (row && !e.target.closest('a,button,input,select,[role=button]')) select(+row.dataset.row, 'after');
+      return;
+    }
+    const act = b.dataset.ws, i = +b.dataset.idx;
+    if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'mode') select(selected, b.dataset.mode);
+    if (act === 'order') $('.ws-orderhead',host)?.scrollIntoView({block:'start'});
+    if (act === 'undo') historyStep(undo,redo,'Change undone');
+    if (act === 'redo') historyStep(redo,undo,'Change restored');
+    if (act === 'up') move(i,i-1);
+    if (act === 'down') move(i,i+1);
+    if (act === 'picks') addMany(picks());
+    if (act === 'route') addMany(routeIds);
+    if (act === 'draft') addMany(draft());
+    if (act === 'seed') addMany([seed]);
+    if (act === 'build') build();
+    if (act === 'listen') playQueue(list().filter(playable).map(k => DATA[k].sid),0);
+    if (act === 'audition') {
+      const [a,z] = neighbours();
+      playQueue([a,i,z].filter(playable).map(k => DATA[k].sid),0);
+    }
+    if (act === 'pin') mutate(() => {
+      const k = work.ids[i];
+      work.pins = pinned(i) ? work.pins.filter(x => x !== k) : [...work.pins, k];
+      selected = i;
+    }, pinned(i) ? 'Unpinned' : 'Pinned for the next build');
+    if (act === 'remove' && !pinned(i)) mutate(() => { work.ids.splice(i,1); selected = i; }, 'Track removed');
+    if (act === 'accept') {
+      if (has(i)) return say('Already in the set.');
+      if (mode !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
+      if (mode === 'swap' && pinned(selected)) return say('Unpin before swapping.');
+      const pos = mode === 'search' ? work.ids.length : mode === 'after' && work.ids.length ? selected+1 : selected;
+      mutate(() => { work.ids.splice(pos,mode === 'swap' ? 1 : 0,idOf(i)); selected = pos; }, mode === 'swap' ? 'Track swapped' : 'Track added');
+    }
+    if (act === 'new') {
+      if (!versions.some(v => JSON.stringify(v.work) === JSON.stringify(work))) {
+        versions.unshift({work:copy(work), when:Date.now()});
+        if (!save()) { versions.shift(); return; }
+      }
+      mutate(() => { work = empty(); }, 'Previous set saved in versions.');
+    }
+    if (act === 'snapshot') {
+      versions.unshift({ work: copy(work), when: Date.now() });
+      if (!save()) versions.shift();
+      draw(); say('Version kept on this device');
+    }
+    if (act === 'restore' && versions[i]) mutate(() => { work = copy(versions[i].work); selected = 0; }, 'Version restored');
+    if (act === 'export') download();
+    if (act === 'transfer') transfer();
+    if (!e.detail && !b.isConnected) {
+      const target = act === 'mode' ? '[data-mode="' + mode + '"]' :
+        ['up','down','pin','select'].includes(act) ? '.ws-track [data-ws="select"][data-idx="' + selected + '"]' :
+        act === 'accept' ? '[data-field="query"]' : '[data-ws="' + act + '"]:not(:disabled)';
+      $(target,host)?.focus({preventScroll:true});
+    }
+  }
+  function input(e) {
+    const field = e.target.dataset.field;
+    if (field === 'name') { work.name = e.target.value; save(); }
+    if (field === 'query') {
+      query = e.target.value;
+      mode = query.trim() ? 'search' : 'after';
+      if (!query.trim()) {
+        $('.ws-aside', host).innerHTML = inspector();
+        $('.ws-aside input', host).focus();
+      } else {
+        const hint = $('.ws-try', host);
+        if (hint) hint.textContent = 'Search results go to the end of the set.';
+        $$('.ws-tabs button', host).forEach(b => b.setAttribute('aria-pressed','false'));
+      }
+      candidates();
+    }
+  }
+  function change(e) {
+    const field = e.target.dataset.field;
+    if (!['count','direction','pool'].includes(field)) return;
+    if (field === 'count') {
+      work.count = Math.max(2, Math.min(32, Math.round(+e.target.value || 10)));
+      e.target.value = work.count;
+    }
+    if (field === 'direction') work.direction = e.target.value;
+    if (field === 'pool') pool = e.target.value;
+    save(); candidates();
+  }
+  function startDrag(e) {
+    const row = e.target.closest('[data-row]');
+    if (!row || e.target.closest('a,button,img')) return;
+    drag = +row.dataset.row;
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain',String(drag+1));
+  }
+  function over(e) {
+    if (drag < 0) return;
+    e.preventDefault();
+    const row = e.target.closest('[data-row]');
+    $$('.ws-drop',host).forEach(el => el.classList.remove('ws-drop'));
+    if (row) row.classList.add('ws-drop');
+  }
+  function clear() { drag = -1; $$('.ws-drop',host).forEach(el => el.classList.remove('ws-drop')); }
+  function drop(e) {
+    if (drag < 0) return;
+    e.preventDefault();
+    const row = e.target.closest('[data-row]');
+    if (row) move(drag,+row.dataset.row);
+    clear();
+  }
+  function keydown(e) {
+    if (e.target.dataset.field !== 'query' || e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.target.value = '';
+      input(e);
+    }
+    if (e.key === 'Enter' && e.target.value.trim()) {
+      e.preventDefault();
+      $('.ws-choice [data-ws="accept"]',host)?.click();
+    }
+  }
+  const handlers = { click:handle, input, change, keydown, dragstart:startDrag, dragover:over, dragend:clear, drop };
+  for (const k in handlers) host.addEventListener(k, handlers[k]);
+  const routeIds=Array.isArray(s.o?.route)?s.o.route.map(resolve).filter(i=>DATA[i]):[];
+  const source = s.o?.source, start = source==='route'?routeIds:source === 'picks' ? picks() : source === 'draft' ? draft() : DATA[seed] ? [seed] : [];
+  if (!work.ids.length && start.length && start.length <= MAX) addMany(start,true);
+  else draw();
+  doc.addEventListener('wiki-picks',draw);
+  return () => { doc.removeEventListener('wiki-picks',draw); clearTimeout(timer); for (const k in handlers) host.removeEventListener(k, handlers[k]); };
+};

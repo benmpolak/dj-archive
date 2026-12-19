@@ -469,73 +469,183 @@
     items.sort(function(a,b){return b.da-a.da});
     return items.map(function(x){return x.html}).join('');
   }
-  function onRepeatShelf(groups=groupRecords()){
-    var yr=new Date().getFullYear();
-    var gs=groups.filter(function(g){
-      var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
-      return g.p1>=3&&hasSpotify(g)&&(r===yr||r===yr-1);
+  /* Listening and shelving have different jobs. Build the charts once per
+     catalogue, before any shelf reserves artwork. No plays come from ownership. */
+  var _rotationEvidence=/*__ROTATION_EVIDENCE__*/{};
+  function rotationName(v){
+    return String(v||'').normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[’‘]/g,"'").toLowerCase();
+  }
+  function rotationAllowed(t){
+    var a=rotationName(primary(t.a)),s=rotationName(t.t);
+    return !SHELF_EXCLUDE[a]&&!/^everton f\.c\./.test(a)&&!s.includes('paddington bear')&&
+      !(a==='daft punk'&&(s==='one more time'||s==='around the world'))&&
+      !(a==='bill withers'&&s==='lovely day - studio rio version'&&+t.lp>=202301);
+  }
+  function rotationCatalogue(data,evidence){
+    var seen=new Map(), albums=new Map(), ignore=new Set();
+    function key(t){return rotationName(primary(t.a))+'|'+rotationName(t.al||t.t)}
+    data.forEach(function(t,i){
+      var id=t.sid||('row:'+i);
+      if(!rotationAllowed(t)){ignore.add(id);return}
+      if(!(+t.p1||+t.p2||+t.pc))return;
+      var k=key(t), items=albums.get(k);
+      if(!items)albums.set(k,items=new Set());
+      items.add(id);
+      var r=seen.get(id);
+      if(!r){r={id:id,i:i,t:t,p1:0,p2:0,pc:0,credits:t,variants:[]};seen.set(id,r)}
+      r.variants.push(i);
+      ['p1','p2','pc'].forEach(function(w){r[w]=Math.max(r[w],+t[w]||0)});
+      if(t.a.split(';').length>r.credits.a.split(';').length)r.credits=t;
     });
-    /* Fresher release year first; listening rank decides within each year. */
-    gs.sort(function(a,b){
-      var ay=parseInt(rep(a,function(t){return t.p1||0}).r)||0;
-      var by=parseInt(rep(b,function(t){return t.p1||0}).r)||0;
-      return (by-ay)||(b.p1-a.p1);
+    var rows=[];
+    seen.forEach(function(r,id){
+      if(ignore.has(id))return;
+      var match=evidence[id], size=-1;
+      r.variants.forEach(function(i){
+        var x=data[i], score=albums.get(key(x)).size;
+        if(match&&rotationName(x.al)===rotationName(match[1]))score+=100000;
+        if(score>size){size=score;r.i=i;r.t=x}
+      });
+      var t=r.t;
+      r.artist=(match?match[0]:primary(t.a)).replace(/\s+\(\d+\)$/,'');
+      r.album=(match?match[1]:t.al||t.t).trim();
+      r.year=+(match&&match[2])||+t.r||0;
+      r.did=match?String(match[3]):'';
+      r.key=rotationName(r.artist)+'|'+rotationName(r.album);
+      r.people=new Map();
+      String(r.credits.a).split(';').forEach(function(n){
+        n=n.trim();if(n&&rotationName(n)!=='various artists')r.people.set(rotationName(n),n);
+      });
+      if(SHELF_RECORD_EXCLUDE[r.key]||SHELF_ALBUM_EXCLUDE[rotationName(r.album)])return;
+      r.membership=!!match && rotationName(t.al)!==rotationName(r.album);
+      rows.push(r);
     });
-    gs=onePerArtist(gs);
-    return takeUnseen(gs,50).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.p1+(g.p1===1?' play':' plays')});
+    return rows;
+  }
+  function rotationTable(rows,period){
+    var records=new Map(), artists=new Map(), tracks=[],year=new Date().getFullYear(),decade=Math.floor(year/10)*10;
+    function add(map,k,name,by,item){
+      var g=map.get(k);
+      if(!g){g={key:k,name:name,by:by,total:0,items:[]};map.set(k,g)}
+      g.total+=item.plays;g.items.push(item);
+    }
+    rows.forEach(function(r){
+      if(period==='decade'&&!(r.year>=decade&&r.year<=year))return;
+      var plays=period==='recent'?r.p1:period==='previous'?Math.max(0,r.p2-r.p1):r.pc;
+      if(!plays)return;
+      var item={r:r,plays:plays};
+      add(records,r.key,r.album,r.artist,item);
+      r.people.forEach(function(n,k){add(artists,k,n,'',item)});
+      tracks.push({key:r.id,name:r.t.t,by:Array.from(r.people.values()).join(', '),total:plays,items:[item]});
+    });
+    function ranked(arr){
+      arr.sort(function(a,b){return b.total-a.total||a.name.localeCompare(b.name,'en')||a.by.localeCompare(b.by,'en')});
+      arr.forEach(function(g,i){
+        g.items.sort(function(a,b){return b.plays-a.plays});
+        g.rank=i&&arr[i-1].total===g.total?arr[i-1].rank:i+1;
+      });
+      return arr;
+    }
+    return {records:ranked(Array.from(records.values())),artists:ranked(Array.from(artists.values())),tracks:ranked(tracks)};
+  }
+  /* Only the sleeve strip applies the one-cover and one-artist limits.
+     A verified release may contain Spotify tracks filed under their singles. */
+  function rotationShelf(table,shuffle){
+    var gs=[];
+    table.records.forEach(function(row){
+      if(row.total<3)return;
+      var tracks=row.items.map(function(item){return item.r.t});
+      var lead=row.items[0].r;
+      var release=row.items.find(function(item){return item.r.did});
+      var g={tracks:tracks,p1:row.total,pc:row.total,uc:tracks.length,vy:tracks.some(function(t){return t.vy}),rotation:row,year:lead.year};
+      if(release)g.record={a:row.by,al:row.name,r:lead.year,did:release.r.did};
+      if(hasSpotify(g)&&!SHELF_RECORD_EXCLUDE[row.key]&&!SHELF_ALBUM_EXCLUDE[rotationName(row.name)])gs.push(g);
+    });
+    var choices=takeUnseen(onePerArtist(gs),50);
+    if(shuffle)shuffleShelf(choices);
+    return choices.map(function(g){
+      return card(g,function(g){return (g.year>1900?g.year+' · ':'')+g.rotation.total+' plays'});
     }).join('');
   }
-  function prevYearShelf(groups=groupRecords()){
-    /* p2-p1 = plays in the year before the current 12-month window.
-       Keep this to releases from that year and the year before; records already
-       used by a fresher shelf remain excluded. */
-    var yr=new Date().getFullYear();
-    var gs=groups.filter(function(g){
-      var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
-      return r===yr-1||r===yr-2;
+  function mountRotation(root,tables){
+    root.querySelectorAll('.gh-rotation').forEach(function(box){
+      var table=tables[box.dataset.period],mode='records',expanded=false,index=-1,limit=24;
+      var modes={records:'Albums & singles',artists:'Artists',tracks:'Tracks'};
+      var listId='gr-'+box.dataset.period;
+      var fmt=function(n){return Number(n).toLocaleString('en-GB')};
+      var count=function(n,name){return fmt(n)+' '+name+(n===1?'':'s')};
+      var queryKey=function(q){return rotationName(q).normalize('NFKD').replace(/[\u0300-\u036f]/g,'')};
+      if(!table.records.length){box.hidden=true;return}
+      var bin=box.closest('.gh-shelf').querySelector('.gh-bin');
+      bin.before(box);
+      box.innerHTML='<div class="gr-bar">'+Object.keys(modes).map(function(m){return '<button type="button" data-gr-mode="'+m+'">'+modes[m]+'</button>'}).join('')+
+        '<button type="button" data-gr-all aria-controls="'+listId+'">Full ranking</button></div>'+
+        '<div class="gr-more" hidden><input type="search" autocomplete="off" aria-label="Search the ranking" placeholder="Find a name or title">'+
+        '<p>Spotify plays in the archive, across all release years. Each track ID counts once per record and once for each credited artist. Verified tracklists bring singles back to their albums. Vinyl ownership adds no plays.</p></div>'+
+        '<div class="gr-list" id="'+listId+'"></div><div class="gr-songs" hidden></div>';
+      var list=box.querySelector('.gr-list'),all=box.querySelector('[data-gr-all]'),info=box.querySelector('.gr-more'),input=box.querySelector('input'),songs=box.querySelector('.gr-songs');
+      var shown=[];
+      function draw(){
+        var q=expanded?queryKey(input.value):'',items=table[mode];
+        shown=q?items.filter(function(row){return queryKey(row.name+' '+row.by).includes(q)}):items;
+        box.querySelectorAll('[data-gr-mode]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.grMode===mode))});
+        all.setAttribute('aria-expanded',String(expanded));all.textContent=expanded?'Top three':'Full ranking';
+        info.hidden=!expanded;
+        box.classList.toggle('gr-open',expanded);
+        if(list.contains(songs))box.appendChild(songs);
+        list.innerHTML=shown.slice(0,expanded?limit:3).map(function(row,j){
+          var sub=mode==='artists'?count(row.items.length,'track'):row.by;
+          return '<button type="button" class="gr-row" data-gr-row="'+j+'" aria-expanded="false">'+
+            '<span class="gr-rank">'+fmt(row.rank)+'</span><span class="gr-name">'+E(row.name)+'<small>'+E(sub)+'</small></span>'+
+            '<span class="gr-count">'+count(row.total,'play')+'</span></button>';
+        }).join('')||'<p>No matches in this period.</p>';
+        if(expanded&&shown.length>limit)list.insertAdjacentHTML('beforeend','<button type="button" class="gr-next" data-gr-more>Show more · '+fmt(shown.length-limit)+' left</button>');
+        detail(-1);
+      }
+      function detail(j){
+        index=j; songs.hidden=j<0;
+        list.querySelectorAll('[data-gr-row]').forEach(function(el){el.setAttribute('aria-expanded',String(+el.dataset.grRow===j))});
+        if(j<0){songs.innerHTML='';return}
+        var row=shown[j];
+        songs.innerHTML='<div class="gr-lead"><span>'+E(row.name)+' · '+count(row.total,'play')+'</span><button type="button" data-gr-close>Close ×</button></div>'+
+          row.items.map(function(item){
+            var r=item.r,t=r.t,id=String(t.sid||'').length===22?t.sid:'i'+r.i;
+            var from=r.membership?'Filed under '+t.al+' · '+r.album:r.album;
+            return '<div class="gr-song"><a href="?view=records#room=wiki:'+encodeURIComponent(id)+'" data-wk-open="wiki" data-idx="'+r.i+'">'+E(t.t)+'<small>'+E(primary(t.a))+' · '+E(from)+'</small></a>'+
+              '<span>'+count(item.plays,'play')+'</span><button type="button" class="wk-pick wk-icon" title="Add to picks" aria-label="Add to picks · '+E(t.t)+'" data-wk-pick="'+r.i+'">+</button></div>';
+          }).join('');
+        var el=list.querySelector('[data-gr-row="'+j+'"]');
+        el.after(songs);
+        if(expanded)el.scrollIntoView({block:'nearest'});
+        document.dispatchEvent(new CustomEvent('wiki-picks-refresh'));
+      }
+      input.oninput=function(){limit=24;draw()};
+      box.addEventListener('click',function(e){
+        var b=e.target.closest('button');if(!b)return;
+        var d=b.dataset;
+        if(d.grMode){mode=d.grMode;limit=24;draw()}
+        else if('grAll' in d){expanded=!expanded;limit=24;input.value='';draw()}
+        else if('grRow' in d){detail(+d.grRow===index?-1:+d.grRow)}
+        else if('grMore' in d){
+          var next=limit;limit+=24;draw();
+          var row=list.querySelector('[data-gr-row="'+next+'"]');
+          if(row&&e.detail===0)row.focus();
+        }
+        else if('grClose' in d){var toggle=list.querySelector('[data-gr-row="'+index+'"]');detail(-1);if(toggle)toggle.focus()}
+      });
+      draw();
     });
-    gs.forEach(function(g){g.pPrev=0;g.tracks.forEach(function(t){g.pPrev+=Math.max((t.p2||0)-(t.p1||0),0)})});
-    gs=gs.filter(function(g){return g.pPrev>=3&&hasSpotify(g)});
-    /* 2025 before 2024 (and equivalent in future years), then listening rank. */
-    gs.sort(function(a,b){
-      var ay=parseInt(rep(a,function(t){return t.p1||0}).r)||0;
-      var by=parseInt(rep(b,function(t){return t.p1||0}).r)||0;
-      return (by-ay)||(b.pPrev-a.pPrev);
-    });
-    gs=onePerArtist(gs);
-    return takeUnseen(gs,50).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pPrev+(g.pPrev===1?' play':' plays')});
-    }).join('');
   }
+  function onRepeatShelf(table){
+    return rotationShelf(table||rotationTable(rotationCatalogue(DATA,_rotationEvidence),'recent'),false);
+  }
+
   function shuffleShelf(records){
     for(var i=records.length-1;i>0;i--){
       var j=Math.floor(Math.random()*(i+1)),tmp=records[i];
       records[i]=records[j];records[j]=tmp;
     }
     return records;
-  }
-  function decadeShelf(groups=groupRecords()){
-    var yr=new Date().getFullYear(),start=Math.floor(yr/10)*10;
-    var gs=groups.filter(function(g){
-      var r=parseInt(rep(g,function(t){return t.p1||0}).r)||0;
-      return g.pc>=3&&hasSpotify(g)&&r>=start&&r<=yr;
-    });
-    gs.sort(function(a,b){return b.pc-a.pc});
-    gs=onePerArtist(gs);
-    /* Membership remains the factual top 50; only their display order changes
-       once per visit so the same famous sleeves do not permanently own the front. */
-    return shuffleShelf(takeUnseen(gs,50)).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
-    }).join('');
-  }
-  function allTimeShelf(groups=groupRecords()){
-    var gs=groups.filter(function(g){return g.pc>=3&&hasSpotify(g)});
-    gs.sort(function(a,b){return b.pc-a.pc});
-    gs=onePerArtist(gs);
-    return shuffleShelf(takeUnseen(gs,50)).map(function(g){
-      return card(g,function(g,t){return (t.r?t.r+' · ':'')+g.pc+(g.pc===1?' play':' plays')});
-    }).join('');
   }
   function playCutoff(){
     var mx=0;DATA.forEach(function(t){if((t.lp||0)>mx)mx=t.lp});
@@ -864,6 +974,9 @@
       var sid=card.dataset.sid,did=card.dataset.did,url=card.dataset.url;
       if(sid){
         actions.appendChild(action('Play','primary',function(){playPreview(sid,this)}));
+        var wiki=action('Explore in Wiki','',close);
+        wiki.dataset.wkOpen='wiki';wiki.dataset.idx=DATA.findIndex(function(t){return t.sid===sid});
+        if(wiki.dataset.idx!=='-1')actions.appendChild(wiki);
         actions.appendChild(action('Spotify ↗','',null,'https://open.spotify.com/track/'+sid));
       }
       if(did)actions.appendChild(action('Discogs ↗','',null,'https://www.discogs.com/release/'+did));
@@ -934,6 +1047,8 @@
     el.id='guest-hero';
     // Each shelf filters into its own array before sorting. Group the catalogue once per render.
     var groups=groupRecords();
+    var allRows=rotationCatalogue(DATA,_rotationEvidence),tables={};
+    ['recent','previous','decade','ever'].forEach(function(k){tables[k]=rotationTable(allRows,k)});
     el.innerHTML=
       '<div class="gh-brand">The DJ Archive</div>'
       +'<div class="gh-proofline">17,000+ tracks &middot; 14 years &middot; chosen by ear</div>'
@@ -956,14 +1071,13 @@
       +'<div class="gh-rifle-result-actions"><button class="gh-rifle-pick" type="button">Pull one for me</button><button class="gh-rifle-clear" type="button">Clear</button></div></div><div class="gh-bin"></div></div>'
       +'<div class="gh-shelf gh-new-source gh-shelf-first"><div class="gh-shelf-title">New in<span class="gh-shelf-note">brand-new music &mdash; released this year, straight into the archive</span></div><div class="gh-bin">'+newReleasesShelf(groups)+'</div></div>'
       +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Just bought on vinyl<span class="gh-shelf-note">actual physical records, straight into Ben&rsquo;s crates</span></div><div class="gh-bin">'+freshVinylShelf(groups)+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; this year<span class="gh-shelf-note">'+(yr-1)+'–'+yr+' releases Ben has played relentlessly</span>'
-      +'</div><div class="gh-bin">'+onRepeatShelf(groups)+'</div></div>'
-      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last year<span class="gh-shelf-note">'+(yr-2)+'–'+(yr-1)+' releases Ben played relentlessly</span></div><div class="gh-bin">'+prevYearShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; last 12 months<span class="gh-shelf-note">All release years · to '+E(cutoff)+'</span></div><div class="gh-bin">'+onRepeatShelf(tables.recent)+'</div><div class="gh-rotation" data-period="recent"></div></div>'
+      +'<div class="gh-shelf gh-new-source"><div class="gh-shelf-title">Heavy rotation &mdash; previous 12 months<span class="gh-shelf-note">All release years · the year before</span></div><div class="gh-bin">'+rotationShelf(tables.previous,false)+'</div><div class="gh-rotation" data-period="previous"></div></div>'
       +'<div class="gh-shelf"><div class="gh-shelf-title">Unearthed recently<span class="gh-shelf-note">older records Ben dug up in the last three months</span></div><div class="gh-bin">'+unearthedShelf(groups)+'</div></div>'
       +'<details class="gh-longview"><summary><span><b>Heavy rotation &mdash; the long view</b><small>This decade and ever &middot; shuffled each visit</small></span><span class="gh-fold-mark">+</span></summary>'
       +'<div class="gh-longview-body"><div class="gh-long-tabs"><button class="gh-long-tab active" data-long="decade" type="button">This decade</button><button class="gh-long-tab" data-long="ever" type="button">Ever</button></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+decadeShelf(groups)+'</div></div>'
-      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+allTimeShelf(groups)+'</div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="decade"><div class="gh-shelf-title">This decade<span class="gh-shelf-note">'+(Math.floor(yr/10)*10)+'–'+yr+' releases Ben has returned to most</span></div><div class="gh-bin">'+rotationShelf(tables.decade,true)+'</div><div class="gh-rotation" data-period="decade"></div></div>'
+      +'<div class="gh-shelf gh-long-shelf" data-long="ever" hidden><div class="gh-shelf-title">Ever<span class="gh-shelf-note">the records Ben has returned to most across the full listening history</span></div><div class="gh-bin">'+rotationShelf(tables.ever,true)+'</div><div class="gh-rotation" data-period="ever"></div></div>'
       +'</div></details>'
       +'<button class="gh-explore" onclick="_ghExplore()">Explore the full archive ↓</button>';
     // Keep the introduction focused; artwork belongs on the record shelves.
@@ -995,6 +1109,7 @@
     ['dig-panel','rd-panel'].forEach(function(id){var p=document.getElementById(id);if(p)ghp.appendChild(p)});
     loadSleeves(el);
     installShelfControls(el);
+    mountRotation(el,tables);
     installRecordViewer(el);
     installRifle(el);
     installLongView(el);
@@ -1002,6 +1117,7 @@
     var inp=document.getElementById('gh-input');
     document.getElementById('gh-select').onclick=function(){runSelector(inp.value)};
     inp.addEventListener('keydown',function(e){if(e.key==='Enter')runSelector(inp.value)});
+    el.querySelector('.gh-chips').insertAdjacentHTML('afterbegin','<a class="gh-globe" href="?view=records#room=globe:all" data-wk-open="globe" data-idx="-1"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="10" cy="10" r="8.4"/><ellipse cx="10" cy="10" rx="4" ry="8.4"/><path d="M2 10h16M4 5q6 3 12 0M4 15q6-3 12 0"/></svg>Spin the globe</a>');
     el.querySelectorAll('.gh-chip').forEach(function(ch){
       ch.onclick=function(){inp.value=ch.dataset.q;runSelector(ch.dataset.q)};
     });

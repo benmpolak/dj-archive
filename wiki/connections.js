@@ -1,0 +1,377 @@
+/* Connections. A record belongs to several named groups. Visit each group once
+   in cost order, rather than building a quadratic list of pairs per playlist. */
+labViews.links = function(host, seed, s, X) {
+  function buildIndex() {
+    const byTrack = [], records = new Map(), groups = new Map(), pressings = new Map();
+    const raw = NOTES && NOTES.raw;
+    function member(rec, kind, key, name, proof) {
+      if (!key) return;
+      const id = kind + ':' + key;
+      let g = groups.get(id);
+      if (!g) { g = {id,kind,name,entries:new Map()}; groups.set(id,g); }
+      const old = g.entries.get(rec);
+      if (!old) rec.groups.push(g);
+      if (!old || old.rank > proof.rank) g.entries.set(rec,proof);
+    }
+    function person(rec, who, role, i, cue, original) {
+      let key = norm(who);
+      if (!key || /^(various( artists)?|unknown( artist)?|anonymous|untitled|va|traditional|uncredited)$/.test(key)) return;
+      const alias = CREDIT_ALIAS[key];
+      if (alias && NOTES.people[alias]) { key = alias; who = NOTES.people[alias].name; }
+      // A credit made up of a surname or initials cannot identify a player.
+      if (role !== 'Artist' && (!nameTokens(who.toLowerCase()) || /^[a-z] /.test(key))) return;
+      const rank = role === 'Artist' ? 30 : (cue?12:0) + crOrd(role);
+      member(rec,'music',key,who,{i,role,rank,cue,original});
+    }
+    DATA.forEach((t,i)=>{
+      const noteKey = NOTES && NOTES.byTrack[i], note = noteKey && raw && raw.notes[noteKey];
+      const album = normTitle(t.al) || norm(t.al) || ('track:'+(t.sid || i));
+      const key = (noteKey ? 'release:'+noteKey : 'artist:'+norm(primary(t))+'|'+yr(t))+'|'+album;
+      let rec = records.get(key);
+      if (!rec) {
+        rec = {key,noteKey,note,items:[],groups:[],best:i};
+        records.set(key,rec);
+        if (noteKey) {
+          if (!pressings.has(noteKey)) pressings.set(noteKey,[]);
+          pressings.get(noteKey).push(rec);
+        }
+      }
+      rec.items.push(i); byTrack[i] = rec;
+      const best = DATA[rec.best];
+      if (isSp(t) && (!isSp(best) || (t.pc||0)>(best.pc||0))) rec.best=i;
+      names(t.a).forEach(name=>person(rec,name,'Artist',i,true,false));
+      plOf(t).forEach(([name,date])=>member(rec,'playlist',name,name,{i,date,rank:0}));
+    });
+    // Some bought compilations reuse tracks whose archive album is different.
+    // A release-wide credit or label must not be attributed to those albums.
+    pressings.forEach((recs,key)=>{
+      const rec = recs[0], n = rec.note;
+      if (recs.length !== 1 || !n) return;
+      rec.release = n;
+      (NOTES.labelOf[key] || []).forEach(l=>{
+        if (/\b(mastering|pressing|distribution|studios?|publishing|rights|manufacturing|licensing|pressings|records inc|limited|labs|productions)\b/i.test(l.name) || !/^[^0-9]/.test(l.name)) return;
+        member(rec,'label',norm(l.name),l.name,{i:rec.best,cat:cleanCat(l.cat),rank:0});
+      });
+      function add(rows,i,cue,original) {
+        (rows || []).forEach(([role,who])=>{
+          if (rolePriority(role)>5 || /master|technical|pressing|compil|reissue|executive|recorded|engineer|design|coordinat|supervis|production|manager|mix|lacquer|photogr|cover|sleeve|artwork|liner|technician|consultant|assistant/i.test(role)) return;
+          creditNames(who).forEach(name=>person(rec,name,role,i,cue,original));
+        });
+      }
+      add(n.cr,rec.best,false,false); add(n.ocr,rec.best,false,true);
+      rec.items.forEach(i=>{
+        const title=DATA[i].t, tc=n.tc && n.tc[normTitle(title)];
+        if (tc) add(tc.cr,i,true,false);
+        if (n.otc) add(n.otc[snKey(title)],i,true,true);
+      });
+    });
+    // A place link describes two separate sources. A country or broad
+    // region alone does not establish a shared city.
+    const regions = new Set(['Texas','New Jersey','Long Island','Upstate New York','Oxfordshire','Isle of Wight']);
+    wikiPlaces().forEach(place=>{
+      if (norm(place.name)===norm(place.country) || regions.has(place.name)) return;
+      place.groups.forEach(item=>{
+        if(item.broad)return;
+        if (!/^https:\/\//i.test(item.url)) return;
+        item.ids.forEach(i=>{
+          if (byTrack[i]) member(byTrack[i],'place',place.key,place.name,{
+            i,place:place.key,item,rank:item.kind==='session'?0:1
+          });
+        });
+      });
+    });
+    records.forEach(rec=>{
+      rec.groups = rec.groups.filter(g=>g.entries.size>1);
+      // Break equal-distance ties in favour of the record's own artist.
+      const own='music:'+norm(primary(DATA[rec.best]));
+      rec.groups.sort((a,b)=>Number(b.id===own)-Number(a.id===own) ||
+        a.entries.get(rec).rank-b.entries.get(rec).rank || a.entries.size-b.entries.size);
+    });
+    return {byTrack,notes:NOTES,ledger:LEDGER};
+  }
+  let index = labViews.links.cache;
+  if (!index || index.notes!==NOTES || index.ledger!==LEDGER) index = labViews.links.cache = buildIndex();
+  const byTrack = index.byTrack;
+  const examples = [
+    ['0sCeNwt8xRCMR4NhKpMyBe','65a0UfvZLC3awOCB9ZlmbV'],
+    ['0sCeNwt8xRCMR4NhKpMyBe','3s8Anp8dKObIw8Zy8uGgYC'],
+    ['1vq6x0VSLtVUHMbNKHh9sF','3s8Anp8dKObIw8Zy8uGgYC']
+  ].map(pair=>pair.map(id=>DATA.findIndex(t=>t.sid===id))).filter(pair=>pair.every(i=>i>=0));
+  const start = byTrack[seed];
+  if (!start) {host.textContent='Choose a record from the archive to begin.';return;}
+  const demo = examples.find(pair=>byTrack[pair[0]]===start);
+  const requested = s.o && s.o.to!=null ? +s.o.to : -1;
+  const target = byTrack[requested] ? requested : demo ? demo[1] : examples.length && byTrack[examples[0][0]]!==start ? examples[0][0] : seed;
+  const finish = byTrack[target];
+  let mine = false, ear = false, mode = 'music', skipped = new Set();
+  const extraGroups = new Map(), samples = [];
+  // Personal notes are never cached in the public index, links or history.
+  function extraLinks() {
+    extraGroups.clear(); samples.length=0;
+    const seen = new Set();
+    function add(i,kind,items) {
+      for (const note of items||[]) {
+        const j=+note.to, rec=byTrack[i], other=byTrack[j];
+        const id=kind+':'+Math.min(i,j)+'-'+Math.max(i,j);
+        if (!other || seen.has(id) || i===j) continue;
+        if (rec===other) {
+          if ((seed===i && target===j) || (seed===j && target===i))
+            samples.push({i,j,g:{kind,name:kind==='mine'?'My link':'By ear',note:note.note,entries:new Map([[rec,{i}]])}});
+          continue;
+        }
+        seen.add(id);
+        const g={id,kind,name:kind==='mine'?'My link':'By ear',note:note.note,entries:new Map([[rec,{i}],[other,{i:j}]])};
+        for (const node of [rec,other]) {
+          if (!extraGroups.has(node)) extraGroups.set(node,[]);
+          extraGroups.get(node).push(g);
+        }
+        samples.push({i,j,g});
+      }
+    }
+    if (mine || ear) byTrack.forEach((r,i)=>{
+      if (mine) add(i,'mine',X.notes(i));
+      if (ear && X.ear) add(i,'ear',X.ear(i));
+    });
+  }
+  function groupsOf(rec) {return (extraGroups.get(rec)||[]).concat(rec.groups);}
+  const costs = {mine:1,ear:2,music:2,label:7,place:9,playlist:13};
+  const modes = {music:'Artists & credits',label:'Include labels',playlist:'Include playlists',place:'Include places'};
+  // Geography is opt-in. Playlist searches never broaden to city links.
+  const eligible=(g,limit)=>(g.kind!=='place'||limit==='place') && costs[g.kind]<=costs[limit];
+  function route(limit) {
+    const queues=[[start]], distance=new Map([[start,0]]), via=new Map(), used=new Set();
+    for (let d=0;d<queues.length;d++) for (const rec of queues[d]||[]) {
+      if (distance.get(rec)!==d) continue;
+      if (rec===finish) {
+        const stops=[rec], hops=[];
+        while (via.has(stops[0])) {
+          const {prev,g}=via.get(stops[0]);
+          stops.unshift(prev); hops.unshift(g);
+        }
+        return {stops,hops};
+      }
+      for (const g of groupsOf(rec)) {
+        if (used.has(g) || skipped.has(g.id) || !eligible(g,limit)) continue;
+        used.add(g);
+        const nd=d+costs[g.kind];
+        for (const next of g.entries.keys()) {
+          if (distance.has(next) && distance.get(next)<=nd) continue;
+          distance.set(next,nd); via.set(next,{prev:rec,g});
+          (queues[nd]||(queues[nd]=[])).push(next);
+        }
+      }
+    }
+    return null;
+  }
+  const continuation=labViews.links.next;
+  labViews.links.next=null;
+  if (continuation && continuation.from===seed && continuation.to===target) {
+    mine=continuation.mine;ear=continuation.ear;extraLinks();
+  }
+  const continuePlaces=continuation?.from===seed && continuation.to===target && continuation.places;
+  let path = null;
+  for (const key of Object.keys(modes)) {
+    if (continuePlaces ? key!=='place' : key==='place') continue;
+    mode=key;
+    if ((path=route(key))) break;
+  }
+  const nameOf = i=>primary(DATA[i]) || DATA[i].a;
+  const titleOf = i=>DATA[i].al || DATA[i].t;
+  const button = (action,content,cls='',extra='')=>'<button type="button" class="cx-'+action+' '+cls+'" data-cx="'+action+'" '+extra+'>'+content+'</button>';
+  const art = (i,n)=>'<span class="cx-art" aria-hidden="true">'+X.cover(i,n)+'</span>';
+  const goTo = (a,b)=>{
+    // Keep opt-ins while navigating within this view, never in a copied URL.
+    labViews.links.next={from:a,to:b,mine,ear,places:mode==='place'};
+    X.open('links',a,{to:b});
+  };
+  const tracks = ()=>path ? path.stops.map((r,j)=>{
+    if (!j) return seed;
+    if (j===path.stops.length-1) return target;
+    const cue=[path.hops[j-1],path.hops[j]].map(g=>g.entries.get(r))
+      .find(p=>(p.cue || !p.role) && isSp(DATA[p.i]));
+    return cue ? cue.i : r.best;
+  }) : [];
+  function endpoint(side,i) {
+    return button('edit',art(i,48)+'<span><small>'+side+'</small><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em></span><span class="cx-change">Change</span>',
+      '', 'data-side="'+side+'" aria-expanded="false" aria-label="Change '+side.toLowerCase()+' record, '+E(titleOf(i))+'"');
+  }
+  function evidence(g,rec) {
+    const p=g.entries.get(rec);
+    if (g.kind==='mine'||g.kind==='ear') return X.track(p.i);
+    if (g.kind==='playlist') return X.track(p.i)+(p.date?' · '+E(ymS(p.date)):'');
+    if (g.kind==='place') {
+      const item=p.item;
+      return (item.kind==='session'?'Recording session':'Artist origin')+' · '+E(item.name)+' · '+
+        '<a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(item.url)+'">'+E(item.label)+' ↗</a>';
+    }
+    if (g.kind==='label') return E(p.cat||'Label credit');
+    let role = p.role==='Artist'?'Artist':p.role.replace(/^Written[- ]By$/i,'Writer').replace(/ By$/,'');
+    const on = p.cue && (p.role!=='Artist' || norm(nameOf(rec.best))!==norm(g.name));
+    return E(role)+(on?' on '+X.track(p.i):'')+(p.original?' · original release':'');
+  }
+  function groupName(g,rec) {
+    if (g.kind==='place') {
+      const p=g.entries.get(rec);
+      return button('globe',E(g.name),'','data-i="'+p.i+'" data-place="'+E(p.place)+'"');
+    }
+    if (g.kind==='mine'||g.kind==='ear') return g.name;
+    const kind=g.kind==='music'?(artistIndex()[norm(g.name)]?'artist':'person'):g.kind;
+    if (kind==='person' && !NOTES.people[norm(g.name)]) return E(g.name);
+    return X.jump(kind,g.name,g.name);
+  }
+  function proof(g,a,b) {
+    const p=evidence(g,a), q=evidence(g,b);
+    const type={music:'Credit',label:'Label',playlist:'Playlist',place:'Place',mine:'Private',ear:'Listening note'}[g.kind];
+    return '<div class="cx-proof"><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
+      (p===q && g.kind==='music'?p+' on both':p+' <span aria-label="then">→</span> '+q)+
+      ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+'</span></div>';
+  }
+  function bridge(g,a,b,n) {
+    const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && eligible(h,mode) && !skipped.has(h.id));
+    return '<li class="cx-bridge" data-kind="'+g.kind+'"><div>'+proof(g,a,b)+
+      (others.length?'<details><summary>'+others.length+' more '+(others.length===1?'link':'links')+'</summary>'+others.map(h=>proof(h,a,b)).join('')+'</details>':'')+
+      '</div>'+button('avoid','Try another','', 'data-n="'+n+'" aria-label="Find a route without '+E(g.name)+'"')+'</li>';
+  }
+  function stop(i,n) {
+    const t=DATA[i], rec=byTrack[i], press=rec.release;
+    const y=(press && press.o && press.o.y) || yr(t);
+    const source = press && /^\d+$/.test(String(press.u)) ?
+      '<a class="cx-source" target="_blank" rel="noopener" href="https://www.discogs.com/release/'+press.u+'">'+(press.k==='owned'?'Pressing':'Matched release')+' ↗</a>' : '';
+    return '<li class="cx-stop" data-index="'+i+'"><span class="cx-no">'+String(n+1).padStart(2,'0')+'</span>'+
+      button('wiki',art(i,78),'','data-i="'+i+'" aria-label="Explore '+E(t.t)+'"')+
+      '<div class="cx-record"><div class="cx-meta">'+X.artist(i)+(y?' · '+X.jump('year',String(y),String(y)):'')+'</div>'+
+      '<div class="cx-album">'+(t.al?X.record(i):X.track(i))+'</div><div class="cx-tune">'+X.link('wiki',i,t.t)+' '+source+'</div></div>'+
+      '<div class="cx-listen">'+X.play(i)+X.pick(i)+'</div></li>';
+  }
+  function branch(rec) {
+    const seen=new Set(path?path.stops:[start,finish]), choices=[];
+    const gs=groupsOf(rec).filter(g=>eligible(g,mode)&&!skipped.has(g.id));
+    // One suggestion per credit before offering more by the same person.
+    for (const g of gs) {
+      let match;
+      for (const other of g.entries.keys()) {
+        if (seen.has(other)) continue;
+        if (!match || (DATA[other.best].pc||0)>(DATA[match.best].pc||0)) match=other;
+      }
+      if (!match) continue;
+      seen.add(match);
+      const i=match.best;
+      const hint={music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
+      choices.push(button('destination',art(i,46)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em><small>'+hint+E(g.name)+'</small></span><span aria-hidden="true">→</span>','','data-i="'+i+'"'));
+      if (choices.length===4) break;
+    }
+    return choices.length?'<section class="cx-branch"><h3>Also linked to '+E(titleOf(rec.best))+'</h3>'+choices.join('')+'</section>':'';
+  }
+  function sidePanel() {
+    const audition=examples.filter(([a,b])=>byTrack[a]!==start||byTrack[b]!==finish);
+    const extras=samples.filter(x=>start!==finish ? !x.g.entries.has(start)||!x.g.entries.has(finish) : byTrack[x.i]!==start||byTrack[x.j]!==finish)
+      .sort((a,b)=>Number(b.g.entries.has(start))-Number(a.g.entries.has(start))).slice(0,3);
+    const heard=extras.length?'<section class="cx-examples"><h3>Listening notes</h3>'+extras.map(({i,j,g})=>
+      button('demo','<small>'+g.name+'</small><br>'+E(DATA[i].t)+' → '+E(DATA[j].t)+'<em>'+E(g.note||'')+'</em>','','data-from="'+i+'" data-to="'+j+'" data-extra="'+g.kind+'"')).join('')+'</section>':'';
+    return '<aside class="cx-side">'+heard+branch(finish)+
+      (audition.length?'<section><h3>Try these routes</h3>'+audition.map(([a,b])=>
+        button('demo',E(DATA[a].t)+' <span aria-hidden="true">→</span> '+E(DATA[b].t),'','data-from="'+a+'" data-to="'+b+'"')).join('')+'</section>':'')+
+      '<details class="cx-method"><summary>How the links work</summary><p>Each step joins two records through a named artist or musical credit. Labels, playlists and places can bridge gaps when you include them. The route favours musicians over shorter links through a label or playlist. By ear adds listening notes as a separate kind of link.</p>'+
+      '<p>Credits come from the release matched in the archive. Where several albums share one pressing, only the track artists and playlists are used. A playlist link means the two tracks appear on that list.</p>'+
+      '<p>Include places adds artist origins and recording sessions to artists, credits and labels. A shared city does not establish a collaboration or a shared label. Select the city to explore the globe.</p>'+
+      '<p>Each play button starts the track named under its record. My links stay on this device.</p></details></aside>';
+  }
+  let editing = '';
+  function search(q) {
+    const ids=q.trim()?X.find(q.trim(),40):X.picks().concat(examples.flat());
+    const options=[], seen=new Set();
+    for (const i of ids) {
+      if (!byTrack[i] || seen.has(byTrack[i]) || i===(editing==='From'?seed:target)) continue;
+      seen.add(byTrack[i]);
+      options.push(button('result',art(i,42)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+' · '+E(DATA[i].t)+'</em></span>','','data-i="'+i+'"'));
+      if (options.length===8) break;
+    }
+    $('.cx-options',host).innerHTML=options.join('')||'<p>No records found. Try an artist or a song title.</p>';
+  }
+  function editor(side) {
+    const box=$('.cx-editor',host);
+    editing=editing===side?'':side;
+    $$('[data-side]',host).forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.side===editing)));
+    box.hidden=!editing;
+    if (!editing) {box.innerHTML='';return;}
+    box.innerHTML='<div class="cx-input"><input type="search" aria-label="Search '+editing.toLowerCase()+' records" placeholder="Artist, record or song" autocomplete="off">'+button('close','Cancel')+'</div><div class="cx-options"></div>';
+    search(''); $('input',box).focus({preventScroll:true});
+  }
+  function draw() {
+    editing='';
+    const ids=tracks(), playable=ids.filter(i=>isSp(DATA[i]));
+    const reset=skipped.size?button('reset','Restore links','wk-button'):'';
+    let bodyHtml='';
+    if (path && path.hops.length) {
+      bodyHtml='<div class="cx-summary"><h3>'+ids.length+' records <span>·</span> '+plural(path.hops.length,'link')+'</h3><div>'+
+        (playable.length?button('play','▶ Play '+playable.length,'wk-button primary'):'')+
+        button('collect','Pick all','wk-button')+'</div></div>'+
+        '<ol class="cx-line">'+ids.map((i,j)=>(j?bridge(path.hops[j-1],path.stops[j-1],path.stops[j],j-1):'')+stop(i,j)).join('')+'</ol>';
+    } else {
+      const msg=start===finish?'These tracks are on the same record. Choose a different destination.':
+        skipped.size?'No other route found. Restore the omitted links or choose another record.':
+        mode==='music'?'No path through shared artists or musical credits. Try including labels, playlists or places.':
+        mode==='label'?'No route through artists, credits or labels. Try including playlists or places.':
+        'There is no recorded connection between these records in the archive. Choose another record or make a personal link.';
+      const sameRecord=samples.filter(x=>byTrack[x.i]===start && byTrack[x.j]===start)
+        .map(x=>'<p class="cx-note">'+x.g.name+' · '+E(x.g.note)+'</p>').join('');
+      bodyHtml='<p class="cx-empty">'+msg+'</p>'+sameRecord+'<ol class="cx-line">'+stop(seed,0)+(seed!==target?stop(target,1):'')+'</ol>';
+    }
+    host.innerHTML='<div class="cx-shell"><div class="cx-pair">'+endpoint('From',seed)+
+      button('swap','<span aria-hidden="true">⇄</span>','','aria-label="Swap records" title="Swap records"')+endpoint('To',target)+'</div>'+
+      '<div class="cx-editor" hidden></div><div class="cx-bar"><div class="cx-modes" role="group" aria-label="Types of link">'+
+      Object.keys(modes).map(k=>button('mode',modes[k],'','data-mode="'+k+'" aria-pressed="'+(k===mode)+'"')).join('')+
+      (X.ear?button('ear','By ear','','aria-pressed="'+ear+'" title="Include listening notes"'):'')+
+      button('private','My links','','aria-pressed="'+mine+'" title="Include my private links"')+'</div>'+reset+
+      (seed!==target?button('connect','+ Make a link','wk-button'):'')+'</div>'+
+      '<div class="cx-grid"><section class="cx-main">'+bodyHtml+'</section>'+sidePanel()+'</div></div>';
+  }
+  function refresh() {path=route(mode);draw();}
+  function click(e) {
+    const b=e.target.closest('[data-cx]'); if (!b || !host.contains(b)) return;
+    const d=b.dataset,i=+d.i;
+    switch (d.cx) {
+      case 'edit': editor(d.side); break;
+      case 'close': editor(''); break;
+      case 'swap': goTo(target,seed); break;
+      case 'result': editing==='From'?goTo(i,target):goTo(seed,i);break;
+      case 'destination':goTo(target,i);break;
+      case 'demo':goTo(+d.from,+d.to);break;
+      case 'globe':X.open('globe',i,{key:d.place});break;
+      case 'wiki':X.open('wiki',i);break;
+      case 'collect':{
+        const count=X.collect(tracks());
+        toast(count?plural(count,'track')+' added to picks':'Already in picks');
+        break;
+      }
+      case 'play':playQueue(tracks().filter(j=>isSp(DATA[j])).map(j=>DATA[j].sid),0);break;
+      case 'connect':X.connect(seed,target);break;
+      case 'mode': mode=d.mode;skipped.clear();refresh();break;
+      case 'ear':ear=!ear;extraLinks();skipped.clear();refresh();break;
+      case 'private':mine=!mine;extraLinks();skipped.clear();refresh();break;
+      case 'avoid':skipped.add(path.hops[+d.n].id);refresh();break;
+      case 'reset':skipped.clear();refresh();break;
+    }
+  }
+  function onInput(e) {if(e.target.matches('.cx-input input')) search(e.target.value);}
+  function key(e) {
+    if (!editing) return;
+    const options=$$('.cx-result',host),n=options.indexOf(e.target);
+    if (e.key==='Escape') {
+      e.preventDefault();e.stopPropagation();
+      const control=$('[data-side="'+editing+'"]',host);editor('');control.focus();
+    } else if (e.key==='Enter' && n<0 && e.target.matches('input') && options.length) {
+      e.preventDefault();options[0].click();
+    } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+      e.preventDefault();
+      const j=n+(e.key==='ArrowDown'?1:-1);
+      (j<0||!options.length?$('.cx-input input',host):options[Math.min(j,options.length-1)]).focus();
+    }
+  }
+  host.addEventListener('click',click);
+  host.addEventListener('input',onInput);
+  host.addEventListener('keydown',key);
+  const unsubscribe=X.onLinks(()=>{if(mine){extraLinks();refresh();}});
+  draw();
+  return ()=>{unsubscribe();host.removeEventListener('click',click);host.removeEventListener('input',onInput);host.removeEventListener('keydown',key);};
+};

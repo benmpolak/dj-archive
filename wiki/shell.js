@@ -1,0 +1,220 @@
+/* Music wiki. This lives inside the archive's room controller. */
+var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
+function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe)$/.test(kind); }
+function wikiTitle(s) {
+  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe'}[s.t];
+  var i = trackIdx(s.v.split('~')[0]);
+  return name + (DATA[i] && s.t !== 'studio' ? ' · ' + DATA[i].t : '');
+}
+function unmountWiki() {
+  if (wikiCleanup) wikiCleanup();
+  wikiCleanup = null;
+  room.classList.remove('wk-active');
+  var modal = $('#wk-dialog');
+  if (modal) modal.close();
+}
+var wikiApi = (function () {
+  const index = new Map(), keys = DATA.map(trackKey);
+  keys.forEach((k,i) => { if (!index.has(k)) index.set(k,i); });
+  const read = (key) => { try { const a = JSON.parse(localStorage.getItem('archive_wiki_' + key + '_1')); if (Array.isArray(a)) return a; } catch (_) {} return []; };
+  const save = (key, a) => { try { localStorage.setItem('archive_wiki_' + key + '_1', JSON.stringify(a)); } catch (_) { toast('Storage unavailable. Changes will last until you close this page.'); } };
+  const ref = i => DATA[i] ? trackRef(DATA[i],i) : 'all';
+  function openPage(kind,i,opts) {
+    if (!isWiki(kind)) return;
+    if (body.classList.contains('guest-focus') && window._ghExplore) { window._ghExplore(); syncScope(); }
+    const v = ref(i) + (kind === 'links' && opts && DATA[opts.to] ? '~' + ref(opts.to) : '');
+    if(kind==='mine' && current?.t==='playlist' && !opts) opts={tab:'playlists',choice:current.v};
+    go(kind, v, opts || {});
+  }
+  doc.addEventListener('keydown',e=>{
+    if(e.key===' ' && e.target.closest?.('.wk-shell button, .wk-dialog button, .gh-rotation button, .wk-doors button')) e.stopPropagation();
+  },true);
+  doc.addEventListener('error',event=>{
+    const img=event.target;
+    if(!img.matches?.('img.wk-cover')) return;
+    const blank=doc.createElement('span');
+    blank.className='wk-cover wk-fallback';blank.style.cssText=img.style.cssText;
+    blank.setAttribute('aria-hidden','true'); blank.textContent=img.dataset.initial||'♪';
+    img.replaceWith(blank);
+  },true);
+  const art = i => DATA[i] ? artFor([DATA[i]], DATA[i].did) : '';
+  function cover(i,size=56) {
+    const u = art(i), style = ' class="wk-cover" style="width:' + size + 'px;height:' + size + 'px"';
+    return u ? '<img loading="lazy" data-initial="' + E(primary(DATA[i]).slice(0,1)) + '" alt=""' + style + ' src="' + E(u) + '">' :
+      '<span aria-hidden="true"' + style + '>' + E((primary(DATA[i]) || '♪').slice(0,1)) + '</span>';
+  }
+  function jump(kind,v,text) {
+    return '<a class="wk-link" href="' + E(pageUrl({t:kind,v:v})) + '" data-go="' + kind + '" data-v="' + E(v) + '">' + E(text) + '</a>';
+  }
+  const page = (kind,i,text) => '<a class="wk-link" href="' + E(pageUrl({t:kind,v:ref(i)})) + '" data-wk-open="' + kind + '" data-idx="' + i + '">' + E(text) + '</a>';
+  const track = i => jump('track',ref(i),DATA[i].t);
+  const artist = i => jump('artist',primary(DATA[i]),primary(DATA[i]));
+  const record = i => DATA[i].al ? jump('record',recordId(DATA[i]),DATA[i].al) : track(i);
+  const play = i => isSp(DATA[i]) ? '<button type="button" class="wk-icon rf-play" data-q="' + E(JSON.stringify([DATA[i].sid])) + '" title="Play ' + E(DATA[i].t) + '" aria-label="Play ' + E(DATA[i].t) + '"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3l12 7-12 7Z"/></svg></button>' :
+    '<a class="wk-icon" title="Look up on YouTube" aria-label="Search YouTube for ' + E(DATA[i].t) + '" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(primary(DATA[i]) + ' ' + DATA[i].t) + '">↗</a>';
+  const chosen = new Set(read('picks').filter(k=>index.has(k)));
+  const picks = () => [...chosen].map(k=>index.get(k));
+  function pick(i) {
+    const on = chosen.has(keys[i]), title = on ? 'Remove from picks' : 'Add to picks';
+    return '<button class="wk-icon wk-pick" type="button" data-wk-pick="' + i + '" title="' + title + '" aria-label="' + title + ' · ' + E(DATA[i].t) + '" aria-pressed="' + on + '">' + (on?'✓':'+') + '</button>';
+  }
+  function count(notify=true) {
+    $$('[data-wk-count]').forEach(el=>el.textContent=chosen.size);
+    $$('[data-wk-pick]').forEach(el=>{
+      const i = +el.dataset.wkPick, on = chosen.has(keys[i]), title = on ? 'Remove from picks' : 'Add to picks';
+      el.title=title; el.setAttribute('aria-pressed',on); el.setAttribute('aria-label',title+' · '+DATA[i].t); el.textContent=on?'✓':'+';
+    });
+    if(notify)document.dispatchEvent(new CustomEvent('wiki-picks'));
+  }
+  doc.addEventListener('wiki-picks-refresh',()=>count(false));
+  function collect(ids) {
+    const old = chosen.size;
+    ids.forEach(i=>{ if(DATA[i]) chosen.add(keys[i]); });
+    save('picks',[...chosen]); count();
+    return chosen.size - old;
+  }
+  let searchRows;
+  function find(q,limit=8) {
+    const key=searchText(q || '');
+    if (!key) return [];
+    const words=musicWords(key).split(/\s+/).map(w=>' '+w);
+    if (!searchRows) searchRows=DATA.map(t=>[t.a,t.t,t.al].map(searchText));
+    const ranked=[];
+    DATA.forEach((t,i)=>{
+      const row=searchRows[i];
+      if (!matchesTrack(t,key,words)) return;
+      const rank = row[1] === key ? 8 : row[0] === key ? 7 : row[2] === key ? 6 :
+        row[1].startsWith(key) ? 5 : row[0].startsWith(key) ? 4 : row[1].includes(key) ? 3 : 2;
+      ranked.push({i,rank,p:+t.pc||0});
+    });
+    return ranked.sort((a,b)=>b.rank-a.rank || b.p-a.p || a.i-b.i).slice(0,limit).map(r=>r.i);
+  }
+  const callbacks=new Set(), links = new Map();
+  let annotations = read('notes').filter(n=>n && typeof n.note==='string');
+  function hydrate() {
+    links.clear();
+    annotations.forEach(n=>{
+      const i=index.get(n.a), j=index.get(n.b);
+      if (!DATA[i] || !DATA[j]) return;
+      for (const [from,to] of [[i,j],[j,i]]) {
+        if (!links.has(from)) links.set(from,[]);
+        links.get(from).push({to,note:n.note});
+      }
+    });
+  }
+  hydrate();
+  function dialog(title,html) {
+    const d=doc.createElement('dialog');
+    d.className='wk-dialog'; d.id='wk-dialog';
+    d.setAttribute('aria-labelledby','wk-caption');
+    d.innerHTML='<header><h2 id="wk-caption">'+E(title)+'</h2><button type="button" class="wk-icon" aria-label="Close" data-wk-close>×</button></header>'+html;
+    doc.body.append(d);
+    d.querySelector('[data-wk-close]').onclick=()=>d.close();
+    d.addEventListener('close',()=>d.remove(),{once:true});
+    d.addEventListener('click',e=>{if(e.target===d && e.clientX < d.getBoundingClientRect().left) d.close();});
+    d.showModal(); return d;
+  }
+  function connect(i,j) {
+    if (!DATA[i] || !DATA[j] || i===j) return;
+    const a=keys[i], b=keys[j], old=annotations.find(n=>n.a===a&&n.b===b||n.a===b&&n.b===a);
+    const d=dialog(old?'Edit connection':'Connect these tracks',[i,j].map(k=>'<div class="wk-pair">'+cover(k,44)+'<span>'+E(DATA[k].t)+'<small>'+E(primary(DATA[k]))+'</small></span></div>').join('')+
+      '<form><label for="wk-note">What brings them together?</label><textarea required maxlength="500" id="wk-note" rows="4" placeholder="A memory, a place or a mix that works…">'+E(old?.note||'')+'</textarea><p>Saved in this browser. Visible from both tracks.</p><footer>'+(old?'<button class="wk-button" type="button">Remove link</button>':'')+'<button class="wk-button primary">Save link</button></footer></form>');
+    const form=$('form',d), input=$('textarea',d);
+    function commit(note) {
+      annotations=annotations.filter(n=>n!==old);
+      if(note) annotations.unshift({a,b,note});
+      save('notes',annotations); hydrate(); d.close(); callbacks.forEach(cb=>cb()); toast(note?'Connection saved':'Connection removed');
+    }
+    if(old) $('footer button',d).onclick=function(){ if(this.dataset.sure) commit(''); else { this.dataset.sure='1';this.textContent='Confirm removal'; } };
+    form.onsubmit=ev=>{ev.preventDefault(); if(input.value.trim()) commit(input.value.trim());else input.focus();};
+    input.focus();
+  }
+  function tray() {
+    const d=dialog('Picks','<div class="wk-pitems"></div>');
+    function paint() {
+      const items=picks();
+      $('.wk-pitems',d).innerHTML=items.length?'<p>Kept in this browser, in the order you picked them.</p><button class="wk-button primary" data-wk-studio>Take '+plural(items.length,'pick')+' to Set studio →</button>'+
+        items.map(i=>'<div class="wk-pair">'+cover(i,42)+'<span>'+page('wiki',i,DATA[i].t)+'<small>'+E(primary(DATA[i]))+'</small></span>'+pick(i)+'</div>').join(''):'<p>Use + beside any track to collect music here. Then take your picks into Set studio.</p>';
+    }
+    paint(); doc.addEventListener('wiki-picks',paint);
+    d.addEventListener('close',()=>doc.removeEventListener('wiki-picks',paint),{once:true});
+  }
+  doc.addEventListener('click',ev=>{
+    const a=ev.target.closest('[data-wk-open],[data-wk-pick],[data-wk-tray],[data-wk-studio]');
+    if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    ev.preventDefault();
+    if(a.hasAttribute('data-wk-pick')) {
+      const key=keys[+a.dataset.wkPick];
+      if (!key) return;
+      if (chosen.has(key)) chosen.delete(key); else chosen.add(key);
+      save('picks',[...chosen]); count();
+    } else if (a.hasAttribute('data-wk-tray')) tray();
+    else if(a.hasAttribute('data-wk-studio')) openPage('studio',-1,{source:'picks'});
+    else openPage(a.dataset.wkOpen, a.dataset.idx==='last' ? wikiLast : +a.dataset.idx, a.dataset.source ? {source:a.dataset.source} : null);
+  });
+  return {open:openPage,art,cover,play,pick,picks,collect,link:page,jump,track,artist,record,find,connect,
+    notes:i=>links.get(i)||[], ear:i=>typeof wikiEar==='function'?wikiEar(i):[], annotated:()=>[...links.keys()],
+    onLinks:cb=>{callbacks.add(cb);return ()=>callbacks.delete(cb);}, read,save,dialog};
+})();
+function wikiSeed(s) {
+  const arg=s.v.split('~')[0], idx=/^\d+$/.test(arg)?+arg:trackIdx(arg);
+  if (DATA[idx]) return idx;
+  if (s.t==='studio') return -1;
+  return sidIndex()[s.t==='links'?'0sCeNwt8xRCMR4NhKpMyBe':'7k6phfGndOSCfL4TZRtLft'] ?? 0;
+}
+function mountWiki(s) {
+  const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
+  if (to) s.o=Object.assign({},s.o,{to:trackIdx(to)});
+  if (i>=0) wikiLast=i;
+  const tabs=[['wiki','Discover'],['mine','My history'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['studio','Set studio']];
+  room.classList.add('wk-active'); room.classList.remove('rf-tinted');
+  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
+    tabs.filter(([kind])=>labViews[kind]).map(([kind,text])=>'<button type="button" data-wk-open="'+kind+'" data-idx="'+(kind==='studio'?-1:wikiLast)+'"'+(s.t===kind?' aria-current="page"':'')+'>'+text+'</button>').join('')+
+    '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div>'+wikiTrayButton()+'</div><div class="wk-view wk-'+s.t+'"></div></section>';
+  const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
+  function hide(){hits.hidden=true; input.setAttribute('aria-expanded','false');}
+  function closeOutside(e){if(!e.target.closest('.wk-search')) hide();}
+  function search(){
+    const q=input.value.trim(), ids=q?X.find(q,9):[];
+    const pages=q?sgFind(q).filter(item=>/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
+      [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
+    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
+    hits.hidden=false; input.setAttribute('aria-expanded','true');
+    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
+    hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
+  }
+  input.oninput=search; input.onfocus=search;
+  $('.wk-search',roomBody).onfocusout=e=>{if(!e.relatedTarget?.closest('.wk-search'))setTimeout(()=>{if(!doc.activeElement?.closest('.wk-search'))hide();},160);};
+  $('.wk-search',roomBody).onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();input.blur();}
+    if(hits.hidden) return;
+    const buttons=$$('button',hits);
+    if(e.key==='Enter' && e.target===input && buttons.length){e.preventDefault();buttons[0].click();}
+    if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();const next=buttons.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);(buttons[next]||input).focus();}
+  };
+  doc.addEventListener('pointerdown',closeOutside);
+  const clean=labViews[s.t](host,i,s,X);
+  wikiCleanup=()=>{doc.removeEventListener('pointerdown',closeOutside); if(typeof clean==='function') clean();};
+  roomBody.scrollTop=s.scroll||0;
+  markPlaying(); paintCrumbs(); doc.title=wikiTitle(s)+' · DJ Archive';
+}
+function wikiTrayButton(){
+  return '<button type="button" class="wk-tray" data-wk-tray>Picks <span data-wk-count>'+wikiApi.picks().length+'</span></button>';
+}
+function wikiDoors(s) {
+  const actions=$('.rf-h .rf-actions',roomBody);
+  if (!actions || !/^(artist|track|record|playlist)$/.test(s.t)) return;
+  const ids=s.t==='track'?[trackIdx(s.v)]:s.t==='artist'?(artistIndex()[norm(s.v)]||[]):s.t==='playlist'?Object.keys(LEDGER?.byName[s.v]||{}).map(k=>sidIndex()[k]):
+    DATA.reduce((a,t,i)=>{if(recordId(t)===s.v) a.push(i);return a;},[]);
+  const i=ids.filter(j=>DATA[j] && (s.t==='track'||wikiPanelTrack(DATA[j]))).sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];
+  if (i==null) return;
+  const X=wikiApi;
+  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+X.link('links',i,'Connections')+X.pick(i)+wikiTrayButton()+'</div></div>');
+}
+function wikiNav(){
+  const a=$('.music-nav [href="?view=records"]');
+  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-idx="last" href="?view=records#room=wiki:all">Wiki</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
+  const set=$('#set-builder .set-actions');
+  if(set) set.insertAdjacentHTML('afterbegin','<button type="button" class="wk-draft" data-wk-open="studio" data-idx="-1" data-source="draft">Set studio</button>');
+}
+if(doc.readyState==='loading') doc.addEventListener('DOMContentLoaded',wikiNav); else wikiNav();

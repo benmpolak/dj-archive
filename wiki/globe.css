@@ -1,0 +1,68 @@
+.wk-globe{--wk-accent:#efc487;--wk-line:#323534}
+.wg-top,.wg-actions,.wg-modes,.wg-base{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wg-top,.wg-base{justify-content:space-between}
+.wg-top{margin:0 0 22px}
+.wg-top h1,.wg-top h2,.wg-place h2{font-size:clamp(28px,3vw,43px);letter-spacing:-.04em;color:#fcf9f3;font-weight:600;line-height:1.08;margin:4px 0 0}
+.wg-top h2{font-size:30px}
+.wg-modes{gap:4px;background:#1e201f;border-radius:10px;padding:4px}
+.wg-modes .wk-button{border:0;font-size:14px;padding:9px 13px;color:#b9bdb9}
+.wg-modes [aria-pressed=true]{color:#161b19;background:#e5d1ae}
+.wg-stage{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);background:#0e1011;border-radius:16px;overflow:hidden;border:1px solid #2e3131}
+.wg-map{position:relative;align-self:center;isolation:isolate}
+.wg-map canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;outline-offset:-3px}
+.wg-stat,.wg-base,.wg-zoom{position:absolute;left:18px;right:18px;color:#c1c8c5;font-size:13px;pointer-events:none}
+.wg-stat{top:17px;right:auto;color:#edf3ef;line-height:1.25}
+.wg-base{bottom:15px}
+@media(min-width:1021px){.wg-stat,.wg-base>span{border-radius:8px;background:#121619db;padding:6px 9px}}
+@media(max-width:400px){.wg-map .wg-stat{font-size:11px;max-width:50%}}
+.wg-zoom{display:flex;gap:6px;left:auto;top:14px;right:14px}
+.wg-base button,.wg-zoom button{pointer-events:auto;background:#121619cf;backdrop-filter:blur(8px);color:#eae5dd;border-color:#3f4443}
+.wg-results{background:#181a19;min-width:0;padding:clamp(16px,2vw,30px)}
+.wg-results select{display:block;margin:6px 0 22px;width:100%;background:#222524;color:#f5f4ee;border:1px solid #3e4441;border-radius:7px;font:inherit;padding:9px 12px;font-size:16px}
+.wg-place h2{font-size:clamp(28px,3vw,42px);color:#f2e7d0}
+.wg-summary,.wg-missing,.wg-credit,.wg-line small,.wg-source{font-size:13px;color:#a6b0aa}
+.wg-summary{margin:6px 0 14px}
+.wg-missing{display:block;margin-bottom:10px}
+.wg-song{border-top:1px solid #313431;padding:14px 0;display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px;color:#c1c6c0}
+.wg-song h3,.wg-line h3{font-size:16px;line-height:1.22;margin:0 0 3px;font-weight:590;letter-spacing:-.015em;color:#f8f6ef}
+.wg-source{display:inline-block;text-decoration:none;color:#d3b687;font-size:12px;line-height:1.35}
+.wg-source:hover,.wg-credit a:hover{text-decoration:underline;color:#eed7ac}
+.wg-actions{margin-top:8px}
+.wg-tour{padding:36px 0}
+.wg-line{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 16px}
+.wg-line button{display:block;width:100%;appearance:none;border:0;padding:0;cursor:pointer;text-align:left;background:none;font:inherit;color:var(--wk-accent)}
+.wg-line button span:first-child{display:block;margin-bottom:8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg-line button:hover{filter:brightness(1.15);text-decoration:underline}
+.wg-line .wk-cover{width:100%!important;height:auto!important}
+.wg-line h3{margin-top:12px}
+.wg-line>div>.wk-link{font-size:14px;color:#c6c8c2}
+.wg-line small{display:block}
+.wg-credit{border-top:1px solid #34342f;padding:16px 0;line-height:1.55;margin:0}
+.wg-credit a{color:inherit}
+@media(max-width:1020px){.wg-stage{grid-template-columns:minmax(0,1fr) minmax(380px,1fr)}.wg-song{grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.wg-song .wk-cover{display:none!important}.wg-base{bottom:-32px}.wg-stat,.wg-zoom{top:-32px}.wg-line{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){
+ .wg-stage{display:block}.wg-map{max-width:550px;margin:0 auto;padding:34px 0 48px}.wg-stat,.wg-zoom{top:11px}.wg-stat{left:12px}
+ .wg-base{bottom:10px;left:12px;right:12px;font-size:12px}.wg-base button{font-size:13px;padding:8px 10px}
+ .wg-top{gap:14px;margin-bottom:14px}.wg-actions .wk-button{padding:10px 11px}
+ .wg-modes{width:100%;justify-content:space-between;gap:2px}.wg-modes .wk-button{font-size:13px;padding:8px 5px;flex:1 0 auto}
+ .wg-song{grid-template-columns:52px minmax(0,1fr) auto auto}.wg-song .wk-cover{display:inline-grid!important}
+}
+@media(max-width:515px){.wg-line{grid-template-columns:repeat(2,minmax(0,1fr))}.wg-actions{gap:6px}.wg-top h1{font-size:26px}}
+@media(max-width:375px){.wg-base span{font-size:0}.wg-base span::after{content:'Drag to spin';font-size:12px}.wg-song{grid-template-columns:minmax(0,1fr) auto auto}.wg-song .wk-cover{display:none!important}.wg-modes .wk-button{font-size:12px}.wg-line h3{font-size:14px}.wg-actions .wk-button{font-size:13px}}
+body.guest-focus #guest-hero .gh-globe{display:inline-flex;align-items:center;gap:6px;color:#ecd0a4!important;font:500 13px var(--rf-sans);border:0;background:transparent;text-decoration:none;padding:0 0 2px;cursor:pointer}
+body.guest-focus #guest-hero .gh-globe:hover{text-decoration:underline;text-underline-offset:3px}
+.wg-shortcuts,.wg-near{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wg-shortcuts{margin:-6px 0 14px}
+.wg-shortcuts button{font:500 13px var(--rf-sans);color:#e8ded0;border-radius:7px;white-space:nowrap;padding:8px 13px;min-height:36px}
+.wg-near{margin-left:auto;justify-content:flex-end}
+.wg-near button{background:none;color:#c8bca4;cursor:pointer;border:0}
+.wg-near button:hover{text-decoration:underline}
+.wg-shortcuts .wk-button:hover{background:#2c2823}
+@media(max-width:820px){.wg-near{width:100%;margin:0;flex-wrap:nowrap;overflow:auto;justify-content:flex-start}.wg-shortcuts{gap:3px;margin-bottom:8px}.wg-shortcuts button{padding:8px 9px;font-size:13px}.wg-near button{min-height:32px}}
+@media(max-width:375px){.wg-shortcuts button{font-size:12px;padding:8px 6px}}
+.wg-filter{position:relative;margin-top:6px}
+.wg-filter input{display:block;width:100%;font:inherit;font-size:16px;background:#0f1110;color:#eee;border-radius:8px;padding:9px 12px;border:1px solid #414442}
+.wg-matches{position:absolute;top:100%;left:0;right:0;z-index:3;background:#222724;box-shadow:0 12px 26px #0009;max-height:250px;overflow:auto;padding:6px;border-radius:8px}
+.wg-matches button{display:block;width:100%;background:none;border:none;text-align:left;color:#f7f3e9;padding:11px 9px;cursor:pointer;font:inherit;font-size:14px}
+.wg-matches button:hover,.wg-matches button:focus{background:#353b37}
+.wg-filter+.wg-placeholder{display:none}

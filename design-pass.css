@@ -437,3 +437,55 @@ body.guest-focus .gh-detail-panel{padding-top:0 !important;row-gap:0;overscroll-
 body.guest-focus .gh-detail-tools{position:sticky;top:0;z-index:3;grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 0;background:inherit}
 body.guest-focus .gh-detail-tools .gh-detail-kicker{margin:0 auto 0 0;line-height:1.4;letter-spacing:.1em}
 body.guest-focus .gh-detail-tools button{position:static;flex:none;display:grid;place-items:center;height:34px;width:34px;margin:0;float:none}
+
+/* Heavy rotation is a ranking even when another shelf owns the sleeve. */
+.gh-rotation{margin:10px 0 20px;max-width:100%;font:400 14px/1.35 var(--rf-sans,system-ui);letter-spacing:normal;text-transform:none;color:#eee;background:#121212;border:1px solid #292929;border-radius:10px}
+.gh-rotation [hidden],.gh-rotation[hidden]{display:none!important}
+.gh-rotation button,.gh-rotation a{cursor:pointer;color:inherit;background:none;border:none;padding:0;font:inherit;line-height:1.35;text-decoration:none;text-align:left}
+.gh-rotation :focus-visible{outline:2px solid #ecc987;outline-offset:-2px}
+.gr-bar,.gr-lead,.gr-song,.gr-more{display:flex;gap:10px;align-items:center}
+.gr-bar{padding:5px 8px;border-bottom:1px solid #2b2b2b;gap:4px;flex-wrap:wrap}
+.gr-bar button,.gr-lead button,.gh-rotation .gr-next{color:#b8b8b8;font-size:13px;padding:9px 12px;border-radius:6px;font-weight:520}
+.gr-bar button:last-child,.gr-lead button{margin-left:auto}
+.gr-bar button[aria-pressed=true],.gr-bar button:hover,.gr-lead button:hover,.gr-bar button[aria-expanded=true]{background:#282826;color:#ebc988}
+.gr-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.gh-rotation .gr-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 18px;min-width:0}
+.gr-row+.gr-row{border-left:1px solid #282828}
+.gr-row:hover,.gr-row[aria-expanded=true],.gr-song a:hover,.gh-rotation .gr-next:hover{background:#222}
+.gr-rank,.gr-count,.gr-song>span{font:500 13px var(--rf-num,monospace);color:#b8b8b8;flex:none;white-space:nowrap}
+.gr-rank{color:#ebc988;min-width:1.1em}
+.gr-name,.gr-row small,.gr-song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gr-name{font-size:15px;font-weight:550}
+.gr-row small,.gr-song small{font-size:13px;color:#aaa;margin-top:2px;font-weight:400}
+.gr-open .gr-list{grid-template-columns:1fr;max-height:54vh;overflow:auto;align-items:start;scrollbar-width:thin;overscroll-behavior:contain}
+.gr-open .gr-row{padding:9px 18px;border-left:none;border-top:1px solid #282828}
+.gr-open .gr-rank{min-width:3em}
+.gr-open .gr-name{white-space:normal;overflow-wrap:anywhere}
+.gr-more{padding:14px 18px;gap:24px}
+.gr-more input{width:min(32%,310px);min-width:205px;padding:10px 12px;font:inherit;color:white;background:#222;border-radius:6px;border:1px solid #444}
+.gr-more p,.gr-list>p{color:#aaa;font-size:13px;line-height:1.5;max-width:720px;margin:0}
+.gr-list>p{padding:16px}
+.gr-songs{grid-column:1/-1;background:#1b1b19;overflow:auto;max-height:315px;padding:4px 16px 12px}
+.gr-lead{position:sticky;top:0;background:#1b1b19;z-index:1;color:#ebc988}
+.gr-song{border-top:1px solid #333}
+.gr-song a{display:block;flex:1;min-width:0;overflow-wrap:anywhere;padding:9px 4px}
+.gr-song a:hover{color:#ebc988}
+.gr-song .wk-icon{display:flex;justify-content:center;align-items:center;border:1px solid #484848;width:34px;height:34px;min-width:34px;min-height:34px;border-radius:50%;font-size:19px}
+.gr-song .wk-icon[aria-pressed=true]{background:#ebc988;color:#222}
+.gh-rotation .gr-next{text-align:center;padding:14px;color:#ebc988}
+@media(min-width:861px){.gh-rotation:not(.gr-open) .gr-songs{grid-row:2}}
+@media(max-width:860px){
+ .gr-list{grid-template-columns:1fr}.gh-rotation .gr-row{padding:10px 14px;border:0;border-top:1px solid #292929}
+ .gr-more{display:block;padding:12px}.gr-more input{width:100%;font-size:16px;margin-bottom:8px}
+ .gr-song .wk-icon{height:40px;width:40px}.gr-rank,.gr-count,.gr-song>span{font-size:12px}
+}
+@media(max-width:530px){
+ .gr-bar{gap:2px;padding:5px}.gr-bar button{padding:10px 7px;font-size:12px}
+ .gr-bar button:last-child{color:#ebc988}.gr-songs{padding:4px 10px 10px}
+ .gr-open .gr-rank{min-width:1.5em}.gh-rotation .gr-row{gap:9px}
+ .gr-more p{font-size:12px}.gr-song{gap:6px}
+}
+@media(max-width:397px){
+ .gr-bar{display:grid;grid-template-columns:1.5fr 1fr 1fr}.gr-bar button:last-child{grid-column:1/-1;width:100%}
+ .gr-bar button{justify-content:center;text-align:center;padding:10px 2px}
+}

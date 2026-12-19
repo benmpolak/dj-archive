@@ -664,6 +664,7 @@
       e.preventDefault(); e.stopImmediatePropagation(); $('[data-player-exit]',sleeveWallCache.shell).click(); return;
     }
     if (keysEl && keysEl.classList.contains('on') && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); keysEl.classList.remove('on'); return; }
+    if (e.target.closest && e.target.closest('#wk-dialog, .wk-search, .wk-active input, .wk-active select, .wk-active textarea, .wk-active [contenteditable]')) return;
     if (e.key === 'Escape' && e.target.dataset && e.target.dataset.rfSg && e.target.getAttribute('aria-expanded') === 'true') return;
     if (e.key === 'Escape' && room.classList.contains('open') && (room.classList.contains('rf-finding') || room.classList.contains('rf-trail-open'))) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -1029,7 +1030,7 @@
   function shut(keepUrl) {
     if(longTakeView) longTakeView.stop();
     if (!room.classList.contains('open')) return;
-    room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split');
+    unmountWiki(); room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split');
     current = null; barFind(false);
     if (snEl && snEl.classList.contains('on')) closeSleeve(true);
     if (pushed > 0) { closing = true; pendingClose = true; var n = pushed; pushed = 0; history.go(-n); setTimeout(function () { if (pendingClose) { pendingClose = false; afterClose(); } }, 400); }
@@ -1039,7 +1040,7 @@
   window.addEventListener('hashchange', function () { if (pendingClose) { pendingClose = false; setTimeout(afterClose, 0); } });
   var viaNext = null;
   function entry(t, v, o) { return { t: t, v: String(v), o: o || null }; }
-  function same(a, b) { return a && b && a.t === b.t && norm(a.v) === norm(b.v); }
+  function same(a, b) { return a && b && a.t === b.t && (isWiki(a.t) ? a.v === b.v : norm(a.v) === norm(b.v)); }
   function go(type, v, opt) {
     rememberBin();
     if (!v) return;
@@ -1078,7 +1079,7 @@
     } else if (room.classList.contains('open')) {
       if (typeof digDeckOpen === 'function' && digDeckOpen()) closeDigDeck(false);
       closeSleeve(true); displayedFloor = null;
-      room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split'); current = null; pushed = 0; fixUrl(); afterClose(); }
+      unmountWiki(); room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split'); current = null; pushed = 0; fixUrl(); afterClose(); }
   });
   room.addEventListener('click', function (e) {
     var t = e.target;
@@ -1109,7 +1110,7 @@
         viaNext = { n: norm(g.dataset.v), role: rl0 ? rl0.textContent : '', rec: rh ? rh.textContent.replace(/\s*LP\s*$/, '').trim() : (current && current.t === 'record' ? String(current.v).split('|')[0] : ''), rv: rlk ? rlk.dataset.v : (current && current.t === 'record' ? current.v : '') };
       }
       var k2 = g.dataset.go, v = g.dataset.v;
-      if (k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents' || k2 === 'index' || k2 === 'flip' || k2 === 'shop' || k2 === 'wall') go(k2, v);
+      if (isWiki(k2) || k2 === 'artist' || k2 === 'label' || k2 === 'person' || k2 === 'year' || k2 === 'record' || k2 === 'track' || k2 === 'day' || k2 === 'week' || k2 === 'month' || k2 === 'season' || k2 === 'lyear' || k2 === 'remember' || k2 === 'drift' || k2 === 'playlist' || k2 === 'issues' || k2 === 'night' || k2 === 'start' || k2 === 'contents' || k2 === 'index' || k2 === 'flip' || k2 === 'shop' || k2 === 'wall') go(k2, v);
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { if (floorEntry(current)) shopNotes(v); else openSleeve(v); }
@@ -1421,6 +1422,7 @@
 
   var bandFor = null;
   function render(s) {
+    unmountWiki();
     if (s !== bandFor) { room.classList.remove('rf-band-open'); bandFor = s; }
     setTrail(false);
     barFind(false);
@@ -1433,14 +1435,16 @@
     displayedFloor = null;
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    return Promise.all([loadNotes(), /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week') ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    return Promise.all([loadNotes(), /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week' || isWiki(s.t)) ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), isWiki(s.t) ? loadArt() : null, isWiki(s.t) || /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
+      if (isWiki(s.t)) return mountWiki(s);
       var html = '';
       try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : s.t === 'index' ? indexPage(s.v) : s.t === 'flip' ? flipPage(s.v) : s.t === 'shop' ? shopPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
       if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember|index|night|start|contents)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
       if (html && s.via && (s.t === 'person' || s.t === 'artist')) html = html.replace('</h2>', '</h2><p class="rf-via">From ' + (s.via.rv ? '<a href="#" class="rf-l" data-go="record" data-v="' + E(s.via.rv) + '">' + E(s.via.rec) + '</a>' : E(s.via.rec)) + ', where the credit reads “' + E(s.via.role) + '”</p>');
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
+      if (html) wikiDoors(s);
       $$('.rf-cr-key', roomBody).forEach(function (x, i) { if (i) x.remove(); });
       if (s.t === 'flip') mountBin();
       if (s.t === 'shop') mountShop();
@@ -1450,7 +1454,7 @@
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead(); try { document.title = label(s) + ' · DJ Archive'; } catch (er) {}
     });
   }
-  function label(e) { if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (isWiki(e.t)) return wikiTitle(e); if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack;
     var KIND = { artist: 'Artist', record: 'Record', person: 'Credits', label: 'Label', year: 'Released', track: 'Track', playlist: 'Playlist', crate: 'Crate', lyear: 'Your year', day: 'Day', week: 'Week', month: 'Month', season: 'Season', drift: 'Chart', issues: 'Your years', index: 'Browse', remember: 'Remember', night: 'Plan', wall: 'Wall', flip: 'Shelf', shop: 'Shelf' };
@@ -6440,7 +6444,7 @@
     return g;
   }
   function openAndRender(e) {
-    if(e.t === "take"){ open(); render(e); return; }
+    if(isWiki(e.t) || e.t === "take"){ open(); render(e); return; }
     if (wallDestination(e)) { open(); render(e); return; }
     if (floorEntry(e) || e.t === 'jacket' || e.t === 'deck') { open(); render(e); return; }
     var src = tapArt(), calm = false;
@@ -7081,6 +7085,6439 @@
   });
   /* the first page opened by a link keeps its place in history once the page has finished starting up */
   doc.addEventListener('DOMContentLoaded', function () { setTimeout(function () { if (current && room.classList.contains('open') && !(history.state && history.state.rf)) { try { history.replaceState({ rf: { pos: pos, e: current } }, '', location.href); } catch (er) {} } }, 50); });
+
+/* BEGIN MUSIC WIKI (generated from wiki/) */
+
+/* Music wiki. This lives inside the archive's room controller. */
+var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
+function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe)$/.test(kind); }
+function wikiTitle(s) {
+  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe'}[s.t];
+  var i = trackIdx(s.v.split('~')[0]);
+  return name + (DATA[i] && s.t !== 'studio' ? ' · ' + DATA[i].t : '');
+}
+function unmountWiki() {
+  if (wikiCleanup) wikiCleanup();
+  wikiCleanup = null;
+  room.classList.remove('wk-active');
+  var modal = $('#wk-dialog');
+  if (modal) modal.close();
+}
+var wikiApi = (function () {
+  const index = new Map(), keys = DATA.map(trackKey);
+  keys.forEach((k,i) => { if (!index.has(k)) index.set(k,i); });
+  const read = (key) => { try { const a = JSON.parse(localStorage.getItem('archive_wiki_' + key + '_1')); if (Array.isArray(a)) return a; } catch (_) {} return []; };
+  const save = (key, a) => { try { localStorage.setItem('archive_wiki_' + key + '_1', JSON.stringify(a)); } catch (_) { toast('Storage unavailable. Changes will last until you close this page.'); } };
+  const ref = i => DATA[i] ? trackRef(DATA[i],i) : 'all';
+  function openPage(kind,i,opts) {
+    if (!isWiki(kind)) return;
+    if (body.classList.contains('guest-focus') && window._ghExplore) { window._ghExplore(); syncScope(); }
+    const v = ref(i) + (kind === 'links' && opts && DATA[opts.to] ? '~' + ref(opts.to) : '');
+    if(kind==='mine' && current?.t==='playlist' && !opts) opts={tab:'playlists',choice:current.v};
+    go(kind, v, opts || {});
+  }
+  doc.addEventListener('keydown',e=>{
+    if(e.key===' ' && e.target.closest?.('.wk-shell button, .wk-dialog button, .gh-rotation button, .wk-doors button')) e.stopPropagation();
+  },true);
+  doc.addEventListener('error',event=>{
+    const img=event.target;
+    if(!img.matches?.('img.wk-cover')) return;
+    const blank=doc.createElement('span');
+    blank.className='wk-cover wk-fallback';blank.style.cssText=img.style.cssText;
+    blank.setAttribute('aria-hidden','true'); blank.textContent=img.dataset.initial||'♪';
+    img.replaceWith(blank);
+  },true);
+  const art = i => DATA[i] ? artFor([DATA[i]], DATA[i].did) : '';
+  function cover(i,size=56) {
+    const u = art(i), style = ' class="wk-cover" style="width:' + size + 'px;height:' + size + 'px"';
+    return u ? '<img loading="lazy" data-initial="' + E(primary(DATA[i]).slice(0,1)) + '" alt=""' + style + ' src="' + E(u) + '">' :
+      '<span aria-hidden="true"' + style + '>' + E((primary(DATA[i]) || '♪').slice(0,1)) + '</span>';
+  }
+  function jump(kind,v,text) {
+    return '<a class="wk-link" href="' + E(pageUrl({t:kind,v:v})) + '" data-go="' + kind + '" data-v="' + E(v) + '">' + E(text) + '</a>';
+  }
+  const page = (kind,i,text) => '<a class="wk-link" href="' + E(pageUrl({t:kind,v:ref(i)})) + '" data-wk-open="' + kind + '" data-idx="' + i + '">' + E(text) + '</a>';
+  const track = i => jump('track',ref(i),DATA[i].t);
+  const artist = i => jump('artist',primary(DATA[i]),primary(DATA[i]));
+  const record = i => DATA[i].al ? jump('record',recordId(DATA[i]),DATA[i].al) : track(i);
+  const play = i => isSp(DATA[i]) ? '<button type="button" class="wk-icon rf-play" data-q="' + E(JSON.stringify([DATA[i].sid])) + '" title="Play ' + E(DATA[i].t) + '" aria-label="Play ' + E(DATA[i].t) + '"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3l12 7-12 7Z"/></svg></button>' :
+    '<a class="wk-icon" title="Look up on YouTube" aria-label="Search YouTube for ' + E(DATA[i].t) + '" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(primary(DATA[i]) + ' ' + DATA[i].t) + '">↗</a>';
+  const chosen = new Set(read('picks').filter(k=>index.has(k)));
+  const picks = () => [...chosen].map(k=>index.get(k));
+  function pick(i) {
+    const on = chosen.has(keys[i]), title = on ? 'Remove from picks' : 'Add to picks';
+    return '<button class="wk-icon wk-pick" type="button" data-wk-pick="' + i + '" title="' + title + '" aria-label="' + title + ' · ' + E(DATA[i].t) + '" aria-pressed="' + on + '">' + (on?'✓':'+') + '</button>';
+  }
+  function count(notify=true) {
+    $$('[data-wk-count]').forEach(el=>el.textContent=chosen.size);
+    $$('[data-wk-pick]').forEach(el=>{
+      const i = +el.dataset.wkPick, on = chosen.has(keys[i]), title = on ? 'Remove from picks' : 'Add to picks';
+      el.title=title; el.setAttribute('aria-pressed',on); el.setAttribute('aria-label',title+' · '+DATA[i].t); el.textContent=on?'✓':'+';
+    });
+    if(notify)document.dispatchEvent(new CustomEvent('wiki-picks'));
+  }
+  doc.addEventListener('wiki-picks-refresh',()=>count(false));
+  function collect(ids) {
+    const old = chosen.size;
+    ids.forEach(i=>{ if(DATA[i]) chosen.add(keys[i]); });
+    save('picks',[...chosen]); count();
+    return chosen.size - old;
+  }
+  let searchRows;
+  function find(q,limit=8) {
+    const key=searchText(q || '');
+    if (!key) return [];
+    const words=musicWords(key).split(/\s+/).map(w=>' '+w);
+    if (!searchRows) searchRows=DATA.map(t=>[t.a,t.t,t.al].map(searchText));
+    const ranked=[];
+    DATA.forEach((t,i)=>{
+      const row=searchRows[i];
+      if (!matchesTrack(t,key,words)) return;
+      const rank = row[1] === key ? 8 : row[0] === key ? 7 : row[2] === key ? 6 :
+        row[1].startsWith(key) ? 5 : row[0].startsWith(key) ? 4 : row[1].includes(key) ? 3 : 2;
+      ranked.push({i,rank,p:+t.pc||0});
+    });
+    return ranked.sort((a,b)=>b.rank-a.rank || b.p-a.p || a.i-b.i).slice(0,limit).map(r=>r.i);
+  }
+  const callbacks=new Set(), links = new Map();
+  let annotations = read('notes').filter(n=>n && typeof n.note==='string');
+  function hydrate() {
+    links.clear();
+    annotations.forEach(n=>{
+      const i=index.get(n.a), j=index.get(n.b);
+      if (!DATA[i] || !DATA[j]) return;
+      for (const [from,to] of [[i,j],[j,i]]) {
+        if (!links.has(from)) links.set(from,[]);
+        links.get(from).push({to,note:n.note});
+      }
+    });
+  }
+  hydrate();
+  function dialog(title,html) {
+    const d=doc.createElement('dialog');
+    d.className='wk-dialog'; d.id='wk-dialog';
+    d.setAttribute('aria-labelledby','wk-caption');
+    d.innerHTML='<header><h2 id="wk-caption">'+E(title)+'</h2><button type="button" class="wk-icon" aria-label="Close" data-wk-close>×</button></header>'+html;
+    doc.body.append(d);
+    d.querySelector('[data-wk-close]').onclick=()=>d.close();
+    d.addEventListener('close',()=>d.remove(),{once:true});
+    d.addEventListener('click',e=>{if(e.target===d && e.clientX < d.getBoundingClientRect().left) d.close();});
+    d.showModal(); return d;
+  }
+  function connect(i,j) {
+    if (!DATA[i] || !DATA[j] || i===j) return;
+    const a=keys[i], b=keys[j], old=annotations.find(n=>n.a===a&&n.b===b||n.a===b&&n.b===a);
+    const d=dialog(old?'Edit connection':'Connect these tracks',[i,j].map(k=>'<div class="wk-pair">'+cover(k,44)+'<span>'+E(DATA[k].t)+'<small>'+E(primary(DATA[k]))+'</small></span></div>').join('')+
+      '<form><label for="wk-note">What brings them together?</label><textarea required maxlength="500" id="wk-note" rows="4" placeholder="A memory, a place or a mix that works…">'+E(old?.note||'')+'</textarea><p>Saved in this browser. Visible from both tracks.</p><footer>'+(old?'<button class="wk-button" type="button">Remove link</button>':'')+'<button class="wk-button primary">Save link</button></footer></form>');
+    const form=$('form',d), input=$('textarea',d);
+    function commit(note) {
+      annotations=annotations.filter(n=>n!==old);
+      if(note) annotations.unshift({a,b,note});
+      save('notes',annotations); hydrate(); d.close(); callbacks.forEach(cb=>cb()); toast(note?'Connection saved':'Connection removed');
+    }
+    if(old) $('footer button',d).onclick=function(){ if(this.dataset.sure) commit(''); else { this.dataset.sure='1';this.textContent='Confirm removal'; } };
+    form.onsubmit=ev=>{ev.preventDefault(); if(input.value.trim()) commit(input.value.trim());else input.focus();};
+    input.focus();
+  }
+  function tray() {
+    const d=dialog('Picks','<div class="wk-pitems"></div>');
+    function paint() {
+      const items=picks();
+      $('.wk-pitems',d).innerHTML=items.length?'<p>Kept in this browser, in the order you picked them.</p><button class="wk-button primary" data-wk-studio>Take '+plural(items.length,'pick')+' to Set studio →</button>'+
+        items.map(i=>'<div class="wk-pair">'+cover(i,42)+'<span>'+page('wiki',i,DATA[i].t)+'<small>'+E(primary(DATA[i]))+'</small></span>'+pick(i)+'</div>').join(''):'<p>Use + beside any track to collect music here. Then take your picks into Set studio.</p>';
+    }
+    paint(); doc.addEventListener('wiki-picks',paint);
+    d.addEventListener('close',()=>doc.removeEventListener('wiki-picks',paint),{once:true});
+  }
+  doc.addEventListener('click',ev=>{
+    const a=ev.target.closest('[data-wk-open],[data-wk-pick],[data-wk-tray],[data-wk-studio]');
+    if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    ev.preventDefault();
+    if(a.hasAttribute('data-wk-pick')) {
+      const key=keys[+a.dataset.wkPick];
+      if (!key) return;
+      if (chosen.has(key)) chosen.delete(key); else chosen.add(key);
+      save('picks',[...chosen]); count();
+    } else if (a.hasAttribute('data-wk-tray')) tray();
+    else if(a.hasAttribute('data-wk-studio')) openPage('studio',-1,{source:'picks'});
+    else openPage(a.dataset.wkOpen, a.dataset.idx==='last' ? wikiLast : +a.dataset.idx, a.dataset.source ? {source:a.dataset.source} : null);
+  });
+  return {open:openPage,art,cover,play,pick,picks,collect,link:page,jump,track,artist,record,find,connect,
+    notes:i=>links.get(i)||[], ear:i=>typeof wikiEar==='function'?wikiEar(i):[], annotated:()=>[...links.keys()],
+    onLinks:cb=>{callbacks.add(cb);return ()=>callbacks.delete(cb);}, read,save,dialog};
+})();
+function wikiSeed(s) {
+  const arg=s.v.split('~')[0], idx=/^\d+$/.test(arg)?+arg:trackIdx(arg);
+  if (DATA[idx]) return idx;
+  if (s.t==='studio') return -1;
+  return sidIndex()[s.t==='links'?'0sCeNwt8xRCMR4NhKpMyBe':'7k6phfGndOSCfL4TZRtLft'] ?? 0;
+}
+function mountWiki(s) {
+  const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
+  if (to) s.o=Object.assign({},s.o,{to:trackIdx(to)});
+  if (i>=0) wikiLast=i;
+  const tabs=[['wiki','Discover'],['mine','My history'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['studio','Set studio']];
+  room.classList.add('wk-active'); room.classList.remove('rf-tinted');
+  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
+    tabs.filter(([kind])=>labViews[kind]).map(([kind,text])=>'<button type="button" data-wk-open="'+kind+'" data-idx="'+(kind==='studio'?-1:wikiLast)+'"'+(s.t===kind?' aria-current="page"':'')+'>'+text+'</button>').join('')+
+    '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div>'+wikiTrayButton()+'</div><div class="wk-view wk-'+s.t+'"></div></section>';
+  const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
+  function hide(){hits.hidden=true; input.setAttribute('aria-expanded','false');}
+  function closeOutside(e){if(!e.target.closest('.wk-search')) hide();}
+  function search(){
+    const q=input.value.trim(), ids=q?X.find(q,9):[];
+    const pages=q?sgFind(q).filter(item=>/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
+      [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
+    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
+    hits.hidden=false; input.setAttribute('aria-expanded','true');
+    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
+    hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
+  }
+  input.oninput=search; input.onfocus=search;
+  $('.wk-search',roomBody).onfocusout=e=>{if(!e.relatedTarget?.closest('.wk-search'))setTimeout(()=>{if(!doc.activeElement?.closest('.wk-search'))hide();},160);};
+  $('.wk-search',roomBody).onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();input.blur();}
+    if(hits.hidden) return;
+    const buttons=$$('button',hits);
+    if(e.key==='Enter' && e.target===input && buttons.length){e.preventDefault();buttons[0].click();}
+    if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();const next=buttons.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);(buttons[next]||input).focus();}
+  };
+  doc.addEventListener('pointerdown',closeOutside);
+  const clean=labViews[s.t](host,i,s,X);
+  wikiCleanup=()=>{doc.removeEventListener('pointerdown',closeOutside); if(typeof clean==='function') clean();};
+  roomBody.scrollTop=s.scroll||0;
+  markPlaying(); paintCrumbs(); doc.title=wikiTitle(s)+' · DJ Archive';
+}
+function wikiTrayButton(){
+  return '<button type="button" class="wk-tray" data-wk-tray>Picks <span data-wk-count>'+wikiApi.picks().length+'</span></button>';
+}
+function wikiDoors(s) {
+  const actions=$('.rf-h .rf-actions',roomBody);
+  if (!actions || !/^(artist|track|record|playlist)$/.test(s.t)) return;
+  const ids=s.t==='track'?[trackIdx(s.v)]:s.t==='artist'?(artistIndex()[norm(s.v)]||[]):s.t==='playlist'?Object.keys(LEDGER?.byName[s.v]||{}).map(k=>sidIndex()[k]):
+    DATA.reduce((a,t,i)=>{if(recordId(t)===s.v) a.push(i);return a;},[]);
+  const i=ids.filter(j=>DATA[j] && (s.t==='track'||wikiPanelTrack(DATA[j]))).sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];
+  if (i==null) return;
+  const X=wikiApi;
+  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+X.link('links',i,'Connections')+X.pick(i)+wikiTrayButton()+'</div></div>');
+}
+function wikiNav(){
+  const a=$('.music-nav [href="?view=records"]');
+  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-idx="last" href="?view=records#room=wiki:all">Wiki</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
+  const set=$('#set-builder .set-actions');
+  if(set) set.insertAdjacentHTML('afterbegin','<button type="button" class="wk-draft" data-wk-open="studio" data-idx="-1" data-source="draft">Set studio</button>');
+}
+if(doc.readyState==='loading') doc.addEventListener('DOMContentLoaded',wikiNav); else wikiNav();
+
+/* A musical diary. Playlist months, listening dates and artist-level trips
+   deliberately stay separate. Each entry describes what we actually know. */
+function wikiPanelTrack(t) {
+  return t && !/^everton f\.c\./i.test(t.a) && !/paddington bear/i.test(t.t) &&
+    !(/^daft punk(;|$)/i.test(t.a) && /^(one more time|around the world)$/i.test(t.t)) &&
+    !(/^bill withers(;|$)/i.test(t.a) && /^lovely day - studio rio version$/i.test(t.t) && +t.lp>=202301);
+}
+labViews.mine = function (host,seed,s,X) {
+  const t=DATA[seed], si=sidIndex(), ps=plOf(t), trips=window.TRIPS?.items||[];
+  const byYear=window.ERASD||{}, eras=new Map(), namesHere=names(t.a).map(norm);
+  const birth=x=>Number(String(x||'').replace('-','').slice(0,6));
+  const month=x=>+x%100>=1 && +x%100<=12 && +x>190000 ? ym(x) : '';
+  const months=x=>Math.floor(+x/100)*12+(+x%100);
+  const songs=ids=>[...new Set(ids)].filter(i=>i!==seed && wikiPanelTrack(DATA[i]));
+  const popular=(a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0);
+  const clean=n=>E(n||'');
+  const mini=(title,value)=>value?'<div><dt>'+title+'</dt><dd>'+clean(value)+'</dd></div>':'';
+  let tripNames=new Map(X.read('trips').filter(p=>Array.isArray(p)&&typeof p[0]==='string'&&typeof p[1]==='string'));
+  const stamp=tr=>tr.s+'_'+tr.e;
+  const tripHits=tr=>tr.arts.some(n=>namesHere.includes(norm(n)));
+  const ordered=trips.slice().sort((a,b)=>+tripHits(b)-+tripHits(a));
+  const days=[];
+  Object.entries(OTD?.days||{}).forEach(([md,rows])=>rows.forEach(row=>{
+    const i=si[row[1]];
+    if(DATA[i]) days.push({i,ym:row[0]*100+Number(md.slice(0,2)),date:row[0]+'-'+md,n:row[2],md});
+  }));
+  const diary=days.filter(x=>x.i===seed).sort((a,b)=>a.date.localeCompare(b.date));
+  DATA.forEach((x,i)=>{if(x.era && wikiPanelTrack(x)){ if(!eras.has(x.era)) eras.set(x.era,[]);eras.get(x.era).push(i); }});
+  const sections=[['playlists','Playlists'],['eras','Eras'],['trips','Trips'],['listening','Listening history'],['notes','My links']];
+  let pane=s.minePane || s.o?.tab || (ps.length?'playlists':t.era?'eras':'listening');
+  const sel=s.mineChoice || (s.mineChoice=s.o?.choice?{[pane]:s.o.choice}:{});
+  const option=(key,v)=>'<option value="'+E(key)+'">'+E(v)+'</option>';
+  const firstYear=Math.floor((t.fp||t.da||0)/100);
+  const years=Object.keys(byYear).sort((a,b)=>b-a);
+  const ownDates=[];
+  if(t.fp) ownDates.push(['First played',+t.fp]);
+  if(t.lp && t.lp!==t.fp) ownDates.push(['Last played',+t.lp]);
+  const examples=[...new Set(ownDates.map(x=>x[1]).concat(t.da?[+t.da]:[]))];
+  host.innerHTML='<div class="wm-head">'+X.cover(seed,118)+'<div><div class="wk-kicker">My history</div><h1>'+X.track(seed)+'</h1><div class="wm-sub">'+X.artist(seed)+X.play(seed)+X.pick(seed)+'</div></div>'+
+    '<dl>'+mini('Era',t.era)+mini('Added',month(t.da))+mini('First play',month(t.fp))+mini('Last play',month(t.lp))+mini('Spotify plays',t.pc?fmt(t.pc):'')+mini('Playlists',ps.length)+'</dl></div>'+
+    '<div class="wm-tabs" aria-label="Browse personal history">'+sections.map(([k,v])=>'<button type="button" data-m-pane="'+k+'">'+v+'</button>').join('')+'</div><div class="wm-body"></div>';
+  const area=$('.wm-body',host);
+  let ids=[],page=0,detail=()=>'',head='',sub='',extra='',selectedTrip,notesOnly=false;
+  const normalYear=y=>years.includes(String(y))?String(y):years[0];
+  function row(i,note,edit=false) {
+    return '<article class="wm-row">'+X.cover(i,54)+'<div class="wm-name">'+X.link('mine',i,DATA[i].t)+'<small>'+X.artist(i)+'</small></div>'+
+      '<div class="wm-why">'+E(note)+'</div><div class="wm-actions">'+X.play(i)+X.pick(i)+'<button type="button" class="wk-button" data-m-note="'+i+'" title="Connect to '+E(t.t)+'">'+(edit?'Edit':'Link')+'</button></div></article>';
+  }
+  function paintRows(){
+    const visible=ids.slice(page*8,page*8+8);
+    const playing=visible.filter(i=>isSp(DATA[i]));
+    $('.wm-results',area).innerHTML='<div class="wm-summary"><div><h2>'+E(head)+'</h2><p>'+E(sub)+'</p></div>'+
+      (visible.length?'<div class="wm-actions">'+(playing.length?'<button type="button" class="wk-button" data-m-play>Play '+playing.length+'</button>':'')+
+      '<button type="button" class="wk-button primary" data-m-pick>Pick '+visible.length+'</button></div>':'')+'</div>'+extra+
+      (visible.length?visible.map(i=>row(i,detail(i),notesOnly)).join('')+(ids.length>8?'<div class="wm-pages"><button class="wk-button" data-m-shift="-1" '+(page?'':'disabled')+'>← Previous</button><span>'+(page*8+1)+'–'+(page*8+visible.length)+' of '+fmt(ids.length)+'</span><button class="wk-button" data-m-shift="1" '+(page*8+8<ids.length?'':'disabled')+'>Next →</button></div>':''):'');
+  }
+  function draw(reset=true) {
+    if(reset) s.minePage=0;
+    page=s.minePage||0; s.minePane=pane;
+    let choices=[],intro='',label='',choice=sel[pane];
+    ids=[]; extra=''; selectedTrip=null; detail=()=>''; notesOnly=false;
+    $$('.wm-tabs button',host).forEach(b=>b.setAttribute('aria-pressed',b.dataset.mPane===pane));
+    if(pane==='playlists'){
+      const seen=new Set(ps.map(p=>p[0]));
+      label='Your playlists';
+      choices=ps.map(([name,date])=>[name,name,ymS(date)]).concat((LEDGER?.names||[]).filter(name=>!seen.has(name)).sort().map(n=>[n,n,plural(plSize(n),'track')]));
+      choice=choice||ps[0]?.[0]||choices[0]?.[0];
+      const list=LEDGER?.byName[choice]||{},when=birth(list[t.sid]),direct=seen.has(choice);
+      if(pane==='playlists' && choice && !direct && !choices.some(x=>x[0]===choice)) choice=choices[0]?.[0];
+      intro=ps.length?'You put this track on '+plural(ps.length,'playlist')+'.'+(ps.length>1?' Follow a different one to hear how its company changed.':''):'No recorded playlist for this track. Browse the rest of your playlists.';
+      const shared=i=>plOf(DATA[i]).filter(p=>p[0]!==choice&&seen.has(p[0]));
+      ids=songs(Object.keys(list).map(k=>si[k])).sort((a,b)=> {
+        const dist=i=>when?Math.abs(months(birth(list[DATA[i].sid]))-months(when)):0;
+        return dist(a)-dist(b)||shared(b).length-shared(a).length||popular(a,b);
+      });
+      head=choice||'Playlists unavailable';
+      sub=direct?'You added '+t.t+(month(when)?' in '+month(when):'')+'. '+(ids.length?'Nearest additions first.':'No other matched tracks here.'):'Tracks in this playlist, ordered by your plays.';
+      detail=i=>{const m=ymS(list[DATA[i].sid]),also=shared(i);return [m?'Added '+m:'',also.length?'Also on '+also[0][0]+(also.length>1?' + '+(also.length-1):''):''].filter(Boolean).join(' · ');};
+      if(choice) extra='<div class="wm-inline">'+X.jump('playlist',choice,'Open full playlist ↗')+'</div>';
+    } else if(pane==='eras'){
+      label='Archive eras';
+      choices=[...eras].map(([k,v])=>[k,k,plural(v.length,'track')]);
+      choice=choice||t.era||choices[0]?.[0];
+      intro='These are the chapters you filed the music under. Choose a different era to hear what carried across.';
+      const currentEra=eras.get(choice)||[];
+      const samePlaylist=i=>plOf(DATA[i]).find(p=>ps.some(x=>p[0]===x[0]));
+      const crate=i=>(DATA[i].c||[]).find(c=>(t.c||[]).includes(c));
+      const table=songs(currentEra).map(i=>{const r=DATA[i], name=names(r.a).find(a=>namesHere.includes(norm(a))),both=samePlaylist(i),shared=crate(i),match=t.vb&&r.vb===t.vb;
+        const near=t.da&&r.da?Math.max(0,8-Math.abs(months(t.da)-months(r.da))):0;
+        return {i,weight:(name?8:0)+(both?5:0)+(match?3:0)+(shared?3:0)+near,why:[name||both?.[0]||shared||'',match?t.vb:'',month(r.da)].filter(Boolean).join(' · ')};
+      }).sort((a,b)=>b.weight-a.weight||popular(a.i,b.i));
+      const why=new Map(table.map(x=>[x.i,x.why]));
+      ids=table.map(x=>x.i);detail=i=>why.get(i);
+      head=choice;sub=plural(currentEra.length,'track')+'. Sorted by shared artists, playlists, crates, feel and how close together you added them.';
+    } else if(pane==='trips'){
+      label='Listening trips';
+      choices=ordered.map(tr=>[stamp(tr),tripNames.get(stamp(tr))||dRange(tr.s,tr.e),tripHits(tr)?'Features '+tr.arts.find(a=>namesHere.includes(norm(a))):tr.arts.slice(0,2).join(' · ')]);
+      selectedTrip=ordered.find(tr=>stamp(tr)===choice)||ordered[0];
+      const tr=selectedTrip;choice=tr&&stamp(tr);
+      intro='Multi-day spells of listening to the same artists. Name a trip to remember where you were. Names stay in this browser.';
+      head=tripNames.get(choice)||'Listening trip';sub='';
+      if(tr){
+        const byArtist=tr.arts.map(a=>songs(artistIndex()[norm(a)]||[]).sort(popular));
+        const winners=days.filter(x=>x.date>=tr.s&&x.date<=tr.e);
+        const highlights=new Map(winners.map(x=>[x.i,x]));
+        const suggestions=[];
+        for(let j=0;j<Math.max(0,...byArtist.map(a=>a.length));j++) byArtist.forEach(group=>{if(group[j]!=null)suggestions.push(group[j]);});
+        ids=songs([...highlights.keys(),...suggestions]);
+        detail=i=>highlights.has(i)?'Day pick · '+dayLabel(highlights.get(i).md)+' · '+plural(highlights.get(i).n,'play'):'From your collection · '+tr.arts.find(a=>names(DATA[i].a).map(norm).includes(norm(a)));
+        head=tripNames.get(choice)||dRange(tr.s,tr.e);
+        sub=(tripNames.has(choice)?dRange(tr.s,tr.e)+' · ':'')+plural(tr.n,'play')+'. Day picks are tracks you played on those dates. The other suggestions are by the featured artists.';
+        extra='<div class="wm-inline">'+tr.arts.map(a=>X.jump('artist',a,a)).join('')+'<button type="button" class="wk-button" data-m-rename>'+(tripNames.has(choice)?'Rename trip':'Name this trip')+'</button></div>';
+      }
+    } else if(pane==='listening'){
+      label='Listening history';
+      intro='Go back to the music you first played in the same month, or hear the tracks that defined a year.';
+      choices=examples.map(m=>[String(m),month(m),ownDates.find(a=>a[1]===m)?.[0]||'Added']).concat(years.map(y=>[y,y,'Most played that year']));
+      choice=String(choice||examples[0]||normalYear(firstYear)||'');
+      const m=Number(choice), y=choice.slice(0,4), when=month(m);
+      if(when){
+        const featured=new Map(days.filter(x=>x.ym===m).map(x=>[x.i,x]));
+        const fresh=[]; DATA.forEach((x,i)=>{if(+x.fp===m)fresh.push(i);});
+        ids=songs([...featured.keys(),...fresh.sort(popular)]);
+        head=when;sub='Daily highlights, followed by tracks with their first logged Spotify play that month.';
+        detail=i=>featured.has(i)?dayLabel(featured.get(i).md)+' · '+plural(featured.get(i).n,'play'):'First play · '+when;
+      } else {
+        const rows=byYear[y]?.tracks||[], scores=new Map(rows.map(r=>[si[r.sid],r.n]));
+        ids=songs([...scores.keys()]); head='On repeat in '+y; sub='Your most played tracks that year, where the recording matches the archive.';
+        detail=i=>plural(scores.get(i),'play')+' in '+y;
+      }
+      extra='<div class="wm-inline">'+X.jump('lyear',y,'Open '+y+' ↗')+diary.slice(0,5).map(d=>X.jump('day',d.md,t.t+' · '+dayLabel(d.md)+' '+d.date.slice(0,4))).join('')+'</div>';
+    } else {
+      label='My links'; intro='Connect two tracks in your own words. Your notes live in this browser and appear on both pages.';
+      head='Linked to '+t.t; sub='Use Link beside a track or find one below.';
+      const mine=X.notes(seed); ids=mine.map(x=>x.to); notesOnly=true;detail=i=>mine.find(x=>x.to===i).note;
+      if(ids.length) sub=plural(ids.length,'personal connection');
+      extra='<div class="wm-find"><input type="search" placeholder="Find a track to connect" aria-label="Find a track to connect"><div></div></div>';
+      choices=X.annotated().filter(i=>i!==seed).map(i=>[String(i),DATA[i].t,primary(DATA[i])]);
+    }
+    sel[pane]=choice;
+    const buttons=choices.slice(0,pane==='playlists'?Math.min(ps.length,10):8);
+    if(choice!=null && !buttons.some(x=>x[0]===choice) && choices.some(x=>x[0]===choice)) buttons.unshift(choices.find(x=>x[0]===choice));
+    area.innerHTML='<aside><p>'+E(intro)+'</p>'+(choices.length>buttons.length?'<select aria-label="'+E(label)+'"><option value="" disabled>All '+fmt(choices.length)+' entries</option>'+choices.map(([key,text])=>option(key,text)).join('')+'</select>':'')+
+      '<div class="wm-list">'+buttons.map(([key,text,info])=>'<button type="button" data-m-sel="'+E(key)+'" aria-pressed="'+(key===choice)+'">'+E(text)+'<small>'+E(info)+'</small></button>').join('')+'</div></aside><div class="wm-results"></div>';
+    const drop=$('select',area); if(drop) {drop.value=choice??'';drop.onchange=()=>choose(drop.value);}
+    paintRows();
+  }
+  function choose(key) {
+    if(pane==='notes') return X.open('mine',+key,{tab:'notes'});
+    sel[pane]=key;draw();
+  }
+  function handle(e){
+    const pivot=e.target.closest('.wm-name [data-wk-open="mine"]');
+    if(pivot && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey){
+      e.preventDefault(); e.stopPropagation();
+      const i=+pivot.dataset.idx;
+      if(pane==='playlists' || pane==='trips' || pane==='notes') {
+        X.open('mine',i,{tab:pane,choice:pane==='notes'?null:sel[pane]});
+      } else X.open('mine',i,{tab:pane});
+      return;
+    }
+    const b=e.target.closest('button');
+    if(!b) return;
+    const d=b.dataset, batch=ids.slice(page*8,page*8+8);
+    if (d.mPane) {pane=d.mPane;draw();}
+    else if('mSel' in d) choose(d.mSel);
+    else if('mShift' in d) {page+=Number(d.mShift);s.minePage=page;paintRows(); $('.wm-results',area).scrollIntoView({block:'start'});}
+    else if('mPlay' in d) playQueue(batch.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid),0);
+    else if('mPick' in d) {X.collect(batch);b.textContent='Picked ✓';}
+    else if('mNote' in d) X.connect(seed,+d.mNote);
+    else if('mRename' in d && selectedTrip){
+      const key=stamp(selectedTrip);
+      const box=X.dialog('Name this trip','<form><label for="wm-trip">'+E(dRange(selectedTrip.s,selectedTrip.e))+'</label><input id="wm-trip" maxlength="80" autocomplete="off" value="'+E(tripNames.get(key)||'')+'"><p>Only saved in this browser. Leave blank to restore the dates.</p><button class="wk-button primary">Save name</button></form>');
+      $('input',box).focus();
+      $('form',box).onsubmit=ev=>{ev.preventDefault();const name=$('input',box).value.trim();if(name)tripNames.set(key,name);else tripNames.delete(key);X.save('trips',[...tripNames]);box.close();draw(false);};
+    }
+  }
+  host.addEventListener('click',handle);
+  host.addEventListener('input',e=>{
+    if(!e.target.matches('.wm-find input'))return;
+    e.target.nextElementSibling.innerHTML=songs(X.find(e.target.value)).slice(0,5).map(i=>row(i,'')).join('');
+  });
+  draw(false);
+  return X.onLinks(()=>draw());
+};
+
+/* The listening room. Each suggestion carries an actual link to the starting
+   recording, or a stated reason for a detour. DATA is never sorted or changed. */
+labViews.wiki = function (host, seed, s, X) {
+  const first = DATA[seed];
+  const labels = i => {
+    const key = NOTES && NOTES.byTrack[i];
+    return key ? (NOTES.labelOf[key] || []).map(l => l.name).filter(Boolean) : [];
+  };
+  const genres = t => String(t.g || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+  const crates = t => (t.c || []).filter(c => c && !/^uncategori[sz]ed$/i.test(c));
+  const artist = i => primary(DATA[i]);
+  const yearMonth = d => d && +d % 100 >= 1 && +d % 100 <= 12 ? ym(d) : '';
+  const tempo = t => Math.round(+t.tp * 10) / 10;
+  const byTempo = t => tempo(t) ? (t.tq ? '~' : '') + tempo(t) + ' BPM' : '';
+  const sourceGenres = genres(first), sourceCrates = crates(first), sourceLabels = labels(seed);
+  const sourceLists = plOf(first).map(p => p[0]);
+  const playlistSize = new Map(sourceLists.map(n => [n, plSize(n)]));
+  sourceLists.sort((a, b) => playlistSize.get(a) - playlistSize.get(b));
+  const sourceKey = norm(artist(seed));
+  const sourceAlbum = slvKey(first);
+  const latest = DATA.reduce((v, t) => Math.max(v, +t.lp || 0), 0);
+  const route = (name, caption) => ({name, caption, rows: []});
+  const routes = {
+    ear: route('By feel', isSp(first) ? 'Play a pair to try these ideas, drawn from your tags, tempo and audio features.' : 'Try these records next. The starting track has no Spotify match in the archive.'),
+    place: route('Places', 'A shared artist origin or album recording location. Follow each source or explore that place on the globe.'),
+    history: route('Together', 'Records you put together, added together or first played in the same month.'),
+    sound: route('Similar', 'A shared genre or crate, with the closest matches in mood and tempo first.'),
+    label: route('Labels', 'Other records with the same label in the sleeve notes.'),
+    tempo: route('Mix next', 'Within 3 BPM of the starting track. Listen for the transition.'),
+    vinyl: route('On vinyl', 'Other records on your shelf with a shared sound, label or crate.'),
+    replay: route('Rewind', 'At least three Spotify plays, then a gap of four years or more in your history.'),
+    detour: route('Detours', 'A different crate, a new mood or a jump across the decades.')
+  };
+  const beginnings = [], companion = [];
+  const month = first.da || first.fp;
+  const byMonth = first.da ? 'da' : 'fp';
+  const overlap = (a, b) => a.find(x => b.includes(x));
+  const noteMap = () => new Map(X.notes(seed).filter(n => DATA[n.to] && n.to !== seed).map(n => [n.to, n.note]));
+  const button = (action, label, primary = false) => '<button type="button" class="wk-button' + (primary ? ' primary' : '') + '" data-lr="' + action + '">' + label + '</button>';
+  const link = (type, value, text) => '<a class="wk-link" href="' + E(pageUrl({t:type, v:value})) + '" data-go="' + type + '" data-v="' + E(value) + '">' + E(text) + '</a>';
+  const yearLink = t => yr(t) ? link('year', yr(t), String(yr(t))) : '';
+  const dateLink = v => +v >= 201201 && +v <= latest ? link('lyear', Math.floor(v / 100), yearMonth(v)) : E(yearMonth(v));
+  const sep = '<span class="lr-sep" aria-hidden="true"> · </span>';
+  const join = bits => bits.filter(Boolean).join(sep);
+  const catalogue = i => join([DATA[i].al && X.record(i), yearLink(DATA[i])]);
+  const pace = t => {
+    const diff = Math.round((tempo(t) - tempo(first)) * 10) / 10;
+    return byTempo(t) + (t.tq || first.tq ? '' : diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ')' : ' (same tempo)');
+  };
+  // A suggestion to audition, not an assertion about samples, harmony, personnel
+  // or a particular arrangement. Only propose a bridge when both tags exist.
+  const traditions = [
+    ['disco|philly soul|northern soul', 'boogie|post-disco|electro', 'Keep the bass in focus. I’d try the handover where the melody leaves the bass a little room.'],
+    ['disco|nu disco|boogie', 'french house|disco house|funky house', 'Listen for a short guitar or keyboard figure that could carry on as a loop. Change the drums underneath it.'],
+    ['disco|italo disco|post-disco', 'synth pop|electropop|indie dance|city pop', 'Try the chorus as the join. A bright synth hook can answer a sung refrain without doubling the voice.'],
+    ['disco house|deep house|chicago house|house', 'jazz house|jazz funk|acid jazz', 'I’d hold the four-count steady and listen for chords that pull against it. Give the second harmony a clean entrance.'],
+    ['deep house|house|lo-fi house', 'uk garage|broken beat|uk funky', 'Count the backbeat through both. A change in the swing between those accents can move the floor without a big tempo jump.'],
+    ['acid house|techno|chicago house', 'electro|breakbeat|uk garage', 'Try trading the straight kick for a broken pattern. Keep a high percussion line in earshot while the low end changes.'],
+    ['house|jazz house|afro house|latin house', 'afrobeat|highlife|afro-cuban jazz|latin jazz', 'Follow the interlocking percussion across the bar line. I’d change on the return of a repeated figure.'],
+    ['afrobeat|highlife|afropop', 'funk|jazz funk|boogie', 'Listen to the spaces between guitar and bass. I’d use a repeated riff to switch bands without losing the pocket.'],
+    ['samba|mpb|new mpb|brazilian', 'bossa nova|brazilian jazz|latin jazz', 'Listen for the offbeats in the accompaniment. Try keeping that lift while the lead instrument or singer changes.'],
+    ['salsa|son cubano|mambo|cha cha cha', 'latin jazz|afro-cuban jazz|latin house', 'Trace the clave before bringing the next record in. If the accents fight, let the first phrase resolve in full.'],
+    ['soul jazz|hard bop|bebop|cool jazz', 'jazz funk|jazz fusion|acid jazz|funk', 'I’d follow the drummer out of the solo section. See how a swinging phrase sits against the straighter groove.'],
+    ['jazz|nu jazz|jazz funk|hard bop|soul jazz', 'jazz rap|boom bap|jazz beats|lo-fi beats', 'Try hearing a bar of the jazz cut as a loop. Does the snare on the other side land where you expected it?'],
+    ['jazz house|broken beat|nu jazz', 'jazz fusion|acid jazz|indie jazz', 'Listen to how the keys land either side of the beat. I’d try matching those accents before the kick drums.'],
+    ['ambient jazz|ambient|experimental jazz|free jazz', 'downtempo|electronica|idm|trip hop', 'Let a sustained note hang over the next entrance. I’d favour a long decay and a sparse opening over a drum blend.'],
+    ['neo soul|r&b|alternative r&b|quiet storm', 'hip hop|jazz rap|east coast hip hop|boom bap', 'Find the space after the last vocal line. Try letting the next rhythm answer it before the new voice arrives.'],
+    ['soul|classic soul|motown|gospel|southern soul', 'neo soul|indie soul|retro soul|uk soul', 'Follow the phrasing of the singer. A held note on one side and a late vocal entrance on the other could make the turn.'],
+    ['reggae|rocksteady|lovers rock', 'dub|dub techno|trip hop', 'Keep an ear on the offbeat. Let a chord ring out, then give the incoming bass line a bar to itself.'],
+    ['jungle|drum and bass|liquid funk', 'breakbeat|uk garage|dub|reggae', 'Tap a slow pulse under the faster percussion. I’d change where the bass resolves and let the hats redraw the pace.'],
+    ['indie rock|post-punk|britpop|jangle pop', 'indie dance|madchester|alternative dance|new wave', 'Listen for the guitar acting like percussion. Try passing its short, repeated figures over to the drums.'],
+    ['indie folk|folk|singer-songwriter|folk rock', 'indie pop|baroque pop|chamber pop|art pop', 'Let the song lead. I’d follow the contour of the vocal melody, leaving a breath before the new arrangement enters.'],
+    ['dream pop|shoegaze|psychedelic rock|neo-psychedelic', 'ambient|chillwave|downtempo|electronica', 'Listen for a wash of sustained sound. Try bringing in the next texture just as the first one starts to fray.'],
+    ['soft rock|yacht rock|aor|classic rock', 'balearic|city pop|blue-eyed soul|brazilian', 'I’d look for the moment a chord change softens the groove. Let that set the temperature for the next song.']
+  ];
+  const bridges = new Map();
+  traditions.forEach(([a,b,idea], id) => {
+    for (const [one,two] of [[a,b],[b,a]]) {
+      const from = one.split('|').find(g => sourceGenres.includes(g));
+      if (!from) continue;
+      for (const to of two.split('|')) if (!bridges.has(to)) bridges.set(to,{from,to,idea,id});
+    }
+  });
+  function musicalCall(i, tags, genre, crate, mood, delta, familiarity) {
+    const t = DATA[i], e = first.e && t.e ? t.e - first.e : null;
+    const feel = e !== null && Math.abs(e) <= .12;
+    const close = delta <= 4;
+    const slow = Math.min(tempo(first), tempo(t)), fast = Math.max(tempo(first), tempo(t));
+    const double = slow > 0 && Math.abs(fast - 2 * slow) <= 3;
+    const common = genre || crate || (mood && first.vb);
+    const text = tags.find(g => bridges.has(g));
+    const score = (feel ? 2 : 0) + (mood ? 2 : 0) + familiarity / 3 + (close ? 5 - delta : double ? 3 : 0);
+    function propose(id, weight, detail, reason) {
+      routes.ear.rows.push({i, group:id, score:weight + score, detail, reason});
+    }
+    if (text) {
+      const b = bridges.get(text);
+      propose('bridge' + b.id, 12, b.from + ' → ' + b.to, b.idea);
+    } else if (double && (common || feel)) {
+      propose('double', 10, byTempo(first) + ' → ' + byTempo(t), 'Count two of the faster beats against one of the slower ones. I’d try the change on the first beat of a fresh phrase.');
+    } else if (common && t.ins >= .75 && first.ins < .25 && first.e && first.d) {
+      propose('space', 9, common + ' · strongly instrumental', 'I’d try this as a breather between songs. Listen for where the lead line could take over after the last vocal.');
+    } else if (common && close && e !== null && e >= .15) {
+      propose('lift', 9, common + ' · higher energy', 'A lift without a big change in speed. I’d bring it in at the end of the chorus, before the first track builds again.');
+    } else if (common && close && e !== null && e <= -.15) {
+      propose('ease', 9, common + ' · lower energy', 'Ease off while the pulse is still there. Try a longer handover and listen for the point where the drums start to feel lighter.');
+    } else if (common && close) {
+      propose('pocket', 8, common + ' · ' + byTempo(t), 'Stay in the pocket. I’d line up eight bars and listen for drift before committing to a long blend.');
+    } else if (common && yr(first) && yr(t) && Math.abs(yr(first) - yr(t)) >= 15) {
+      propose('years', 7, common + ' · ' + yr(first) + ' → ' + yr(t), 'Try the same feel from a different era. Let the last chord die away so the change in recording texture is part of the cut.');
+    } else if (mood) {
+      propose('mood', 6, 'Both marked ' + first.vb, 'I’d keep the mood and reset the pulse. Let the first record finish, then start the second on its own terms.');
+    } else if (genre || crate) {
+      propose('familiar', 5, 'Both filed under ' + common, 'See what survives a change of pace. I’d try a clean cut from the last line of one phrase to the start of another.');
+    } else if (close && feel) {
+      propose('change', 5, 'Similar energy · ' + byTempo(t), 'Switch style while the tempo and energy stay close. I’d compare the placement of the snare before mixing.');
+    } else if (t.pc >= 5 && t.vb) {
+      propose('contrast-' + t.vb, 0, 'Try ' + t.vb, 'A wildcard from your listening history. I’d leave a beat of silence and judge the contrast by the opening bars.');
+    }
+  }
+  function stagger(rows) {
+    const seen = new Map();
+    rows.forEach(r => {
+      r.round = seen.get(r.group) || 0;
+      seen.set(r.group, r.round + 1);
+    });
+    return rows.sort((a,b) => a.round - b.round || b.score - a.score);
+  }
+
+  function build() {
+    const seen = new Set([first.sid]), byEar=new Map(X.ear(seed).map(p=>[p.to,p]));
+    const geography=wikiLocationIndex(), home=geography.get(seed)||[];
+    DATA.forEach((t, i) => {
+      if (!t.t || !isSp(t) || seen.has(t.sid) || !wikiPanelTrack(t)) return;
+      seen.add(t.sid);
+      if (norm(artist(i)) === sourceKey || (first.did && t.did === first.did) || slvKey(t) === sourceAlbum ||
+          (first.al && first.al === t.al && yr(t) === yr(first))) return;
+      if (t.pc >= 4 && t.vy && t.tp && t.lp && LEDGER?.bySid?.[t.sid]?.length) beginnings.push(i);
+      const tags = genres(t), genre = overlap(sourceGenres, tags);
+      const crate = overlap(sourceCrates, crates(t));
+      const mood = t.vb && t.vb === first.vb;
+      const label = sourceLabels.length && overlap(sourceLabels, labels(i));
+      const delta = +t.tp > 0 && +first.tp > 0 ? Math.abs(tempo(first) - tempo(t)) : Infinity;
+      const nearby = delta <= 3.001;
+      const lists = LEDGER && LEDGER.bySid[t.sid];
+      const playlist = lists && sourceLists.find(n => lists.some(p => p[0] === n));
+      const added = first.da && +t.da === +first.da;
+      const heard = first.fp && +t.fp === +first.fp;
+      const vintage = yr(t) && yr(first) && Math.abs(yr(t) - yr(first)) >= 20;
+      const relevance = (genre ? 8 : 0) + (crate ? 4 : 0) + (mood ? 3 : 0) + Math.max(0, 3 - delta / 3) + (label ? 4 : 0);
+      const familiarity = Math.log2(1 + (+t.pc || 0));
+      const picked=byEar.get(i);
+      if (picked) routes.ear.rows.push({i,score:1000,detail:'By ear · hand-picked',reason:picked.note,group:'curated'});
+      else musicalCall(i, tags, genre, crate, mood, delta, familiarity);
+      const add = (key, score, reason, kind = '', value = '') => routes[key].rows.push({i, score, reason, kind, value, group:value || reason});
+      const there=geography.get(i);
+      if(there&&home.length){
+        const away=there.find(b=>!b.group.broad&&home.some(a=>!a.group.broad&&a.p.key===b.p.key));
+        if(away){
+          const here=home.find(a=>!a.group.broad&&a.p.key===away.p.key);
+          routes.place.rows.push({i,score:relevance+familiarity,detail:away.p.name,group:away.p.key,place:away.p,
+            sources:[here.group,away.group]});
+        }
+      }
+      if (playlist || added || heard) {
+        const score = (playlist ? 9 + 150 / (playlistSize.get(playlist) + 16) : 0) + (added ? 5 : 0) + (heard ? 5 : 0) + relevance / 3 + familiarity / 2;
+        if (playlist) add('history', score, 'Both on ', 'playlist', playlist);
+        else add('history', score, (added ? 'Both added ' : 'First played in the same month, ') + yearMonth(added ? first.da : first.fp));
+      }
+      if (month && +t[byMonth] === +month) companion.push({i, score: familiarity + (crate ? 0 : 1)});
+      if (genre || crate) add('sound', relevance + familiarity / 4, genre ? 'Both filed as ' + genre : 'Both in ', genre ? '' : 'crate', genre ? '' : crate);
+      if (label) add('label', relevance + familiarity / 3, 'Also on ', 'label', label);
+      if (nearby) add('tempo', relevance - delta * 2, pace(t) + (t.vb ? ' · ' + t.vb : ''));
+      if (t.vy && (genre || label || crate)) {
+        if (label) add('vinyl', relevance + familiarity / 3, 'On vinyl · ', 'label', label);
+        else if (genre) add('vinyl', relevance + familiarity / 3, 'On vinyl · ' + genre);
+        else add('vinyl', relevance + familiarity / 3, 'On vinyl · ', 'crate', crate);
+      }
+      if (t.lp && t.lp <= latest - 400 && t.pc >= 3 && (genre || crate || mood || playlist || label)) {
+        add('replay', relevance / 3 + familiarity + (playlist ? 2 : 0), plural(t.pc, 'play') + ' · last ' + yearMonth(t.lp));
+      }
+      if (!crate && crates(t).length && sourceCrates.length) {
+        const reason = nearby ? byTempo(t) + ' in ' : mood ? t.vb + ' in ' : vintage ? yr(t) + ' · ' : 'Try ';
+        add('detour', (nearby ? 6 - delta : 0) + (mood ? 3 : 0) + (vintage ? 4 : 0) + familiarity, reason, 'crate', crates(t)[0]);
+      } else if (vintage || (nearby && t.vb && first.vb && !mood)) {
+        add('detour', (vintage ? 2 : 0) + (nearby ? 3 : 0) + familiarity, vintage ? 'From ' + yr(first) + ' to ' + yr(t) : byTempo(t) + ' · ' + t.vb);
+      }
+    });
+    Object.keys(routes).forEach(k => {
+      const r = routes[k];
+      if (!r.rows.length) { delete routes[k]; return; }
+      r.rows.sort((a,b) => b.score - a.score || a.i - b.i);
+      if (k === 'history' || k === 'ear') stagger(r.rows);
+    });
+    companion.sort((a,b) => b.score - a.score);
+  }
+  build();
+
+  // Keep one record and artist per group. Show another batch without replacing
+  // hand-written links or losing the listener's place in the trail.
+  function unique(rows, limit, excluded = []) {
+    const used = new Set(), out = [];
+    function keys(i) {
+      const t = DATA[i];
+      return [norm(artist(i)) + '/artist', t.al && norm(t.al) + '/' + yr(t), t.did && t.did + '/vinyl', X.art(i)].filter(Boolean);
+    }
+    excluded.forEach(i => keys(i).forEach(k => used.add(k)));
+    for (const r of rows) {
+      const tags = keys(r.i);
+      if (tags.some(k => used.has(k))) continue;
+      tags.forEach(k => used.add(k)); out.push(r);
+      if (out.length === limit) break;
+    }
+    return out;
+  }
+  let active = s.lrDirection || Object.keys(routes)[0], selected = [], library = [];
+  const heroActions = join([byTempo(first), E(first.vb), first.vy ? 'On vinyl' : '']);
+  const stats = [
+    [yearMonth(first.da) && dateLink(first.da), 'Added'],
+    [yearMonth(first.fp) && dateLink(first.fp), 'First played'],
+    [yearMonth(first.lp) && dateLink(first.lp), 'Last played'],
+    [first.pc && fmt(first.pc), 'Spotify plays']
+  ].filter(f => f[0]);
+  const photo = (i, size) => {
+    const t = DATA[i], kind = t.al ? 'record' : 'track', value = t.al ? recordId(t) : trackRef(t, i);
+    return '<a class="lr-sleeve" href="' + E(pageUrl({ t:kind, v:value })) + '" data-go="' + kind + '" data-v="' + E(value) +
+      '" aria-label="Open ' + E(t.al || t.t) + '">' + X.cover(i, size) + '</a>';
+  };
+  const firstLabel = sourceLabels[0];
+  host.innerHTML = '<div class="lr">' +
+    '<section class="lr-lead" aria-label="Starting track">' + photo(seed, 350) +
+      '<div class="lr-intro"><div class="wk-kicker">The listening room</div>' +
+        '<h2' + (first.t.length > 40 ? ' class="lr-long"' : '') + '>' + X.track(seed) + '</h2>' +
+        '<p class="lr-by">' + names(first.a).map(n => link('artist', n, n)).join(', ') + '</p>' +
+        '<p class="lr-meta">' + join([catalogue(seed),firstLabel && link('label', firstLabel, firstLabel)]) + '</p>' +
+        (heroActions ? '<p class="lr-meta">' + heroActions + '</p>' : '') +
+        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
+      '</div>' + (stats.length ? '<dl class="lr-stats">' + stats.map(([value,key]) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' : '') +
+    '</section><div class="lr-directions"></div><div class="lr-choices" aria-live="polite"></div>' +
+    '<div class="lr-below"></div></div>';
+  function draw() {
+    const notes = noteMap();
+    const menu = notes.size ? { saved:{ name:'Your links', caption:'Connections you made with this track.', rows:Array.from(notes, ([i, note]) => ({i, reason:note || 'Linked by you'})) }, ...routes } : routes;
+    if (!menu[active]) active = Object.keys(menu)[0];
+    if (!active) { $('.lr-choices', host).innerHTML = '<p>There are no related tracks in this copy of the archive.</p>'; return; }
+    const r = menu[active];
+    const offset = s.lrOffsets && s.lrOffsets[active] || 0;
+    library = active === 'saved' ? r.rows : unique(r.rows, 50, [seed]);
+    selected = library.slice(offset, offset + 5);
+    if (!selected.length) selected = library.slice(0, 5);
+    const ears = active === 'ear';
+    const playable = selected.filter(r => isSp(DATA[r.i]));
+    $('.lr-directions',host).innerHTML = '<div class="lr-tabs" role="group" aria-label="Choose a direction">' +
+      Object.entries(menu).map(([k, d]) => '<button type="button" data-lr="direction" data-lr-key="' + k + '" aria-pressed="' + (k === active) + '">' + E(d.name) + '</button>').join('') + '</div>';
+    $('.lr-choices',host).innerHTML =
+      '<div class="lr-route"><p>' + E(r.caption) + '</p><div class="lr-actions">' +
+        (playable.length ? button('play', SVG.play + 'Play ' + playable.length, true) : '') +
+        button('collect', 'Pick ' + selected.length) +
+        (library.length > 5 ? button('next', 'Another ' + Math.min(5, library.length - offset - 5 > 0 ? library.length - offset - 5 : library.length)) : '') +
+      '</div></div><div class="lr-shelf">' + selected.map(r => {
+        const tempoHint = r.detail && tempo(first) && tempo(DATA[r.i]) && !r.detail.includes('BPM') ? byTempo(DATA[r.i]) : '';
+        const info = r.place ? '<button type="button" class="lr-place" data-lr="globe" data-place="'+E(r.place.key)+'">'+E(r.place.name)+' ↗</button>'+
+          r.sources.map(g=>'<a class="lr-proof" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.name)+' · '+E(g.label)+' ↗</a>').join('') : (r.detail ? '<span class="lr-tag">' + join([E(r.detail), tempoHint]) + '</span>' : '') + E(r.reason) + (r.kind ? link(r.kind, r.value, r.value) : '');
+        return '<article class="lr-card" data-lr-track="' + r.i + '">' + photo(r.i, 245) +
+          '<div class="lr-summary"><h3>' + X.track(r.i) + '</h3><div class="lr-artist">' + X.artist(r.i) + '</div>' +
+          '<p class="lr-reason">' + info + '</p></div>' +
+          (ears && isSp(first) ? '<button type="button" class="lr-pair" data-lr="pair" data-lr-to="' + r.i + '" title="Play ' + E(first.t) + ' then ' + E(DATA[r.i].t) + '">' + SVG.play + 'Play pair</button>' : '') +
+          '<div class="lr-controls">' + X.play(r.i) + X.pick(r.i) + X.link('wiki', r.i, 'Dig here ↗') + '</div>' +
+          '<button type="button" class="lr-connect" data-lr="connect" data-lr-to="' + r.i + '" aria-label="' + (notes.has(r.i) ? 'Edit' : 'Add') + ' your link to ' + E(DATA[r.i].t) + '" title="' + (notes.has(r.i) ? 'Edit your link' : 'Add your own connection') + '">' + SVG.link + '</button></article>';
+      }).join('') + '</div>';
+    // Go sideways through a genuine month of listening, or open the original
+    // playlists. The chronology belongs to the archive, not the release year.
+    const nearby = unique(companion, 4, [seed, ...selected.map(r => r.i)]);
+    const side = nearby.length ? '<section><div class="wk-kicker">' + (byMonth === 'da' ? 'Also added' : 'Also first played') + '</div>' +
+      '<h3>' + dateLink(month) + '</h3>' + nearby.map(({i}) =>
+        '<div class="lr-row">' + photo(i, 50) + '<div><strong>' + X.track(i) + '</strong><small>' + X.artist(i) + '</small></div>' +
+          X.play(i) + X.pick(i) + X.link('wiki', i, 'Dig ↗') + '</div>').join('') + '</section>' : '';
+    const special = sourceLists.length ? '<section><div class="wk-kicker">Filed together</div><h3>' + plural(sourceLists.length, 'playlist') + '</h3>' +
+      '<div class="lr-lists">' + sourceLists.map(p => '<div>' + link('playlist', p, p) + '<small>' + plural(playlistSize.get(p), 'track') + '</small></div>').join('') + '</div></section>' : '';
+    $('.lr-below',host).innerHTML = side + special;
+  }
+  function onClick(e) {
+    const target = e.target.closest('[data-lr]');
+    if (!target) return;
+    const action = target.dataset.lr;
+    if (action === 'direction' || action === 'next') {
+      if (action === 'direction') active = target.dataset.lrKey;
+      else {
+        const offsets = s.lrOffsets || (s.lrOffsets = {});
+        const next = (offsets[active] || 0) + 5;
+        offsets[active] = next >= library.length ? 0 : next;
+      }
+      s.lrDirection = active;
+      draw();
+      const focus = $(action === 'direction' ? '[data-lr-key="' + active + '"]' : '[data-lr="next"]', host);
+      if (focus) focus.focus({preventScroll:true});
+    } else if (action === 'collect') {
+      const n = X.collect(selected.map(r => r.i));
+      toast(n ? plural(n, 'track') + ' added to Picks' : 'Already in Picks');
+    }
+    else if (action === 'play') playQueue(selected.filter(r => isSp(DATA[r.i])).map(r => DATA[r.i].sid), 0);
+    else if (action === 'pair') playQueue([first.sid, DATA[+target.dataset.lrTo].sid], 0);
+    else if (action === 'globe') X.open('globe',seed,{key:target.dataset.place});
+    else if (action === 'connect') X.connect(seed, +target.dataset.lrTo);
+    else if (action === 'surprise') {
+      const choices = beginnings.length ? beginnings : Object.values(routes).flatMap(r => r.rows.map(row => row.i));
+      if (choices.length) X.open('wiki', choices[Math.floor(Math.random() * choices.length)]);
+    }
+  }
+  draw();
+  host.addEventListener('click', onClick);
+  const unsubscribe = X.onLinks(draw);
+  return () => { host.removeEventListener('click', onClick); unsubscribe(); };
+};
+
+/* Connections. A record belongs to several named groups. Visit each group once
+   in cost order, rather than building a quadratic list of pairs per playlist. */
+labViews.links = function(host, seed, s, X) {
+  function buildIndex() {
+    const byTrack = [], records = new Map(), groups = new Map(), pressings = new Map();
+    const raw = NOTES && NOTES.raw;
+    function member(rec, kind, key, name, proof) {
+      if (!key) return;
+      const id = kind + ':' + key;
+      let g = groups.get(id);
+      if (!g) { g = {id,kind,name,entries:new Map()}; groups.set(id,g); }
+      const old = g.entries.get(rec);
+      if (!old) rec.groups.push(g);
+      if (!old || old.rank > proof.rank) g.entries.set(rec,proof);
+    }
+    function person(rec, who, role, i, cue, original) {
+      let key = norm(who);
+      if (!key || /^(various( artists)?|unknown( artist)?|anonymous|untitled|va|traditional|uncredited)$/.test(key)) return;
+      const alias = CREDIT_ALIAS[key];
+      if (alias && NOTES.people[alias]) { key = alias; who = NOTES.people[alias].name; }
+      // A credit made up of a surname or initials cannot identify a player.
+      if (role !== 'Artist' && (!nameTokens(who.toLowerCase()) || /^[a-z] /.test(key))) return;
+      const rank = role === 'Artist' ? 30 : (cue?12:0) + crOrd(role);
+      member(rec,'music',key,who,{i,role,rank,cue,original});
+    }
+    DATA.forEach((t,i)=>{
+      const noteKey = NOTES && NOTES.byTrack[i], note = noteKey && raw && raw.notes[noteKey];
+      const album = normTitle(t.al) || norm(t.al) || ('track:'+(t.sid || i));
+      const key = (noteKey ? 'release:'+noteKey : 'artist:'+norm(primary(t))+'|'+yr(t))+'|'+album;
+      let rec = records.get(key);
+      if (!rec) {
+        rec = {key,noteKey,note,items:[],groups:[],best:i};
+        records.set(key,rec);
+        if (noteKey) {
+          if (!pressings.has(noteKey)) pressings.set(noteKey,[]);
+          pressings.get(noteKey).push(rec);
+        }
+      }
+      rec.items.push(i); byTrack[i] = rec;
+      const best = DATA[rec.best];
+      if (isSp(t) && (!isSp(best) || (t.pc||0)>(best.pc||0))) rec.best=i;
+      names(t.a).forEach(name=>person(rec,name,'Artist',i,true,false));
+      plOf(t).forEach(([name,date])=>member(rec,'playlist',name,name,{i,date,rank:0}));
+    });
+    // Some bought compilations reuse tracks whose archive album is different.
+    // A release-wide credit or label must not be attributed to those albums.
+    pressings.forEach((recs,key)=>{
+      const rec = recs[0], n = rec.note;
+      if (recs.length !== 1 || !n) return;
+      rec.release = n;
+      (NOTES.labelOf[key] || []).forEach(l=>{
+        if (/\b(mastering|pressing|distribution|studios?|publishing|rights|manufacturing|licensing|pressings|records inc|limited|labs|productions)\b/i.test(l.name) || !/^[^0-9]/.test(l.name)) return;
+        member(rec,'label',norm(l.name),l.name,{i:rec.best,cat:cleanCat(l.cat),rank:0});
+      });
+      function add(rows,i,cue,original) {
+        (rows || []).forEach(([role,who])=>{
+          if (rolePriority(role)>5 || /master|technical|pressing|compil|reissue|executive|recorded|engineer|design|coordinat|supervis|production|manager|mix|lacquer|photogr|cover|sleeve|artwork|liner|technician|consultant|assistant/i.test(role)) return;
+          creditNames(who).forEach(name=>person(rec,name,role,i,cue,original));
+        });
+      }
+      add(n.cr,rec.best,false,false); add(n.ocr,rec.best,false,true);
+      rec.items.forEach(i=>{
+        const title=DATA[i].t, tc=n.tc && n.tc[normTitle(title)];
+        if (tc) add(tc.cr,i,true,false);
+        if (n.otc) add(n.otc[snKey(title)],i,true,true);
+      });
+    });
+    // A place link describes two separate sources. A country or broad
+    // region alone does not establish a shared city.
+    const regions = new Set(['Texas','New Jersey','Long Island','Upstate New York','Oxfordshire','Isle of Wight']);
+    wikiPlaces().forEach(place=>{
+      if (norm(place.name)===norm(place.country) || regions.has(place.name)) return;
+      place.groups.forEach(item=>{
+        if(item.broad)return;
+        if (!/^https:\/\//i.test(item.url)) return;
+        item.ids.forEach(i=>{
+          if (byTrack[i]) member(byTrack[i],'place',place.key,place.name,{
+            i,place:place.key,item,rank:item.kind==='session'?0:1
+          });
+        });
+      });
+    });
+    records.forEach(rec=>{
+      rec.groups = rec.groups.filter(g=>g.entries.size>1);
+      // Break equal-distance ties in favour of the record's own artist.
+      const own='music:'+norm(primary(DATA[rec.best]));
+      rec.groups.sort((a,b)=>Number(b.id===own)-Number(a.id===own) ||
+        a.entries.get(rec).rank-b.entries.get(rec).rank || a.entries.size-b.entries.size);
+    });
+    return {byTrack,notes:NOTES,ledger:LEDGER};
+  }
+  let index = labViews.links.cache;
+  if (!index || index.notes!==NOTES || index.ledger!==LEDGER) index = labViews.links.cache = buildIndex();
+  const byTrack = index.byTrack;
+  const examples = [
+    ['0sCeNwt8xRCMR4NhKpMyBe','65a0UfvZLC3awOCB9ZlmbV'],
+    ['0sCeNwt8xRCMR4NhKpMyBe','3s8Anp8dKObIw8Zy8uGgYC'],
+    ['1vq6x0VSLtVUHMbNKHh9sF','3s8Anp8dKObIw8Zy8uGgYC']
+  ].map(pair=>pair.map(id=>DATA.findIndex(t=>t.sid===id))).filter(pair=>pair.every(i=>i>=0));
+  const start = byTrack[seed];
+  if (!start) {host.textContent='Choose a record from the archive to begin.';return;}
+  const demo = examples.find(pair=>byTrack[pair[0]]===start);
+  const requested = s.o && s.o.to!=null ? +s.o.to : -1;
+  const target = byTrack[requested] ? requested : demo ? demo[1] : examples.length && byTrack[examples[0][0]]!==start ? examples[0][0] : seed;
+  const finish = byTrack[target];
+  let mine = false, ear = false, mode = 'music', skipped = new Set();
+  const extraGroups = new Map(), samples = [];
+  // Personal notes are never cached in the public index, links or history.
+  function extraLinks() {
+    extraGroups.clear(); samples.length=0;
+    const seen = new Set();
+    function add(i,kind,items) {
+      for (const note of items||[]) {
+        const j=+note.to, rec=byTrack[i], other=byTrack[j];
+        const id=kind+':'+Math.min(i,j)+'-'+Math.max(i,j);
+        if (!other || seen.has(id) || i===j) continue;
+        if (rec===other) {
+          if ((seed===i && target===j) || (seed===j && target===i))
+            samples.push({i,j,g:{kind,name:kind==='mine'?'My link':'By ear',note:note.note,entries:new Map([[rec,{i}]])}});
+          continue;
+        }
+        seen.add(id);
+        const g={id,kind,name:kind==='mine'?'My link':'By ear',note:note.note,entries:new Map([[rec,{i}],[other,{i:j}]])};
+        for (const node of [rec,other]) {
+          if (!extraGroups.has(node)) extraGroups.set(node,[]);
+          extraGroups.get(node).push(g);
+        }
+        samples.push({i,j,g});
+      }
+    }
+    if (mine || ear) byTrack.forEach((r,i)=>{
+      if (mine) add(i,'mine',X.notes(i));
+      if (ear && X.ear) add(i,'ear',X.ear(i));
+    });
+  }
+  function groupsOf(rec) {return (extraGroups.get(rec)||[]).concat(rec.groups);}
+  const costs = {mine:1,ear:2,music:2,label:7,place:9,playlist:13};
+  const modes = {music:'Artists & credits',label:'Include labels',playlist:'Include playlists',place:'Include places'};
+  // Geography is opt-in. Playlist searches never broaden to city links.
+  const eligible=(g,limit)=>(g.kind!=='place'||limit==='place') && costs[g.kind]<=costs[limit];
+  function route(limit) {
+    const queues=[[start]], distance=new Map([[start,0]]), via=new Map(), used=new Set();
+    for (let d=0;d<queues.length;d++) for (const rec of queues[d]||[]) {
+      if (distance.get(rec)!==d) continue;
+      if (rec===finish) {
+        const stops=[rec], hops=[];
+        while (via.has(stops[0])) {
+          const {prev,g}=via.get(stops[0]);
+          stops.unshift(prev); hops.unshift(g);
+        }
+        return {stops,hops};
+      }
+      for (const g of groupsOf(rec)) {
+        if (used.has(g) || skipped.has(g.id) || !eligible(g,limit)) continue;
+        used.add(g);
+        const nd=d+costs[g.kind];
+        for (const next of g.entries.keys()) {
+          if (distance.has(next) && distance.get(next)<=nd) continue;
+          distance.set(next,nd); via.set(next,{prev:rec,g});
+          (queues[nd]||(queues[nd]=[])).push(next);
+        }
+      }
+    }
+    return null;
+  }
+  const continuation=labViews.links.next;
+  labViews.links.next=null;
+  if (continuation && continuation.from===seed && continuation.to===target) {
+    mine=continuation.mine;ear=continuation.ear;extraLinks();
+  }
+  const continuePlaces=continuation?.from===seed && continuation.to===target && continuation.places;
+  let path = null;
+  for (const key of Object.keys(modes)) {
+    if (continuePlaces ? key!=='place' : key==='place') continue;
+    mode=key;
+    if ((path=route(key))) break;
+  }
+  const nameOf = i=>primary(DATA[i]) || DATA[i].a;
+  const titleOf = i=>DATA[i].al || DATA[i].t;
+  const button = (action,content,cls='',extra='')=>'<button type="button" class="cx-'+action+' '+cls+'" data-cx="'+action+'" '+extra+'>'+content+'</button>';
+  const art = (i,n)=>'<span class="cx-art" aria-hidden="true">'+X.cover(i,n)+'</span>';
+  const goTo = (a,b)=>{
+    // Keep opt-ins while navigating within this view, never in a copied URL.
+    labViews.links.next={from:a,to:b,mine,ear,places:mode==='place'};
+    X.open('links',a,{to:b});
+  };
+  const tracks = ()=>path ? path.stops.map((r,j)=>{
+    if (!j) return seed;
+    if (j===path.stops.length-1) return target;
+    const cue=[path.hops[j-1],path.hops[j]].map(g=>g.entries.get(r))
+      .find(p=>(p.cue || !p.role) && isSp(DATA[p.i]));
+    return cue ? cue.i : r.best;
+  }) : [];
+  function endpoint(side,i) {
+    return button('edit',art(i,48)+'<span><small>'+side+'</small><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em></span><span class="cx-change">Change</span>',
+      '', 'data-side="'+side+'" aria-expanded="false" aria-label="Change '+side.toLowerCase()+' record, '+E(titleOf(i))+'"');
+  }
+  function evidence(g,rec) {
+    const p=g.entries.get(rec);
+    if (g.kind==='mine'||g.kind==='ear') return X.track(p.i);
+    if (g.kind==='playlist') return X.track(p.i)+(p.date?' · '+E(ymS(p.date)):'');
+    if (g.kind==='place') {
+      const item=p.item;
+      return (item.kind==='session'?'Recording session':'Artist origin')+' · '+E(item.name)+' · '+
+        '<a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(item.url)+'">'+E(item.label)+' ↗</a>';
+    }
+    if (g.kind==='label') return E(p.cat||'Label credit');
+    let role = p.role==='Artist'?'Artist':p.role.replace(/^Written[- ]By$/i,'Writer').replace(/ By$/,'');
+    const on = p.cue && (p.role!=='Artist' || norm(nameOf(rec.best))!==norm(g.name));
+    return E(role)+(on?' on '+X.track(p.i):'')+(p.original?' · original release':'');
+  }
+  function groupName(g,rec) {
+    if (g.kind==='place') {
+      const p=g.entries.get(rec);
+      return button('globe',E(g.name),'','data-i="'+p.i+'" data-place="'+E(p.place)+'"');
+    }
+    if (g.kind==='mine'||g.kind==='ear') return g.name;
+    const kind=g.kind==='music'?(artistIndex()[norm(g.name)]?'artist':'person'):g.kind;
+    if (kind==='person' && !NOTES.people[norm(g.name)]) return E(g.name);
+    return X.jump(kind,g.name,g.name);
+  }
+  function proof(g,a,b) {
+    const p=evidence(g,a), q=evidence(g,b);
+    const type={music:'Credit',label:'Label',playlist:'Playlist',place:'Place',mine:'Private',ear:'Listening note'}[g.kind];
+    return '<div class="cx-proof"><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
+      (p===q && g.kind==='music'?p+' on both':p+' <span aria-label="then">→</span> '+q)+
+      ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+'</span></div>';
+  }
+  function bridge(g,a,b,n) {
+    const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && eligible(h,mode) && !skipped.has(h.id));
+    return '<li class="cx-bridge" data-kind="'+g.kind+'"><div>'+proof(g,a,b)+
+      (others.length?'<details><summary>'+others.length+' more '+(others.length===1?'link':'links')+'</summary>'+others.map(h=>proof(h,a,b)).join('')+'</details>':'')+
+      '</div>'+button('avoid','Try another','', 'data-n="'+n+'" aria-label="Find a route without '+E(g.name)+'"')+'</li>';
+  }
+  function stop(i,n) {
+    const t=DATA[i], rec=byTrack[i], press=rec.release;
+    const y=(press && press.o && press.o.y) || yr(t);
+    const source = press && /^\d+$/.test(String(press.u)) ?
+      '<a class="cx-source" target="_blank" rel="noopener" href="https://www.discogs.com/release/'+press.u+'">'+(press.k==='owned'?'Pressing':'Matched release')+' ↗</a>' : '';
+    return '<li class="cx-stop" data-index="'+i+'"><span class="cx-no">'+String(n+1).padStart(2,'0')+'</span>'+
+      button('wiki',art(i,78),'','data-i="'+i+'" aria-label="Explore '+E(t.t)+'"')+
+      '<div class="cx-record"><div class="cx-meta">'+X.artist(i)+(y?' · '+X.jump('year',String(y),String(y)):'')+'</div>'+
+      '<div class="cx-album">'+(t.al?X.record(i):X.track(i))+'</div><div class="cx-tune">'+X.link('wiki',i,t.t)+' '+source+'</div></div>'+
+      '<div class="cx-listen">'+X.play(i)+X.pick(i)+'</div></li>';
+  }
+  function branch(rec) {
+    const seen=new Set(path?path.stops:[start,finish]), choices=[];
+    const gs=groupsOf(rec).filter(g=>eligible(g,mode)&&!skipped.has(g.id));
+    // One suggestion per credit before offering more by the same person.
+    for (const g of gs) {
+      let match;
+      for (const other of g.entries.keys()) {
+        if (seen.has(other)) continue;
+        if (!match || (DATA[other.best].pc||0)>(DATA[match.best].pc||0)) match=other;
+      }
+      if (!match) continue;
+      seen.add(match);
+      const i=match.best;
+      const hint={music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
+      choices.push(button('destination',art(i,46)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em><small>'+hint+E(g.name)+'</small></span><span aria-hidden="true">→</span>','','data-i="'+i+'"'));
+      if (choices.length===4) break;
+    }
+    return choices.length?'<section class="cx-branch"><h3>Also linked to '+E(titleOf(rec.best))+'</h3>'+choices.join('')+'</section>':'';
+  }
+  function sidePanel() {
+    const audition=examples.filter(([a,b])=>byTrack[a]!==start||byTrack[b]!==finish);
+    const extras=samples.filter(x=>start!==finish ? !x.g.entries.has(start)||!x.g.entries.has(finish) : byTrack[x.i]!==start||byTrack[x.j]!==finish)
+      .sort((a,b)=>Number(b.g.entries.has(start))-Number(a.g.entries.has(start))).slice(0,3);
+    const heard=extras.length?'<section class="cx-examples"><h3>Listening notes</h3>'+extras.map(({i,j,g})=>
+      button('demo','<small>'+g.name+'</small><br>'+E(DATA[i].t)+' → '+E(DATA[j].t)+'<em>'+E(g.note||'')+'</em>','','data-from="'+i+'" data-to="'+j+'" data-extra="'+g.kind+'"')).join('')+'</section>':'';
+    return '<aside class="cx-side">'+heard+branch(finish)+
+      (audition.length?'<section><h3>Try these routes</h3>'+audition.map(([a,b])=>
+        button('demo',E(DATA[a].t)+' <span aria-hidden="true">→</span> '+E(DATA[b].t),'','data-from="'+a+'" data-to="'+b+'"')).join('')+'</section>':'')+
+      '<details class="cx-method"><summary>How the links work</summary><p>Each step joins two records through a named artist or musical credit. Labels, playlists and places can bridge gaps when you include them. The route favours musicians over shorter links through a label or playlist. By ear adds listening notes as a separate kind of link.</p>'+
+      '<p>Credits come from the release matched in the archive. Where several albums share one pressing, only the track artists and playlists are used. A playlist link means the two tracks appear on that list.</p>'+
+      '<p>Include places adds artist origins and recording sessions to artists, credits and labels. A shared city does not establish a collaboration or a shared label. Select the city to explore the globe.</p>'+
+      '<p>Each play button starts the track named under its record. My links stay on this device.</p></details></aside>';
+  }
+  let editing = '';
+  function search(q) {
+    const ids=q.trim()?X.find(q.trim(),40):X.picks().concat(examples.flat());
+    const options=[], seen=new Set();
+    for (const i of ids) {
+      if (!byTrack[i] || seen.has(byTrack[i]) || i===(editing==='From'?seed:target)) continue;
+      seen.add(byTrack[i]);
+      options.push(button('result',art(i,42)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+' · '+E(DATA[i].t)+'</em></span>','','data-i="'+i+'"'));
+      if (options.length===8) break;
+    }
+    $('.cx-options',host).innerHTML=options.join('')||'<p>No records found. Try an artist or a song title.</p>';
+  }
+  function editor(side) {
+    const box=$('.cx-editor',host);
+    editing=editing===side?'':side;
+    $$('[data-side]',host).forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.side===editing)));
+    box.hidden=!editing;
+    if (!editing) {box.innerHTML='';return;}
+    box.innerHTML='<div class="cx-input"><input type="search" aria-label="Search '+editing.toLowerCase()+' records" placeholder="Artist, record or song" autocomplete="off">'+button('close','Cancel')+'</div><div class="cx-options"></div>';
+    search(''); $('input',box).focus({preventScroll:true});
+  }
+  function draw() {
+    editing='';
+    const ids=tracks(), playable=ids.filter(i=>isSp(DATA[i]));
+    const reset=skipped.size?button('reset','Restore links','wk-button'):'';
+    let bodyHtml='';
+    if (path && path.hops.length) {
+      bodyHtml='<div class="cx-summary"><h3>'+ids.length+' records <span>·</span> '+plural(path.hops.length,'link')+'</h3><div>'+
+        (playable.length?button('play','▶ Play '+playable.length,'wk-button primary'):'')+
+        button('collect','Pick all','wk-button')+'</div></div>'+
+        '<ol class="cx-line">'+ids.map((i,j)=>(j?bridge(path.hops[j-1],path.stops[j-1],path.stops[j],j-1):'')+stop(i,j)).join('')+'</ol>';
+    } else {
+      const msg=start===finish?'These tracks are on the same record. Choose a different destination.':
+        skipped.size?'No other route found. Restore the omitted links or choose another record.':
+        mode==='music'?'No path through shared artists or musical credits. Try including labels, playlists or places.':
+        mode==='label'?'No route through artists, credits or labels. Try including playlists or places.':
+        'There is no recorded connection between these records in the archive. Choose another record or make a personal link.';
+      const sameRecord=samples.filter(x=>byTrack[x.i]===start && byTrack[x.j]===start)
+        .map(x=>'<p class="cx-note">'+x.g.name+' · '+E(x.g.note)+'</p>').join('');
+      bodyHtml='<p class="cx-empty">'+msg+'</p>'+sameRecord+'<ol class="cx-line">'+stop(seed,0)+(seed!==target?stop(target,1):'')+'</ol>';
+    }
+    host.innerHTML='<div class="cx-shell"><div class="cx-pair">'+endpoint('From',seed)+
+      button('swap','<span aria-hidden="true">⇄</span>','','aria-label="Swap records" title="Swap records"')+endpoint('To',target)+'</div>'+
+      '<div class="cx-editor" hidden></div><div class="cx-bar"><div class="cx-modes" role="group" aria-label="Types of link">'+
+      Object.keys(modes).map(k=>button('mode',modes[k],'','data-mode="'+k+'" aria-pressed="'+(k===mode)+'"')).join('')+
+      (X.ear?button('ear','By ear','','aria-pressed="'+ear+'" title="Include listening notes"'):'')+
+      button('private','My links','','aria-pressed="'+mine+'" title="Include my private links"')+'</div>'+reset+
+      (seed!==target?button('connect','+ Make a link','wk-button'):'')+'</div>'+
+      '<div class="cx-grid"><section class="cx-main">'+bodyHtml+'</section>'+sidePanel()+'</div></div>';
+  }
+  function refresh() {path=route(mode);draw();}
+  function click(e) {
+    const b=e.target.closest('[data-cx]'); if (!b || !host.contains(b)) return;
+    const d=b.dataset,i=+d.i;
+    switch (d.cx) {
+      case 'edit': editor(d.side); break;
+      case 'close': editor(''); break;
+      case 'swap': goTo(target,seed); break;
+      case 'result': editing==='From'?goTo(i,target):goTo(seed,i);break;
+      case 'destination':goTo(target,i);break;
+      case 'demo':goTo(+d.from,+d.to);break;
+      case 'globe':X.open('globe',i,{key:d.place});break;
+      case 'wiki':X.open('wiki',i);break;
+      case 'collect':{
+        const count=X.collect(tracks());
+        toast(count?plural(count,'track')+' added to picks':'Already in picks');
+        break;
+      }
+      case 'play':playQueue(tracks().filter(j=>isSp(DATA[j])).map(j=>DATA[j].sid),0);break;
+      case 'connect':X.connect(seed,target);break;
+      case 'mode': mode=d.mode;skipped.clear();refresh();break;
+      case 'ear':ear=!ear;extraLinks();skipped.clear();refresh();break;
+      case 'private':mine=!mine;extraLinks();skipped.clear();refresh();break;
+      case 'avoid':skipped.add(path.hops[+d.n].id);refresh();break;
+      case 'reset':skipped.clear();refresh();break;
+    }
+  }
+  function onInput(e) {if(e.target.matches('.cx-input input')) search(e.target.value);}
+  function key(e) {
+    if (!editing) return;
+    const options=$$('.cx-result',host),n=options.indexOf(e.target);
+    if (e.key==='Escape') {
+      e.preventDefault();e.stopPropagation();
+      const control=$('[data-side="'+editing+'"]',host);editor('');control.focus();
+    } else if (e.key==='Enter' && n<0 && e.target.matches('input') && options.length) {
+      e.preventDefault();options[0].click();
+    } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+      e.preventDefault();
+      const j=n+(e.key==='ArrowDown'?1:-1);
+      (j<0||!options.length?$('.cx-input input',host):options[Math.min(j,options.length-1)]).focus();
+    }
+  }
+  host.addEventListener('click',click);
+  host.addEventListener('input',onInput);
+  host.addEventListener('keydown',key);
+  const unsubscribe=X.onLinks(()=>{if(mine){extraLinks();refresh();}});
+  draw();
+  return ()=>{unsubscribe();host.removeEventListener('click',click);host.removeEventListener('input',onInput);host.removeEventListener('keydown',key);};
+};
+
+/* Set studio. Keep the working order, pins and versions separate from the live player draft. */
+labViews.studio = function (host, seed, s, X) {
+  const KEY = 'dj_archive_studio_v1', MAX = 250;
+  const directions = { rise: 'Build up', level: 'Hold steady', arch: 'Peak and ease', fall: 'Wind down' };
+  const empty = () => ({ name: '', ids: [], pins: [], count: 10, direction: 'rise' });
+  const index = new Map(), keys = DATA.map(t => trackKey(t));
+  keys.forEach((k, i) => { if (!index.has(k)) index.set(k, i); });
+  const idOf = i => keys[i], resolve = k => index.get(k);
+  const playable = i => isSp(DATA[i]);
+  const bpm = i => DATA[i]?.tp > 0 ? DATA[i].tp : null;
+  // The archive stores 0 across all audio fields when readings are unavailable.
+  const energy = i => DATA[i]?.e > 0 && DATA[i].e <= 1 ? DATA[i].e : null;
+  const pace = i => bpm(i) ? bpmTxt(DATA[i]) : '–';
+  const watts = i => energy(i) == null ? '–' : String(Math.round(100 * energy(i)));
+  const time = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  const gap = (a, b) => bpm(a) && bpm(b) ? bpm(b) - bpm(a) : null;
+  function changeText(a, b) {
+    const n = gap(a, b);
+    if (n == null) return 'BPM unknown';
+    const value = Math.round(n * 10) / 10;
+    return (DATA[a].tq || DATA[b].tq ? '~' : '') + (value > 0 ? '+' : '') + value + ' BPM';
+  }
+  const copy = x => JSON.parse(JSON.stringify(x));
+  function valid(w) {
+    return w && typeof w.name === 'string' && Array.isArray(w.ids) && Array.isArray(w.pins)
+      && w.ids.length <= MAX && w.ids.every(k => typeof k === 'string')
+      && Number.isInteger(w.count) && w.count >= 2 && w.count <= 32
+      && Object.hasOwn(directions, w.direction);
+  }
+  let work = empty(), versions = [], disk, warning = '', undo = [], redo = [];
+  try {
+    disk = localStorage.getItem(KEY);
+    if (disk != null) {
+      const data = JSON.parse(disk);
+      if (!valid(data.work) || !Array.isArray(data.versions) || !data.versions.every(v => valid(v.work))) throw Error();
+      work = data.work;
+      versions = data.versions;
+    }
+  } catch (_) { warning = 'Storage unavailable. This session is unsaved. Export a tracklist before leaving.'; }
+
+  let selected = Math.max(0, work.ids.indexOf(idOf(seed))), mode = 'after', query = '', pool = 'all';
+  let drag = -1, message = '', timer;
+  const list = () => work.ids.map(resolve);
+  const has = i => work.ids.includes(idOf(i));
+  const title = () => work.name.trim() || 'Untitled set';
+  const pinned = n => work.pins.includes(work.ids[n]);
+  const archiveList = () => typeof filtered === 'undefined' ? [] : filtered;
+  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => resolve(trackKey(t))).filter(Number.isInteger);
+  const picks = () => X.picks().filter(i => DATA[i]);
+  function status() {
+    const el = $('.ws-status', host);
+    if (el) { el.textContent = warning || message || (disk ? 'Saved on this device' : 'Saves on this device'); el.classList.toggle('ws-warn', !!warning); }
+  }
+  function save() {
+    if (!warning) {
+      try {
+        if (localStorage.getItem(KEY) !== disk) warning = 'Changed in another window. Export these edits before reloading.';
+        else {
+          const next = JSON.stringify({ work, versions });
+          localStorage.setItem(KEY, next);
+          disk = next;
+        }
+      } catch (_) { warning = 'Could not save. Export a tracklist before leaving.'; }
+    }
+    status();
+    return !warning;
+  }
+  function say(text) {
+    message = text; status();
+    clearTimeout(timer);
+    timer = setTimeout(() => { message = ''; status(); }, 4500);
+  }
+  function mutate(fn, note) {
+    undo.push({ work: copy(work), selected });
+    if (undo.length > 50) undo.shift();
+    redo = [];
+    fn();
+    selected = Math.max(0, Math.min(selected, work.ids.length - 1));
+    work.pins = work.pins.filter(k => work.ids.includes(k));
+    mode = 'after'; query = '';
+    save(); draw(); say(note);
+  }
+  function historyStep(from, to, note) {
+    const entry = from.pop();
+    if (!entry) return;
+    to.push({ work, selected });
+    work = entry.work; selected = entry.selected; query = ''; mode = 'after';
+    save(); draw(); say(note);
+  }
+  function addMany(arr, initial = false) {
+    const incoming = [...new Set(arr.filter(i => DATA[i] && !has(i)).map(idOf))];
+    if (!incoming.length) { if (!initial) say('No new tracks to add.'); return; }
+    if (incoming.length + work.ids.length > MAX) { say('This would exceed 250 tracks. Choose fewer tracks.'); return; }
+    mutate(() => {
+      selected = work.ids.length;
+      work.ids.push(...incoming);
+    }, plural(incoming.length, 'track') + ' added');
+  }
+
+  // Rank against the adjoining tracks and the chosen contour. Missing readings never count as matches.
+  const features = new Map();
+  function facts(i) {
+    if (!features.has(i)) {
+      const t = DATA[i];
+      features.set(i, { artist: primary(t).toLowerCase(), crates: t.c || [], tags: t.tags || [], mood: t.vb });
+    }
+    return features.get(i);
+  }
+  function overlap(a, b) { return a.some(x => b.includes(x)); }
+  function affinity(a, b) {
+    if (a == null || b == null) return 0;
+    const x = facts(a), y = facts(b);
+    return (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
+      (x.mood && x.mood === y.mood ? 1.5 : 0) - (x.artist === y.artist ? 7 : 0);
+  }
+  const curve = p => ({ level: 0, rise: p, arch: Math.sin(Math.PI * p), fall: -p })[work.direction];
+  function poolIndices() {
+    if (pool === 'picks') return picks();
+    if (pool === 'list') return archiveList().map(t => resolve(trackKey(t))).filter(Number.isInteger);
+    return DATA.map((_, i) => i);
+  }
+  function pairings(...ends) {
+    const cues = new Map();
+    for (const i of ends) {
+      if (!DATA[i]) continue;
+      for(const {p,group} of wikiLocationIndex().get(i)||[]){
+        for(const neighbour of p.groups){
+          if(neighbour===group||group.broad||neighbour.broad)continue;
+          for(const to of neighbour.ids) if(!cues.has(to)) cues.set(to,{note:group.name+' · '+group.label+' / '+neighbour.name+' · '+neighbour.label,label:p.name, weight:2});
+        }
+      }
+      for (const {to, note} of X.ear(i)) if (DATA[to]) cues.set(to, {note, label:'By ear', weight:10});
+      for (const {to, note} of X.notes(i)) if (DATA[to]) cues.set(to, {note, label:'Your connection', weight:14});
+    }
+    return cues;
+  }
+  function ranked(left, right, excluded, used, targetBpm, targetEnergy, options, limit, bridge = false) {
+    const results = [], seen = new Set(), cues = pairings(left,right);
+    for (const i of options) {
+      if (i == null || excluded.has(keys[i]) || seen.has(keys[i]) || !wikiPanelTrack(DATA[i])) continue;
+      seen.add(keys[i]);
+      const before = gap(left, i), after = gap(i, right);
+      if (bridge && (before == null || after == null ||
+        Math.max(Math.abs(before), Math.abs(after)) >= Math.abs(gap(left, right)))) continue;
+      const tempo = bpm(i), power = energy(i);
+      let score = affinity(left, i) + affinity(right, i) - (used.has(facts(i).artist) ? 3 : 0);
+      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * 1.45 : 14;
+      if (targetEnergy != null) score -= power ? Math.abs(power - targetEnergy) * 12 : 3;
+      if (before != null) score -= Math.abs(before) * .55;
+      if (after != null) score -= Math.abs(after) * .55;
+      if (bridge) score -= Math.max(Math.abs(before), Math.abs(after));
+      if (DATA[i].tq) score -= .4;
+      if (cues.has(i)) score += cues.get(i).weight;
+      results.push({ i, score });
+    }
+    results.sort((a, b) => b.score - a.score);
+    const artists = new Set(), best = [];
+    for (const r of results) {
+      const name = facts(r.i).artist;
+      if (artists.has(name)) continue;
+      best.push(r.i); artists.add(name);
+      if (best.length >= limit) break;
+    }
+    return best;
+  }
+  function build() {
+    const tracks = list(), n = work.count;
+    if (!tracks.length || tracks.some(i => i == null)) return say('Choose a starting track first.');
+    if (tracks.some((i, j) => j >= n && pinned(j))) return say('Increase the count to include every pin.');
+    const plan = Array.from({length:n}, (_, j) => j === 0 || pinned(j) ? tracks[j] : null);
+    const fixed = plan.filter(i => i != null);
+    const used = new Set(fixed.map(i => facts(i).artist)), excluded = new Set(fixed.map(idOf));
+    const options = poolIndices(), anchor = tracks[0];
+    const previous = new Set(work.ids);
+    // Follow a straight path into the next pin. After the last pin, use the requested shape.
+    let start = 0;
+    for (let j = 1; j < n; j++) {
+      if (plan[j] != null) { start = j; continue; }
+      const end = plan.findIndex((i, k) => k > j && i != null);
+      function target(get, range) {
+        const a = get(plan[start]) ?? get(plan[j-1]) ?? get(anchor);
+        const b = end < 0 ? null : get(plan[end]);
+        if (a == null) return b;
+        if (b != null) return a + (b - a) * (j - start) / (end - start);
+        return a + range * (curve(j / (n-1)) - curve(start / (n-1)));
+      }
+      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, 6);
+      const best = rankedTracks.find(i => !previous.has(idOf(i))) ?? rankedTracks[0];
+      if (best == null) return say('Too few different tracks. Try the whole archive or a shorter set.');
+      plan[j] = best; excluded.add(idOf(best)); used.add(facts(best).artist);
+    }
+    mutate(() => { work.ids = plan.map(idOf); selected = 0; }, 'Opening track and pins kept. Undo to go back.');
+  }
+
+  const btn = (cmd, text, extra = '', hint = '') => '<button type="button" class="ws-btn" data-ws="' + cmd + '" ' + extra +
+    (hint ? ' title="' + E(hint) + '" aria-label="' + E(hint) + '"' : '') + '>' + text + '</button>';
+  const ix = i => 'data-idx="' + i + '"';
+  function info(i) {
+    const t = DATA[i];
+    const bits = [bpm(i) ? pace(i) + ' BPM' : 'BPM unknown',
+      energy(i) == null ? '' : 'Energy ' + watts(i) + '/100', t.duration > 0 ? time(t.duration) : ''];
+    return bits.filter(Boolean).join(' · ');
+  }
+  function plot(tracks) {
+    if (tracks.length === 1 && DATA[tracks[0]]) {
+      const i = tracks[0];
+      return '<div class="ws-anchor">' + X.cover(i,76) + '<div class="ws-name"><div class="wk-kicker">Opening track</div>' +
+        X.track(i) + '<span>' + X.artist(i) + '</span><small>' + info(i) + '</small></div></div>';
+    }
+    const values = tracks.map(bpm).filter(Boolean);
+    const low = Math.min(...values), high = Math.max(...values);
+    const floor = Math.max(0, low - 3), span = Math.max(6, high + 3 - floor);
+    const n = tracks.length, step = 42;
+    const y = i => 8 + 68 * (1 - (bpm(i) - floor) / span);
+    let lines = '', points = '', columns = '';
+    tracks.forEach((i, j) => {
+      const x = step * (j + .5), prev = tracks[j - 1];
+      if (energy(i) != null) {
+        const h = 68 * energy(i);
+        lines += '<rect x="' + (x-11) + '" y="' + (80-h) + '" width="22" height="' + h + '" rx="3" fill="#555451"/>';
+      }
+      if (bpm(i)) {
+        if (bpm(prev)) points += '<line x1="' + (x-step) + '" y1="' + y(prev) + '" x2="' + x + '" y2="' + y(i) + '" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke"/>';
+
+      }
+      const label = DATA[i] ? (j+1) + '. ' + primary(DATA[i]) + ' - ' + DATA[i].t + ' · ' + info(i) : 'Track unavailable';
+      columns += btn('select', '<b>' + pace(i) + '</b>' + (bpm(i) ? '<i class="' + (DATA[i].tq ? 'ws-est' : '') + '" style="top:' + (20+y(i)) + 'px"></i>' : '') + '<span>' + (j+1) + (pinned(j) ? ' ◆' : '') + '</span>',
+        ix(j) + ' aria-pressed="' + (j===selected) + '"', label);
+    });
+    return '<div class="ws-legend"><span><i></i> BPM</span><span><i></i> Energy</span><small>~ Estimated · – Unknown</small></div>' +
+      '<div class="ws-scroll"><div class="ws-graph" style="min-width:' + (n * step) + 'px">' +
+      '<svg viewBox="0 0 ' + (n * step) + ' 88" preserveAspectRatio="none" aria-hidden="true">' + lines + points + '</svg>' +
+      columns + '</div></div>';
+  }
+  function row(i, j, tracks) {
+    const t = DATA[i], tag = ix(j), lock = pinned(j), active = j === selected;
+    if (!t) return '<li class="ws-track"><span>Track unavailable in this archive</span>' + btn('remove', 'Remove', tag) + '</li>';
+    const prev = tracks[j-1], delta = gap(prev, i);
+    const diff = j === 0 ? 'Opener' : delta == null ? '–' : changeText(prev, i).replace(' BPM','');
+    return '<li class="ws-track' + (active ? ' ws-current' : '') + '" data-row="' + j + '" draggable="true">' +
+      btn('select', String(j+1).padStart(2,'0'), tag + ' aria-pressed="' + active + '"', 'Inspect track ' + (j+1)) +
+      X.cover(i, 38) +
+      '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span></div>' +
+      '<div class="ws-metric"><b>' + pace(i) + '</b><small class="' + (Math.abs(delta)>6 ? 'ws-jump' : '') + '">' + diff + '</small></div>' +
+      '<div class="ws-row-tools">' + X.play(i) +
+      btn('pin', lock ? '◆' : '◇', tag + ' aria-pressed="' + lock + '"', (lock ? 'Unpin' : 'Pin') + ' track ' + (j+1)) +
+      btn('up', '↑', tag + (!j ? ' disabled' : ''), 'Move track ' + (j+1) + ' up') +
+      btn('down', '↓', tag + (j===tracks.length-1 ? ' disabled' : ''), 'Move track ' + (j+1) + ' down') +
+      btn('remove', '×', tag + (lock ? ' disabled' : ''), 'Remove track ' + (j+1)) +
+      '</div></li>';
+  }
+  function neighbours() {
+    const tracks = list(), j = selected;
+    if (mode === 'after') return [tracks[j], tracks[j+1]];
+    return [tracks[j-1], tracks[mode === 'swap' ? j+1 : j]];
+  }
+  function proposals() {
+    const [left, right] = neighbours(), tracks = list();
+    if (mode === 'search') return X.find(query.trim(), 20).filter(i => !has(i)).slice(0, 9);
+    if (tracks.length === 0) {
+      const options = pool === 'all' ? archiveList().map(t => resolve(trackKey(t))) : poolIndices();
+      const artists = new Set(), starters = [];
+      for (const i of options) {
+        if (!DATA[i] || !bpm(i) || artists.has(primary(DATA[i]))) continue;
+        artists.add(primary(DATA[i])); starters.push(i);
+        if (starters.length === 5) break;
+      }
+      return starters;
+    }
+    const target = (get, step) => {
+      const a = get(left), b = get(right);
+      if (a != null && b != null) return (a+b) / 2;
+      if (a == null) return b ?? get(tracks[selected]);
+      const p = Math.min(1, (selected+1) / Math.max(1, work.count-1));
+      return a + step * (curve(p) - curve(Math.max(0,p-.15)));
+    };
+    const options = poolIndices();
+    const matches = ranked(left, right, new Set(work.ids), new Set(tracks.filter(i => DATA[i]).map(i => facts(i).artist)),
+      target(bpm,10), target(energy,.25), options, 5, mode === 'bridge');
+    if (mode !== 'bridge') {
+      // Leave a place for a musical connection even when its tempo is a long way off.
+      const linked = [...pairings(left,right).keys()].find(i => !has(i) && options.includes(i));
+      if (linked != null && !matches.includes(linked)) matches.splice(1,0,linked);
+    }
+    return matches;
+  }
+  function candidates() {
+    const box = $('.ws-candidates', host);
+    if (!box) return;
+    const [left, right] = neighbours();
+    const suggestions = proposals(), cues = mode === 'search' ? new Map() : pairings(left,right);
+    box.innerHTML = suggestions.map(i => {
+      const deltas = [];
+      if (left != null && mode !== 'search') deltas.push('In ' + changeText(left, i));
+      if (right != null && mode !== 'search') deltas.push('Out ' + changeText(i, right));
+      const act = mode === 'swap' ? 'Swap' : mode === 'bridge' ? 'Bridge' : mode === 'after' && work.ids.length ? 'Insert' : 'Add';
+      const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
+      const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
+      const queue = [left, i, right].filter(k => k != null);
+      const cue = cues.get(i);
+      const reason = cue ? '<p class="ws-reason"><b>' + E(cue.label) + '</b> ' + E(cue.note) + '</p>' : '';
+      return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
+        '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
+        '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
+        (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
+    }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
+      mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
+  }
+
+  function inspector() {
+    const current = list()[selected], t = DATA[current], n = selected + 1;
+    const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
+    if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
+    const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
+    const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
+      mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
+      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Follow on from track ' + n + '.';
+    return '<div class="ws-inside">' +
+      (t ? '<div class="ws-featured">' + X.cover(current,68) + '<div class="ws-name"><div class="wk-kicker">Track ' + n +
+        (pinned(selected) ? ' · Pinned' : '') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
+        '<small>' + info(current) + '</small></div>' + X.play(current) + '</div>' +
+        '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
+        (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
+          (d == null ? ' · Check by ear' : Math.abs(d)>6 ? ' · Check the change' : '') + '</div>' : '') +
+        '<div class="ws-tabs" role="group" aria-label="Try a change">' + tabs.map(([k, label]) =>
+          btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
+            (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
+          k === 'bridge' ? 'Bridge the tempo change into this track' : k === 'swap' && pinned(selected) ? 'Unpin before swapping' : label)).join('') + '</div>' +
+        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Search results go to the end of the set.' : summary) + '</p>' :
+        '<h3>Choose an opener</h3><p class="ws-hint">Search the collection, bring in your picks or start with a suggestion.</p>') +
+      '<label class="ws-search"><span>Search the archive</span><input type="search" autocomplete="off" data-field="query" placeholder="Artist, track or album" value="' + E(query) + '"></label>' +
+      '<div class="ws-candidates"></div></div>';
+  }
+  function versionsPanel() {
+    return versions.length ? '<details class="ws-history"><summary>' + plural(versions.length,'saved version') + '</summary>' +
+      versions.map((v,i) => '<div><span>' + E(v.work.name || 'Untitled set') + '<small>' +
+        E(new Date(v.when).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})) +
+        ' · ' + plural(v.work.ids.length, 'track') + '</small></span>' + btn('restore','Restore',ix(i)) + '</div>').join('') + '</details>' : '';
+  }
+  function draw() {
+    const tracks = list(), missing = tracks.some(i => i == null), n = tracks.length;
+    const times = tracks.map(i => DATA[i]?.duration).filter(ms => ms > 0);
+    const jumps = tracks.map((i, j) => [j, gap(tracks[j-1], i)]).filter(pair => pair[1] != null && Math.abs(pair[1])>6);
+    jumps.sort((a,b) => Math.abs(b[1])-Math.abs(a[1]));
+    const unknown = tracks.filter(i => !bpm(i)).length, available = tracks.filter(playable).length;
+    const poolNames = {all:'Whole archive',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
+    const opts = (obj,val) => Object.entries(obj).map(([k,label]) => '<option value="' + k + '"' + (k===val ? ' selected' : '') + '>' + E(label) + '</option>').join('');
+    const timer = times.length ? time(times.reduce((sum,x)=>sum+x,0)) + (times.length===n ? ' total' : ' across ' + times.length + ' of ' + n + ' timed tracks') : '';
+    const sleeves = !n ? archiveList().slice(0,100).map(t=>resolve(trackKey(t))).filter(i=>DATA[i] && X.art(i)).slice(0,4) : [];
+    const useSeed = DATA[seed] && !has(seed);
+    const useRoute = routeIds.filter(i=>!has(i));
+    const useDraft = draft().some(i => !has(i));
+    const usePicks = picks().some(i => !has(i));
+    host.innerHTML = '<section class="ws-shell">' +
+      '<div class="ws-head"><div class="ws-title"><h2>Set studio</h2><span class="ws-status" role="status"></span></div>' +
+      '<div class="ws-buttons">' + btn('undo','↶ Undo',undo.length ? '' : 'disabled') + btn('redo','↷ Redo',redo.length ? '' : 'disabled') +
+      (n ? btn('new','New set') : '') + '</div></div>' +
+      '<div class="ws-namebar"><input aria-label="Set name" data-field="name" type="text" maxlength="100" value="' + E(work.name) + '" placeholder="Name this set">' +
+      (n ? '<div class="ws-buttons">' + btn('snapshot','Keep version') + btn('export','Export .txt') +
+        btn('transfer','Use in set builder',missing ? 'disabled' : '') + '</div>' : '') + '</div>' + versionsPanel() +
+      (useRoute.length || useSeed || usePicks || useDraft ? '<div class="ws-source">' +
+        (useRoute.length ? btn('route','+ Add globe route ('+useRoute.length+')') : '') +
+        (useSeed ? btn('seed','+ ' + E(DATA[seed].t) + ' · ' + E(primary(DATA[seed]))) : '') +
+        (usePicks ? btn('picks','+ Add picks (' + picks().filter(i => !has(i)).length + ')') : '') +
+        (useDraft ? btn('draft','+ Add current draft (' + draft().filter(i => !has(i)).length + ')') : '') + '</div>' : '') +
+      (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
+      '<div class="ws-grid"><div class="ws-main">' +
+      (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
+        (timer ? '<span>' + timer + '</span>' : '') +
+        (unknown ? '<span>' + unknown + ' without BPM</span>' : '') +
+        btn('order','Order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
+        plot(tracks) : '<div class="ws-intro">' +
+        (sleeves.length ? '<div class="ws-sleeves" aria-hidden="true">' + sleeves.map(i=>X.cover(i,76)).join('') + '</div>' : '') +
+        '<div class="wk-kicker">From your collection</div><h3>Where does the first track take you?</h3>' +
+        '<p>Start with one track and build an order around it. Pin the records you want to keep, then listen to the changes.</p>' +
+        '<p>This working set is separate from your set builder draft.</p></div>') +
+      '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
+      '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
+      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + '</select></label>' +
+      btn('build', n > 1 ? 'Rebuild' : 'Build set', !n || missing ? 'disabled' : '') + '</div>' +
+      '<p class="ws-hint">Build keeps the opener and pinned tracks in place. Other slots are filled with suggestions. You can undo.</p>' +
+      (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
+        btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
+        '</div><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
+      '</div><aside class="ws-aside" aria-label="Suggestions and search">' + inspector() + '</aside></div></section>';
+    status(); candidates(); markPlaying();
+    const graph = $('.ws-scroll', host), active = $('.ws-graph button[aria-pressed="true"]', host);
+    if (graph && active) graph.scrollLeft = active.offsetLeft - (graph.clientWidth - active.offsetWidth)/2;
+  }
+  function select(n, action) {
+    selected = n; mode = action; query = '';
+    draw();
+    const el = $('.ws-aside', host);
+    if (host.clientWidth < 875) el.scrollIntoView({ block:'start' });
+  }
+  function move(from, to) {
+    if (from===to || from<0 || to<0 || from>=work.ids.length || to>=work.ids.length) return;
+    mutate(() => { work.ids.splice(to,0,work.ids.splice(from,1)[0]); selected = to; }, 'Moved to position ' + (to+1));
+  }
+  function download() {
+    const rows = list().map((i,j) => {
+      const t = DATA[i];
+      return (j+1) + '. ' + (t ? t.a + ' - ' + t.t + (t.al ? ' (' + t.al + ')' : '') + ' | ' + info(i) : 'Unavailable · ' + work.ids[j]);
+    });
+    const url = URL.createObjectURL(new Blob([[title(), '', ...rows, ''].join('\n')], {type:'text/plain;charset=utf-8'}));
+    const a = doc.createElement('a');
+    a.href = url; a.download = title().replace(/[\\/:*?"<>|]/g,'-') + '.txt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function transfer() {
+    const tracks = list().map(i => DATA[i]);
+    if (!tracks.length || tracks.some(t => !t)) return;
+    if (djSet.length) {
+      if (!window.confirm('Replace the current ' + plural(djSet.length,'track') + ' in Set builder with “' + title() + '”? A copy of the current draft will be kept in Set studio.')) return;
+      const old = draft();
+      if (old.length !== djSet.length || old.length > MAX) return say('Save the current draft separately first. Nothing was replaced.');
+      versions.unshift({ when: Date.now(), work: { ...empty(), name: setDesc || 'Previous draft', ids: old.map(idOf) } });
+      if (!save()) { versions.shift(); return; }
+    }
+    _setPlaying = false; _setIndex = -1; _mixSeed = tracks[0];
+    djSet = tracks; setDesc = title(); renderSet();
+    draw();
+    say('In set builder · ' + plural(tracks.length, 'track'));
+  }
+  function handle(e) {
+    const b = e.target.closest('[data-ws]'), row = e.target.closest('[data-row]');
+    if (!b) {
+      if (row && !e.target.closest('a,button,input,select,[role=button]')) select(+row.dataset.row, 'after');
+      return;
+    }
+    const act = b.dataset.ws, i = +b.dataset.idx;
+    if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'mode') select(selected, b.dataset.mode);
+    if (act === 'order') $('.ws-orderhead',host)?.scrollIntoView({block:'start'});
+    if (act === 'undo') historyStep(undo,redo,'Change undone');
+    if (act === 'redo') historyStep(redo,undo,'Change restored');
+    if (act === 'up') move(i,i-1);
+    if (act === 'down') move(i,i+1);
+    if (act === 'picks') addMany(picks());
+    if (act === 'route') addMany(routeIds);
+    if (act === 'draft') addMany(draft());
+    if (act === 'seed') addMany([seed]);
+    if (act === 'build') build();
+    if (act === 'listen') playQueue(list().filter(playable).map(k => DATA[k].sid),0);
+    if (act === 'audition') {
+      const [a,z] = neighbours();
+      playQueue([a,i,z].filter(playable).map(k => DATA[k].sid),0);
+    }
+    if (act === 'pin') mutate(() => {
+      const k = work.ids[i];
+      work.pins = pinned(i) ? work.pins.filter(x => x !== k) : [...work.pins, k];
+      selected = i;
+    }, pinned(i) ? 'Unpinned' : 'Pinned for the next build');
+    if (act === 'remove' && !pinned(i)) mutate(() => { work.ids.splice(i,1); selected = i; }, 'Track removed');
+    if (act === 'accept') {
+      if (has(i)) return say('Already in the set.');
+      if (mode !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
+      if (mode === 'swap' && pinned(selected)) return say('Unpin before swapping.');
+      const pos = mode === 'search' ? work.ids.length : mode === 'after' && work.ids.length ? selected+1 : selected;
+      mutate(() => { work.ids.splice(pos,mode === 'swap' ? 1 : 0,idOf(i)); selected = pos; }, mode === 'swap' ? 'Track swapped' : 'Track added');
+    }
+    if (act === 'new') {
+      if (!versions.some(v => JSON.stringify(v.work) === JSON.stringify(work))) {
+        versions.unshift({work:copy(work), when:Date.now()});
+        if (!save()) { versions.shift(); return; }
+      }
+      mutate(() => { work = empty(); }, 'Previous set saved in versions.');
+    }
+    if (act === 'snapshot') {
+      versions.unshift({ work: copy(work), when: Date.now() });
+      if (!save()) versions.shift();
+      draw(); say('Version kept on this device');
+    }
+    if (act === 'restore' && versions[i]) mutate(() => { work = copy(versions[i].work); selected = 0; }, 'Version restored');
+    if (act === 'export') download();
+    if (act === 'transfer') transfer();
+    if (!e.detail && !b.isConnected) {
+      const target = act === 'mode' ? '[data-mode="' + mode + '"]' :
+        ['up','down','pin','select'].includes(act) ? '.ws-track [data-ws="select"][data-idx="' + selected + '"]' :
+        act === 'accept' ? '[data-field="query"]' : '[data-ws="' + act + '"]:not(:disabled)';
+      $(target,host)?.focus({preventScroll:true});
+    }
+  }
+  function input(e) {
+    const field = e.target.dataset.field;
+    if (field === 'name') { work.name = e.target.value; save(); }
+    if (field === 'query') {
+      query = e.target.value;
+      mode = query.trim() ? 'search' : 'after';
+      if (!query.trim()) {
+        $('.ws-aside', host).innerHTML = inspector();
+        $('.ws-aside input', host).focus();
+      } else {
+        const hint = $('.ws-try', host);
+        if (hint) hint.textContent = 'Search results go to the end of the set.';
+        $$('.ws-tabs button', host).forEach(b => b.setAttribute('aria-pressed','false'));
+      }
+      candidates();
+    }
+  }
+  function change(e) {
+    const field = e.target.dataset.field;
+    if (!['count','direction','pool'].includes(field)) return;
+    if (field === 'count') {
+      work.count = Math.max(2, Math.min(32, Math.round(+e.target.value || 10)));
+      e.target.value = work.count;
+    }
+    if (field === 'direction') work.direction = e.target.value;
+    if (field === 'pool') pool = e.target.value;
+    save(); candidates();
+  }
+  function startDrag(e) {
+    const row = e.target.closest('[data-row]');
+    if (!row || e.target.closest('a,button,img')) return;
+    drag = +row.dataset.row;
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain',String(drag+1));
+  }
+  function over(e) {
+    if (drag < 0) return;
+    e.preventDefault();
+    const row = e.target.closest('[data-row]');
+    $$('.ws-drop',host).forEach(el => el.classList.remove('ws-drop'));
+    if (row) row.classList.add('ws-drop');
+  }
+  function clear() { drag = -1; $$('.ws-drop',host).forEach(el => el.classList.remove('ws-drop')); }
+  function drop(e) {
+    if (drag < 0) return;
+    e.preventDefault();
+    const row = e.target.closest('[data-row]');
+    if (row) move(drag,+row.dataset.row);
+    clear();
+  }
+  function keydown(e) {
+    if (e.target.dataset.field !== 'query' || e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.target.value = '';
+      input(e);
+    }
+    if (e.key === 'Enter' && e.target.value.trim()) {
+      e.preventDefault();
+      $('.ws-choice [data-ws="accept"]',host)?.click();
+    }
+  }
+  const handlers = { click:handle, input, change, keydown, dragstart:startDrag, dragover:over, dragend:clear, drop };
+  for (const k in handlers) host.addEventListener(k, handlers[k]);
+  const routeIds=Array.isArray(s.o?.route)?s.o.route.map(resolve).filter(i=>DATA[i]):[];
+  const source = s.o?.source, start = source==='route'?routeIds:source === 'picks' ? picks() : source === 'draft' ? draft() : DATA[seed] ? [seed] : [];
+  if (!work.ids.length && start.length && start.length <= MAX) addMany(start,true);
+  else draw();
+  doc.addEventListener('wiki-picks',draw);
+  return () => { doc.removeEventListener('wiki-picks',draw); clearTimeout(timer); for (const k in handlers) host.removeEventListener(k, handlers[k]); };
+};
+
+/* Authored listening notes describe a proposed order. The index works both
+   ways and only resolves exact recordings that still exist in this collection. */
+var wikiPairs, wikiBySong;
+function wikiEar(i) {
+  if (!wikiPairs) {
+    wikiPairs=[]; wikiBySong=new Map();
+    const seen=new Set(), si=sidIndex();
+    for (const [a,b,title,note] of [...wikiPairList,...wikiTurns]) {
+      const left=si[a],right=si[b],key=[a,b].sort().join(':');
+      if (!DATA[left] || !DATA[right] || left===right || seen.has(key)) continue;
+      seen.add(key); wikiPairs.push({left,right,title,note,key});
+      for (const [from,to] of [[left,right],[right,left]]) {
+        if(!wikiBySong.has(from)) wikiBySong.set(from,[]);
+        wikiBySong.get(from).push({to,note:from===left?note:'Try '+primary(DATA[left])+' first. '+note});
+      }
+    }
+  }
+  return wikiBySong.get(i)||[];
+}
+labViews.ear = function(host, seed,s,X) {
+  const t=DATA[seed], genre=x=>String(x.g||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+  const seedTags=genre(t), pls=new Set(plOf(t).map(x=>x[0])), fav=new Set(X.read('favourites'));
+  wikiEar(seed);
+  function affinity(i) {
+    const r=DATA[i], cues=[];
+    if(i===seed) return {w:1000,why:'Featuring '+t.t};
+    const shared=names(r.a).find(n=>names(t.a).includes(n));
+    if(shared) cues.push([50,'More by '+shared]);
+    const same=plOf(r).find(x=>pls.has(x[0]));
+    if(same) cues.push([10+100/(plSize(same[0])+10),'Both on '+same[0]]);
+    const g=genre(r).find(x=>seedTags.includes(x));
+    if(g) cues.push([9,'Both filed as '+g]);
+    const c=(r.c||[]).find(x=>(t.c||[]).includes(x));
+    if(c) cues.push([5,'Both in '+c]);
+    if(t.vb && t.vb===r.vb) cues.push([3,'Both tagged '+t.vb]);
+    if(t.fp && t.fp===r.fp) cues.push([8,'First played in '+ym(t.fp)]);
+    if(t.era && t.era===r.era) cues.push([2,'Both from '+t.era]);
+    return {w:cues.reduce((sum,x)=>sum+x[0],0),why:cues.sort((a,b)=>b[0]-a[0])[0]?.[1]||''};
+  }
+  const ranked=wikiPairs.map(p=>{
+    const a=affinity(p.left), b=affinity(p.right);
+    const match=a.w>=b.w?p.left:p.right, best=a.w>=b.w?a:b;
+    return {...p,rank:Math.max(a.w,b.w)+Math.min(a.w,b.w)/3,match,why:best.why};
+  }).sort((a,b)=>b.rank-a.rank);
+  const state=s.earState||(s.earState={filter:'all',pos:0});
+  const crates=[...new Set(ranked.flatMap(p=>[p.left,p.right].flatMap(i=>DATA[i].c||[])))].sort();
+  host.innerHTML='<div class="we-head"><div><h1>By ear</h1><p>'+ranked.length+' hand-picked pairings. Try the two records in order and listen for the change.</p></div><select aria-label="Filter pairings"><option value="all">Closest to '+E(t.t)+'</option><option value="star">Favourites</option>'+crates.map(c=>'<option value="'+E(c)+'">'+E(c)+'</option>').join('')+'</select></div><div class="we-show"></div>';
+  const root=$('.we-show',host),filter=$('select',host);
+  filter.value=state.filter;
+  const bpm=i=>DATA[i].tp>0?bpmTxt(DATA[i])+' BPM':'';
+  const key=(i,label)=>'<div class="we-deck"><div class="wk-kicker">'+label+'</div><a data-go="track" data-v="'+E(trackRef(DATA[i],i))+'" href="'+E(pageUrl({t:'track',v:trackRef(DATA[i],i)}))+'" aria-label="'+E(DATA[i].t)+'">'+X.cover(i,245)+'</a><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div><div class="we-row">'+X.play(i)+X.pick(i)+'<small>'+E(bpm(i))+'</small></div></div>';
+  let rows,pair;
+  function draw(){
+    rows=ranked.filter(p=>state.filter==='all'||(state.filter==='star'?fav.has(p.key):[p.left,p.right].some(i=>DATA[i].c?.includes(state.filter))));
+    if(!rows.length) {root.innerHTML='<p>No favourites yet. Use ☆ on a pairing to keep it here.</p><button class="wk-button" data-we="all">All pairings</button>';return;}
+    state.pos=(state.pos+rows.length)%rows.length;
+    pair=rows[state.pos];
+    const {left,right,title,note,match,why,key:id}=pair;
+    const starred=fav.has(id);
+    const context=why && match!==seed?'<p class="we-why">'+X.link('wiki',seed,t.t)+' ↔ '+X.link('wiki',match,DATA[match].t)+' · '+E(why)+'</p>':'';
+    root.innerHTML='<div class="we-case">'+key(left,'01 · Start here')+'<div class="we-copy"><div class="we-row"><button class="wk-icon" data-we="prev" aria-label="Previous pairing">←</button><span>'+(state.pos+1)+' / '+rows.length+'</span><button class="wk-icon" data-we="next" aria-label="Next pairing">→</button><button class="wk-icon" aria-pressed="'+starred+'" data-we="star" aria-label="Favourite pairing">'+(starred?'★':'☆')+'</button></div>'+
+      '<h2>'+E(title)+'</h2><p>'+E(note)+'</p><div class="we-row"><button class="wk-button primary" data-we="play">▶ Play both</button><button class="wk-button" data-we="pick">Pick both</button></div>'+
+      '<div class="we-foot"><button class="wk-link" data-we="route">Trace credits ↗</button><button class="wk-link" data-we="note">'+(X.notes(left).some(n=>n.to===right)?'Edit my link':'Add my link')+'</button></div>'+context+'</div>'+key(right,'02 · Follow with')+'</div>'+
+      '<div class="we-more"><h3>More pairings</h3><div>'+rows.map((p,j)=>'<button data-we="show" data-we-idx="'+j+'" aria-pressed="'+(p===pair)+'">'+X.cover(p.left,46)+X.cover(p.right,46)+'<span>'+E(p.title)+'<small>'+E(primary(DATA[p.left]))+' → '+E(primary(DATA[p.right]))+'</small></span></button>').join('')+'</div></div>';
+  }
+  filter.onchange=()=>{state.pos=0;state.filter=filter.value;draw();};
+  root.onclick=ev=>{
+    const b=ev.target.closest('[data-we]');if(!b)return;
+    const a=b.dataset.we;
+    if(a==='all'){state.filter=filter.value='all';state.pos=0;draw();return;}
+    if(a==='next'||a==='prev'||a==='show'){
+      state.pos=a==='show'?+b.dataset.weIdx:state.pos+(a==='next'?1:-1);
+      draw();
+      if(a==='show') root.scrollIntoView({block:'start'});
+      else $('[data-we="'+a+'"]',root).focus({preventScroll:true});
+    }
+    if(a==='star'){if(fav.has(pair.key))fav.delete(pair.key);else fav.add(pair.key);X.save('favourites',[...fav]);draw();}
+    if(a==='play')playQueue([DATA[pair.left].sid,DATA[pair.right].sid],0);
+    if(a==='pick'){X.collect([pair.left,pair.right]);b.textContent='Picked ✓';}
+    if(a==='route') X.open('links',pair.left,{to:pair.right});
+    if(a==='note') X.connect(pair.left,pair.right);
+  };
+  draw();
+  return X.onLinks(draw);
+};
+
+/* Public dates document listening and filing. Only a saved memory says how
+   the record was found. No notes go into the catalogue or page URL. */
+labViews.finds = function (host,seed,s,X) {
+  const routes=['Record shop','Recommendation','Radio','Dancefloor','Trip','Gig','DJ set','Playlist','Online','Other'];
+  const evidence=['All finds','First play','On a playlist','On vinyl','Played years later','My stories'];
+  const state=s.finds || (s.finds={type:'',year:'',via:'',place:'',page:0});
+  const opts=(xs,blank)=>'<option value="">'+blank+'</option>'+xs.map(x=>'<option value="'+E(x)+'">'+E(x)+'</option>').join('');
+  const key=i=>trackKey(DATA[i]);
+  const lookup=()=>new Map(X.read('stories').filter(r=>r && typeof r.key==='string').map(r=>[r.key,r]));
+  let stories=lookup(),shown=[];
+  const stamp=x=>+x>190000 && +x%100>0 && +x%100<13 ? +x : 0;
+  const month=x=>Math.floor(x/100)*12+x%100;
+  const firstList=t=>plOf(t)[0] || (t.playlists?.length ? [t.playlists[0],''] : []);
+  const dated=l=>stamp(String(l[1]||'').replace('-','').slice(0,6));
+  const make=(t,i)=>{
+    const list=firstList(t),fp=stamp(t.fp),lp=stamp(t.lp),da=stamp(t.da);
+    const start=[fp,da,dated(list)].filter(Boolean).sort((a,b)=>a-b)[0]||0;
+    return {i,t,list,start,fp,lp,da,again:fp && month(lp)-month(fp)>=36};
+  };
+  const all=DATA.map(make),main=all[seed];
+  const note=row=>stories.get(key(row.i));
+  const playDate=d=>X.jump('lyear',Math.floor(d/100),ym(d));
+  const actions=i=>'<div class="wf-actions">'+X.play(i)+X.pick(i)+'<button type="button" class="wk-button" data-wf-edit="'+i+'">'+(stories.has(key(i))?'Edit story':'Add story')+'</button></div>';
+  const story=row=>{
+    const {i,fp,lp,list,t,da,again}=row, n=note(row);
+    const facts=[];
+    if(fp) facts.push('First Spotify play in '+playDate(fp));
+    if(da) facts.push('Archived in '+E(ym(da)));
+    if(list[0]) facts.push('On '+X.jump('playlist',list[0],list[0])+(dated(list)?' from '+E(ym(dated(list))):''));
+    if(again) facts.push('Played again in '+playDate(lp));
+    if(t.vy) facts.push('On vinyl');
+    return (n?'<blockquote><small>'+[n.via,n.place].filter(Boolean).map(E).join(' · ')+'</small>'+E(n.words)+'</blockquote>':'')+
+      '<p class="wf-facts">'+facts.join('. ')+(facts.length?'.':'')+'</p>';
+  };
+  const intro=()=>'<header class="wf-head">'+X.cover(seed,210)+'<div><div class="wk-kicker">Finds / How I came across it</div><h1>'+X.track(seed)+'</h1><div class="wf-by">'+X.artist(seed)+' · '+X.record(seed)+'</div>'+
+    story(main)+actions(seed)+'</div><aside><h2>Where did you hear it?</h2><p>A friend’s tip, a late show, the B-side you turned over in a shop. Keep the story in your own words, only in this browser.</p>'+X.link('mine',seed,'Trace this track →')+'</aside></header>';
+  const card=row=>{
+    const {i,t,start}=row;
+    return '<article class="wf-card" data-wf-id="'+i+'"><div class="wf-sleeve"><button type="button" data-wk-open="finds" data-idx="'+i+'" aria-label="Feature '+E(t.t)+'">'+X.cover(i,94)+'</button><div><div class="wk-kicker">'+E(start?ym(start):'Undated')+'</div><h3>'+X.track(i)+'</h3>'+X.artist(i)+'</div></div>'+
+      story(row)+actions(i)+'<div class="wf-tail">'+X.link('wiki',i,'Related records →')+X.link('mine',i,'My history')+'</div></article>';
+  };
+  const years=[...new Set(all.filter(row=>row.start).map(row=>Math.floor(row.start/100)))].sort((a,b)=>b-a);
+  const val=(k)=>[...new Set([...stories.values()].map(n=>n[k]).filter(x=>typeof x==='string' && x))].sort();
+  function render() {
+    const selects=[['type','Archive clues',evidence.slice(1),evidence[0]],['year','Earliest archive evidence',years,'Any year'],['via','How I found it',val('via'),'Any route'],['place','Where I found it',val('place'),'Any place']];
+    host.innerHTML=intro()+'<section class="wf-file"><h2>Back through the crates</h2><div class="wf-filters">'+
+      selects.map(([k,label,xs,blank])=>'<label>'+label+'<select data-wf-filter="'+k+'">'+opts(xs,blank)+'</select></label>').join('')+
+      '<button type="button" class="wk-button" data-wf-clear>Reset</button></div><div class="wf-results"></div></section>';
+    host.querySelectorAll('[data-wf-filter]').forEach(el=>{
+      const k=el.dataset.wfFilter;
+      el.value=state[k]; if(!el.value) state[k]='';
+      el.onchange=()=>{state[k]=el.value; state.page=0; results();};
+    });
+    results();
+  }
+  function results(){
+    const pool=all.filter(row=>{
+      const n=note(row);
+      if(!n && (!row.start || !wikiPanelTrack(row.t))) return false;
+      if(state.year && Math.floor(row.start/100)!==+state.year) return false;
+      if(state.via && n?.via!==state.via || state.place && n?.place!==state.place) return false;
+      return !state.type || [true,row.fp,row.list[0],row.t.vy,row.again,n][evidence.indexOf(state.type)];
+    });
+    // Take one track per sleeve in the sampler. Keep every personal entry.
+    const score=row=>(note(row)?1000000:0)+(row.t.pc||0)*3+Number(!!row.t.vy)+Number(!!row.list[0]);
+    pool.sort((a,b)=>score(b)-score(a)||b.start-a.start||a.i-b.i);
+    const seen=new Set(),unique=pool.filter(row=>{
+      const k=key(row.i),album='album:'+slvKey(row.t);
+      if(seen.has(k)||(!note(row)&&seen.has(album)))return false;
+      seen.add(k);seen.add(album);return true;
+    });
+    const n=unique.length;
+    state.page=Math.min(state.page,Math.max(0,Math.ceil(n/6)-1));
+    const begin=state.page*6;
+    shown=unique.slice(begin,begin+6).map(r=>r.i);
+    const queue=shown.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid);
+    host.querySelector('.wf-results').innerHTML=n?
+      '<div class="wf-tools"><span role="status">'+(begin+1)+'–'+(begin+shown.length)+' of '+n.toLocaleString('en-GB')+' finds</span>'+
+      (queue.length?'<button type="button" class="wk-button rf-play" data-q="'+E(JSON.stringify(queue))+'">Play '+queue.length+'</button>':'')+
+      '<button type="button" class="wk-button primary" data-wf-collect>Pick '+shown.length+'</button>'+
+      (n>6?'<button type="button" class="wk-button" data-wf-page="-1" '+(!begin?'disabled':'')+'>Previous</button><button type="button" class="wk-button" data-wf-page="1" '+(begin+6>=n?'disabled':'')+'>Next</button>':'')+
+      '</div><div class="wf-grid">'+unique.slice(begin,begin+6).map(card).join('')+'</div>':
+      '<p role="status">No finds here yet. Add a story to a track or reset the filters.</p>';
+    markPlaying();
+  }
+  function edit(i){
+    const id=key(i),old=lookup().get(id);
+    const modal=X.dialog(old?'Edit story':'How I found it',
+      '<form><div class="wk-pair">'+X.cover(i,50)+'<span>'+E(DATA[i].t)+'<small>'+E(primary(DATA[i]))+'</small></span></div>'+
+      '<label>How<select name="via">'+opts(routes,'Choose a route')+'</select></label>'+
+      '<label>Where<input name="place" maxlength="120" autocomplete="off" placeholder="Town, venue, station or shop"></label>'+
+      '<label>In my own words<textarea name="words" rows="5" maxlength="1500" placeholder="What do you remember?"></textarea></label>'+
+      '<p role="status">Only saved in this browser.</p><footer>'+(old?'<button type="button" class="wk-button" data-wf-delete>Delete story</button>':'')+
+      '<button class="wk-button primary" type="submit">Save story</button></footer></form>');
+    modal.classList.add('wk-finds');
+    const form=modal.querySelector('form'), f=form.elements,status=form.querySelector('[role=status]');
+    for(const k of ['via','place','words'])f[k].value=old?.[k]||'';
+    function commit(remove){
+      const next={key:id,via:f.via.value,place:f.place.value.trim(),words:f.words.value.trim()};
+      if(!remove&&!next.via&&!next.place&&!next.words){status.textContent='Choose a route, a place or a few words.';return;}
+      const records=X.read('stories');
+      if(JSON.stringify(records.find(n=>n?.key===id))!==JSON.stringify(old)){
+        status.textContent='This story changed in another tab. Copy your words before reopening.'; return;
+      }
+      const updated=records.filter(n=>n?.key!==id);
+      if(!remove)updated.push(next);
+      X.save('stories',updated);
+      if(JSON.stringify(X.read('stories'))!==JSON.stringify(updated)){
+        status.textContent='Could not save in this browser. Copy your words before closing.';return;
+      }
+      stories=lookup(); modal.close(); render();
+      (host.querySelector('[data-wf-edit="'+i+'"]')||host.querySelector('[data-wf-clear]')).focus({preventScroll:true});
+      toast(remove?'Story deleted':'Story saved in this browser');
+    }
+    form.onsubmit=e=>{e.preventDefault();commit(false);};
+    const del=form.querySelector('[data-wf-delete]');
+    if(del)del.onclick=()=>{if(del.dataset.confirm)commit(true);else{del.dataset.confirm='1';del.textContent='Confirm deletion';}};
+    f.via.focus();
+  }
+  host.onclick=e=>{
+    const el=e.target.closest('button');if(!el)return;
+    if(el.hasAttribute('data-wf-edit'))edit(+el.dataset.wfEdit);
+    if(el.hasAttribute('data-wf-collect'))toast(X.collect(shown)+' added to picks');
+    if(el.hasAttribute('data-wf-clear')){Object.assign(state,{type:'',year:'',via:'',place:'',page:0});render();host.querySelector('[data-wf-filter]').focus();}
+    if(el.hasAttribute('data-wf-page')){
+      state.page+=+el.dataset.wfPage;results();
+      const next=host.querySelector('[data-wf-page="'+el.dataset.wfPage+'"]:enabled')||host.querySelector('[data-wf-page]:enabled');
+      if(next)next.focus({preventScroll:true});
+    }
+  };
+  render();
+};
+
+/* Geography here describes people and recording sessions. Release markets,
+   manufacturing, record shops and playback locations are deliberately absent. */
+function wikiPlaces() {
+  if(wikiPlaces.cache)return wikiPlaces.cache;
+  const byName=artistIndex(), byPlace=new Map();
+  const textKey=x=>String(x||'').trim().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const keyFor=(place,country)=>textKey(place)+'|'+textKey(country);
+  const active=i=>DATA[i]&&wikiPanelTrack(DATA[i]);
+  function add(entry,kind,rows){
+    const [name,place,nation,lon,lat,label,url]=entry;
+    const country=({'United Kingdom':'UK','United States':'US'})[nation]||nation;
+    const ids=[...new Set(rows)].filter(active);
+    if(!ids.length||!/^https:\/\//.test(url))return;
+    let key=keyFor(place,country);
+    const same=byPlace.get(key);
+    if(same && place!==country && Math.hypot(same.lon-lon,same.lat-lat)>.65)key+='|'+lon+'|'+lat;
+    if(!byPlace.has(key))byPlace.set(key,{key,name:place,country,lon:+lon,lat:+lat,groups:[]});
+    const display=kind==='artist'?name:DATA[ids[0]].al;
+    const groups=byPlace.get(key).groups;
+    if(groups.some(g=>g.kind===kind && g.name===display && g.ids[0]===ids[0]))return;
+    const broad=!!entry[7]||place===country||['Texas','Upstate New York','Oxfordshire'].includes(place);
+    groups.push({kind,name:display,label,url,ids,broad});
+  }
+  for(const entry of wikiOrigins.concat(wikiAdditionalArtists)){
+    const exact=textKey(entry[0]);
+    const ids=byName[norm(entry[0])]||[];
+    add(entry,'artist',ids.filter(i=>names(DATA[i].a).some(a=>textKey(a)===exact)));
+  }
+  const sessions=wikiRecordingPlaces.concat(wikiAdditionalSessions,[
+    ['0XAE68MXSExTol52J2C32P','Rio de Janeiro','Brazil',-43.17,-22.91,'Vila sessions in Rio and Los Angeles','https://fabianodonascimento.bandcamp.com/album/vila'],
+    ['0XAE68MXSExTol52J2C32P','Los Angeles','US',-118.24,34.05,'Vila sessions in Rio and Los Angeles','https://fabianodonascimento.bandcamp.com/album/vila'],
+    ['0sCeNwt8xRCMR4NhKpMyBe','Englewood Cliffs','US',-73.95,40.88,'Van Gelder Studio · June 1964','https://www.herbiehancock.com/music/discography/album/empyrean-isles/']
+  ]);
+  const records=new Map();
+  DATA.forEach((t,i)=>{
+    const k=slvKey(t);
+    if(!records.has(k))records.set(k,[]);
+    records.get(k).push(i);
+  });
+  for(const entry of sessions){
+    const i=sidIndex()[entry[0]];
+    if(DATA[i])add(entry,'session',[i,...(records.get(slvKey(DATA[i]))||[]).filter(k=>DATA[k].al&&yr(DATA[k])===yr(DATA[i]))]);
+  }
+  return wikiPlaces.cache=[...byPlace.values()];
+}
+function wikiLocationIndex(){
+  if(wikiLocationIndex.cache)return wikiLocationIndex.cache;
+  const places=new Map();
+  for(const p of wikiPlaces()) for(const group of p.groups) for(const i of group.ids){
+    if(!places.has(i))places.set(i,[]);
+    places.get(i).push({p,group});
+  }
+  return wikiLocationIndex.cache=places;
+}
+labViews.globe = function(host, seed, s, X) {
+  const own=s.globeState||(s.globeState={layer:'both',selected:s.o?.key||'',offset:0,tour:0});
+  const cardKey=i=>trackKey(DATA[i]);
+  const rank=i=>(i===seed?1e6:0)+(isSp(DATA[i])?1e4:0)+(DATA[i].p1||0)*5+(DATA[i].pc||0);
+  const all=wikiPlaces();
+  const btn=(name,text,cls='wk-button')=>'<button type="button" class="'+cls+'" data-gl="'+name+'">'+text+'</button>';
+  const count=key=>new Set(all.flatMap(p=>p.groups.filter(g=>g.kind===key).map(g=>key==='artist'&&g.url.includes('musicbrainz.org/artist/')?g.url:key==='session'?slvKey(DATA[g.ids[0]]):g.name))).size;
+  host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1>Where the music came from</h1></div>'+
+    '<div class="wg-modes">'+[['both','All places'],['artist','Artist origins'],['session','Recorded here']].map(([k,v])=>btn(k,v)).join('')+'</div></div>'+
+    '<div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+'<span class="wg-near"></span></div>'+
+    '<div class="wg-stage"><div class="wg-map"><div class="wg-stat" aria-live="polite"></div><canvas aria-label="Drag the globe to turn it or select a place in the list"></canvas>'+
+    '<div class="wg-zoom">'+btn('minus','−','wk-icon')+btn('plus','+','wk-icon')+'</div>'+
+    '<div class="wg-base"><span>Drag to spin · Pinch to zoom</span>'+btn('random','Take me somewhere')+'</div></div>'+
+    '<div class="wg-results"><label class="wk-kicker" for="wg-place">Choose a place</label><div class="wg-filter"><input type="search" aria-label="Find a place or artist" placeholder="Find a city, country or artist" autocomplete="off"><div class="wg-matches" hidden></div></div><select id="wg-place"></select><div class="wg-place"></div></div></div>'+
+    '<section class="wg-tour"></section><p class="wg-credit">Session credits refer to the album. Each track is a way in to that record. Pins represent the city, region or country named in the source. '+fmt(count('artist'))+' artists and '+fmt(count('session'))+' records mapped. '+fmt(wikiLocationIndex().size)+' of '+fmt(DATA.length)+' archive tracks have a location. Some matches are automatic. Follow the credit on each track to check its source. Sources include <a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>. Locations adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>';
+  const canvas=$('canvas',host), dropdown=$('#wg-place',host);
+  $('[data-gl=minus]',host).setAttribute('aria-label','Zoom out');
+  $('[data-gl=plus]',host).setAttribute('aria-label','Zoom in');
+  let pins=[],currentPlace,engine,visible=[],stops=[];
+  function arrange(p){
+    const groups=p.groups.filter(g=>own.layer==='both'||own.layer===g.kind).map(g=>({...g,ids:g.ids.slice().sort((a,b)=>rank(b)-rank(a))})).sort((a,b)=>rank(b.ids[0])-rank(a.ids[0]));
+    const songs=[],seen=new Set();
+    for(let j=0;j<Math.max(0,...groups.map(g=>g.ids.length));j++){
+      for(const group of groups){
+        const i=group.ids[j];if(i==null||seen.has(cardKey(i)))continue;
+        seen.add(cardKey(i));songs.push({i,group});
+      }
+    }
+    return {...p,groups,songs,count:songs.length};
+  }
+  function changeLayer(layer){
+    own.layer=layer;field.value="";hide();
+    pins=all.map(arrange).filter(p=>p.count).sort((a,b)=>a.country.localeCompare(b.country)||a.name.localeCompare(b.name));
+    $$('.wg-modes button',host).forEach(b=>b.setAttribute('aria-pressed',b.dataset.gl===layer));
+    dropdown.innerHTML=pins.map(p=>'<option value="'+E(p.key)+'">'+E(p.name===p.country?p.country:p.name+' · '+p.country)+' ('+p.count+')</option>').join('');
+    const hit=p=>p.songs.some(r=>r.i===seed);
+    const p=pins.find(p=>own.selected===p.key)||pins.find(hit)||pins.find(p=>p.name==='Rio de Janeiro')||pins[0];
+    if(!p)return;
+    $('.wg-stat',host).innerHTML='<b>'+fmt(pins.length)+'</b> places · '+fmt(new Set(pins.map(p=>p.country)).size)+' countries';
+    if(!engine)engine=wikiSphere(canvas,pins,p.key,select);else engine.set(pins,p.key);
+    select(p.key,true);
+  }
+  function select(k,restore=false){
+    currentPlace=pins.find(p=>p.key===k);
+    if(!currentPlace)return;
+    if(!restore)own.offset=0;
+    own.selected=k;dropdown.value=k;
+    const neighbours=pins.filter(p=>p.key!==k&&p.country===currentPlace.country).sort((a,b)=>{
+      const distance=p=>Math.hypot(p.lat-currentPlace.lat,(p.lon-currentPlace.lon)*Math.cos(currentPlace.lat*Math.PI/180));
+      return distance(a)-distance(b);
+    }).slice(0,4);
+    $('.wg-near',host).innerHTML=neighbours.map(p=>'<button type="button" data-gl-near="'+E(p.key)+'">'+E(p.name)+'</button>').join('');
+    engine?.focus(k);draw();tour();
+  }
+  function queue(items){return items.filter(x=>isSp(DATA[x.i])).map(x=>DATA[x.i].sid)}
+  function draw(){
+    const p=currentPlace,rows=p.songs;
+    if(own.offset>=rows.length)own.offset=0;
+    visible=rows.slice(own.offset,own.offset+4);
+    const q=queue(visible);
+    const fromSeed=all.some(p=>p.groups.some(g=>g.ids.includes(seed)));
+    const noPin=!fromSeed && s.v!=='all' && s.v!=='i-1';
+    $('.wg-place',host).innerHTML='<h2>'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'</div>'+
+      (noPin?'<small class="wg-missing">No verified location yet for '+E(DATA[seed].t)+'. Showing other records.</small>':'')+
+      visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div>'+
+        '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind==='artist'?g.name+' · '+g.label:'Album · '+g.name+' · '+g.label)+' ↗</a></div>'+X.play(i)+X.pick(i)+'</article>').join('')+
+      '<div class="wg-actions">'+(q.length?btn('play','▶ Play '+q.length,'wk-button primary'):'')+btn('pick','Pick '+visible.length)+
+      (rows.length>4?btn('more',own.offset+4>=rows.length?'Start again':'More →'):'')+'</div>';
+  }
+  function tour(){
+    const final=$('.wg-tour',host);
+    const used=new Set(),artists=new Set(),tracks=new Set(),countries=new Set();
+    stops=[];
+    function take(place,row,why){
+      stops.push({...row,place,why});used.add(place.key);countries.add(place.country);
+      tracks.add(cardKey(row.i));artists.add(norm(primary(DATA[row.i])));
+    }
+    const opening=currentPlace.songs[own.offset]||currentPlace.songs[0];
+    take(currentPlace,opening,'Start here');
+    while(stops.length<6){
+      const prev=stops[stops.length-1], t=DATA[prev.i];
+      let best;
+      for(const place of pins){
+        if(used.has(place.key))continue;
+        for(const row of place.songs){
+          const u=DATA[row.i];
+          if(!isSp(u)||tracks.has(cardKey(row.i))||artists.has(norm(primary(u))))continue;
+          const common=(t.c||[]).find(c=>(u.c||[]).includes(c));
+          const mood=t.vb && t.vb===u.vb, same=t.tp>0&&u.tp>0&&Math.abs(t.tp-u.tp)<=4;
+          const reason=common?'Also '+common:mood?'Also '+t.vb:same?'Within 4 BPM':'Change of scene';
+          const weight=(countries.has(place.country)?0:9)+(common?4:0)+(same?3:0)+(mood?3:0)+Math.sin((1+own.tour)*(row.i+13))*2;
+          if(!best||weight>best.weight)best={place,row,reason,weight};
+        }
+      }
+      if(!best)break;
+      take(best.place,best.row,best.reason);
+    }
+    const q=queue(stops);
+    final.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Across the collection</div><h2>'+E(currentPlace.name)+' and beyond</h2></div><div class="wg-actions">'+(q.length?btn('listen','▶ Play route','wk-button primary'):'')+btn('toset','Open in Set studio')+btn('picktour','Pick route')+btn('another','Another route')+'</div></div>'+
+      '<div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
+  }
+  const field=$('.wg-filter input',host), results=$('.wg-matches',host);
+  const fold=str=>String(str).normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').trim();
+  field.oninput=field.onfocus=()=>{
+    const q=fold(field.value);
+    if(!q){results.hidden=true;return;}
+    const found=[];
+    for(const p of pins){
+      const n=fold(p.name), c=fold(p.country);
+      const person=p.groups.find(g=>fold(g.name)===q)||p.groups.find(g=>fold(g.name).includes(q));
+      if(!person&&!n.includes(q)&&!c.includes(q))continue;
+      const weight=n===q?6:person&&fold(person.name)===q?5:n.startsWith(q)?4:n.includes(q)?3:c.startsWith(q)?2:1;
+      let song=person&&weight!==6?p.songs.findIndex(r=>r.group===person):-1;
+      // A track may be credited to several people from the same place.
+      if(person&&weight!==6&&song<0)song=p.songs.findIndex(r=>person.ids.includes(r.i));
+      found.push({p,weight,song,name:person&&weight!==6?person.name:''});
+    }
+    found.sort((a,b)=>b.weight-a.weight||b.p.count-a.p.count);
+    results.innerHTML=found.slice(0,14).map(({p,name,song})=>'<button type="button" data-wg-find="'+E(p.key)+'" data-song="'+song+'">'+E(name?name+' · ':'')+E(p.name)+(p.name===p.country?'':' · '+E(p.country))+'</button>').join('')||'<p>No mapped match. Try another name.</p>';
+    results.hidden=false;
+  };
+  field.onsearch=field.oninput;
+  const hide=()=>{results.hidden=true;};
+  const filter=$('.wg-filter',host);
+  filter.onfocusout=()=>setTimeout(()=>{if(!filter.contains(doc.activeElement))hide();},180);
+  filter.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();field.blur();return;}
+    if(results.hidden)return;
+    const hits=$$('button',results);
+    if(e.key==='Enter'&&e.target===field){e.preventDefault();hits[0]?.click();}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const j=hits.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);(hits[j]||field).focus();}
+  };
+  results.onclick=e=>{
+    const hit=e.target.closest('[data-wg-find]');
+    if(!hit)return;
+    const key=hit.dataset.wgFind;
+    own.offset=Math.max(0,+hit.dataset.song);
+    const p=pins.find(pin=>pin.key===key), song=p?.songs[own.offset];
+    const person=+hit.dataset.song>=0&&p?.groups.find(g=>g.ids.includes(song.i)&&hit.textContent.startsWith(g.name+' · '));
+    if(person)song.group=person;
+    select(key,true);
+    field.value='';hide();
+  };
+  dropdown.onchange=()=>select(dropdown.value);
+  host.onclick=ev=>{
+    const b=ev.target.closest('[data-gl],[data-gl-hop],[data-gl-near]');if(!b)return;
+    const k=b.dataset.gl;
+    if(b.dataset.glNear){select(b.dataset.glNear);return;}
+    if(k==='world'||k==='closer'){
+      engine.setZoom(k==='world'?1:22); engine.focus(own.selected);return;
+    }
+    if(k==='uk'||k==='br'){
+      const country=k==='uk'?'UK':'Brazil';
+      const centre=pins.find(p=>p.name===(k==='uk'?'London':'Rio de Janeiro'))||pins.find(p=>p.country===country);
+      if(centre){engine.setZoom(k==='uk'?7:2.8);select(centre.key);}
+      return;
+    }
+    if('glHop' in b.dataset){select(stops[+b.dataset.glHop].place.key);$('.wg-stage',host).scrollIntoView({block:'start'});return;}
+    if(['both','artist','session'].includes(k)){own.offset=0;changeLayer(k);}
+    if(k==='plus'||k==='minus')engine.zoom(k==='plus'?1.55:1/1.55);
+    if(k==='more'){own.offset=own.offset+4>=currentPlace.count?0:own.offset+4;draw();tour();}
+    if(k==='toset')X.open('studio',-1,{source:'route',route:stops.map(x=>cardKey(x.i))});
+    if(k==='another'){own.tour++;tour();}
+    if(k==='random'&&pins.length>1){
+      const other=pins.filter(p=>p.key!==own.selected);select(other[Math.floor(Math.random()*other.length)].key);
+    }
+    if(k==='play'||k==='listen')playQueue(queue(k==='play'?visible:stops),0);
+    if(k==='pick'||k==='picktour'){X.collect((k==='pick'?visible:stops).map(x=>x.i));b.textContent='Picked ✓';}
+  };
+  changeLayer(own.layer);
+  return ()=>engine?.destroy();
+};
+
+var wikiPairList = [
+  ["7k6phfGndOSCfL4TZRtLft", "4rS4K30qVDExdjeU4feF4c", "A second wind", "Bileo sounds like everyone in the room is willing you on. Give the last chorus a full run, then let Gwen McCrae take over the cheering on her own."],
+  ["6w9g12jpHCPCuvYVX7vLLG", "14usFmu6ZuP3i5VBFMMSp5", "Two ways to sing over disco", "Listen to how lightly Luther sits on that big arrangement. Slip the drums of Love Sensation under the strings and clear the floor for Loleatta’s first line."],
+  ["68VCCqeujyd3SqmYAWB0lZ", "7BaZbyP7GJMrDQAue0ELFq", "Follow the bass", "That little curl in the bass on Nights Over Egypt is the bit to carry across. Try bringing in the top of Inside Out very quietly, then change basslines in one go."],
+  ["6H8YFN8eLYYnvIrm694LNn", "5iVxHPyHVO7vWSDnRpNH5d", "The slowest part of the night", "Both grooves leave just enough space to sing the bassline back. Take the Mary Jane Girls out for one beat and see how quickly the room recognises Keni Burke."],
+  ["2hn1lerQkPC6fOI0QFjr8r", "1T4Uo4mth8nqdTDhnDOCP0", "Juicy Fruit twice", "Play a verse of Mtume and put Christine Lewin in at the same point in the tune. The melody stays put while the whole room starts swaying differently."],
+  ["4AD2Qrr66niSAOfj8JzFHa", "5aQReUTfm5eKl2pIvkEMF0", "A bassline with a swagger", "Cymande leave great big gaps around the bass. Try a little of Joe Bataan’s guitar in one of those gaps, then make the switch before the voices meet."],
+  ["78ruRvasI4AEA3ibWwcV1v", "1MCevrbU8qzBqPnXQX5qyF", "Keep an ear on the drummer", "Follow the small sideways moves under Fela’s horns. Try Day Like This over a stretch without a vocal and listen for the moment the drums start pulling in a different direction."],
+  ["6lhyua0TZx9riFHAfliJlc", "3kZ7QOfY03upr7E1HAoFFe", "The machines get loose", "Fantastic Man has the sort of keyboard figure you can whistle all the way home. Echo the last answer from the singers and let Disco Juice pick up the conversation."],
+  ["2qgudkFpaRq2YcJDWhKW44", "3cocch5HwlFAeEfaAWHhMO", "From Accra to Rio", "Ebo Taylor’s guitar keeps circling while the singing gets more insistent. Wait for the guitar to come through on its own, then give Tim Maia the next downbeat."],
+  ["2koS4fD3kzizdnzWzyrxyT", "2CYiQ3q2G4HftvucNszh7R", "The bass takes the lead", "Estrelar already has half a dozen hooks going at once. Fade the singing away and let the bass on Dear Limmertz have the whole tune to itself."],
+  ["7uBFKnrL9HAoAp0aDCfvDE", "0C4zk034TFnI2z8eorbv4K", "Hand it to the horns", "Gil’s clipped phrasing makes a lovely lead-in to the brass on Maria fumaça. Try cutting straight from a sung phrase to a horn phrase of about the same length."],
+  ["5oiueCPkJCU9wCmQO5HDTj", "1hlikalamWYpdmg3OhfFJ1", "A little more sky", "The strings on Na boca do sol make the room feel enormous. Let the last sound die away before Azymuth come in and see how long you can keep that feeling going."],
+  ["0sCeNwt8xRCMR4NhKpMyBe", "06DSI8L6IT8SizCw3JLckz", "Wait for the piano", "Let Herbie get well into the tune before you bring back that piano figure with Us3. Cut on the first note and give the room a second to realise the drums have changed."],
+  ["1vq6x0VSLtVUHMbNKHh9sF", "3yBO33Nyb6APYbeLESad7u", "Think Twice, two pockets", "Try Donald Byrd first, then start the Dilla version at the same bit of melody. Keep tapping where the snare used to be."],
+  ["7JPNvoMjoIXkTDAMx9Aajj", "6Mvb8vVYbBlYn7lkTciTd6", "The last two records", "Tezeta and Abusey Junction both sound like someone taking their time over a goodbye. Leave a breath between them so the guitar can answer the horns."],
+  ["1uOgZkPPwGgya04nRoM1wy", "39T2KhyV3fAwpzUFSgX4FQ", "Low voices", "The softness of the singing on Liquid Love is a good way into Badu. Leave a little of Roy’s shimmer hanging over the first few beats of Other Side Of The Game."],
+  ["7f1KEQeZhfiigX131qdQbU", "70We9AqHenA4jcmXmKzJnZ", "A loop you could live in", "Fall in Love and Doomsday both have little figures that feel familiar by the second time round. Try four bars of the Doomsday backing on its own before DOOM comes in."],
+  ["2Mb3zpobD0CvJGWv6NpsPy", "5YTM7OgQDt9EJAYcfHLniJ", "From the sax to the keys", "Give the sax on T.R.O.Y. one last clear turn. Drop Award Tour just where you expect it back and let the keys do the answering."],
+  ["2xVtBEcsM6s2RsH8wkirhS", "0qZctuvYFQHOjtKSTlJpbE", "Black Gold in two lights", "Start with Rotary Connection and keep the shape of that chorus in mind. Jump to the 4 Hero mix at a vocal entrance and hear how much more room the drums have to wander."],
+  ["32c0Uo9hITRnFqrfrmiQ4f", "6dSffQCAJ4ZAZp3p9ZRcDA", "A broken beat relay", "Try holding the clap steady as the kicks on Hold It Down and Time & Time duck in and out around it. A short overlap is enough to get the two rhythms talking."],
+  ["20Xpngh2NzY1JU1suCmxRk", "3v23eOinZp17KCbT1OkjQb", "Count it two ways", "Tap the slower pulse under Samii’s vocal, then keep that hand going when Kaidi comes in. Try the change at the end of a line and count the little notes in between with your other hand."],
+  ["4cO3Woi163T6kfaUEjsSFU", "7kcUCIpVBK6w1OwoiiPSpi", "House after the singer leaves", "Let the question in Larry Heard’s vocal hang there. Bring Raw Cuts #3 up underneath it a little at a time, until the rough edges of the loop come through."],
+  ["39gEBCOlL2IdbgLfdly2Ri", "5fB8D4lc3UNL1xoFoxUOkH", "Two sides of Peven Everett", "Gabriel has that delicious hesitation before the beat lands. Take a short stretch of Stuck under the trumpet and let Peven’s voice be the giveaway."],
+  ["2pRew1oUayKVoIBMBdfoce", "3jBAlJcUMJKwRgTuGiLFGX", "One more turn", "The pleasure in both tunes is waiting for a repeating figure to change by a hair. Try letting the bright notes of Daydream Repeat peek through ARP3 for just one turn, then bring them back properly."],
+  ["65gBp1aZvizgSWsXBSsHp0", "7dFWvedJ3RKdVSdPlzU3h3", "Leave the congas running", "Candido gets everyone listening to the space between the beats. Keep a bar of percussion turning under Quimbara and pull it out the instant Celia takes charge."]
+];
+
+var wikiTurns = [
+  ["33SpBVdgDldkvMaBB2Q9bW", "5ILWEn8WXPezgpHkGHDk8s", "The other side of the bar", "Black Cow has a wonderfully sour look on its face for such a smartly dressed record. Count it at 93, then drop Devil’s Pie where you expect the bass to come back and hear the same bad mood in much dirtier clothes."],
+  ["7eAGh9IPBeVxbyUpaMcWVc", "4xQMFoD33vx6stB1UzfA6s", "Wait for the whistle", "Play Peg until the little guitar figure is firmly in your head. Cut to Eye Know on that figure and see who spots it before the whistle gives the game away."],
+  ["4lH451AAXQD0s8r4mIOsRw", "2OsGdZYDdTK4pxDMsK0Blv", "Aretha gets the first word", "Give One Step Ahead long enough for Aretha to tell her side of the story. Start Ms. Fat Booty from the top and let the sound of her voice make the join."],
+  ["5WjsAEnkSWFnDViRAEuxwE", "5EEOjaJyWvfMglmEwf9bG3", "A change of postcode", "I’d play Michael McDonald just long enough for people to start singing along. The archive puts these a tenth of a BPM apart, so try trading one bar for the other and letting Warren G steal the verse."],
+  ["5cDylrPWlV0A3XbX5fRTrd", "4u8031pTkTODbRaDCbx8Yv", "Same footsteps, stranger bass", "Tap along to the drums on Footsteps in the Dark, then switch to the opening of Them Changes without moving your hand. The pleasure is how funny that lurching bass sounds under a beat you’ve already settled into."],
+  ["1QJb6LWvPXZpTMiqqODqkH", "6LzsF8g3MnyspvcPvlBcC3", "Slow dance for two bass players", "At 76 BPM apiece, these feel like two equally extravagant ways to ask someone for a dance. Leave the last falsetto phrase of Prototype hanging and let Thundercat take the next one."],
+  ["2WyLyygONxNBVtXCRLMjFY", "2kXW9JriUNpNJfpBpYzqMM", "Open the curtains", "Breakadawn has the warmth of a room before anyone’s opened the curtains. Let the small voice at the start of Because I’m Me come through on its own and save the full jump in volume for the brass."],
+  ["4vRRBejkkDF6bKpupomK7S", "1iMOlA78LDd12ZHhuBNDh6", "Move the guitar back a beat", "Let Sister Sledge sing the chorus once, then find the same spot on Lord Echo’s version. Try the switch on the pickup into the chorus and listen to where the guitar sits against the new rhythm."],
+  ["06espoEuN2Ny4UqCYAVOCY", "4wxg8HYeuAOrOvlDtIVkro", "Chaka on the backbeat", "I love the little fight between .Paak’s delivery and the beat. Try sneaking the extended opening of Like Sugar under his last few lines, then give Chaka the bass all to herself."],
+  ["6EV7iIhdW9VBjphqZNGSfM", "0yAQnsv4FhvNhntxTq7XNy", "Make the bass talk", "Evan Finds the Third Room gets a lot of mileage out of a very short answer. Cut from one of those little interjections to the rubbery bass on Boogie On Reggae Woman as if Stevie’s answering back."],
+  ["1uZ1PuS3C9ynWLC8DIZREv", "4ovWTubQyzyvrSRHPpfZbt", "A lovers rock double take", "I’d put Patrice Rushen on first and wait for that delicate keyboard figure to stick. Slip Candy McKenzie in before the next refrain and see if the room keeps singing straight through the change."],
+  ["77pzQWstTLzfFs1ZH9jmgk", "4iaaEAAyCWrQdYT5tRnyDb", "From the band to the dancefloor", "The thing I’d take out of There Goes the Fear is the way the percussion keeps spilling beyond the song. Bring Free up under a stretch of drums and let SAULT tighten the whole thing up."],
+  ["2mv6GY70UsHiTCGQZ4JfgC", "38kBXKJxzjplrjdPrVP21o", "Loose feet, straight face", "Fools Gold feels like it could keep going all afternoon. Bring in the little repeating figure from This Must Be the Place underneath the wah guitar, then take the Roses away before Byrne starts singing."],
+  ["45D0ixQWzXQOoU1S9aSnKk", "2Ud3deeqLAG988pfW0Kwcl", "Two ways to build for miles", "I’d wait until Under the Pressure starts coming apart at the edges. Fade the piano of All My Friends into the wash, very slowly, so the room has a new pulse before it realises the first song has ended."],
+  ["2J4lJMCuFCA0zlwFOjePD5", "2hnJou6jNDAVxqimKMF19R", "The long way home", "Dayvan Cowboy and The Cedar Room both give me the feeling of watching the landscape race past through glass. Let the cymbals thin out, leave a second of air, then start Doves right at the beginning."],
+  ["3ZzhV6JIDKWvWR7wiKWD0C", "4P8qXnroR43S0xk0hmSbNs", "Last light on the terrace", "The bass in La Femme d’Argent makes a lovely anchor for the strings of Les Nuits. Bring the strings in almost below earshot and make a clean change of basslines when the drums settle."],
+  ["5xYR2G6YOEzX2X9asFUrOE", "5mVNAL01dr6qjEWqwIMmmo", "One small sound at a time", "I’d play Space 1 as a way of turning the room’s ears up. Let the opening figure of Movement 1 emerge as quietly as possible and listen for the first moment it feels like a pattern."],
+  ["7soaJ4bb5VzmPO98G4zjMN", "23um8NMGWT4CLKam5H9TBx", "A little more daylight", "Keep On makes me lean towards the keys, while Music for a Dancing Mind draws me towards the trumpet. I’d let the chord under one of Alfa’s pauses fade almost completely before giving Halsall the space."],
+  ["3INjGuysxsRjLSmZKtS3lq", "6dTtt1ytDLLwPaYVXbDyXy", "Keep tapping the two and four", "Rye Lane Shuffle makes the beat feel gloriously slippery. Hold a steady clap through a short overlap with Pure Shade and listen for the drummer who makes you want to move the clap."],
+  ["6uF67kzG2wKwjt2LCAAy87", "4kyzWwDs6Pumurfu3fIM01", "A question for the sax", "I’d treat the refrain in Say Something as an invitation to Nubya Garcia. Cue the Mark de Clive-Lowe remix at a strong sax phrase and let it answer the singing without a vocal on top."],
+  ["623gFZ4VYa2EDu1D1sWFm0", "2PHeCBCWESSAqfxpORbxKA", "Two singers, one long breath", "Cattails feels as if the words are tumbling out faster than the song can hold them. Leave a breath at the end of a line and bring in Held Down for the lovely contrast of those voices gathering around Laura."],
+  ["4dl77NeP009biypEUuEs8u", "528cn9VuUcjioySL0258gV", "Bring the room close", "Sufjan makes me listen for the gaps between words, and Sampha makes me listen to what the piano does with them. Play these almost back to back, with just enough silence to hear the first piano note clearly."],
+  ["7xJW2SzBDNXJuWymCjYcKD", "4eLKvHDNx4BrJqcAPKerjo", "Save the second bloom", "Minnie Riperton’s first big swell is worth leaving entirely alone. I’d cut to a quiet passage of the 4hero version as it subsides and give the room the pleasure of building up to it all over again."],
+  ["32NEF3YBc4AGxK9iD2DtcX", "32QTkysuubJuk0I59MQ339", "A sideways bossa", "Start with the Dilla cut and count a lazy 99 against the archive’s 198. Switch to Azymuth at the start of a melody line and hear how far the players can pull that rhythm about."],
+  ["6i8ecOsx4J2Px1maiqzqoG", "7GHt4sLafWnCU27PQ9Xz1v", "Pop before sundown", "Everywhere and Nothing Can Stop Us have that rare trick of sounding wistful and ready for a party at once. At about 115 BPM, try a few bars of Saint Etienne beneath the last chorus and take Fleetwood Mac out on a high note."]
+];
+
+/* Coastlines simplified from Natural Earth, public domain. 1:50m physical land.
+   https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/ */
+var wikiLand = [
+[[179.999,-16.169],[179.564,-16.637],[179.568,-16.747],[179.93,-16.519],[179.928,-16.744],[179.202,-16.713],[178.707,-16.976],[178.497,-16.788],[178.584,-16.622],[179.999,-16.169]],
+[[143.179,-11.954],[143.11,-12.304],[143.402,-12.64],[143.756,-14.349],[143.962,-14.463],[144.473,-14.232],[145.288,-14.943],[145.426,-16.406],[145.912,-16.913],[146.126,-17.635],[146.032,-18.273],[146.333,-18.554],[146.383,-18.977],[147.139,-19.393],[147.419,-19.378],[147.742,-19.77],[148.759,-20.29],[148.885,-20.481],[148.684,-20.58],[149.454,-21.579],[149.704,-22.441],[149.974,-22.551],[150.021,-22.168],[150.541,-22.559],[150.623,-22.367],[150.764,-22.576],[150.843,-23.458],[151.154,-23.784],[151.832,-24.123],[152.913,-25.432],[152.921,-25.689],[153.165,-25.964],[153.117,-27.194],[153.576,-28.241],[153.617,-28.673],[153.031,-30.563],[152.944,-31.435],[152.47,-32.439],[151.813,-32.901],[151.292,-33.581],[151.28,-33.927],[150.871,-34.499],[150.805,-35.013],[150.195,-35.834],[149.933,-37.529],[149.481,-37.771],[147.877,-37.934],[146.857,-38.663],[146.217,-38.727],[146.337,-38.894],[146.467,-38.84],[146.4,-39.146],[146.158,-38.866],[145.935,-38.902],[145.791,-38.667],[145.397,-38.535],[145.542,-38.394],[145.476,-38.244],[144.96,-38.501],[144.718,-38.34],[144.911,-38.344],[145.12,-38.091],[144.891,-37.9],[144.396,-38.137],[144.665,-38.21],[143.539,-38.821],[142.456,-38.386],[141.725,-38.271],[141.424,-38.363],[140.39,-37.897],[139.784,-37.246],[139.857,-36.662],[139.729,-36.371],[138.969,-35.581],[139.289,-35.611],[139.283,-35.375],[138.522,-35.642],[138.184,-35.613],[138.511,-35.024],[138.49,-34.764],[138.089,-34.17],[137.692,-35.143],[136.884,-35.24],[137.014,-34.916],[137.391,-34.913],[137.494,-34.161],[137.932,-33.579],[137.852,-33.201],[137.993,-33.094],[137.783,-32.578],[137.791,-32.823],[137.237,-33.629],[136.431,-34.03],[135.891,-34.661],[135.97,-34.982],[135.648,-34.94],[135.123,-34.586],[135.217,-34.487],[135.45,-34.581],[135.219,-33.96],[134.719,-33.255],[134.301,-33.165],[134.1,-32.749],[134.227,-32.731],[134.234,-32.549],[133.665,-32.207],[133.212,-32.184],[132.757,-31.956],[132.215,-32.007],[131.144,-31.496],[128.946,-31.703],[127.32,-32.264],[125.917,-32.297],[124.244,-33.015],[123.507,-33.916],[122.151,-33.992],[122.061,-33.874],[121.405,-33.827],[119.854,-33.975],[119.451,-34.368],[118.895,-34.48],[117.863,-35.055],[116.517,-34.988],[115.009,-34.256],[114.994,-33.515],[115.359,-33.64],[115.683,-33.193],[115.698,-31.695],[115.078,-30.56],[114.857,-29.143],[114.165,-28.081],[114.028,-27.347],[113.185,-26.182],[113.323,-26.244],[113.356,-26.08],[113.582,-26.558],[113.836,-26.501],[113.853,-26.332],[113.395,-25.713],[113.451,-25.599],[113.713,-25.831],[113.724,-26.13],[113.854,-26.014],[113.992,-26.321],[114.216,-26.289],[114.214,-25.852],[113.418,-24.436],[113.49,-23.87],[113.757,-23.418],[113.683,-22.638],[114.023,-21.881],[114.124,-21.829],[114.142,-22.483],[114.709,-21.823],[116.707,-20.654],[117.406,-20.721],[118.751,-20.262],[119.104,-19.995],[119.586,-20.038],[120.998,-19.604],[121.338,-19.32],[121.834,-18.477],[122.345,-18.112],[122.147,-17.549],[122.261,-17.136],[122.971,-16.437],[123.563,-17.521],[123.594,-17.03],[123.831,-17.121],[123.874,-16.919],[123.49,-16.491],[123.607,-16.224],[123.859,-16.382],[124.044,-16.265],[124.772,-16.403],[124.405,-16.299],[124.649,-15.87],[124.504,-15.972],[124.382,-15.758],[124.44,-15.494],[124.693,-15.274],[125.063,-15.442],[124.839,-15.161],[125.038,-15.004],[125.356,-15.12],[125.179,-14.715],[125.58,-14.483],[125.628,-14.257],[125.662,-14.529],[125.82,-14.469],[125.891,-14.618],[126.021,-14.495],[126.054,-13.977],[126.258,-14.164],[126.403,-14.019],[126.57,-14.161],[126.903,-13.744],[127.458,-14.031],[128.199,-14.752],[128.069,-15.329],[128.255,-15.299],[128.175,-15.043],[128.576,-14.775],[129.058,-14.884],[129.216,-15.16],[129.268,-14.871],[129.635,-15.14],[129.637,-14.851],[129.849,-14.829],[129.605,-14.647],[129.698,-14.557],[129.379,-14.392],[129.839,-13.573],[130.26,-13.302],[130.168,-12.957],[130.617,-12.647],[130.623,-12.431],[130.867,-12.558],[130.874,-12.367],[131.292,-12.068],[131.438,-12.277],[132.253,-12.186],[132.411,-12.295],[132.713,-12.123],[132.674,-11.649],[131.822,-11.302],[131.962,-11.181],[132.155,-11.311],[132.334,-11.224],[132.683,-11.506],[132.961,-11.407],[133.185,-11.706],[134.417,-12.053],[134.73,-11.984],[135.03,-12.194],[135.218,-12.222],[135.922,-11.826],[135.704,-12.21],[136.008,-12.191],[136.082,-12.422],[136.261,-12.434],[136.27,-12.132],[136.54,-11.958],[136.947,-12.35],[136.537,-12.784],[136.461,-13.225],[136.294,-13.138],[135.927,-13.304],[135.954,-13.935],[135.405,-14.758],[135.453,-14.923],[136.291,-15.57],[136.705,-15.685],[136.785,-15.894],[137.704,-16.233],[138.245,-16.718],[139.01,-16.899],[139.248,-17.329],[140.036,-17.703],[140.511,-17.625],[140.83,-17.414],[141.412,-16.07],[141.625,-15.057],[141.473,-13.798],[141.614,-12.943],[141.93,-12.74],[141.689,-12.351],[141.871,-11.976],[141.961,-12.054],[142.168,-10.947],[142.456,-10.707],[142.78,-11.115],[142.873,-11.821],[143.179,-11.954]],
+[[178.28,-17.372],[178.592,-17.651],[178.668,-18.081],[177.955,-18.264],[177.321,-18.078],[177.264,-17.863],[177.504,-17.54],[178.28,-17.372]],
+[[164.202,-20.246],[165.192,-20.769],[165.663,-21.267],[166.942,-22.09],[166.97,-22.323],[166.468,-22.256],[164.927,-21.29],[164.041,-20.173],[164.202,-20.246]],
+[[127.733,0.848],[127.881,0.832],[128.222,1.401],[128.688,1.573],[128.703,1.106],[128.261,0.734],[128.9,0.216],[127.983,0.472],[127.887,0.298],[127.978,-0.248],[128.425,-0.893],[128.046,-0.706],[127.692,-0.242],[127.608,0.848],[127.429,1.14],[127.632,1.844],[128.036,2.199],[127.887,1.833],[128.012,1.332],[127.653,1.014],[127.733,0.848]],
+[[69.185,-49.11],[69.593,-48.971],[69.644,-49.117],[69.405,-49.182],[69.542,-49.256],[70.32,-49.059],[70.555,-49.201],[70.386,-49.434],[69.76,-49.43],[70.307,-49.583],[70.124,-49.704],[69.153,-49.53],[68.815,-49.7],[68.883,-49.165],[68.77,-49.066],[69.002,-48.661],[69.136,-48.861],[69.052,-49.082],[69.185,-49.11]],
+[[63.374,80.7],[62.52,80.822],[64.096,80.998],[64.575,81.198],[65.172,81.144],[65.437,80.931],[63.374,80.7]],
+[[57.956,80.123],[57.332,80.158],[57.011,80.468],[59.255,80.343],[58.398,80.319],[57.956,80.123]],
+[[-25.432,70.921],[-25.402,70.653],[-26.218,70.454],[-28.035,70.487],[-27.617,70.914],[-26.622,70.876],[-25.819,71.044],[-25.432,70.921]],
+[[159.75,-9.273],[159.971,-9.433],[160.355,-9.422],[160.819,-9.863],[159.803,-9.763],[159.612,-9.471],[159.75,-9.273]],
+[[117.311,8.44],[117.219,8.367],[117.35,8.714],[119.224,10.477],[119.306,10.974],[119.553,11.314],[119.687,10.5],[119.192,10.061],[118.782,9.916],[118.435,9.256],[117.311,8.44]],
+[[122.496,11.615],[122.838,11.596],[122.895,11.441],[123.158,11.536],[123.12,11.287],[122.77,10.824],[121.954,10.444],[122.104,11.643],[121.916,11.854],[122.496,11.615]],
+[[123.131,9.064],[122.562,9.483],[122.4,9.823],[122.856,10.087],[122.817,10.504],[122.983,10.887],[123.257,10.994],[123.568,10.781],[123.162,9.864],[123.321,9.273],[123.131,9.064]],
+[[124.575,11.343],[124.93,11.373],[125.027,11.212],[125.013,10.786],[125.268,10.308],[125.143,10.189],[124.987,10.368],[125.027,10.033],[124.781,10.168],[124.787,10.781],[124.663,10.962],[124.446,10.924],[124.331,11.535],[124.575,11.343]],
+[[125.24,12.528],[125.536,12.191],[125.492,11.594],[125.736,11.05],[125.233,11.145],[125.034,11.341],[124.917,11.558],[124.995,11.765],[124.446,12.153],[124.295,12.569],[125.24,12.528]],
+[[120.704,13.479],[121.203,13.432],[121.523,13.131],[121.541,12.638],[121.237,12.219],[120.922,12.512],[120.651,13.169],[120.338,13.412],[120.704,13.479]],
+[[155.958,-6.687],[155.719,-6.863],[155.344,-6.722],[155.202,-6.308],[154.759,-5.931],[154.729,-5.444],[155.094,-5.62],[155.958,-6.687]],
+[[152.966,-4.756],[152.892,-4.832],[152.74,-4.636],[152.668,-4.132],[152.279,-3.582],[150.746,-2.739],[150.825,-2.573],[152.033,-3.251],[153.017,-4.106],[153.133,-4.352],[152.966,-4.756]],
+[[138.535,-8.274],[138.296,-8.405],[137.65,-8.386],[138.082,-7.566],[138.77,-7.39],[138.989,-7.696],[138.535,-8.274]],
+[[129.755,-2.866],[130.57,-3.131],[130.86,-3.57],[130.805,-3.858],[129.844,-3.327],[129.512,-3.329],[129.468,-3.453],[128.863,-3.235],[128.517,-3.449],[128.132,-3.157],[127.902,-3.496],[127.878,-3.222],[128.199,-2.866],[129.755,-2.866]],
+[[126.861,-3.088],[127.227,-3.391],[127.23,-3.633],[126.686,-3.824],[126.057,-3.421],[126.088,-3.105],[126.861,-3.088]],
+[[122.783,-8.612],[121.035,-8.935],[120.55,-8.802],[119.909,-8.858],[119.808,-8.698],[119.875,-8.42],[120.61,-8.24],[121.445,-8.578],[121.967,-8.455],[122.323,-8.628],[122.85,-8.304],[122.919,-8.222],[122.759,-8.186],[122.917,-8.106],[123.006,-8.329],[122.783,-8.612]],
+[[120.013,-9.375],[120.556,-9.719],[120.804,-10.108],[120.255,-10.242],[119.601,-9.774],[119.085,-9.707],[118.959,-9.519],[119.296,-9.367],[120.013,-9.375]],
+[[118.242,-8.318],[118.612,-8.281],[118.714,-8.415],[118.926,-8.298],[119.13,-8.668],[118.479,-8.856],[118.379,-8.675],[118.19,-8.841],[117.061,-9.099],[116.788,-9.006],[116.835,-8.532],[117.165,-8.367],[117.567,-8.426],[117.97,-8.728],[118.235,-8.592],[117.815,-8.342],[117.755,-8.15],[118.117,-8.122],[118.242,-8.318]],
+[[116.641,-8.614],[116.587,-8.886],[115.857,-8.788],[116.076,-8.745],[116.061,-8.437],[116.402,-8.204],[116.719,-8.336],[116.641,-8.614]],
+[[115.448,-8.155],[115.704,-8.407],[115.145,-8.849],[115.055,-8.573],[114.468,-8.166],[115.448,-8.155]],
+[[106.046,-1.669],[106.366,-2.465],[106.818,-2.573],[106.612,-2.896],[106.667,-3.072],[105.999,-2.825],[105.786,-2.181],[105.133,-2.043],[105.46,-1.575],[105.585,-1.527],[105.701,-1.731],[105.72,-1.534],[105.91,-1.505],[106.046,-1.669]],
+[[22.617,58.621],[23.323,58.451],[22.372,58.217],[21.997,57.931],[22.188,58.154],[21.882,58.262],[21.984,58.387],[21.862,58.497],[22.617,58.621]],
+[[21.608,78.596],[22.043,78.577],[22.3,78.228],[23.452,78.149],[23.117,77.992],[24.902,77.757],[22.802,77.276],[22.427,77.316],[22.685,77.554],[20.928,77.46],[20.873,77.565],[21.653,77.924],[21.035,78.059],[20.56,78.419],[20.228,78.478],[21.608,78.596]],
+[[62.168,80.835],[62.076,80.617],[61.051,80.419],[59.65,80.431],[59.288,80.573],[59.716,80.836],[62.168,80.835]],
+[[47.442,80.854],[48.446,80.806],[48.684,80.633],[47.705,80.765],[46.141,80.447],[45.969,80.569],[44.905,80.611],[47.442,80.854]],
+[[50.278,80.927],[51.704,80.688],[48.896,80.369],[48.677,80.3],[48.978,80.163],[48.386,80.096],[46.644,80.3],[47.896,80.529],[49.088,80.516],[49.244,80.821],[50.278,80.927]],
+[[50.265,69.186],[50.221,69.049],[50.094,69.126],[49.626,68.86],[48.91,68.743],[48.439,68.805],[48.279,69.04],[48.414,69.346],[48.953,69.509],[50.265,69.186]],
+[[60.45,69.935],[60.44,69.726],[59.725,69.706],[59.503,69.866],[58.953,69.893],[58.473,70.267],[59.048,70.46],[60.45,69.935]],
+[[70.674,73.095],[69.92,73.085],[69.996,73.359],[70.35,73.478],[71.023,73.504],[71.63,73.225],[70.674,73.095]],
+[[92.683,79.685],[92.154,79.685],[91.07,79.981],[93.803,79.905],[92.683,79.685]],
+[[113.387,74.4],[112.782,74.095],[111.503,74.353],[111.88,74.364],[112.084,74.549],[113.387,74.4]],
+[[141.01,73.999],[140.409,73.922],[140.102,74.184],[140.944,74.265],[141.097,74.168],[141.01,73.999]],
+[[23.852,35.535],[24.166,35.595],[24.109,35.496],[24.354,35.359],[25.73,35.349],[25.791,35.123],[26.32,35.315],[26.166,35.019],[24.8,34.934],[24.464,35.16],[23.593,35.257],[23.57,35.535],[23.737,35.656],[23.852,35.535]],
+[[23.415,38.959],[24.128,38.648],[24.276,38.22],[24.563,38.148],[24.579,38.02],[24.359,38.019],[24.04,38.39],[23.651,38.443],[23.252,38.801],[22.87,38.871],[23.258,39.031],[23.415,38.959]],
+[[34.463,35.594],[33.942,35.292],[34.05,34.988],[33.699,34.97],[33.008,34.57],[32.449,34.729],[32.317,34.953],[32.301,35.083],[32.88,35.181],[32.942,35.39],[33.608,35.354],[34.556,35.662],[34.463,35.594]],
+[[19.076,57.836],[18.814,57.706],[18.908,57.398],[18.146,56.921],[18.285,57.083],[18.105,57.272],[18.137,57.557],[18.537,57.831],[19.076,57.836]],
+[[12.569,55.785],[12.215,55.467],[12.413,55.286],[12.09,55.188],[12.05,54.815],[11.862,54.773],[11.654,55.187],[11.286,55.204],[10.979,55.722],[11.628,55.957],[11.82,55.698],[11.866,55.968],[12.219,56.119],[12.579,56.064],[12.569,55.785]],
+[[10.645,55.61],[10.819,55.322],[10.624,55.052],[9.989,55.163],[9.859,55.357],[9.861,55.515],[10.645,55.61]],
+[[3.145,39.79],[3.462,39.698],[3.073,39.301],[2.37,39.572],[3.159,39.971],[3.145,39.79]],
+[[-120.556,-73.756],[-120.272,-73.989],[-120.99,-74.157],[-121.002,-74.326],[-122.287,-74.403],[-122.938,-74.302],[-122.765,-74.219],[-122.881,-74.099],[-122.625,-73.966],[-123.346,-73.843],[-123.013,-73.673],[-120.556,-73.756]],
+[[-126.33,-73.286],[-125.264,-73.666],[-125.857,-73.78],[-124.54,-73.74],[-124.042,-73.88],[-124.152,-73.944],[-123.8,-74.076],[-123.837,-74.226],[-125.09,-74.182],[-126.244,-73.891],[-126.583,-73.67],[-127.212,-73.724],[-127.429,-73.447],[-127.268,-73.304],[-126.33,-73.286]],
+[[-66.174,-80.078],[-67.809,-79.546],[-66.014,-79.624],[-65.579,-79.771],[-65.504,-79.954],[-66.174,-80.078]],
+[[-57.846,-64.054],[-57.48,-63.962],[-57.222,-64.221],[-57.414,-64.296],[-57.295,-64.367],[-57.703,-64.293],[-57.91,-64.41],[-58.304,-64.315],[-58.02,-64.242],[-58.147,-64.097],[-58.438,-64.113],[-57.926,-63.806],[-57.779,-63.868],[-57.846,-64.054]],
+[[-63.181,-64.47],[-63.277,-64.573],[-62.837,-64.572],[-63.74,-64.834],[-64.272,-64.698],[-63.486,-64.261],[-63.181,-64.47]],
+[[-73.707,-70.635],[-73.55,-70.723],[-74.806,-71.012],[-76.271,-71.133],[-76.512,-70.991],[-75.127,-70.752],[-74.954,-70.59],[-74.59,-70.792],[-74.401,-70.576],[-73.707,-70.635]],
+[[-74.987,-69.728],[-74.438,-69.95],[-74.849,-70.179],[-75.804,-70.038],[-75.681,-69.882],[-74.987,-69.728]],
+[[-98.091,-71.912],[-98.168,-72.123],[-97.585,-71.883],[-97.473,-72.0],[-97.582,-72.095],[-97.345,-72.189],[-96.869,-71.851],[-96.383,-71.836],[-96.125,-71.896],[-96.979,-72.222],[-95.685,-72.057],[-95.531,-72.249],[-95.575,-72.41],[-96.078,-72.454],[-96.052,-72.577],[-98.163,-72.556],[-102.314,-72.081],[-100.219,-71.833],[-99.784,-72.044],[-98.615,-71.764],[-98.091,-71.912]],
+[[-74.354,-73.098],[-74.668,-73.275],[-74.366,-73.464],[-74.575,-73.611],[-75.901,-73.333],[-76.096,-73.15],[-75.276,-73.05],[-75.731,-72.879],[-75.377,-72.82],[-74.336,-72.919],[-74.224,-72.997],[-74.354,-73.098]],
+[[-67.988,-67.474],[-68.818,-67.753],[-69.138,-67.515],[-68.336,-66.802],[-67.711,-66.633],[-67.968,-67.032],[-67.688,-67.147],[-68.235,-67.372],[-67.988,-67.474]],
+[[-178.876,71.577],[-177.498,71.219],[-177.822,71.068],[-179.157,70.94],[-180,70.993],[-180,71.538],[-178.876,71.577]],
+[[-58.85,-51.27],[-58.426,-51.324],[-58.509,-51.484],[-58.272,-51.575],[-58.259,-51.417],[-57.977,-51.384],[-57.808,-51.518],[-57.96,-51.583],[-57.792,-51.636],[-58.683,-51.936],[-58.653,-52.099],[-59.196,-52.018],[-59.068,-52.173],[-59.532,-52.236],[-59.649,-52.134],[-59.571,-51.925],[-59.06,-51.685],[-59.097,-51.491],[-58.85,-51.27]],
+[[-37.103,-54.066],[-36.326,-54.251],[-35.799,-54.763],[-36.085,-54.867],[-36.886,-54.339],[-38.017,-54.008],[-37.103,-54.066]],
+[[-73.773,-43.346],[-74.387,-43.232],[-74.037,-41.796],[-73.528,-41.896],[-73.423,-42.193],[-73.471,-42.466],[-73.789,-42.586],[-73.436,-42.937],[-73.75,-43.159],[-73.773,-43.346]],
+[[-60.286,-51.462],[-59.268,-51.428],[-59.921,-51.97],[-60.246,-51.986],[-60.384,-52.154],[-60.961,-52.057],[-60.238,-51.772],[-60.583,-51.713],[-60.245,-51.639],[-60.568,-51.358],[-60.286,-51.462]],
+[[-74.476,-49.148],[-74.595,-50.007],[-74.763,-50.011],[-74.88,-49.726],[-74.724,-49.424],[-74.96,-49.533],[-75.066,-49.852],[-75.55,-49.791],[-75.306,-49.494],[-75.467,-49.359],[-75.086,-49.27],[-75.21,-49.148],[-74.896,-48.733],[-74.546,-48.767],[-74.476,-49.148]],
+[[-72.986,-44.78],[-73.397,-44.774],[-73.26,-44.35],[-72.776,-44.509],[-72.986,-44.78]],
+[[-61.801,49.094],[-63.042,49.225],[-64.485,49.887],[-62.859,49.705],[-61.817,49.284],[-61.696,49.139],[-61.801,49.094]],
+[[-61.105,45.945],[-60.865,45.983],[-61.059,45.703],[-60.738,45.751],[-60.461,45.969],[-60.733,45.957],[-60.298,46.311],[-59.865,46.16],[-59.828,45.965],[-60.673,45.591],[-61.284,45.574],[-61.45,45.716],[-61.409,46.17],[-60.87,46.797],[-60.489,47.01],[-60.332,46.768],[-60.495,46.27],[-61.105,45.945]],
+[[-171.463,63.64],[-170.43,63.699],[-169.555,63.373],[-168.716,63.311],[-169.676,62.956],[-170.527,63.379],[-171.791,63.425],[-171.746,63.703],[-171.463,63.64]],
+[[-166.135,60.384],[-165.73,60.314],[-165.592,59.913],[-166.149,59.764],[-167.436,60.207],[-166.135,60.384]],
+[[-163.476,54.981],[-163.083,54.669],[-164.073,54.621],[-164.591,54.404],[-164.904,54.545],[-164.479,54.907],[-163.476,54.981]],
+[[-77.261,18.457],[-76.35,18.152],[-76.211,17.914],[-76.853,17.974],[-77.205,17.715],[-77.768,17.877],[-78.34,18.287],[-77.873,18.522],[-77.261,18.457]],
+[[-66.129,18.445],[-65.629,18.381],[-65.621,18.242],[-65.971,17.974],[-67.197,17.994],[-67.159,18.499],[-66.129,18.445]],
+[[-152.898,57.824],[-152.429,57.826],[-152.483,57.703],[-152.216,57.577],[-152.412,57.455],[-152.941,57.498],[-152.679,57.345],[-153.733,57.052],[-153.643,56.961],[-153.973,56.774],[-154.071,56.821],[-153.793,56.99],[-154.244,57.143],[-154.381,57.097],[-154.184,57.005],[-154.339,56.921],[-154.706,57.335],[-154.535,57.559],[-154.116,57.651],[-153.688,57.305],[-153.842,57.863],[-153.488,57.731],[-153.217,57.796],[-153.16,57.972],[-152.898,57.824]],
+[[-152.417,58.36],[-151.983,58.244],[-152.928,57.994],[-153.381,58.087],[-152.772,58.279],[-152.841,58.416],[-152.417,58.36]],
+[[-130.979,55.489],[-131.188,55.206],[-131.448,55.409],[-131.811,55.223],[-131.625,55.832],[-131.269,55.955],[-130.998,55.728],[-130.979,55.489]],
+[[-133.566,56.339],[-133.203,56.32],[-133.097,56.09],[-132.598,55.895],[-132.173,55.481],[-132.511,55.594],[-132.631,55.473],[-131.976,55.209],[-132.022,54.726],[-133.119,55.328],[-132.959,55.396],[-133.033,55.59],[-133.68,55.785],[-133.242,55.921],[-133.371,56.036],[-133.743,55.965],[-133.531,56.146],[-133.566,56.339]],
+[[-133.366,57.004],[-132.954,56.88],[-133.004,56.624],[-133.329,56.83],[-133.181,56.474],[-133.603,56.464],[-133.681,56.798],[-133.979,57.01],[-133.366,57.004]],
+[[-134.97,57.351],[-134.621,56.718],[-134.682,56.216],[-134.981,56.519],[-134.883,56.679],[-135.331,56.822],[-135.2,57.027],[-135.455,57.249],[-135.812,57.01],[-135.823,57.28],[-135.449,57.534],[-134.97,57.351]],
+[[-134.68,58.162],[-134.24,58.144],[-133.823,57.629],[-134.307,58.034],[-133.909,57.369],[-134.435,57.057],[-134.613,57.138],[-134.487,57.482],[-134.923,58.355],[-134.68,58.162]],
+[[-135.73,58.244],[-135.613,57.992],[-135.347,58.124],[-134.955,58.015],[-134.971,57.817],[-135.338,57.769],[-134.979,57.724],[-134.931,57.481],[-135.564,57.666],[-135.692,57.42],[-135.911,57.447],[-136.569,57.972],[-136.322,58.219],[-136.144,58.098],[-135.73,58.244]],
+[[-128.552,52.94],[-128.51,52.519],[-128.679,52.29],[-128.746,52.763],[-128.9,52.674],[-129.184,52.991],[-129.033,53.28],[-128.552,52.94]],
+[[-132.656,54.127],[-132.166,53.955],[-132.535,53.652],[-132.187,53.685],[-132.134,54.034],[-131.668,54.141],[-132.011,53.265],[-132.52,53.194],[-132.748,53.31],[-132.425,53.337],[-132.845,53.508],[-133.098,54.006],[-133.048,54.159],[-132.656,54.127]],
+[[-131.754,53.196],[-131.635,52.922],[-131.972,52.88],[-131.455,52.702],[-131.591,52.578],[-131.143,52.291],[-131.222,52.154],[-132.165,52.783],[-132.258,52.934],[-132.144,52.999],[-132.547,53.138],[-131.754,53.196]],
+[[-63.811,46.469],[-63.681,46.562],[-62.024,46.422],[-62.526,46.203],[-62.478,46.0],[-62.805,45.973],[-63.022,46.067],[-62.895,46.124],[-63.056,46.224],[-62.978,46.316],[-63.213,46.16],[-63.569,46.209],[-64.403,46.692],[-63.994,47.062],[-64.088,46.775],[-63.811,46.469]],
+[[-72.51,40.986],[-72.581,40.921],[-72.517,40.915],[-72.184,41.047],[-72.102,41.015],[-71.903,41.061],[-72.556,40.826],[-73.194,40.654],[-73.9,40.571],[-73.799,40.641],[-73.875,40.652],[-73.929,40.599],[-74.015,40.581],[-74.032,40.639],[-73.879,40.792],[-73.695,40.87],[-73.652,40.838],[-73.643,40.881],[-73.574,40.92],[-73.373,40.944],[-73.186,40.93],[-73.034,40.966],[-72.625,40.992],[-72.274,41.153],[-72.51,40.986]],
+[[151.916,-4.297],[152.117,-4.212],[152.406,-4.341],[152.351,-4.822],[151.984,-5.074],[152.077,-5.458],[151.515,-5.552],[151.229,-5.92],[150.474,-6.263],[149.653,-6.29],[148.337,-5.669],[148.432,-5.472],[149.831,-5.524],[150.09,-5.012],[150.183,-5.524],[150.9,-5.447],[151.327,-4.96],[151.671,-4.883],[151.593,-4.201],[151.916,-4.297]],
+[[127.296,-8.425],[126.487,-8.913],[125.408,-9.276],[124.428,-10.149],[123.858,-10.344],[123.605,-10.27],[123.709,-9.615],[124.89,-8.968],[125.178,-8.648],[126.966,-8.316],[127.296,-8.425]],
+[[145.043,-40.787],[146.317,-41.163],[146.848,-41.168],[146.99,-40.992],[147.455,-41.002],[147.969,-40.78],[148.215,-40.855],[148.343,-42.215],[148.214,-41.97],[148.023,-42.259],[147.981,-43.157],[147.786,-43.22],[147.648,-43.021],[147.8,-42.928],[147.574,-42.846],[147.452,-43.033],[147.298,-42.791],[147.245,-43.216],[146.997,-43.156],[147.077,-43.276],[146.874,-43.612],[146.043,-43.547],[145.994,-43.376],[146.208,-43.316],[145.873,-43.292],[145.488,-42.927],[145.199,-42.231],[145.468,-42.493],[145.517,-42.354],[145.235,-42.197],[144.766,-41.39],[144.719,-40.672],[145.043,-40.787]],
+[[96.527,81.076],[97.856,80.698],[97.113,80.614],[97.025,80.536],[97.417,80.323],[97.175,80.241],[93.872,80.01],[91.524,80.359],[92.827,80.619],[93.263,80.791],[92.61,80.81],[93.359,81.032],[95.801,81.28],[96.527,81.076]],
+[[97.675,80.158],[98.018,80.023],[97.652,79.761],[98.596,80.052],[99.947,79.849],[100.061,79.777],[99.782,79.628],[99.681,79.323],[99.042,79.293],[99.929,78.961],[99.44,78.834],[97.555,78.827],[94.791,79.087],[94.219,79.402],[93.071,79.495],[94.987,80.097],[97.675,80.158]],
+[[102.885,79.254],[102.412,78.835],[102.95,79.056],[103.801,79.149],[104.633,78.835],[105.146,78.819],[105.343,78.594],[104.742,78.34],[101.204,78.192],[99.845,77.957],[99.287,78.038],[100.019,78.339],[100.416,78.753],[100.956,78.788],[100.856,78.898],[101.052,79.123],[101.591,79.35],[102.251,79.256],[102.181,79.373],[102.405,79.433],[103.098,79.299],[102.885,79.254]],
+[[140.049,75.829],[140.816,75.631],[140.985,75.965],[141.485,76.137],[145.36,75.53],[144.02,75.045],[142.82,75.268],[142.7,75.449],[142.942,75.713],[142.308,75.692],[142.086,75.661],[142.199,75.393],[143.128,74.97],[142.473,74.82],[141.987,74.991],[140.268,74.847],[139.681,74.964],[139.099,74.657],[138.092,74.797],[136.948,75.326],[137.29,75.349],[137.269,75.749],[137.707,75.76],[137.561,75.955],[138.208,76.115],[138.92,76.197],[140.049,75.829]],
+[[142.185,73.896],[143.344,73.569],[143.491,73.246],[139.686,73.426],[140.381,73.483],[141.085,73.866],[142.185,73.896]],
+[[146.795,75.371],[148.432,75.414],[148.59,75.236],[150.822,75.157],[150.58,74.919],[149.05,74.772],[146.149,75.198],[146.438,75.558],[146.751,75.51],[146.795,75.371]],
+[[173.269,-34.935],[173.448,-34.844],[174.104,-35.143],[174.143,-35.3],[174.32,-35.247],[174.581,-35.786],[174.396,-35.797],[174.802,-36.309],[174.722,-36.841],[175.542,-37.201],[175.461,-36.476],[175.772,-36.735],[176.108,-37.645],[177.274,-37.993],[178.009,-37.555],[178.536,-37.692],[178.268,-38.551],[177.976,-38.722],[177.909,-39.24],[177.523,-39.074],[177.077,-39.222],[176.939,-39.555],[177.11,-39.673],[176.842,-40.158],[175.983,-41.213],[175.31,-41.611],[175.166,-41.417],[174.881,-41.424],[174.866,-41.223],[174.635,-41.289],[175.162,-40.622],[175.254,-40.289],[175.156,-40.115],[173.764,-39.319],[173.844,-39.139],[174.597,-38.785],[174.928,-37.804],[174.586,-37.098],[174.734,-37.215],[174.929,-37.085],[174.476,-36.942],[174.189,-36.492],[174.402,-36.602],[174.393,-36.24],[174.036,-36.122],[173.914,-35.909],[174.166,-36.328],[174.055,-36.36],[173.412,-35.543],[173.626,-35.319],[173.314,-35.443],[173.117,-35.205],[173.191,-35.016],[172.706,-34.455],[173.044,-34.429],[172.964,-34.535],[173.269,-34.935]],
+[[173.115,-41.279],[173.947,-40.924],[173.798,-41.272],[173.999,-40.993],[174.303,-41.02],[174.039,-41.242],[174.37,-41.104],[174.069,-41.429],[174.084,-41.671],[174.283,-41.741],[174.215,-41.85],[173.221,-42.977],[172.624,-43.272],[172.735,-43.355],[172.527,-43.465],[173.073,-43.676],[173.094,-43.844],[172.503,-43.844],[172.48,-43.727],[172.297,-43.868],[172.036,-43.702],[172.18,-43.896],[171.241,-44.264],[171.146,-44.912],[170.999,-44.911],[171.113,-45.039],[170.701,-45.684],[170.776,-45.871],[170.335,-45.992],[169.687,-46.552],[169.099,-46.631],[168.382,-46.605],[168.189,-46.362],[167.842,-46.366],[167.539,-46.149],[166.831,-46.225],[166.712,-46.134],[166.917,-45.957],[166.493,-45.964],[166.513,-45.812],[167.003,-45.712],[166.798,-45.646],[166.991,-45.532],[166.734,-45.544],[166.869,-45.311],[167.156,-45.411],[167.23,-45.29],[167.026,-45.124],[167.259,-45.082],[167.172,-44.997],[167.411,-44.828],[167.466,-44.958],[167.485,-44.771],[167.787,-44.595],[167.909,-44.665],[167.857,-44.501],[168.367,-44.082],[169.179,-43.913],[169.17,-43.777],[170.396,-43.182],[170.303,-43.108],[170.735,-43.03],[170.97,-42.718],[171.038,-42.862],[171.028,-42.696],[171.313,-42.46],[171.486,-41.795],[171.948,-41.539],[172.273,-40.759],[172.641,-40.518],[172.944,-40.519],[172.704,-40.668],[172.989,-40.848],[173.115,-41.279]],
+[[126.006,9.321],[126.193,9.277],[126.305,8.952],[126.14,8.596],[126.365,8.484],[126.459,8.203],[126.582,7.248],[126.192,6.853],[126.189,6.31],[125.824,7.333],[125.689,7.263],[125.381,6.69],[125.588,6.466],[125.668,5.979],[125.346,5.599],[125.232,6.07],[124.927,5.875],[124.078,6.404],[123.985,6.994],[124.207,7.396],[123.666,7.818],[123.493,7.808],[123.391,7.408],[123.097,7.7],[122.843,7.529],[122.792,7.722],[122.616,7.763],[122.142,6.95],[121.964,6.968],[121.925,7.2],[122.243,7.945],[122.911,8.156],[123.435,8.703],[123.849,8.433],[123.799,8.049],[124.198,8.23],[124.405,8.6],[124.731,8.563],[124.869,8.972],[125.141,8.869],[125.21,9.027],[125.499,9.015],[125.471,9.757],[126.006,9.321]],
+[[121.102,18.615],[121.846,18.295],[122.266,18.459],[122.152,17.664],[122.519,17.125],[122.135,16.185],[121.595,15.933],[121.392,15.324],[121.695,14.737],[121.767,14.168],[122.212,13.93],[122.2,14.148],[122.627,14.318],[122.934,14.188],[123.102,13.75],[123.297,13.836],[123.32,14.062],[123.816,13.837],[123.55,13.646],[123.819,13.269],[123.785,13.111],[124.143,13.036],[124.06,12.567],[123.878,12.69],[123.949,12.916],[123.311,13.044],[123.163,13.442],[122.595,13.908],[122.468,13.887],[122.668,13.395],[122.6,13.194],[121.778,13.938],[121.344,13.649],[120.841,13.885],[120.637,13.804],[120.617,14.188],[120.941,14.645],[120.584,14.881],[120.589,14.483],[120.439,14.453],[120.082,14.851],[119.773,16.255],[120.16,16.048],[120.369,16.11],[120.358,17.638],[120.6,18.508],[121.102,18.615]],
+[[133.473,-0.726],[134.112,-0.847],[134.26,-1.363],[134.106,-1.721],[134.195,-2.309],[134.46,-2.832],[134.483,-2.583],[134.627,-2.537],[134.702,-2.934],[134.843,-2.909],[134.887,-3.21],[135.092,-3.349],[135.487,-3.345],[136.39,-2.273],[137.072,-2.105],[137.123,-1.841],[137.911,-1.484],[139.79,-2.348],[140.623,-2.446],[140.747,-2.607],[141.186,-2.628],[142.549,-3.205],[143.509,-3.431],[144.066,-3.805],[144.478,-3.825],[145.767,-4.823],[145.745,-5.402],[147.423,-5.966],[147.802,-6.315],[147.81,-6.704],[147.119,-6.722],[146.961,-6.929],[147.26,-7.464],[148.127,-8.104],[148.583,-9.052],[149.198,-9.031],[149.263,-9.498],[150.011,-9.688],[149.761,-9.806],[149.874,-10.013],[150.85,-10.236],[150.446,-10.307],[150.647,-10.518],[150.32,-10.655],[149.754,-10.353],[147.769,-10.07],[147.017,-9.388],[146.964,-9.06],[146.631,-8.951],[146.033,-8.076],[144.51,-7.567],[144.143,-7.757],[143.655,-7.46],[143.942,-7.944],[143.518,-8.001],[143.614,-8.2],[142.524,-8.322],[142.207,-8.196],[143.112,-8.475],[143.377,-8.762],[143.366,-8.961],[142.647,-9.328],[142.23,-9.17],[141.133,-9.221],[140.003,-8.196],[140.117,-7.924],[139.935,-8.101],[139.386,-8.189],[139.249,-7.982],[138.933,-8.262],[138.856,-8.145],[139.088,-7.587],[138.748,-7.251],[139.177,-7.19],[138.601,-6.937],[138.865,-6.858],[138.439,-6.343],[138.375,-5.844],[138.2,-5.807],[138.34,-5.676],[138.087,-5.709],[138.061,-5.465],[137.28,-4.945],[135.98,-4.531],[135.196,-4.451],[134.68,-4.079],[134.887,-3.938],[133.974,-3.818],[133.678,-3.479],[133.842,-3.055],[133.518,-3.412],[133.401,-3.899],[132.969,-4.095],[132.754,-3.704],[132.87,-3.551],[132.751,-3.295],[131.971,-2.789],[132.231,-2.68],[132.725,-2.789],[133.191,-2.438],[133.7,-2.625],[133.905,-2.391],[133.791,-2.294],[133.922,-2.102],[132.308,-2.242],[132.023,-1.99],[131.93,-1.56],[130.996,-1.425],[131.257,-0.855],[132.394,-0.355],[133.473,-0.726]],
+[[124.889,0.995],[124.428,0.471],[123.754,0.306],[123.265,0.327],[122.997,0.494],[120.579,0.528],[120.192,0.269],[120.013,-0.196],[120.063,-0.556],[120.667,-1.37],[121.149,-1.339],[121.576,-0.829],[121.97,-0.933],[123.171,-0.571],[123.434,-0.778],[123.378,-1.004],[122.903,-0.901],[122.251,-1.555],[121.651,-1.895],[121.355,-1.878],[122.292,-2.908],[122.399,-3.201],[122.253,-3.62],[122.69,-4.084],[122.848,-4.065],[122.872,-4.392],[122.114,-4.54],[122.038,-4.832],[121.589,-4.76],[121.487,-4.581],[121.618,-4.093],[120.892,-3.521],[121.052,-2.752],[120.654,-2.668],[120.261,-2.949],[120.437,-3.707],[120.279,-5.146],[120.43,-5.591],[119.557,-5.611],[119.36,-5.314],[119.624,-4.034],[119.467,-3.513],[118.995,-3.538],[118.868,-3.398],[118.783,-2.721],[119.092,-2.483],[119.322,-1.93],[119.309,-1.408],[119.508,-0.907],[119.711,-0.681],[119.844,-0.862],[119.722,-0.088],[120.27,0.971],[120.603,0.854],[120.868,1.253],[121.082,1.328],[121.592,1.068],[122.437,1.018],[122.838,0.846],[123.067,0.942],[123.931,0.85],[125.111,1.686],[125.234,1.502],[124.889,0.995]],
+[[107.374,-6.008],[107.667,-6.216],[108.33,-6.286],[108.678,-6.791],[110.426,-6.947],[110.835,-6.424],[111.182,-6.687],[111.54,-6.648],[112.539,-6.926],[112.795,-7.552],[113.014,-7.658],[114.071,-7.633],[114.409,-7.792],[114.387,-8.405],[114.584,-8.77],[113.253,-8.287],[112.679,-8.409],[111.51,-8.305],[109.282,-7.705],[107.917,-7.724],[107.285,-7.472],[106.455,-7.369],[106.52,-7.054],[106.198,-6.928],[105.255,-6.835],[105.787,-6.457],[106.075,-5.914],[106.825,-6.098],[107.046,-5.904],[107.374,-6.008]],
+[[96.493,5.229],[97.547,5.206],[98.248,4.415],[98.307,4.093],[99.732,3.183],[100.524,2.189],[100.888,1.948],[100.828,2.243],[101.046,2.257],[101.477,1.693],[102.02,1.442],[102.39,0.842],[103.032,0.579],[103.008,0.415],[102.55,0.216],[103.339,0.514],[103.673,0.289],[103.787,0.047],[103.429,-0.192],[103.439,-0.576],[103.721,-0.887],[104.361,-1.038],[104.516,-1.819],[104.845,-2.093],[104.651,-2.595],[104.971,-2.371],[105.397,-2.38],[106.044,-3.106],[105.844,-3.614],[105.887,-5.01],[105.748,-5.818],[105.349,-5.55],[105.081,-5.746],[104.64,-5.52],[104.602,-5.905],[101.579,-3.167],[100.89,-2.249],[100.308,-0.827],[99.67,0.045],[99.159,0.352],[98.595,1.865],[97.701,2.359],[97.591,2.847],[96.969,3.575],[96.445,3.816],[95.579,4.662],[95.207,5.284],[95.228,5.565],[95.629,5.609],[96.493,5.229]],
+[[116.808,6.691],[117.23,6.94],[117.294,6.677],[117.694,6.35],[117.501,5.885],[118.004,6.053],[118.116,5.862],[117.974,5.706],[118.353,5.806],[119.256,5.366],[119.132,5.1],[118.261,4.989],[118.185,4.829],[118.548,4.379],[118.008,4.25],[117.696,4.343],[117.497,4.133],[117.777,3.689],[117.056,3.623],[117.346,3.427],[117.352,3.194],[117.611,3.064],[117.569,2.929],[118.067,2.318],[117.789,2.027],[118.985,0.982],[118.535,0.814],[117.912,1.099],[117.964,0.89],[117.522,0.236],[117.562,-0.771],[116.914,-1.224],[116.74,-1.044],[116.753,-1.327],[116.275,-1.785],[116.424,-1.785],[116.314,-2.14],[116.528,-2.208],[116.549,-2.411],[116.317,-2.552],[116.331,-2.902],[116.154,-2.984],[116.257,-3.126],[115.956,-3.595],[114.694,-4.17],[114.526,-3.377],[114.344,-3.444],[114.344,-3.235],[113.705,-3.455],[113.61,-3.196],[113.343,-3.246],[113.034,-2.933],[112.971,-3.187],[112.758,-3.322],[112.285,-3.321],[111.858,-3.552],[111.695,-2.889],[110.93,-3.071],[110.899,-2.909],[110.256,-2.966],[110.097,-2.001],[109.96,-1.863],[109.983,-1.275],[109.682,-0.944],[109.289,-0.846],[109.373,-0.638],[109.13,-0.445],[109.258,0.031],[108.945,0.356],[108.906,0.794],[108.959,1.135],[109.132,1.254],[109.01,1.24],[109.076,1.496],[109.379,1.923],[109.629,2.028],[109.865,1.764],[111.223,1.396],[111.029,1.558],[111.268,2.14],[111.209,2.38],[111.444,2.382],[111.513,2.743],[112.988,3.162],[113.924,4.243],[114.013,4.575],[114.995,5.022],[115.027,4.9],[115.428,4.969],[115.582,5.194],[115.419,5.413],[115.604,5.603],[115.877,5.614],[116.776,6.99],[116.808,6.691]],
+[[67.765,76.238],[61.356,75.315],[60.277,75.008],[60.501,74.905],[59.747,74.746],[59.674,74.61],[59.24,74.693],[59.04,74.486],[58.535,74.499],[58.618,74.227],[57.767,74.014],[57.872,73.85],[57.756,73.769],[57.313,73.838],[57.543,73.658],[56.634,73.304],[55.007,73.454],[54.3,73.351],[53.763,73.766],[54.643,73.96],[55.341,74.42],[56.137,74.496],[55.582,74.628],[56.499,74.957],[55.81,75.125],[56.57,75.098],[56.876,75.244],[56.844,75.351],[57.607,75.341],[58.058,75.663],[58.881,75.855],[60.942,76.071],[61.202,76.282],[62.971,76.237],[64.463,76.378],[67.535,77.008],[68.486,76.934],[68.942,76.708],[68.9,76.573],[67.765,76.238]],
+[[55.32,73.308],[56.43,73.201],[56.122,72.807],[55.723,72.766],[55.403,72.549],[55.518,72.221],[55.298,71.935],[56.454,71.107],[57.625,70.729],[57.146,70.589],[56.26,70.715],[56.561,70.594],[56.435,70.563],[53.722,70.814],[53.384,70.874],[53.614,70.915],[53.671,71.087],[54.156,71.125],[53.41,71.34],[53.412,71.53],[51.938,71.475],[51.59,71.571],[51.439,71.777],[51.583,72.071],[52.622,72.301],[52.917,72.669],[52.551,72.769],[53.37,72.917],[53.251,73.183],[54.804,73.388],[55.32,73.308]],
+[[142.761,54.394],[142.976,54.141],[142.918,53.794],[143.325,52.963],[143.191,51.944],[143.816,50.283],[144.714,48.64],[144.049,49.249],[143.105,49.199],[142.574,48.072],[142.557,47.738],[143.218,46.795],[143.486,46.752],[143.581,46.361],[143.432,46.029],[143.282,46.559],[142.578,46.701],[142.077,45.917],[141.83,46.451],[142.039,47.14],[141.964,47.587],[142.182,48.013],[141.866,48.75],[142.142,49.569],[142.066,50.63],[142.207,51.223],[141.722,51.736],[141.661,52.273],[141.856,52.794],[141.824,53.34],[142.142,53.496],[142.526,53.447],[142.706,53.896],[142.335,54.281],[142.761,54.394]],
+[[143.824,44.117],[144.715,43.928],[145.37,44.327],[145.14,43.663],[145.341,43.303],[145.833,43.386],[144.921,43.001],[143.969,42.881],[143.429,42.419],[143.237,42.0],[141.851,42.579],[140.986,42.342],[140.48,42.559],[140.327,42.293],[141.151,41.805],[140.66,41.816],[140.27,41.456],[140.037,41.474],[140.108,41.913],[139.835,42.278],[139.86,42.582],[140.432,42.954],[140.392,43.303],[141.138,43.18],[141.374,43.28],[141.761,44.483],[141.583,45.156],[141.668,45.401],[141.938,45.51],[142.885,44.67],[143.824,44.117]],
+[[141.229,41.373],[141.455,41.405],[141.463,40.611],[141.797,40.291],[141.993,39.611],[141.901,39.111],[141.659,38.975],[141.467,38.404],[141.108,38.338],[140.962,38.149],[141.036,37.467],[140.895,36.926],[140.792,36.847],[140.73,36.732],[140.627,36.503],[140.574,36.231],[140.622,36.059],[140.76,35.846],[140.874,35.725],[140.597,35.632],[140.457,35.51],[140.413,35.395],[140.417,35.267],[140.393,35.221],[140.315,35.155],[140.059,35.038],[139.92,34.9],[139.844,34.915],[139.799,34.957],[139.843,35.01],[139.851,35.232],[139.826,35.297],[139.906,35.345],[139.944,35.423],[140.086,35.54],[140.097,35.585],[139.988,35.668],[139.835,35.658],[139.786,35.612],[139.768,35.495],[139.65,35.409],[139.666,35.319],[139.744,35.252],[139.675,35.149],[139.636,35.142],[139.564,35.243],[139.474,35.299],[139.249,35.278],[139.163,35.211],[139.116,35.097],[139.122,34.956],[139.086,34.839],[138.897,34.628],[138.838,34.619],[138.761,34.699],[138.803,34.975],[138.904,35.025],[138.821,35.096],[138.72,35.124],[138.577,35.086],[138.253,34.733],[138.189,34.596],[137.062,34.583],[137.275,34.773],[136.871,34.733],[136.804,35.05],[136.533,34.678],[136.854,34.324],[136.33,34.177],[135.916,33.562],[135.695,33.487],[135.453,33.553],[135.128,34.007],[135.1,34.288],[135.416,34.617],[134.74,34.765],[133.142,34.302],[132.313,34.325],[132.146,33.839],[131.741,34.052],[130.919,33.976],[130.889,34.262],[131.354,34.413],[132.923,35.511],[133.981,35.507],[135.174,35.747],[135.327,35.526],[135.795,35.55],[136.095,35.768],[136.067,36.117],[136.698,36.742],[136.843,37.382],[137.323,37.522],[136.9,37.118],[137.017,36.837],[137.246,36.753],[138.32,37.218],[138.885,37.844],[139.364,38.099],[139.802,38.882],[140.065,39.624],[139.995,39.855],[139.742,39.921],[140.011,40.26],[139.967,40.673],[140.281,40.846],[140.386,41.23],[140.628,41.195],[140.749,40.83],[141.119,40.882],[141.244,41.206],[140.801,41.139],[140.802,41.254],[140.937,41.506],[141.229,41.373]],
+[[134.357,34.256],[134.637,34.227],[134.739,33.821],[134.377,33.608],[134.182,33.247],[133.632,33.511],[133.286,33.36],[132.804,32.752],[132.495,32.917],[132.413,33.43],[132.033,33.34],[132.643,33.69],[132.935,34.095],[133.193,33.933],[133.582,34.017],[133.603,34.244],[133.948,34.348],[134.357,34.256]],
+[[131.175,33.603],[131.696,33.603],[131.537,33.274],[131.897,33.255],[132.002,32.882],[131.66,32.466],[131.337,31.405],[131.071,31.437],[131.098,31.256],[130.686,31.015],[130.776,31.706],[130.556,31.563],[130.589,31.179],[130.147,31.408],[130.322,31.601],[130.194,32.091],[130.641,32.619],[130.498,32.657],[130.547,32.832],[130.238,33.178],[130.175,32.851],[130.326,32.853],[130.34,32.702],[130.054,32.771],[129.769,32.571],[129.679,33.06],[129.992,32.852],[129.58,33.236],[130.716,33.928],[131.175,33.603]],
+[[121.009,22.62],[120.84,21.925],[120.743,21.956],[120.083,23.094],[120.132,23.653],[121.041,25.033],[121.594,25.275],[121.929,24.974],[121.397,23.173],[121.009,22.62]],
+[[110.889,19.992],[111.014,19.655],[110.641,19.291],[110.451,18.748],[110.067,18.448],[109.519,18.218],[108.702,18.535],[108.666,19.304],[109.277,19.761],[109.177,19.768],[109.263,19.883],[110.172,20.054],[110.588,19.976],[110.652,20.138],[110.889,19.992]],
+[[79.982,9.813],[80.253,9.796],[80.711,9.366],[81.373,8.431],[81.874,7.288],[81.637,6.425],[80.724,5.979],[80.095,6.153],[79.859,6.829],[79.713,8.182],[79.75,8.294],[79.783,8.018],[80.086,9.578],[80.428,9.481],[79.982,9.813]],
+[[49.538,-12.432],[49.938,-13.072],[50.235,-14.732],[50.441,-15.149],[50.405,-15.629],[50.185,-15.958],[49.893,-15.458],[49.664,-15.522],[49.839,-16.487],[49.449,-17.241],[49.363,-18.336],[47.177,-24.787],[46.729,-25.15],[46.159,-25.23],[45.508,-25.563],[45.115,-25.543],[44.035,-24.996],[43.67,-24.3],[43.722,-23.53],[43.265,-22.384],[43.502,-21.356],[43.8,-21.179],[44.405,-19.922],[44.449,-19.429],[44.04,-18.288],[43.979,-17.392],[44.421,-16.703],[44.476,-16.217],[46.158,-15.738],[46.4,-15.925],[46.331,-15.714],[46.475,-15.513],[46.942,-15.219],[47.099,-15.434],[47.093,-15.15],[47.352,-14.766],[47.465,-14.713],[47.478,-15.009],[47.774,-14.637],[47.964,-14.673],[47.773,-14.37],[47.996,-13.96],[47.941,-13.662],[48.255,-13.719],[48.796,-13.267],[48.919,-12.839],[48.786,-12.471],[49.207,-12.08],[49.538,-12.432]],
+[[-159.053,-79.807],[-161.866,-79.704],[-164.282,-79.246],[-164.126,-78.995],[-163.256,-78.722],[-162.39,-78.76],[-159.684,-79.402],[-159.051,-79.695],[-159.053,-79.807]],
+[[-70.334,-79.68],[-71.526,-79.624],[-71.784,-79.444],[-71.454,-79.129],[-70.544,-78.884],[-67.479,-78.362],[-66.728,-78.384],[-69.251,-79.21],[-69.686,-79.443],[-69.732,-79.618],[-70.334,-79.68]],
+[[-45.223,-78.811],[-43.627,-78.846],[-42.965,-79.477],[-42.99,-79.801],[-43.758,-80.021],[-43.49,-80.096],[-43.528,-80.191],[-49.773,-80.784],[-54.163,-80.87],[-54.351,-80.76],[-54.347,-80.569],[-53.394,-80.109],[-52.297,-80.141],[-50.402,-79.512],[-50.379,-79.338],[-50.733,-79.283],[-50.242,-78.833],[-50.377,-78.78],[-50.22,-78.605],[-49.081,-78.047],[-46.258,-77.805],[-44.594,-78.035],[-43.785,-78.336],[-43.947,-78.598],[-45.352,-78.791],[-45.223,-78.811]],
+[[-59.734,-80.344],[-59.825,-80.733],[-60.583,-80.948],[-62.671,-80.834],[-63.144,-80.595],[-64.268,-80.749],[-66.771,-80.294],[-61.633,-80.344],[-61.194,-80.257],[-61.597,-80.206],[-61.684,-80.02],[-60.579,-79.741],[-59.873,-79.777],[-59.706,-79.875],[-59.788,-80.101],[-59.322,-80.196],[-59.734,-80.344]],
+[[-70.051,-69.189],[-70.079,-69.311],[-69.708,-69.321],[-69.417,-69.583],[-68.314,-70.912],[-68.241,-71.822],[-69.209,-72.534],[-72.367,-72.67],[-73.057,-72.448],[-72.737,-72.281],[-70.873,-72.366],[-70.206,-72.228],[-71.661,-72.25],[-71.898,-72.121],[-70.821,-71.907],[-72.337,-71.632],[-72.928,-71.922],[-73.776,-71.849],[-73.537,-72.022],[-73.996,-72.17],[-75.383,-71.828],[-75.335,-71.645],[-75.1,-71.555],[-74.392,-71.638],[-74.425,-71.457],[-74.236,-71.388],[-73.479,-71.579],[-73.38,-71.528],[-73.604,-71.351],[-72.212,-71.335],[-73.06,-71.127],[-72.71,-71.073],[-71.719,-71.145],[-70.381,-70.946],[-69.87,-71.126],[-69.876,-70.876],[-71.19,-70.66],[-70.328,-70.361],[-69.618,-70.398],[-70.328,-70.16],[-71.121,-70.196],[-71.729,-70.054],[-71.879,-69.909],[-71.743,-69.423],[-72.138,-69.115],[-71.869,-68.941],[-70.417,-68.789],[-70.105,-68.959],[-70.051,-69.189]],
+[[-69.167,-52.668],[-68.79,-52.577],[-68.571,-52.695],[-68.24,-53.082],[-68.431,-53.055],[-68.489,-53.261],[-68.161,-53.306],[-68.008,-53.564],[-67.294,-54.05],[-66.236,-54.533],[-65.179,-54.678],[-65.471,-54.915],[-66.511,-55.032],[-68.22,-54.818],[-69.082,-54.91],[-69.723,-54.712],[-70.497,-54.81],[-71.902,-54.602],[-71.8,-54.434],[-70.797,-54.327],[-70.701,-54.485],[-70.311,-54.529],[-70.863,-54.11],[-70.868,-53.884],[-70.531,-53.627],[-70.38,-53.987],[-70.63,-54.006],[-70.243,-54.348],[-69.742,-54.306],[-69.312,-54.571],[-69.045,-54.428],[-69.988,-54.109],[-70.151,-53.888],[-70.091,-53.722],[-69.352,-53.48],[-69.394,-53.373],[-70.213,-53.414],[-70.46,-53.206],[-70.391,-53.026],[-70.131,-52.943],[-70.38,-52.752],[-69.935,-52.821],[-69.498,-52.491],[-69.167,-52.668]],
+[[-81.837,23.163],[-80.65,23.103],[-79.82,22.887],[-79.276,22.408],[-78.686,22.367],[-77.637,21.797],[-77.497,21.872],[-77.144,21.644],[-77.366,21.613],[-77.253,21.483],[-77.099,21.589],[-76.867,21.33],[-75.723,21.111],[-75.596,20.995],[-75.725,20.715],[-74.883,20.651],[-74.167,20.292],[-74.154,20.169],[-75.116,19.901],[-75.152,20.008],[-75.29,19.893],[-76.158,19.99],[-77.715,19.855],[-77.104,20.408],[-77.23,20.644],[-78.116,20.762],[-78.491,21.054],[-78.728,21.593],[-79.357,21.585],[-80.231,21.872],[-80.485,22.123],[-81.036,22.074],[-81.185,22.268],[-81.284,22.109],[-81.849,22.214],[-82.078,22.388],[-81.71,22.497],[-81.839,22.672],[-82.738,22.689],[-83.38,22.223],[-83.901,22.17],[-84.031,21.943],[-84.503,21.776],[-84.501,21.93],[-84.887,21.857],[-84.326,22.074],[-84.361,22.379],[-84.045,22.666],[-83.258,22.968],[-81.837,23.163]],
+[[20.898,80.25],[22.29,80.049],[22.451,80.402],[23.008,80.474],[23.315,80.425],[23.115,80.187],[24.403,80.355],[26.861,80.16],[27.199,79.907],[25.641,79.403],[23.948,79.194],[22.696,79.329],[22.866,79.412],[20.128,79.49],[19.675,79.591],[20.784,79.749],[18.725,79.761],[18.255,79.929],[18.856,80.037],[17.917,80.143],[19.343,80.116],[19.537,80.163],[19.178,80.332],[19.751,80.227],[19.81,80.327],[19.614,80.463],[19.733,80.478],[20.898,80.25]],
+[[16.787,79.907],[17.835,79.8],[17.956,79.704],[17.669,79.386],[18.397,79.605],[18.815,79.427],[18.678,79.262],[19.894,79.056],[20.611,79.107],[20.767,79.059],[20.501,78.981],[21.389,78.74],[19.677,78.61],[19.15,78.379],[18.995,78.081],[18.439,78.025],[18.228,77.523],[17.623,77.399],[17.153,77.049],[17.249,76.969],[16.977,76.812],[17.063,76.659],[16.7,76.579],[14.366,77.234],[13.996,77.508],[17.033,77.798],[16.914,77.898],[14.09,77.771],[13.681,78.028],[17.172,78.417],[16.449,78.504],[16.783,78.664],[15.417,78.473],[15.254,78.589],[15.384,78.771],[15.016,78.63],[14.689,78.721],[14.467,78.675],[14.432,78.492],[14.638,78.415],[13.15,78.237],[11.365,78.95],[12.403,78.953],[11.982,79.025],[11.893,79.152],[12.084,79.268],[11.978,79.293],[11.208,79.13],[10.738,79.52],[10.811,79.641],[10.682,79.758],[12.288,79.713],[12.219,79.798],[13.693,79.861],[13.921,79.762],[12.555,79.569],[13.334,79.575],[13.957,79.34],[14.04,79.586],[14.832,79.766],[16.344,78.976],[15.826,79.709],[16.246,80.049],[16.787,79.907]],
+[[9.632,40.882],[9.805,40.5],[9.643,40.268],[9.562,39.166],[9.056,39.239],[8.967,38.964],[8.649,38.927],[8.418,39.206],[8.548,39.839],[8.408,39.917],[8.471,40.293],[8.19,40.652],[8.224,40.913],[8.572,40.85],[9.228,41.257],[9.632,40.882]],
+[[9.48,42.805],[9.551,42.13],[9.186,41.385],[8.808,41.588],[8.887,41.701],[8.622,41.931],[8.701,42.096],[8.566,42.358],[8.815,42.608],[9.313,42.713],[9.363,43.017],[9.48,42.805]],
+[[15.577,38.22],[15.1,37.459],[15.296,37.055],[15.113,36.688],[14.502,36.799],[14.259,37.046],[12.64,37.594],[12.436,37.82],[12.734,38.183],[12.903,38.035],[13.291,38.191],[13.789,37.981],[15.577,38.22]],
+[[-52.731,69.945],[-52.045,69.807],[-51.9,69.605],[-53.754,69.26],[-54.183,69.404],[-53.658,69.465],[-53.825,69.54],[-54.919,69.714],[-54.788,69.95],[-54.323,69.942],[-54.831,70.133],[-54.372,70.317],[-53.297,70.205],[-52.731,69.945]],
+[[-127.197,50.64],[-125.482,50.317],[-124.831,49.53],[-123.996,49.224],[-123.284,48.455],[-123.573,48.323],[-125.017,48.711],[-125.136,48.822],[-124.813,49.213],[-124.927,49.014],[-125.543,48.953],[-125.829,49.092],[-125.644,49.186],[-125.952,49.248],[-125.935,49.401],[-126.549,49.419],[-126.542,49.59],[-126.134,49.672],[-126.903,49.944],[-127.114,49.88],[-127.25,50.138],[-127.864,50.128],[-127.906,50.445],[-127.487,50.405],[-127.466,50.583],[-128.058,50.498],[-128.35,50.697],[-127.918,50.861],[-127.197,50.64]],
+[[-71.954,19.722],[-71.558,19.895],[-70.954,19.914],[-69.957,19.672],[-69.739,19.299],[-69.232,19.272],[-69.624,19.118],[-68.685,18.905],[-68.359,18.538],[-68.687,18.215],[-69.275,18.44],[-70.48,18.217],[-70.645,18.336],[-71.028,18.273],[-71.439,17.636],[-72.06,18.229],[-73.515,18.245],[-73.885,18.042],[-74.46,18.393],[-74.388,18.625],[-74.228,18.663],[-72.789,18.435],[-72.376,18.574],[-72.811,19.072],[-72.703,19.441],[-73.438,19.722],[-72.877,19.928],[-71.954,19.722]],
+[[-49.629,-0.229],[-48.393,-0.297],[-48.834,-1.39],[-49.038,-1.514],[-49.173,-1.413],[-49.234,-1.6],[-49.507,-1.512],[-49.805,-1.79],[-50.508,-1.788],[-50.76,-1.24],[-50.577,-1.103],[-50.796,-0.906],[-50.646,-0.273],[-50.248,-0.116],[-49.629,-0.229]],
+[[-3.11,58.515],[-3.113,58.409],[-3.212,58.321],[-3.99,57.959],[-4.036,57.852],[-3.857,57.819],[-4.078,57.677],[-4.135,57.578],[-3.868,57.6],[-3.403,57.708],[-3.036,57.672],[-2.074,57.702],[-1.962,57.677],[-1.867,57.612],[-1.781,57.474],[-2.02,57.259],[-2.09,57.103],[-2.26,56.863],[-2.593,56.562],[-2.775,56.483],[-3.047,56.449],[-3.31,56.363],[-2.885,56.398],[-2.653,56.318],[-2.674,56.253],[-2.768,56.202],[-2.98,56.194],[-3.178,56.08],[-3.362,56.028],[-3.789,56.095],[-3.608,56.016],[-3.049,55.952],[-2.837,56.026],[-2.599,56.027],[-2.147,55.903],[-1.655,55.57],[-1.423,55.026],[-1.232,54.704],[-1.154,54.654],[-0.671,54.504],[-0.37,54.279],[-0.084,54.118],[-0.206,54.022],[-0.169,53.942],[0.115,53.609],[-0.074,53.644],[-0.27,53.737],[-0.66,53.724],[-0.294,53.692],[0.128,53.468],[0.271,53.335],[0.356,53.16],[0.298,53.081],[0.046,52.906],[0.28,52.809],[0.382,52.825],[0.559,52.967],[1.056,52.959],[1.382,52.894],[1.657,52.754],[1.716,52.677],[1.747,52.469],[1.591,52.12],[1.413,51.995],[1.317,51.957],[1.232,51.971],[1.274,51.845],[1.188,51.803],[1.101,51.785],[0.955,51.808],[0.752,51.73],[0.898,51.689],[0.927,51.647],[0.891,51.571],[0.425,51.466],[0.528,51.484],[0.6,51.468],[0.687,51.387],[0.889,51.36],[1.415,51.363],[1.398,51.182],[1.044,51.047],[0.96,50.926],[0.772,50.934],[0.684,50.886],[0.205,50.763],[-0.204,50.814],[-0.785,50.765],[-1.416,50.897],[-1.334,50.821],[-1.601,50.733],[-2.031,50.725],[-1.962,50.628],[-2.036,50.603],[-2.35,50.637],[-2.433,50.599],[-2.777,50.706],[-2.999,50.717],[-3.405,50.632],[-3.485,50.548],[-3.584,50.322],[-3.68,50.24],[-3.793,50.229],[-4.195,50.393],[-4.728,50.29],[-5.01,50.161],[-5.119,50.038],[-5.225,50.021],[-5.323,50.083],[-5.434,50.104],[-5.622,50.051],[-5.655,50.077],[-5.656,50.132],[-5.571,50.197],[-5.342,50.246],[-5.004,50.495],[-4.894,50.534],[-4.861,50.582],[-4.583,50.776],[-4.523,50.977],[-4.296,51.027],[-4.188,51.189],[-3.842,51.231],[-3.136,51.205],[-3.042,51.249],[-2.881,51.406],[-2.433,51.741],[-2.742,51.581],[-2.979,51.539],[-3.293,51.39],[-3.562,51.414],[-3.891,51.592],[-4.235,51.569],[-4.091,51.66],[-4.276,51.683],[-4.386,51.741],[-4.601,51.738],[-4.902,51.626],[-5.168,51.741],[-5.167,51.808],[-5.201,51.861],[-5.262,51.88],[-5.183,51.95],[-4.383,52.197],[-4.218,52.277],[-4.149,52.326],[-3.98,52.542],[-4.048,52.558],[-4.079,52.608],[-4.039,52.704],[-4.118,52.82],[-4.101,52.915],[-4.356,52.897],[-4.584,52.815],[-4.683,52.806],[-4.638,52.891],[-4.405,53.014],[-4.269,53.145],[-4.111,53.219],[-3.764,53.308],[-3.646,53.298],[-3.326,53.347],[-3.098,53.26],[-3.166,53.395],[-3.065,53.427],[-2.919,53.305],[-2.75,53.31],[-2.913,53.35],[-3.065,53.513],[-3.059,53.586],[-2.925,53.733],[-3.032,53.774],[-3.027,53.906],[-2.9,53.961],[-2.846,54.135],[-2.868,54.177],[-3.166,54.128],[-3.322,54.229],[-3.569,54.468],[-3.592,54.564],[-3.465,54.773],[-3.268,54.907],[-3.036,54.953],[-3.55,54.947],[-3.958,54.781],[-4.133,54.779],[-4.253,54.847],[-4.517,54.758],[-4.818,54.846],[-4.89,54.772],[-4.911,54.689],[-5.032,54.761],[-5.135,54.858],[-5.173,54.986],[-5.117,55.012],[-5.056,54.988],[-4.965,55.149],[-4.677,55.501],[-4.724,55.598],[-4.892,55.699],[-4.872,55.874],[-4.807,55.94],[-4.584,55.939],[-4.844,56.051],[-4.8,56.158],[-4.927,56.028],[-5.093,55.987],[-5.115,55.945],[-5.196,55.929],[-5.228,55.886],[-5.247,56.0],[-5.223,56.066],[-4.997,56.233],[-5.084,56.197],[-5.41,55.995],[-5.373,55.828],[-5.386,55.77],[-5.556,55.39],[-5.618,55.331],[-5.731,55.334],[-5.768,55.395],[-5.681,55.624],[-5.504,55.802],[-5.623,55.813],[-5.61,56.055],[-5.392,56.515],[-5.329,56.556],[-5.313,56.619],[-5.188,56.758],[-5.652,56.532],[-5.865,56.562],[-5.937,56.606],[-5.969,56.69],[-6.134,56.707],[-6.035,56.764],[-5.878,56.78],[-5.731,56.853],[-5.861,56.903],[-5.736,56.961],[-5.591,57.102],[-5.562,57.233],[-5.656,57.334],[-5.795,57.379],[-5.818,57.436],[-5.802,57.468],[-5.582,57.547],[-5.679,57.572],[-5.745,57.668],[-5.608,57.881],[-5.349,57.878],[-5.29,57.905],[-5.157,57.881],[-5.413,58.07],[-5.351,58.144],[-5.338,58.239],[-5.008,58.263],[-5.09,58.385],[-5.067,58.52],[-5.017,58.567],[-4.925,58.588],[-4.81,58.573],[-4.715,58.51],[-4.492,58.568],[-4.433,58.513],[-3.259,58.65],[-3.053,58.635],[-3.11,58.515]],
+[[-7.179,55.057],[-7.101,55.048],[-7.031,55.081],[-6.947,55.183],[-6.699,55.193],[-6.475,55.241],[-6.129,55.217],[-6.036,55.145],[-5.986,55.03],[-5.869,54.916],[-5.717,54.817],[-5.711,54.757],[-5.879,54.684],[-5.879,54.641],[-5.739,54.673],[-5.583,54.663],[-5.528,54.62],[-5.47,54.5],[-5.484,54.442],[-5.569,54.513],[-5.671,54.55],[-5.646,54.478],[-5.656,54.382],[-5.558,54.371],[-5.607,54.273],[-5.826,54.236],[-5.938,54.089],[-6.019,54.051],[-6.218,54.089],[-6.157,54.017],[-6.345,53.987],[-6.322,53.882],[-6.27,53.84],[-6.195,53.641],[-6.142,53.578],[-6.129,53.391],[-6.152,53.366],[-6.045,53.091],[-6.027,52.927],[-6.169,52.738],[-6.217,52.543],[-6.345,52.402],[-6.463,52.345],[-6.325,52.247],[-6.561,52.189],[-6.782,52.21],[-6.89,52.159],[-6.966,52.25],[-7.003,52.166],[-7.527,52.099],[-7.625,51.993],[-7.872,51.935],[-7.952,51.866],[-8.058,51.826],[-8.145,51.814],[-8.29,51.891],[-8.409,51.889],[-8.347,51.848],[-8.336,51.793],[-8.349,51.739],[-8.408,51.712],[-8.588,51.651],[-8.734,51.636],[-8.813,51.585],[-9.296,51.498],[-9.463,51.529],[-9.737,51.474],[-9.835,51.483],[-9.71,51.604],[-9.525,51.681],[-9.58,51.689],[-10.121,51.601],[-10.069,51.656],[-9.75,51.824],[-9.599,51.874],[-10.084,51.771],[-10.212,51.784],[-10.242,51.812],[-10.341,51.799],[-10.379,51.869],[-10.232,51.975],[-9.946,52.08],[-9.91,52.123],[-10.39,52.135],[-10.357,52.207],[-10.132,52.282],[-9.937,52.238],[-9.772,52.25],[-9.841,52.291],[-9.853,52.375],[-9.906,52.404],[-9.632,52.547],[-8.783,52.68],[-8.99,52.755],[-9.175,52.635],[-9.394,52.617],[-9.561,52.654],[-9.764,52.58],[-9.917,52.57],[-9.74,52.648],[-9.465,52.823],[-9.394,52.896],[-9.462,52.947],[-9.299,53.098],[-8.997,53.162],[-8.93,53.207],[-9.14,53.25],[-9.514,53.238],[-9.582,53.272],[-9.626,53.334],[-9.825,53.32],[-9.876,53.343],[-9.795,53.395],[-10.091,53.413],[-10.094,53.446],[-10.054,53.478],[-10.106,53.509],[-10.117,53.549],[-9.721,53.604],[-9.91,53.658],[-9.902,53.727],[-9.578,53.805],[-9.579,53.88],[-9.748,53.891],[-9.914,53.864],[-9.856,54.004],[-9.856,54.095],[-9.934,54.075],[-9.977,54.187],[-10.093,54.156],[-10.056,54.258],[-9.562,54.309],[-9.316,54.299],[-9.146,54.21],[-9.002,54.288],[-8.546,54.241],[-8.568,54.304],[-8.623,54.347],[-8.471,54.442],[-8.23,54.507],[-8.133,54.641],[-8.457,54.609],[-8.764,54.681],[-8.715,54.732],[-8.538,54.783],[-8.377,54.889],[-8.412,54.965],[-8.393,55.02],[-8.326,55.056],[-8.275,55.146],[-8.006,55.195],[-7.751,55.186],[-7.763,55.248],[-7.667,55.256],[-7.57,55.171],[-7.557,55.122],[-7.634,55.055],[-7.59,55.025],[-7.659,54.971],[-7.478,55.047],[-7.531,55.194],[-7.518,55.248],[-7.458,55.282],[-7.302,55.299],[-7.366,55.36],[-7.309,55.366],[-6.962,55.238],[-7.173,55.137],[-7.219,55.092],[-7.179,55.057]],
+[[-179.799,68.94],[-178.874,68.754],[-178.539,68.586],[-178.751,68.66],[-178.693,68.546],[-178.097,68.425],[-178.056,68.265],[-177.797,68.338],[-178.373,68.566],[-177.589,68.224],[-175.345,67.678],[-175.233,67.447],[-175.375,67.357],[-174.85,67.349],[-174.938,67.093],[-174.771,66.784],[-174.925,66.623],[-174.504,66.538],[-174.394,66.344],[-174.085,66.473],[-174.065,66.23],[-173.774,66.435],[-174.232,66.632],[-174.006,66.779],[-174.086,66.943],[-174.55,67.091],[-173.158,67.069],[-173.324,66.955],[-173.259,66.84],[-173.193,66.994],[-172.52,66.952],[-173.008,67.065],[-171.796,66.932],[-170.473,66.32],[-170.604,66.249],[-170.301,66.294],[-169.729,66.058],[-170.541,65.865],[-170.666,65.622],[-171.451,65.794],[-171.054,65.55],[-171.17,65.502],[-172.783,65.681],[-172.233,65.456],[-172.309,65.276],[-172.662,65.249],[-172.286,65.206],[-172.213,65.048],[-173.066,64.847],[-172.801,64.791],[-172.901,64.629],[-172.379,64.432],[-172.903,64.526],[-172.916,64.369],[-173.157,64.28],[-173.376,64.355],[-173.327,64.54],[-173.73,64.365],[-174.571,64.718],[-175.442,64.817],[-175.854,65.011],[-175.856,65.233],[-176.093,65.471],[-177.056,65.614],[-178.412,65.496],[-178.502,65.74],[-178.939,66.033],[-178.747,66.014],[-178.527,66.402],[-178.868,66.187],[-179.105,66.232],[-179.143,66.375],[-179.327,66.163],[-179.683,66.184],[-179.79,65.901],[-179.352,65.517],[-180,65.067],[-180.0,68.983],[-179.799,68.94]],
+[[-15.543,66.229],[-14.596,66.382],[-15.116,66.102],[-14.698,66.02],[-14.827,65.764],[-14.392,65.787],[-14.318,65.684],[-14.473,65.575],[-13.618,65.519],[-13.805,65.355],[-13.57,65.068],[-13.854,64.993],[-14.044,64.742],[-14.385,64.745],[-14.628,64.416],[-18.654,63.407],[-20.198,63.556],[-20.494,63.687],[-20.414,63.805],[-20.651,63.737],[-21.106,63.94],[-22.652,63.828],[-22.701,64.083],[-22.188,64.039],[-21.463,64.379],[-22.053,64.314],[-21.901,64.392],[-21.95,64.515],[-21.591,64.626],[-22.106,64.533],[-22.467,64.795],[-23.819,64.739],[-24.026,64.863],[-21.892,65.049],[-21.764,65.174],[-22.509,65.197],[-21.844,65.447],[-22.902,65.58],[-23.9,65.408],[-24.476,65.525],[-23.857,65.538],[-24.093,65.776],[-23.285,65.75],[-23.833,65.849],[-23.525,65.88],[-23.777,66.018],[-23.434,66.024],[-23.599,66.109],[-23.453,66.181],[-22.442,65.908],[-22.445,66.07],[-22.948,66.213],[-22.484,66.266],[-23.117,66.339],[-22.889,66.441],[-22.426,66.43],[-21.407,66.026],[-21.517,65.968],[-21.309,65.895],[-21.375,65.742],[-21.658,65.724],[-21.13,65.267],[-20.804,65.636],[-20.455,65.571],[-20.357,66.033],[-20.208,66.1],[-19.49,65.768],[-19.383,66.076],[-18.846,66.184],[-18.142,65.734],[-18.297,66.157],[-17.55,65.964],[-17.153,66.203],[-16.485,66.196],[-16.541,66.447],[-16.249,66.523],[-15.543,66.229]],
+[[5.326,53.386],[5.19,53.392],[5.583,53.438],[5.326,53.386]],
+[[16.785,43.271],[16.423,43.317],[16.891,43.315],[16.785,43.271]],
+[[-2.512,49.495],[-2.547,49.429],[-2.646,49.468],[-2.512,49.495]],
+[[-2.019,49.231],[-2.01,49.181],[-2.236,49.176],[-2.221,49.266],[-2.019,49.231]],
+[[-65.426,18.106],[-65.572,18.137],[-65.295,18.133],[-65.426,18.106]],
+[[-64.766,17.794],[-64.58,17.75],[-64.889,17.702],[-64.766,17.794]],
+[[123.598,-1.704],[123.483,-1.681],[123.529,-1.503],[123.598,-1.704]],
+[[66.561,70.542],[66.408,70.616],[66.44,70.773],[66.561,70.542]],
+[[-86.42,16.378],[-86.63,16.302],[-86.256,16.428],[-86.42,16.378]],
+[[163.976,-74.833],[163.742,-74.712],[164.208,-74.608],[163.976,-74.833]],
+[[164.834,-67.54],[164.639,-67.5],[164.684,-67.259],[164.907,-67.419],[164.834,-67.54]],
+[[167.643,-78.141],[166.285,-78.306],[166.013,-78.102],[166.864,-78.196],[167.498,-77.992],[167.643,-78.141]],
+[[167.084,-77.322],[169.353,-77.525],[168.519,-77.681],[167.392,-77.649],[166.729,-77.851],[166.217,-77.525],[166.626,-77.377],[166.413,-77.252],[166.506,-77.189],[166.987,-77.187],[167.084,-77.322]],
+[[169.844,-73.605],[169.479,-73.539],[169.783,-73.324],[169.96,-73.514],[169.844,-73.605]],
+[[100.981,-65.678],[100.27,-65.603],[100.607,-65.396],[101.259,-65.528],[100.981,-65.678]],
+[[85.822,-66.953],[85.314,-66.776],[85.806,-66.775],[85.938,-66.894],[85.822,-66.953]],
+[[86.542,-66.767],[86.232,-66.733],[86.652,-66.718],[86.542,-66.767]],
+[[69.918,-71.918],[69.792,-72.047],[69.693,-71.968],[69.918,-71.918]],
+[[68.462,-72.3],[68.667,-72.103],[68.84,-72.165],[68.462,-72.3]],
+[[96.613,-66.036],[97.016,-66.164],[96.307,-66.186],[96.613,-66.036]],
+[[72.002,-70.633],[71.659,-70.497],[71.647,-70.336],[71.797,-70.264],[72.073,-70.525],[72.002,-70.633]],
+[[162.611,-66.477],[162.303,-66.4],[162.311,-66.251],[162.611,-66.477]],
+[[100.265,-66.217],[100.076,-66.188],[100.291,-66.112],[100.265,-66.217]],
+[[98.846,-66.47],[98.596,-66.383],[98.95,-66.421],[98.846,-66.47]],
+[[103.397,-65.445],[103.176,-65.455],[102.76,-65.168],[103.137,-65.191],[103.397,-65.445]],
+[[-145.238,-75.711],[-146.151,-75.574],[-145.761,-75.514],[-145.238,-75.711]],
+[[-146.607,-76.961],[-147.079,-76.993],[-147.116,-76.866],[-146.164,-76.949],[-146.607,-76.961]],
+[[-148.596,-77.007],[-149.303,-76.916],[-148.44,-76.977],[-148.596,-77.007]],
+[[-149.333,-76.717],[-148.321,-76.772],[-149.469,-76.757],[-149.333,-76.717]],
+[[-131.067,-74.584],[-132.163,-74.426],[-131.763,-74.324],[-130.981,-74.414],[-131.067,-74.584]],
+[[-119.549,-74.11],[-119.905,-74.082],[-119.662,-73.989],[-119.803,-73.815],[-118.877,-73.878],[-119.549,-74.11]],
+[[-116.739,-74.165],[-117.398,-74.122],[-116.155,-73.91],[-116.739,-74.165]],
+[[-127.366,-74.623],[-127.915,-74.543],[-128.133,-74.327],[-127.145,-74.48],[-127.366,-74.623]],
+[[-149.218,-77.336],[-148.929,-77.387],[-149.662,-77.301],[-149.218,-77.336]],
+[[-161.994,-83.119],[-163.047,-83.097],[-163.796,-82.843],[-161.635,-83.027],[-161.994,-83.119]],
+[[-150.233,-76.776],[-150.874,-76.737],[-150.085,-76.735],[-150.233,-76.776]],
+[[-160.467,-81.589],[-163.951,-81.391],[-162.456,-81.313],[-160.467,-81.589]],
+[[-150.397,-77.369],[-151.512,-77.273],[-151.022,-77.22],[-150.397,-77.369]],
+[[-149.231,-77.121],[-150.789,-76.982],[-149.871,-76.875],[-149.231,-77.121]],
+[[-157.988,-82.105],[-158.989,-81.779],[-157.835,-82.031],[-157.988,-82.105]],
+[[-5.894,-70.552],[-6.156,-70.612],[-6.438,-70.453],[-5.972,-70.421],[-5.894,-70.552]],
+[[3.037,-70.597],[2.585,-70.535],[3.231,-70.403],[3.037,-70.597]],
+[[-2.955,-71.214],[-3.309,-71.201],[-3.399,-71.062],[-2.955,-71.214]],
+[[1.299,-70.255],[1.156,-70.378],[0.95,-70.094],[1.412,-70.041],[1.299,-70.255]],
+[[-2.533,-70.768],[-2.092,-70.821],[-2.783,-71.167],[-3.007,-70.851],[-3.575,-70.703],[-2.533,-70.768]],
+[[4.526,-70.479],[4.18,-70.451],[4.07,-70.29],[4.495,-70.251],[4.618,-70.369],[4.526,-70.479]],
+[[48.546,-66.784],[48.294,-66.75],[48.782,-66.731],[48.546,-66.784]],
+[[16.223,-70.008],[15.563,-69.863],[15.91,-69.728],[16.625,-69.75],[16.223,-70.008]],
+[[26.857,-70.381],[26.358,-70.434],[25.954,-70.261],[26.605,-70.078],[26.857,-70.381]],
+[[-31.119,-79.798],[-30.78,-79.647],[-29.614,-79.91],[-30.422,-80.011],[-32.0,-79.732],[-31.68,-79.634],[-31.119,-79.798]],
+[[-33.934,-79.32],[-36.601,-79.283],[-35.535,-79.09],[-33.934,-79.32]],
+[[-3.28,-70.534],[-3.497,-70.488],[-3.173,-70.307],[-2.684,-70.376],[-2.738,-70.507],[-3.28,-70.534]],
+[[-20.607,-73.887],[-20.641,-74.151],[-20.423,-74.317],[-20.489,-74.493],[-20.818,-74.455],[-21.167,-74.133],[-22.035,-74.107],[-21.126,-73.94],[-20.69,-73.625],[-20.521,-73.712],[-20.607,-73.887]],
+[[-16.104,-72.679],[-16.517,-72.531],[-16.356,-72.459],[-16.104,-72.679]],
+[[-12.509,-72.173],[-12.963,-72.064],[-12.789,-72.007],[-12.509,-72.173]],
+[[-32.343,-79.674],[-32.583,-79.658],[-31.933,-79.568],[-32.343,-79.674]],
+[[-45.718,-60.521],[-45.174,-60.733],[-45.955,-60.597],[-45.718,-60.521]],
+[[-54.071,-61.299],[-54.192,-61.247],[-54.024,-61.135],[-54.071,-61.299]],
+[[-67.262,-79.453],[-68.549,-79.437],[-68.033,-79.227],[-67.069,-79.268],[-67.262,-79.453]],
+[[-55.165,-61.22],[-55.44,-61.106],[-54.671,-61.117],[-55.165,-61.22]],
+[[-55.528,-63.174],[-55.075,-63.324],[-56.379,-63.437],[-56.505,-63.334],[-56.042,-63.157],[-55.528,-63.174]],
+[[-55.873,-63.536],[-56.235,-63.469],[-55.719,-63.492],[-55.873,-63.536]],
+[[-57.24,-64.567],[-57.446,-64.46],[-56.895,-64.333],[-57.24,-64.567]],
+[[-57.978,-61.912],[-57.64,-62.02],[-59.004,-62.21],[-58.684,-62.008],[-57.978,-61.912]],
+[[-61.998,-69.722],[-62.568,-69.18],[-61.816,-69.376],[-61.998,-69.722]],
+[[-63.316,-64.861],[-63.558,-64.906],[-63.177,-64.739],[-63.316,-64.861]],
+[[-62.326,-64.424],[-62.782,-64.479],[-62.504,-64.253],[-62.611,-64.116],[-62.451,-64.012],[-62.058,-64.138],[-62.326,-64.424]],
+[[-56.06,-63.079],[-56.354,-63.169],[-56.614,-63.045],[-56.06,-63.079]],
+[[-60.625,-62.56],[-59.85,-62.615],[-60.221,-62.745],[-60.378,-62.617],[-61.15,-62.634],[-60.799,-62.475],[-60.625,-62.56]],
+[[-57.374,-63.807],[-57.104,-63.841],[-57.683,-63.813],[-57.374,-63.807]],
+[[-60.741,-70.711],[-60.942,-70.533],[-60.452,-70.544],[-60.741,-70.711]],
+[[-60.552,-71.053],[-60.946,-70.967],[-60.613,-70.92],[-60.552,-71.053]],
+[[-60.653,-63.867],[-60.972,-63.849],[-60.715,-63.669],[-60.562,-63.696],[-60.653,-63.867]],
+[[-91.161,-73.182],[-91.511,-73.196],[-91.357,-72.909],[-91.67,-72.624],[-90.807,-72.611],[-90.895,-72.824],[-90.776,-72.993],[-91.161,-73.182]],
+[[-104.538,-73.166],[-104.881,-73.201],[-105.132,-72.992],[-104.538,-73.166]],
+[[-95.027,-72.665],[-95.273,-72.647],[-94.566,-72.468],[-94.426,-72.613],[-95.027,-72.665]],
+[[-71.695,-70.265],[-71.34,-70.317],[-71.685,-70.442],[-71.795,-70.288],[-71.695,-70.265]],
+[[-71.985,-69.698],[-72.957,-69.529],[-72.464,-69.452],[-71.985,-69.698]],
+[[-73.878,-73.357],[-74.147,-73.315],[-73.832,-73.113],[-73.542,-73.124],[-73.878,-73.357]],
+[[-65.845,-65.842],[-66.181,-65.826],[-65.968,-65.571],[-65.637,-65.548],[-65.845,-65.842]],
+[[-66.595,-66.201],[-66.868,-66.294],[-66.779,-66.111],[-66.575,-66.082],[-66.595,-66.201]],
+[[-67.349,-67.766],[-67.743,-67.661],[-67.149,-67.65],[-67.349,-67.766]],
+[[-67.362,-66.895],[-67.593,-66.876],[-67.426,-66.737],[-67.257,-66.841],[-67.362,-66.895]],
+[[180,-16.963],[179.897,-16.964],[180,-16.786],[180,-16.963]],
+[[154.81,49.312],[154.611,49.294],[154.825,49.647],[154.81,49.312]],
+[[54.415,80.473],[53.812,80.476],[53.877,80.605],[54.415,80.473]],
+[[61.141,80.95],[60.058,80.985],[61.567,81.05],[61.141,80.95]],
+[[53.521,80.185],[52.213,80.264],[53.186,80.413],[53.852,80.268],[53.521,80.185]],
+[[57.079,80.351],[56.987,80.071],[55.724,80.105],[56.012,80.204],[56.024,80.341],[57.079,80.351]],
+[[59.689,79.956],[58.919,79.985],[59.545,80.119],[59.911,79.994],[59.689,79.956]],
+[[-75.51,-48.763],[-75.651,-48.586],[-75.561,-48.071],[-75.391,-48.02],[-75.158,-48.623],[-75.51,-48.763]],
+[[-75.302,-50.68],[-75.439,-50.741],[-75.428,-50.481],[-75.115,-50.51],[-75.302,-50.68]],
+[[-74.386,-52.922],[-73.654,-53.07],[-73.135,-53.354],[-74.27,-53.082],[-74.712,-52.749],[-74.386,-52.922]],
+[[-69.703,-54.919],[-68.458,-54.96],[-68.4,-55.042],[-68.613,-55.156],[-68.283,-55.255],[-68.048,-55.643],[-68.867,-55.45],[-68.89,-55.241],[-69.193,-55.172],[-69.359,-55.301],[-69.181,-55.475],[-69.412,-55.444],[-69.98,-55.147],[-69.884,-54.882],[-69.703,-54.919]],
+[[-75.107,-48.837],[-75.39,-49.159],[-75.641,-49.195],[-75.488,-49.082],[-75.583,-48.859],[-75.107,-48.837]],
+[[-60.112,-51.396],[-60.275,-51.281],[-60.07,-51.308],[-60.112,-51.396]],
+[[53.763,12.637],[54.511,12.553],[53.719,12.319],[53.316,12.533],[53.535,12.716],[53.763,12.637]],
+[[53.332,24.259],[53.191,24.291],[53.412,24.411],[53.332,24.259]],
+[[58.722,20.219],[58.641,20.337],[58.884,20.681],[58.951,20.516],[58.722,20.219]],
+[[56.188,26.921],[55.954,26.701],[55.295,26.639],[55.763,26.812],[55.758,26.948],[56.279,26.952],[56.188,26.921]],
+[[41.988,16.716],[42.06,16.804],[42.158,16.571],[41.802,16.779],[41.86,17.003],[41.988,16.716]],
+[[40.141,15.696],[40.399,15.58],[39.975,15.612],[40.071,15.677],[39.957,15.889],[40.141,15.696]],
+[[50.607,25.883],[50.466,25.966],[50.47,26.229],[50.586,26.241],[50.607,25.883]],
+[[48.275,29.624],[48.081,29.799],[48.185,29.979],[48.348,29.783],[48.275,29.624]],
+[[168.447,-16.779],[168.181,-16.804],[168.135,-16.637],[168.447,-16.779]],
+[[168.297,-16.337],[167.929,-16.229],[168.164,-16.082],[168.297,-16.337]],
+[[168.446,-17.542],[168.525,-17.798],[168.158,-17.711],[168.446,-17.542]],
+[[167.911,-15.436],[167.674,-15.452],[168.003,-15.283],[167.911,-15.436]],
+[[166.746,-14.827],[166.81,-15.157],[167.076,-14.936],[167.201,-15.443],[167.094,-15.581],[166.758,-15.631],[166.631,-15.406],[166.567,-14.642],[166.746,-14.827]],
+[[167.412,-16.096],[167.837,-16.45],[167.449,-16.555],[167.349,-16.154],[167.151,-16.08],[167.2,-15.885],[167.412,-16.096]],
+[[159.879,-8.534],[158.944,-8.041],[158.457,-7.545],[159.431,-8.029],[159.843,-8.327],[159.879,-8.534]],
+[[157.487,-7.33],[157.441,-7.426],[157.102,-7.324],[156.453,-6.638],[157.03,-6.892],[157.487,-7.33]],
+[[121.159,6.076],[121.411,5.94],[120.876,5.953],[121.159,6.076]],
+[[-75.112,-47.838],[-75.261,-47.764],[-74.926,-47.723],[-75.112,-47.838]],
+[[-73.632,-44.821],[-73.779,-44.559],[-73.641,-44.611],[-73.632,-44.821]],
+[[-74.567,-48.592],[-74.923,-48.626],[-75.247,-48.027],[-74.827,-47.85],[-74.567,-48.592]],
+[[-64.549,-54.716],[-63.815,-54.725],[-64.757,-54.827],[-64.549,-54.716]],
+[[-61.019,-51.786],[-60.876,-51.794],[-60.948,-51.946],[-61.145,-51.839],[-61.019,-51.786]],
+[[-72.923,-53.482],[-72.205,-53.807],[-72.871,-54.127],[-72.959,-54.066],[-72.764,-53.865],[-73.039,-53.833],[-73.081,-53.998],[-73.211,-53.986],[-73.314,-53.729],[-73.845,-53.546],[-73.447,-53.41],[-72.923,-53.482]],
+[[-67.08,-55.154],[-67.34,-55.293],[-67.495,-55.177],[-68.07,-55.221],[-68.301,-54.981],[-67.245,-54.978],[-67.08,-55.154]],
+[[-70.992,-54.868],[-70.418,-54.909],[-70.298,-55.114],[-70.476,-55.177],[-71.437,-54.889],[-70.992,-54.868]],
+[[-67.289,-55.777],[-67.563,-55.708],[-67.374,-55.589],[-67.289,-55.777]],
+[[-74.559,-51.277],[-74.62,-51.396],[-75.047,-51.398],[-75.289,-51.625],[-75.154,-51.279],[-74.559,-51.277]],
+[[-75.055,-50.296],[-75.449,-50.343],[-75.327,-50.012],[-74.876,-50.11],[-75.055,-50.296]],
+[[-74.823,-51.63],[-74.537,-51.965],[-74.694,-52.279],[-74.852,-52.271],[-75.105,-51.789],[-74.823,-51.63]],
+[[-71.39,-54.033],[-71.022,-54.112],[-71.005,-54.247],[-71.143,-54.374],[-71.473,-54.231],[-71.949,-54.301],[-72.21,-54.048],[-71.996,-53.885],[-71.39,-54.033]],
+[[-73.735,-44.395],[-74.002,-44.591],[-73.752,-45.267],[-74.099,-45.325],[-74.618,-44.648],[-74.502,-44.474],[-74.097,-44.389],[-73.995,-44.14],[-73.703,-44.274],[-73.735,-44.395]],
+[[-74.313,-45.692],[-74.69,-45.663],[-74.311,-45.173],[-74.313,-45.692]],
+[[-73.567,45.469],[-73.961,45.441],[-73.476,45.705],[-73.567,45.469]],
+[[-73.695,45.585],[-73.858,45.574],[-73.572,45.694],[-73.695,45.585]],
+[[-61.914,47.285],[-61.773,47.26],[-62.008,47.234],[-61.925,47.425],[-61.396,47.638],[-61.914,47.285]],
+[[-66.763,44.682],[-66.897,44.629],[-66.802,44.805],[-66.763,44.682]],
+[[-68.187,44.332],[-68.412,44.294],[-68.299,44.456],[-68.187,44.332]],
+[[113.845,-7.105],[113.127,-7.224],[112.726,-7.073],[113.067,-6.88],[114.074,-6.96],[113.845,-7.105]],
+[[-157.342,1.856],[-157.176,1.74],[-157.579,1.902],[-157.436,1.847],[-157.442,2.025],[-157.342,1.856]],
+[[-139.024,-9.695],[-138.827,-9.742],[-139.134,-9.829],[-139.024,-9.695]],
+[[-149.322,-17.69],[-149.182,-17.862],[-149.579,-17.735],[-149.635,-17.564],[-149.379,-17.522],[-149.322,-17.69]],
+[[-140.073,-8.91],[-140.217,-8.93],[-140.24,-8.798],[-140.058,-8.801],[-140.073,-8.91]],
+[[-172.333,-13.465],[-172.225,-13.804],[-172.536,-13.792],[-172.779,-13.517],[-172.333,-13.465]],
+[[-171.454,-14.046],[-171.912,-14.002],[-172.046,-13.857],[-171.604,-13.879],[-171.454,-14.046]],
+[[-170.726,-14.351],[-170.821,-14.312],[-170.568,-14.267],[-170.726,-14.351]],
+[[-169.803,-19.083],[-169.948,-19.073],[-169.834,-18.966],[-169.803,-19.083]],
+[[134.595,7.382],[134.516,7.526],[134.651,7.712],[134.595,7.382]],
+[[144.742,13.259],[144.649,13.429],[144.875,13.615],[144.742,13.259]],
+[[138.143,9.501],[138.067,9.419],[138.186,9.593],[138.143,9.501]],
+[[169.491,-19.54],[169.347,-19.624],[169.247,-19.345],[169.491,-19.54]],
+[[169.334,-18.94],[168.987,-18.871],[169.016,-18.644],[169.144,-18.631],[169.334,-18.94]],
+[[168.011,-21.43],[168.139,-21.445],[168.121,-21.616],[167.967,-21.642],[167.815,-21.393],[168.011,-21.43]],
+[[167.401,-21.161],[167.073,-20.997],[167.189,-20.804],[167.056,-20.72],[167.298,-20.733],[167.401,-21.161]],
+[[166.133,-10.758],[165.791,-10.785],[166.024,-10.661],[166.133,-10.758]],
+[[160.749,-8.314],[160.998,-8.612],[160.944,-8.799],[161.159,-8.962],[161.367,-9.611],[160.772,-8.964],[160.59,-8.373],[160.749,-8.314]],
+[[161.715,-10.387],[162.105,-10.454],[162.373,-10.823],[161.787,-10.717],[161.305,-10.204],[161.715,-10.387]],
+[[161.548,-9.626],[161.554,-9.77],[161.41,-9.682],[161.364,-9.353],[161.548,-9.626]],
+[[159.189,-9.124],[159.036,-9.075],[159.13,-8.993],[159.189,-9.124]],
+[[160.168,-8.996],[160.408,-9.14],[160.105,-9.081],[160.168,-8.996]],
+[[157.763,-8.242],[157.819,-8.612],[157.558,-8.27],[157.218,-8.263],[157.491,-7.966],[157.763,-8.242]],
+[[158.108,-8.684],[157.938,-8.736],[157.909,-8.566],[158.105,-8.537],[158.108,-8.684]],
+[[157.389,-8.713],[157.212,-8.565],[157.379,-8.421],[157.389,-8.713]],
+[[156.688,-7.923],[156.561,-7.574],[156.809,-7.723],[156.688,-7.923]],
+[[157.172,-8.108],[156.958,-8.014],[157.024,-7.868],[157.186,-7.941],[157.172,-8.108]],
+[[155.84,-7.097],[155.678,-7.089],[155.739,-6.973],[155.84,-7.097]],
+[[158.315,6.814],[158.135,6.945],[158.295,6.951],[158.315,6.814]],
+[[175.543,-36.279],[175.346,-36.218],[175.39,-36.078],[175.543,-36.279]],
+[[173.915,-40.864],[173.781,-40.922],[173.964,-40.713],[173.915,-40.864]],
+[[-176.178,-43.74],[-176.382,-43.867],[-176.517,-43.785],[-176.334,-44.025],[-176.516,-44.117],[-176.629,-44.036],[-176.555,-43.852],[-176.848,-43.824],[-176.178,-43.74]],
+[[166.221,-50.762],[165.889,-50.808],[166.101,-50.539],[166.267,-50.559],[166.221,-50.762]],
+[[168.145,-46.862],[168.043,-46.933],[168.241,-47.07],[167.522,-47.259],[167.801,-46.907],[167.784,-46.7],[168.145,-46.862]],
+[[137.094,-15.778],[136.943,-15.712],[137.01,-15.595],[137.094,-15.778]],
+[[132.593,-11.303],[132.484,-11.037],[132.579,-10.969],[132.593,-11.303]],
+[[146.278,-18.231],[146.299,-18.485],[146.099,-18.252],[146.278,-18.231]],
+[[139.508,-16.573],[139.16,-16.742],[139.293,-16.467],[139.588,-16.395],[139.698,-16.515],[139.508,-16.573]],
+[[139.459,-17.115],[139.493,-16.99],[139.571,-17.094],[139.459,-17.115]],
+[[136.715,-13.804],[136.891,-13.787],[136.745,-14.073],[136.951,-14.184],[136.894,-14.293],[136.335,-14.212],[136.425,-13.865],[136.656,-13.676],[136.715,-13.804]],
+[[136.237,-13.825],[136.123,-13.817],[136.215,-13.665],[136.237,-13.825]],
+[[136.339,-11.602],[136.18,-11.677],[136.479,-11.466],[136.339,-11.602]],
+[[130.459,-11.679],[130.606,-11.817],[130.043,-11.787],[130.295,-11.337],[130.459,-11.679]],
+[[130.619,-11.376],[131.268,-11.19],[131.539,-11.437],[130.951,-11.926],[130.512,-11.618],[130.385,-11.192],[130.619,-11.376]],
+[[125.199,-14.579],[125.091,-14.592],[125.16,-14.456],[125.199,-14.579]],
+[[115.446,-20.788],[115.318,-20.851],[115.435,-20.668],[115.446,-20.788]],
+[[147.356,-43.397],[147.309,-43.501],[147.105,-43.431],[147.284,-43.279],[147.356,-43.397]],
+[[143.928,-40.116],[143.839,-39.904],[144.001,-39.58],[144.141,-39.954],[143.928,-40.116]],
+[[148.326,-40.307],[148.404,-40.487],[148.01,-40.381],[148.326,-40.307]],
+[[148.0,-39.758],[148.297,-39.986],[148.314,-40.174],[148.106,-40.262],[147.767,-39.87],[148.0,-39.758]],
+[[137.596,-35.739],[138.123,-35.852],[137.671,-35.898],[137.448,-36.075],[136.755,-36.033],[136.541,-35.89],[136.639,-35.749],[137.334,-35.592],[137.585,-35.62],[137.596,-35.739]],
+[[153.539,-27.436],[153.427,-27.706],[153.435,-27.405],[153.539,-27.436]],
+[[153.077,-25.751],[153.038,-25.193],[153.257,-24.729],[153.35,-25.063],[153.077,-25.751]],
+[[151.147,-23.491],[151.238,-23.776],[151.033,-23.53],[151.147,-23.491]],
+[[119.916,10.486],[119.793,10.455],[119.852,10.64],[120.008,10.57],[119.916,10.486]],
+[[119.861,11.525],[119.831,11.376],[119.73,11.432],[119.861,11.525]],
+[[120.1,12.168],[120.228,12.22],[120.315,12.012],[120.011,12.008],[119.886,12.3],[120.1,12.168]],
+[[120.039,11.703],[119.861,11.954],[120.036,11.917],[120.039,11.703]],
+[[122.65,10.473],[122.538,10.425],[122.537,10.608],[122.701,10.741],[122.65,10.473]],
+[[123.37,9.45],[123.386,9.967],[124.039,11.274],[124.005,10.4],[123.7,10.128],[123.37,9.45]],
+[[124.594,9.787],[124.122,9.599],[123.817,9.817],[124.336,10.16],[124.577,10.027],[124.594,9.787]],
+[[123.698,9.237],[123.614,9.103],[123.493,9.192],[123.698,9.237]],
+[[120.25,5.257],[119.821,5.07],[120.165,5.332],[120.25,5.257]],
+[[122.093,6.428],[121.959,6.416],[121.832,6.664],[122.058,6.741],[122.324,6.602],[122.093,6.428]],
+[[126.059,9.766],[126.074,10.059],[126.173,9.8],[126.059,9.766]],
+[[125.69,9.914],[125.495,10.119],[125.667,10.44],[125.69,9.914]],
+[[121.915,13.54],[122.115,13.463],[122.005,13.205],[121.829,13.329],[121.915,13.54]],
+[[122.094,12.355],[122.014,12.106],[121.923,12.331],[122.145,12.653],[122.094,12.355]],
+[[122.654,12.309],[122.423,12.455],[122.604,12.492],[122.654,12.309]],
+[[123.282,12.853],[123.367,12.701],[122.958,13.107],[123.282,12.853]],
+[[123.717,12.287],[124.04,11.967],[124.046,11.752],[123.474,12.217],[123.158,11.926],[123.236,12.583],[123.717,12.287]],
+[[124.354,13.632],[124.175,13.532],[124.039,13.663],[124.225,14.078],[124.417,13.871],[124.354,13.632]],
+[[122.033,15.005],[121.933,14.656],[121.84,15.038],[122.033,15.005]],
+[[121.922,18.895],[121.825,18.843],[121.943,19.01],[121.922,18.895]],
+[[148.026,-5.826],[147.795,-5.492],[148.055,-5.612],[148.026,-5.826]],
+[[147.176,-5.432],[147.006,-5.307],[147.131,-5.191],[147.176,-5.432]],
+[[146.019,-4.726],[145.884,-4.667],[145.996,-4.539],[146.019,-4.726]],
+[[147.068,-1.96],[147.438,-2.059],[146.546,-2.209],[146.656,-1.974],[147.068,-1.96]],
+[[154.647,-5.433],[154.54,-5.111],[154.633,-5.014],[154.647,-5.433]],
+[[149.765,-1.553],[149.546,-1.472],[149.581,-1.353],[149.765,-1.553]],
+[[150.437,-2.662],[150.166,-2.66],[149.962,-2.474],[150.227,-2.384],[150.429,-2.47],[150.437,-2.662]],
+[[151.081,-10.02],[151.296,-9.957],[151.231,-10.195],[150.959,-10.093],[150.776,-9.709],[151.081,-10.02]],
+[[150.345,-9.494],[150.11,-9.362],[150.208,-9.206],[150.345,-9.494]],
+[[150.528,-9.347],[150.789,-9.418],[150.894,-9.667],[150.436,-9.625],[150.528,-9.347]],
+[[151.107,-8.733],[151.005,-8.524],[151.118,-8.419],[151.107,-8.733]],
+[[152.631,-8.959],[152.953,-9.07],[152.967,-9.209],[152.515,-9.01],[152.631,-8.959]],
+[[153.536,-11.476],[153.76,-11.586],[153.287,-11.517],[153.204,-11.324],[153.536,-11.476]],
+[[135.383,-0.651],[135.894,-0.726],[136.375,-1.094],[135.915,-1.178],[135.747,-0.823],[135.646,-0.882],[135.383,-0.651]],
+[[135.474,-1.592],[136.893,-1.8],[136.228,-1.894],[135.474,-1.592]],
+[[138.895,-8.389],[138.563,-8.309],[138.796,-8.174],[138.895,-8.389]],
+[[130.353,-1.691],[130.419,-1.971],[130.248,-2.048],[129.738,-1.867],[130.353,-1.691]],
+[[131.002,-1.316],[130.782,-1.255],[130.673,-0.96],[131.033,-0.918],[131.002,-1.316]],
+[[130.627,-0.529],[130.465,-0.487],[130.616,-0.417],[130.627,-0.529]],
+[[130.813,-0.004],[131.34,-0.29],[131.005,-0.361],[130.622,-0.086],[130.899,-0.344],[130.75,-0.444],[130.689,-0.297],[130.237,-0.21],[130.813,-0.004]],
+[[128.454,2.052],[128.296,2.035],[128.218,2.297],[128.602,2.598],[128.623,2.224],[128.454,2.052]],
+[[127.25,-0.495],[127.119,-0.521],[127.126,-0.279],[127.29,-0.284],[127.25,-0.495]],
+[[127.3,-0.781],[127.156,-0.761],[127.209,-0.619],[127.3,-0.781]],
+[[127.567,-0.319],[127.682,-0.468],[127.605,-0.61],[127.88,-0.809],[127.761,-0.884],[127.463,-0.806],[127.3,-0.5],[127.325,-0.336],[127.567,-0.319]],
+[[128.153,-1.661],[127.562,-1.729],[127.395,-1.59],[127.647,-1.332],[128.153,-1.661]],
+[[134.747,-5.707],[134.714,-6.295],[134.441,-6.335],[134.155,-6.063],[134.343,-5.833],[134.205,-5.707],[134.571,-5.427],[134.747,-5.707]],
+[[134.537,-6.442],[134.323,-6.849],[134.091,-6.834],[134.115,-6.191],[134.537,-6.442]],
+[[132.926,-5.902],[132.845,-5.988],[133.138,-5.318],[132.926,-5.902]],
+[[132.807,-5.851],[132.681,-5.913],[132.63,-5.607],[132.807,-5.851]],
+[[128.563,-3.585],[128.392,-3.638],[128.452,-3.515],[128.563,-3.585]],
+[[128.276,-3.675],[127.925,-3.699],[128.329,-3.516],[128.276,-3.675]],
+[[123.18,-4.551],[123.196,-4.823],[123.055,-4.748],[122.972,-5.138],[123.187,-5.333],[122.645,-5.663],[122.853,-4.618],[123.075,-4.387],[123.18,-4.551]],
+[[122.645,-5.269],[122.564,-5.388],[122.283,-5.32],[122.369,-4.767],[122.702,-4.619],[122.645,-5.269]],
+[[122.043,-5.438],[121.808,-5.256],[121.914,-5.072],[122.043,-5.438]],
+[[123.242,-4.113],[123.076,-4.227],[122.969,-4.03],[123.212,-3.998],[123.242,-4.113]],
+[[126.024,-1.79],[126.332,-1.823],[125.479,-1.94],[125.387,-1.843],[126.024,-1.79]],
+[[124.97,-1.705],[125.314,-1.877],[124.418,-2.005],[124.33,-1.859],[124.418,-1.659],[124.97,-1.705]],
+[[123.212,-1.171],[123.238,-1.389],[123.435,-1.237],[123.512,-1.447],[123.275,-1.437],[123.173,-1.616],[123.15,-1.304],[122.89,-1.587],[122.908,-1.182],[123.212,-1.171]],
+[[126.817,4.033],[126.704,4.071],[126.757,4.548],[126.921,4.291],[126.817,4.033]],
+[[125.658,3.436],[125.512,3.461],[125.469,3.733],[125.658,3.436]],
+[[120.528,-6.298],[120.487,-6.465],[120.477,-5.775],[120.528,-6.298]],
+[[130.862,-8.319],[131.02,-8.091],[131.176,-8.131],[130.862,-8.319]],
+[[131.326,-8.0],[131.114,-7.997],[131.138,-7.685],[131.643,-7.113],[131.736,-7.197],[131.624,-7.626],[131.326,-8.0]],
+[[129.839,-7.955],[129.713,-8.041],[129.609,-7.803],[129.813,-7.82],[129.839,-7.955]],
+[[127.823,-8.099],[128.119,-8.171],[128.024,-8.255],[127.823,-8.099]],
+[[126.801,-7.668],[126.472,-7.95],[125.798,-7.985],[125.975,-7.663],[126.61,-7.572],[126.801,-7.668]],
+[[123.416,-10.303],[123.326,-10.264],[123.459,-10.14],[123.416,-10.303]],
+[[122.949,-10.909],[122.846,-10.762],[123.371,-10.475],[123.418,-10.651],[122.949,-10.909]],
+[[121.883,-10.59],[121.705,-10.556],[121.998,-10.447],[121.883,-10.59]],
+[[124.576,-8.141],[125.05,-8.18],[125.132,-8.326],[124.381,-8.415],[124.576,-8.141]],
+[[124.287,-8.329],[124.147,-8.531],[123.928,-8.449],[124.24,-8.203],[124.287,-8.329]],
+[[123.925,-8.272],[123.553,-8.567],[123.23,-8.531],[123.391,-8.28],[123.925,-8.272]],
+[[123.317,-8.355],[123.025,-8.396],[123.217,-8.235],[123.317,-8.355]],
+[[119.464,-8.741],[119.446,-8.429],[119.557,-8.519],[119.464,-8.741]],
+[[115.377,-6.971],[115.241,-6.861],[115.546,-6.939],[115.377,-6.971]],
+[[117.923,4.054],[117.737,4.004],[117.662,4.25],[117.923,4.054]],
+[[116.303,-3.868],[116.059,-4.007],[116.064,-3.458],[116.27,-3.251],[116.303,-3.868]],
+[[109.71,-1.181],[109.464,-1.278],[109.476,-0.985],[109.743,-1.039],[109.71,-1.181]],
+[[108.316,3.69],[108.1,3.705],[108.243,3.81],[108.002,3.983],[108.248,4.217],[108.393,3.986],[108.316,3.69]],
+[[105.76,2.863],[105.692,3.062],[105.837,2.977],[105.76,2.863]],
+[[101.708,2.078],[101.719,1.789],[101.501,1.733],[101.41,2.022],[101.708,2.078]],
+[[102.427,0.99],[102.28,1.076],[102.256,1.397],[102.443,1.234],[102.427,0.99]],
+[[102.492,1.459],[102.499,1.331],[102.024,1.608],[102.492,1.459]],
+[[103.028,0.747],[102.49,0.857],[102.507,1.089],[103.028,0.747]],
+[[103.166,0.87],[102.702,1.054],[102.726,1.159],[103.166,0.87]],
+[[103.284,0.542],[103.14,0.549],[103.187,0.7],[103.284,0.542]],
+[[104.025,1.181],[104.14,1.166],[104.066,0.99],[103.932,1.071],[104.025,1.181]],
+[[104.585,1.216],[104.575,0.832],[104.439,1.05],[104.252,1.015],[104.585,1.216]],
+[[104.779,-0.176],[105.005,-0.283],[104.447,-0.189],[104.543,0.018],[104.779,-0.176]],
+[[104.474,-0.335],[104.59,-0.467],[104.363,-0.659],[104.257,-0.463],[104.474,-0.335]],
+[[103.737,-0.348],[103.461,-0.358],[103.549,-0.228],[103.737,-0.348]],
+[[108.207,-2.998],[108.055,-3.227],[107.858,-3.086],[107.614,-3.209],[107.666,-2.566],[108.215,-2.697],[108.207,-2.998]],
+[[105.253,-6.64],[105.121,-6.615],[105.261,-6.524],[105.253,-6.64]],
+[[97.482,1.465],[97.932,0.974],[97.82,0.564],[97.079,1.425],[97.482,1.465]],
+[[102.367,-5.479],[102.111,-5.323],[102.372,-5.366],[102.367,-5.479]],
+[[100.425,-3.183],[100.465,-3.329],[100.199,-2.786],[100.455,-3.002],[100.425,-3.183]],
+[[100.204,-2.741],[100.015,-2.82],[99.988,-2.525],[100.204,-2.741]],
+[[99.843,-2.343],[99.607,-2.258],[99.572,-2.026],[99.843,-2.343]],
+[[99.164,-1.778],[98.828,-1.61],[98.602,-1.198],[98.676,-0.971],[98.933,-0.954],[99.267,-1.628],[99.164,-1.778]],
+[[98.459,-0.53],[98.31,-0.532],[98.427,-0.226],[98.323,-0.001],[98.544,-0.258],[98.459,-0.53]],
+[[96.464,2.36],[95.809,2.656],[95.717,2.826],[95.896,2.889],[96.464,2.36]],
+[[117.142,7.168],[117.064,7.261],[117.264,7.352],[117.142,7.168]],
+[[32.012,46.204],[32.15,46.155],[31.509,46.373],[32.012,46.204]],
+[[22.924,58.827],[22.542,58.69],[22.056,58.944],[22.649,59.087],[22.91,58.991],[22.924,58.827]],
+[[35.816,65.182],[35.779,64.977],[35.529,65.151],[35.816,65.182]],
+[[26.876,78.649],[26.408,78.784],[27.008,78.698],[26.876,78.649]],
+[[29.047,78.912],[29.697,78.905],[27.889,78.852],[29.047,78.912]],
+[[50.052,80.074],[49.556,80.159],[50.319,80.172],[50.052,80.074]],
+[[51.409,79.944],[50.091,79.981],[50.936,80.094],[51.409,79.944]],
+[[32.526,80.119],[31.482,80.108],[33.629,80.217],[32.526,80.119]],
+[[57.81,81.546],[58.564,81.418],[57.859,81.368],[58.015,81.255],[57.451,81.136],[55.717,81.188],[55.466,81.311],[57.81,81.546]],
+[[54.719,81.116],[57.694,80.792],[55.883,80.628],[54.067,80.814],[54.719,81.116]],
+[[50.754,81.047],[50.368,81.123],[50.946,81.108],[50.754,81.047]],
+[[58.622,81.042],[58.931,80.832],[57.938,80.793],[57.211,81.017],[58.622,81.042]],
+[[63.651,81.609],[62.106,81.679],[63.782,81.65],[63.651,81.609]],
+[[58.295,81.715],[57.909,81.722],[59.408,81.825],[58.295,81.715]],
+[[11.25,78.611],[12.116,78.233],[11.121,78.463],[10.558,78.903],[10.961,78.846],[11.25,78.611]],
+[[19.219,74.391],[18.797,74.486],[19.183,74.518],[19.219,74.391]],
+[[53.141,71.242],[53.023,70.969],[52.24,71.325],[52.777,71.4],[53.141,71.242]],
+[[74.661,72.873],[74.1,73.022],[74.962,73.062],[74.661,72.873]],
+[[75.504,73.457],[75.344,73.432],[76.052,73.549],[75.504,73.457]],
+[[77.633,72.291],[76.871,72.317],[77.579,72.631],[78.365,72.482],[77.633,72.291]],
+[[79.501,72.722],[78.633,72.851],[79.164,73.094],[79.541,72.919],[79.501,72.722]],
+[[84.759,74.459],[84.389,74.454],[84.873,74.516],[84.759,74.459]],
+[[86.653,74.981],[87.124,74.94],[86.927,74.831],[86.259,74.894],[86.653,74.981]],
+[[82.172,75.419],[81.979,75.247],[81.501,75.368],[82.022,75.513],[82.172,75.419]],
+[[96.532,76.278],[96.301,76.122],[95.311,76.215],[96.532,76.278]],
+[[96.285,77.027],[95.27,77.019],[96.562,77.154],[96.285,77.027]],
+[[89.514,77.189],[89.142,77.227],[89.68,77.28],[89.514,77.189]],
+[[76.249,79.651],[77.589,79.502],[76.65,79.493],[76.052,79.645],[76.249,79.651]],
+[[80.027,80.848],[78.978,80.848],[79.217,80.96],[80.428,80.928],[80.027,80.848]],
+[[106.27,78.206],[106.024,78.22],[106.72,78.294],[106.27,78.206]],
+[[107.415,77.243],[107.27,77.289],[107.679,77.268],[107.415,77.243]],
+[[112.478,76.621],[112.661,76.51],[111.969,76.626],[112.478,76.621]],
+[[124.543,73.85],[124.337,73.928],[124.653,73.888],[124.543,73.85]],
+[[135.949,75.41],[135.452,75.39],[135.699,75.845],[136.169,75.606],[135.949,75.41]],
+[[149.15,76.66],[148.399,76.648],[149.406,76.782],[149.15,76.66]],
+[[136.197,73.914],[135.387,74.253],[136.037,74.09],[136.197,73.914]],
+[[169.201,69.58],[167.789,69.837],[168.358,70.016],[169.421,69.856],[169.201,69.58]],
+[[163.635,58.603],[163.432,58.546],[163.727,58.799],[163.761,59.015],[164.573,59.221],[164.616,58.886],[163.635,58.603]],
+[[166.65,54.839],[166.645,54.694],[165.751,55.295],[166.276,55.312],[166.248,55.165],[166.65,54.839]],
+[[156.405,50.658],[156.168,50.732],[156.456,50.86],[156.405,50.658]],
+[[155.921,50.302],[155.397,50.041],[155.195,50.265],[155.68,50.401],[156.097,50.772],[155.921,50.302]],
+[[152.002,46.897],[151.715,46.853],[152.289,47.142],[152.002,46.897]],
+[[149.688,45.642],[149.447,45.593],[149.962,46.022],[150.553,46.209],[149.688,45.642]],
+[[148.6,45.318],[147.658,44.977],[146.897,44.404],[147.924,45.383],[148.324,45.282],[148.812,45.51],[148.837,45.363],[148.6,45.318]],
+[[150.59,59.019],[150.47,59.054],[150.713,59.122],[150.59,59.019]],
+[[137.941,55.093],[138.206,55.034],[137.721,54.663],[137.463,54.873],[137.233,54.791],[137.577,55.197],[137.941,55.093]],
+[[137.179,55.1],[137.055,54.927],[136.715,54.956],[137.179,55.1]],
+[[146.714,43.744],[146.622,43.813],[146.899,43.804],[146.714,43.744]],
+[[146.208,44.498],[146.568,44.44],[145.914,44.104],[145.556,43.665],[145.439,43.737],[146.208,44.498]],
+[[124.293,24.516],[124.136,24.348],[124.085,24.436],[124.293,24.516]],
+[[123.889,24.28],[123.68,24.318],[123.771,24.414],[123.889,24.28]],
+[[125.444,24.743],[125.269,24.733],[125.284,24.872],[125.444,24.743]],
+[[128.259,26.653],[127.867,26.442],[127.804,26.153],[127.653,26.095],[127.907,26.694],[128.098,26.668],[128.255,26.882],[128.259,26.653]],
+[[129.453,28.209],[129.165,28.25],[129.69,28.517],[129.453,28.209]],
+[[130.623,30.263],[130.388,30.388],[130.644,30.389],[130.623,30.263]],
+[[130.96,30.397],[130.87,30.444],[131.06,30.828],[130.96,30.397]],
+[[128.665,32.784],[128.895,32.652],[128.693,32.605],[128.665,32.784]],
+[[130.083,32.23],[129.96,32.244],[130.01,32.522],[130.168,32.541],[130.083,32.23]],
+[[130.381,32.424],[130.242,32.463],[130.461,32.516],[130.381,32.424]],
+[[138.344,37.822],[138.225,37.829],[138.25,38.078],[138.504,38.316],[138.454,38.076],[138.575,38.066],[138.344,37.822]],
+[[139.481,42.081],[139.431,42.2],[139.558,42.235],[139.481,42.081]],
+[[139.456,34.727],[139.446,34.68],[139.392,34.69],[139.37,34.775],[139.426,34.776],[139.456,34.727]],
+[[134.933,34.288],[134.668,34.294],[135.005,34.544],[134.933,34.288]],
+[[129.492,33.223],[129.37,33.176],[129.57,33.361],[129.492,33.223]],
+[[129.796,33.749],[129.675,33.74],[129.717,33.858],[129.796,33.749]],
+[[129.279,34.123],[129.215,34.321],[129.337,34.285],[129.279,34.123]],
+[[129.386,34.354],[129.267,34.37],[129.451,34.687],[129.386,34.354]],
+[[118.407,24.522],[118.433,24.414],[118.295,24.436],[118.407,24.522]],
+[[128.741,34.799],[128.489,34.865],[128.722,35.014],[128.741,34.799]],
+[[128.066,34.806],[127.873,34.735],[127.832,34.875],[128.066,34.806]],
+[[126.327,33.224],[126.166,33.312],[126.338,33.46],[126.901,33.515],[126.873,33.341],[126.327,33.224]],
+[[126.234,34.371],[126.123,34.444],[126.344,34.545],[126.234,34.371]],
+[[126.521,37.737],[126.461,37.61],[126.369,37.772],[126.521,37.737]],
+[[121.863,31.492],[121.52,31.55],[121.211,31.805],[121.863,31.492]],
+[[119.821,25.457],[119.7,25.433],[119.723,25.639],[119.821,25.457]],
+[[110.385,21.093],[110.504,20.968],[110.281,21.001],[110.385,21.093]],
+[[107.603,21.217],[107.404,21.094],[107.476,21.269],[107.603,21.217]],
+[[107.521,20.927],[107.399,20.903],[107.551,21.034],[107.521,20.927]],
+[[104.064,10.391],[104.018,10.029],[103.85,10.371],[104.064,10.391]],
+[[102.427,11.989],[102.302,11.981],[102.277,12.152],[102.427,11.989]],
+[[103.97,1.331],[103.65,1.326],[103.818,1.447],[103.97,1.331]],
+[[100.289,5.295],[100.191,5.283],[100.246,5.468],[100.289,5.295]],
+[[99.848,6.466],[99.919,6.359],[99.744,6.263],[99.646,6.418],[99.848,6.466]],
+[[100.071,9.586],[99.962,9.422],[99.94,9.56],[100.071,9.586]],
+[[98.409,7.902],[98.296,7.776],[98.322,8.166],[98.409,7.902]],
+[[93.89,6.831],[93.829,6.749],[93.658,7.016],[93.822,7.237],[93.89,6.831]],
+[[92.503,10.555],[92.37,10.547],[92.353,10.751],[92.51,10.897],[92.503,10.555]],
+[[92.723,11.536],[92.534,11.873],[92.788,12.226],[92.857,13.358],[93.062,13.545],[92.886,12.942],[92.99,12.539],[92.864,12.436],[92.723,11.536]],
+[[98.21,10.953],[98.271,10.74],[98.08,10.887],[98.21,10.953]],
+[[98.516,11.905],[98.466,12.084],[98.61,11.957],[98.516,11.905]],
+[[98.554,11.745],[98.435,11.567],[98.376,11.792],[98.554,11.745]],
+[[98.414,12.598],[98.314,12.336],[98.312,12.678],[98.414,12.598]],
+[[98.315,13.099],[98.309,12.935],[98.265,13.202],[98.315,13.099]],
+[[94.477,15.946],[94.412,15.848],[94.601,16.206],[94.477,15.946]],
+[[93.691,18.684],[93.487,18.868],[93.745,18.866],[93.691,18.684]],
+[[93.492,19.893],[93.513,19.755],[93.413,19.95],[93.492,19.893]],
+[[93.01,19.924],[93.023,19.829],[92.915,20.086],[93.01,19.924]],
+[[93.715,19.558],[93.946,19.429],[93.902,19.332],[93.756,19.326],[93.715,19.558]],
+[[91.151,22.175],[91.045,22.105],[91.079,22.52],[91.151,22.175]],
+[[91.557,22.382],[91.411,22.476],[91.456,22.617],[91.557,22.382]],
+[[90.778,22.089],[90.515,22.065],[90.68,22.327],[90.503,22.835],[90.596,22.864],[90.868,22.485],[90.778,22.089]],
+[[-8.954,70.839],[-9.099,70.855],[-8.344,71.14],[-7.979,71.117],[-8.954,70.839]],
+[[-155.581,19.012],[-155.881,19.071],[-156.049,19.75],[-155.82,20.014],[-155.832,20.276],[-155.199,19.994],[-154.804,19.524],[-155.581,19.012]],
+[[-157.214,21.215],[-156.712,21.155],[-157.29,21.113],[-157.214,21.215]],
+[[-156.487,20.933],[-155.99,20.757],[-156.409,20.605],[-156.698,20.949],[-156.487,20.933]],
+[[-157.799,21.457],[-157.635,21.308],[-158.11,21.319],[-158.273,21.585],[-157.963,21.701],[-157.799,21.457]],
+[[-159.373,21.932],[-159.789,22.042],[-159.352,22.22],[-159.373,21.932]],
+[[177.415,51.883],[177.25,51.903],[177.67,52.103],[177.415,51.883]],
+[[173.723,52.36],[173.402,52.405],[173.776,52.495],[173.723,52.36]],
+[[172.812,53.013],[173.436,52.852],[172.935,52.752],[172.495,52.938],[172.812,53.013]],
+[[-172.742,60.457],[-172.232,60.299],[-173.074,60.493],[-172.924,60.607],[-172.742,60.457]],
+[[-160.685,55.315],[-160.553,55.381],[-160.488,55.185],[-160.795,55.145],[-160.84,55.335],[-160.685,55.315]],
+[[-162.298,54.847],[-162.434,54.932],[-162.265,54.983],[-162.298,54.847]],
+[[-159.873,55.129],[-160.227,54.923],[-159.92,55.268],[-159.873,55.129]],
+[[-170.733,52.581],[-170.827,52.601],[-170.585,52.668],[-170.733,52.581]],
+[[-165.842,54.071],[-166.106,54.145],[-165.693,54.1],[-165.842,54.071]],
+[[-165.561,54.137],[-165.654,54.253],[-165.408,54.197],[-165.561,54.137]],
+[[-167.964,53.345],[-169.089,52.832],[-168.69,53.227],[-168.38,53.283],[-168.288,53.5],[-167.828,53.508],[-167.964,53.345]],
+[[-166.615,53.901],[-166.231,53.933],[-166.549,53.701],[-166.309,53.698],[-166.77,53.476],[-167.809,53.324],[-166.741,53.713],[-167.071,53.783],[-167.038,53.942],[-166.673,54.006],[-166.615,53.901]],
+[[-172.465,52.272],[-172.62,52.273],[-172.314,52.33],[-172.465,52.272]],
+[[-173.553,52.136],[-173.023,52.079],[-173.992,52.123],[-173.553,52.136]],
+[[-174.677,52.035],[-175.296,52.022],[-174.306,52.216],[-174.436,52.317],[-174.169,52.42],[-174.018,52.332],[-174.121,52.135],[-174.677,52.035]],
+[[-176.593,51.867],[-176.452,51.736],[-176.962,51.604],[-176.698,51.986],[-176.593,51.867]],
+[[-177.148,51.717],[-177.67,51.701],[-177.11,51.929],[-177.148,51.717]],
+[[-177.879,51.65],[-178.195,51.882],[-177.644,51.826],[-177.879,51.65]],
+[[73.707,-53.137],[73.465,-53.184],[73.251,-52.976],[73.838,-53.113],[73.707,-53.137]],
+[[69.282,-49.059],[69.167,-48.883],[69.369,-48.89],[69.282,-49.059]],
+[[37.857,-46.944],[37.59,-46.908],[37.79,-46.837],[37.857,-46.944]],
+[[27.843,35.929],[27.716,35.957],[27.716,36.172],[28.232,36.434],[28.088,36.065],[27.843,35.929]],
+[[27.176,35.465],[27.071,35.598],[27.223,35.82],[27.176,35.465]],
+[[25.546,36.968],[25.362,37.07],[25.525,37.196],[25.546,36.968]],
+[[25.482,36.393],[25.371,36.359],[25.409,36.474],[25.482,36.393]],
+[[26.824,37.811],[27.055,37.709],[26.581,37.724],[26.824,37.811]],
+[[25.859,36.79],[25.743,36.79],[26.064,36.903],[25.859,36.79]],
+[[24.992,37.76],[24.7,37.962],[24.956,37.905],[24.992,37.76]],
+[[26.094,38.218],[25.892,38.243],[25.991,38.354],[25.846,38.574],[26.16,38.541],[26.094,38.218]],
+[[26.41,39.329],[26.547,38.994],[26.161,39.026],[26.273,39.198],[26.072,39.096],[25.844,39.2],[26.165,39.374],[26.41,39.329]],
+[[24.675,38.809],[24.541,38.789],[24.486,38.98],[24.675,38.809]],
+[[25.438,39.983],[25.357,39.808],[25.062,39.852],[25.058,40.0],[25.438,39.983]],
+[[24.774,40.615],[24.517,40.687],[24.719,40.786],[24.774,40.615]],
+[[25.97,40.136],[25.669,40.136],[25.918,40.238],[25.97,40.136]],
+[[-16.115,11.059],[-16.236,11.113],[-16.067,11.197],[-16.115,11.059]],
+[[-16.373,19.706],[-16.438,19.609],[-16.344,19.866],[-16.373,19.706]],
+[[-17.191,32.869],[-16.693,32.758],[-17.018,32.663],[-17.191,32.869]],
+[[-16.334,28.38],[-16.658,28.007],[-16.905,28.34],[-16.124,28.576],[-16.334,28.38]],
+[[-13.716,28.911],[-13.86,28.869],[-13.464,29.237],[-13.478,29.007],[-13.716,28.911]],
+[[-14.197,28.169],[-14.492,28.101],[-14.232,28.216],[-14.003,28.707],[-13.857,28.738],[-13.928,28.253],[-14.197,28.169]],
+[[-12.526,7.436],[-12.952,7.571],[-12.615,7.637],[-12.526,7.436]],
+[[-15.401,28.147],[-15.437,27.811],[-15.656,27.758],[-15.807,27.888],[-15.683,28.154],[-15.401,28.147]],
+[[-25.17,16.946],[-25.308,16.936],[-25.337,17.091],[-25.035,17.176],[-25.17,16.946]],
+[[-24.887,16.818],[-25.093,16.833],[-24.936,16.922],[-24.887,16.818]],
+[[-17.185,28.022],[-17.259,28.203],[-17.104,28.111],[-17.185,28.022]],
+[[-15.902,11.466],[-16.023,11.477],[-15.965,11.598],[-15.902,11.466]],
+[[-15.986,11.882],[-16.038,11.76],[-16.152,11.877],[-15.986,11.882]],
+[[-17.888,27.81],[-17.985,27.646],[-18.161,27.761],[-17.888,27.81]],
+[[-22.918,16.237],[-22.693,16.169],[-22.71,16.043],[-22.959,16.045],[-22.918,16.237]],
+[[-24.308,14.856],[-24.497,14.98],[-24.329,15.019],[-24.308,14.856]],
+[[-17.834,28.493],[-17.929,28.845],[-17.727,28.724],[-17.834,28.493]],
+[[-24.088,16.623],[-24.322,16.493],[-24.398,16.618],[-24.088,16.623]],
+[[-23.444,15.008],[-23.705,14.961],[-23.748,15.329],[-23.444,15.008]],
+[[44.476,-12.082],[44.505,-12.357],[44.22,-12.171],[44.476,-12.082]],
+[[45.18,-12.977],[45.092,-12.653],[45.223,-12.752],[45.18,-12.977]],
+[[43.466,-11.901],[43.227,-11.752],[43.299,-11.375],[43.466,-11.901]],
+[[39.711,-7.977],[39.603,-7.936],[39.907,-7.649],[39.711,-7.977]],
+[[39.496,-6.175],[39.481,-6.454],[39.182,-6.173],[39.309,-5.722],[39.496,-6.175]],
+[[57.651,-20.485],[57.318,-20.428],[57.657,-19.99],[57.792,-20.213],[57.651,-20.485]],
+[[55.797,-21.339],[55.363,-21.274],[55.233,-21.058],[55.311,-20.904],[55.662,-20.906],[55.839,-21.139],[55.797,-21.339]],
+[[48.342,-13.364],[48.191,-13.26],[48.309,-13.198],[48.342,-13.364]],
+[[49.936,-16.903],[49.824,-17.087],[50.023,-16.695],[49.936,-16.903]],
+[[39.865,-4.906],[39.749,-5.444],[39.673,-4.927],[39.865,-4.906]],
+[[8.736,3.758],[8.946,3.628],[8.704,3.224],[8.475,3.265],[8.465,3.451],[8.736,3.758]],
+[[6.66,0.121],[6.52,0.066],[6.468,0.227],[6.687,0.404],[6.66,0.121]],
+[[7.301,4.418],[7.14,4.395],[7.227,4.527],[7.301,4.418]],
+[[-44.129,-23.142],[-44.098,-23.169],[-44.32,-23.212],[-44.36,-23.172],[-44.243,-23.074],[-44.129,-23.142]],
+[[-48.584,-26.402],[-48.603,-26.414],[-48.666,-26.29],[-48.54,-26.17],[-48.498,-26.219],[-48.584,-26.402]],
+[[-48.486,-27.767],[-48.555,-27.812],[-48.542,-27.575],[-48.465,-27.436],[-48.415,-27.4],[-48.378,-27.451],[-48.41,-27.566],[-48.497,-27.707],[-48.486,-27.767]],
+[[-45.26,-23.889],[-45.261,-23.941],[-45.303,-23.915],[-45.413,-23.935],[-45.451,-23.896],[-45.302,-23.728],[-45.233,-23.825],[-45.26,-23.889]],
+[[10.958,33.722],[10.722,33.739],[10.745,33.889],[11.018,33.823],[10.958,33.722]],
+[[-4.412,54.185],[-4.614,54.059],[-4.785,54.073],[-4.699,54.225],[-4.615,54.267],[-4.509,54.377],[-4.425,54.407],[-4.377,54.393],[-4.338,54.269],[-4.412,54.185]],
+[[-6.608,56.585],[-6.669,56.594],[-6.57,56.661],[-6.484,56.666],[-6.608,56.585]],
+[[-5.105,55.449],[-5.231,55.448],[-5.331,55.481],[-5.393,55.618],[-5.371,55.667],[-5.318,55.709],[-5.185,55.691],[-5.105,55.574],[-5.105,55.449]],
+[[-5.778,56.344],[-6.313,56.294],[-6.326,56.321],[-6.298,56.339],[-6.185,56.357],[-6.139,56.491],[-6.32,56.569],[-6.286,56.612],[-6.103,56.646],[-5.947,56.535],[-5.761,56.491],[-5.778,56.344]],
+[[-6.129,55.931],[-6.058,55.723],[-6.088,55.658],[-6.305,55.607],[-6.27,55.67],[-6.302,55.781],[-6.491,55.697],[-6.463,55.808],[-6.413,55.855],[-6.311,55.856],[-6.129,55.931]],
+[[-5.97,55.815],[-6.042,55.807],[-6.072,55.893],[-5.912,55.975],[-5.97,55.992],[-5.939,56.045],[-5.725,56.119],[-5.97,55.815]],
+[[-1.043,60.514],[-1.166,60.604],[-1.093,60.72],[-1.043,60.514]],
+[[-1.308,60.538],[-1.052,60.444],[-1.245,59.971],[-1.299,59.879],[-1.356,59.911],[-1.291,60.153],[-1.664,60.283],[-1.375,60.333],[-1.572,60.494],[-1.308,60.538]],
+[[-3.165,58.794],[-3.279,58.782],[-3.367,58.84],[-3.395,58.91],[-3.272,58.905],[-3.212,58.814],[-3.165,58.794]],
+[[-4.197,53.321],[-4.049,53.306],[-4.084,53.264],[-4.373,53.134],[-4.419,53.178],[-4.472,53.176],[-4.553,53.26],[-4.568,53.386],[-4.462,53.419],[-4.315,53.417],[-4.197,53.321]],
+[[-2.549,59.231],[-2.662,59.23],[-2.604,59.289],[-2.407,59.298],[-2.549,59.231]],
+[[-2.929,58.742],[-3.035,58.823],[-2.896,58.828],[-2.929,58.742]],
+[[-3.057,59.03],[-3.071,59.005],[-2.762,58.956],[-2.826,58.893],[-2.995,58.939],[-3.167,58.919],[-3.223,58.939],[-3.242,59.0],[-3.332,58.971],[-3.354,59.019],[-3.31,59.131],[-3.249,59.144],[-3.051,59.099],[-3.02,59.058],[-3.057,59.03]],
+[[-7.187,62.139],[-7.065,62.073],[-7.423,62.14],[-7.187,62.139]],
+[[-6.631,62.228],[-6.656,62.094],[-6.841,62.119],[-6.725,61.951],[-7.172,62.286],[-6.631,62.228]],
+[[-2.729,59.187],[-2.815,59.162],[-2.852,59.182],[-2.861,59.247],[-3.052,59.324],[-2.976,59.347],[-2.815,59.241],[-2.731,59.227],[-2.729,59.187]],
+[[-6.406,62.259],[-6.544,62.206],[-6.555,62.356],[-6.406,62.259]],
+[[-6.199,58.363],[-6.326,58.189],[-6.555,58.093],[-6.403,58.076],[-6.425,58.021],[-6.683,57.911],[-6.797,57.828],[-6.854,57.827],[-6.957,57.75],[-7.083,57.814],[-6.857,57.924],[-7.057,58.003],[-6.985,58.05],[-7.088,58.095],[-7.085,58.182],[-7.028,58.222],[-6.886,58.183],[-6.726,58.189],[-6.776,58.302],[-6.237,58.503],[-6.194,58.435],[-6.199,58.363]],
+[[-6.279,56.965],[-6.346,56.954],[-6.433,57.018],[-6.322,57.051],[-6.261,57.01],[-6.279,56.965]],
+[[-6.145,57.505],[-6.164,57.409],[-6.136,57.314],[-5.88,57.263],[-5.706,57.269],[-5.669,57.227],[-5.914,57.063],[-5.987,57.044],[-6.015,57.052],[-6.034,57.201],[-6.163,57.182],[-6.323,57.202],[-6.442,57.327],[-6.675,57.363],[-6.761,57.442],[-6.704,57.496],[-6.643,57.483],[-6.583,57.507],[-6.617,57.563],[-6.379,57.603],[-6.358,57.667],[-6.247,57.651],[-6.166,57.585],[-6.145,57.505]],
+[[-7.206,57.683],[-7.093,57.627],[-7.183,57.533],[-7.321,57.534],[-7.515,57.602],[-7.47,57.653],[-7.206,57.683]],
+[[-7.25,57.115],[-7.381,57.131],[-7.422,57.229],[-7.411,57.381],[-7.267,57.372],[-7.25,57.115]],
+[[-9.948,53.913],[-9.953,53.885],[-10.062,53.96],[-10.266,53.978],[-10.181,54.017],[-9.996,54.003],[-9.956,53.987],[-9.948,53.913]],
+[[-7.417,56.965],[-7.505,56.952],[-7.543,56.972],[-7.523,57.007],[-7.455,57.019],[-7.407,57.0],[-7.417,56.965]],
+[[19.99,60.351],[20.259,60.261],[19.746,60.099],[19.687,60.268],[19.99,60.351]],
+[[21.218,63.241],[21.422,63.246],[21.253,63.152],[21.084,63.278],[21.218,63.241]],
+[[19.156,57.923],[19.039,57.911],[19.331,57.963],[19.156,57.923]],
+[[16.529,56.291],[16.401,56.311],[16.412,56.569],[17.118,57.32],[16.529,56.291]],
+[[15.088,55.022],[14.684,55.102],[14.714,55.238],[15.133,55.145],[15.088,55.022]],
+[[13.709,54.383],[13.364,54.246],[13.162,54.365],[13.177,54.544],[13.423,54.699],[13.709,54.383]],
+[[12.549,54.966],[12.119,54.914],[12.274,55.064],[12.549,54.966]],
+[[11.361,54.892],[11.74,54.807],[11.766,54.679],[11.036,54.773],[11.059,54.941],[11.361,54.892]],
+[[10.061,54.886],[9.806,54.906],[9.771,55.06],[10.061,54.886]],
+[[10.734,54.751],[10.622,54.851],[10.951,55.156],[10.734,54.751]],
+[[11.052,57.253],[10.874,57.262],[11.175,57.323],[11.052,57.253]],
+[[8.308,54.787],[8.405,55.059],[8.38,54.9],[8.63,54.892],[8.308,54.787]],
+[[-1.066,50.69],[-1.251,50.589],[-1.563,50.666],[-1.313,50.773],[-1.066,50.69]],
+[[4.886,53.071],[4.709,53.036],[4.886,53.183],[4.886,53.071]],
+[[10.395,42.858],[10.419,42.713],[10.11,42.785],[10.395,42.858]],
+[[8.479,39.068],[8.421,38.969],[8.359,39.099],[8.479,39.068]],
+[[4.294,39.842],[3.853,40.063],[4.226,40.032],[4.294,39.842]],
+[[1.445,38.919],[1.223,38.904],[1.349,39.081],[1.613,39.087],[1.445,38.919]],
+[[-31.137,39.407],[-31.283,39.394],[-31.261,39.497],[-31.137,39.407]],
+[[-27.075,38.643],[-27.386,38.766],[-27.127,38.79],[-27.075,38.643]],
+[[-25.649,37.841],[-25.182,37.838],[-25.439,37.715],[-25.846,37.894],[-25.649,37.841]],
+[[14.81,44.977],[14.438,45.099],[14.571,45.225],[14.81,44.977]],
+[[15.371,43.974],[15.437,43.9],[15.27,44.011],[15.371,43.974]],
+[[14.488,44.66],[14.312,44.9],[14.331,45.165],[14.488,44.66]],
+[[17.608,42.769],[17.744,42.7],[17.344,42.79],[17.608,42.769]],
+[[20.612,38.383],[20.761,38.071],[20.353,38.18],[20.563,38.475],[20.612,38.383]],
+[[20.888,37.805],[20.994,37.708],[20.819,37.665],[20.62,37.855],[20.888,37.805]],
+[[20.687,38.609],[20.555,38.583],[20.694,38.844],[20.687,38.609]],
+[[20.078,39.433],[19.884,39.462],[19.646,39.767],[19.926,39.774],[19.847,39.668],[20.078,39.433]],
+[[23.054,36.19],[22.911,36.221],[22.95,36.384],[23.054,36.19]],
+[[3.949,51.739],[4.075,51.649],[3.699,51.71],[3.949,51.739]],
+[[-51.014,69.552],[-51.234,69.552],[-51.35,69.855],[-50.679,69.849],[-51.014,69.552]],
+[[-37.031,65.532],[-37.187,65.531],[-37.223,65.695],[-36.953,65.663],[-37.031,65.532]],
+[[-53.535,71.041],[-53.958,71.128],[-53.584,71.297],[-53.432,71.153],[-53.535,71.041]],
+[[-55.017,72.791],[-55.567,72.564],[-56.215,72.719],[-55.017,72.791]],
+[[-46.267,60.781],[-46.382,60.66],[-46.79,60.78],[-46.205,60.944],[-46.267,60.781]],
+[[-122.394,47.395],[-122.51,47.358],[-122.486,47.489],[-122.394,47.395]],
+[[-122.573,48.157],[-122.383,47.923],[-122.742,48.225],[-122.629,48.384],[-122.542,48.294],[-122.697,48.229],[-122.573,48.157]],
+[[-126.641,49.606],[-126.939,49.718],[-126.926,49.838],[-126.738,49.844],[-126.641,49.606]],
+[[-125.184,50.097],[-125.301,50.414],[-125.091,50.268],[-125.184,50.097]],
+[[-119.882,34.08],[-119.549,34.028],[-119.81,33.968],[-119.882,34.08]],
+[[-118.348,33.386],[-118.446,33.317],[-118.569,33.464],[-118.348,33.386]],
+[[-71.365,41.485],[-71.393,41.467],[-71.384,41.571],[-71.354,41.542],[-71.365,41.485]],
+[[-74.133,39.681],[-74.25,39.529],[-74.253,39.558],[-74.107,39.746],[-74.133,39.681]],
+[[-74.188,40.523],[-74.236,40.519],[-74.188,40.615],[-74.069,40.649],[-74.08,40.586],[-74.188,40.523]],
+[[-64.73,32.293],[-64.863,32.274],[-64.668,32.382],[-64.73,32.293]],
+[[-70.51,41.376],[-70.785,41.327],[-70.829,41.359],[-70.616,41.457],[-70.525,41.415],[-70.51,41.376]],
+[[-71.241,41.492],[-71.346,41.469],[-71.28,41.62],[-71.232,41.654],[-71.241,41.492]],
+[[-69.978,41.266],[-70.055,41.249],[-70.233,41.286],[-70.063,41.328],[-70.041,41.397],[-69.978,41.266]],
+[[-75.544,35.24],[-75.69,35.222],[-75.536,35.279],[-75.504,35.769],[-75.544,35.24]],
+[[-84.908,29.643],[-85.117,29.633],[-84.737,29.732],[-84.908,29.643]],
+[[-77.658,24.249],[-77.755,24.163],[-77.562,24.137],[-77.574,23.739],[-77.771,23.753],[-78.0,24.22],[-77.658,24.249]],
+[[-77.669,21.952],[-77.919,22.088],[-77.634,22.054],[-77.669,21.952]],
+[[-77.226,25.904],[-77.403,26.025],[-77.247,26.156],[-77.239,26.561],[-77.511,26.846],[-77.944,26.904],[-77.534,26.903],[-77.066,26.53],[-77.226,25.904]],
+[[-74.058,22.723],[-74.275,22.712],[-74.307,22.84],[-74.058,22.723]],
+[[-73.027,21.192],[-73.165,20.979],[-73.681,20.976],[-73.523,21.191],[-73.235,21.154],[-73.058,21.313],[-73.027,21.192]],
+[[-74.207,22.214],[-73.85,22.731],[-73.837,22.538],[-74.207,22.214]],
+[[-76.649,25.487],[-76.127,25.141],[-76.17,24.649],[-76.32,24.818],[-76.16,25.119],[-76.781,25.427],[-76.711,25.565],[-76.649,25.487]],
+[[-74.84,22.894],[-75.223,23.165],[-75.131,23.268],[-75.316,23.668],[-74.84,22.894]],
+[[-75.308,24.2],[-75.503,24.139],[-75.409,24.266],[-75.727,24.689],[-75.308,24.2]],
+[[-77.744,24.707],[-77.745,24.463],[-78.045,24.287],[-78.435,24.628],[-78.243,24.654],[-78.163,25.202],[-77.744,24.707]],
+[[-82.562,21.572],[-82.96,21.441],[-83.184,21.593],[-82.974,21.592],[-83.083,21.791],[-82.991,21.943],[-82.715,21.89],[-82.562,21.572]],
+[[-78.493,26.729],[-77.922,26.691],[-78.744,26.501],[-78.986,26.69],[-78.798,26.582],[-78.597,26.798],[-78.493,26.729]],
+[[-80.382,25.142],[-80.581,24.954],[-80.257,25.348],[-80.382,25.142]],
+[[-87.853,17.423],[-87.93,17.283],[-87.826,17.546],[-87.853,17.423]],
+[[-91.684,18.677],[-91.816,18.676],[-91.537,18.76],[-91.684,18.677]],
+[[-86.94,20.303],[-86.978,20.49],[-86.763,20.579],[-86.94,20.303]],
+[[-60.895,13.822],[-60.951,13.718],[-61.073,13.866],[-60.908,14.093],[-60.895,13.822]],
+[[-60.826,14.494],[-61.064,14.467],[-61.011,14.602],[-61.213,14.849],[-60.927,14.755],[-60.826,14.494]],
+[[-61.012,10.134],[-61.906,10.069],[-61.499,10.269],[-61.478,10.603],[-61.651,10.718],[-60.918,10.84],[-61.012,10.134]],
+[[-68.206,12.145],[-68.254,12.032],[-68.369,12.302],[-68.206,12.145]],
+[[-63.849,11.131],[-63.918,10.888],[-64.402,10.982],[-63.849,11.131]],
+[[-61.282,15.249],[-61.458,15.633],[-61.277,15.527],[-61.282,15.249]],
+[[-61.327,16.23],[-61.522,16.228],[-61.471,16.507],[-61.173,16.256],[-61.327,16.23]],
+[[-61.59,16.007],[-61.759,16.062],[-61.748,16.355],[-61.552,16.271],[-61.59,16.007]],
+[[-61.175,13.158],[-61.268,13.288],[-61.139,13.359],[-61.175,13.158]],
+[[-73.041,22.429],[-72.747,22.327],[-73.162,22.381],[-73.041,22.429]],
+[[-160.919,58.577],[-161.131,58.668],[-160.715,58.795],[-160.919,58.577]],
+[[-153.007,57.125],[-153.375,57.052],[-153.285,57.185],[-152.908,57.152],[-153.007,57.125]],
+[[-152.486,58.485],[-152.637,58.542],[-152.368,58.611],[-152.486,58.485]],
+[[-155.566,55.821],[-155.737,55.83],[-155.594,55.924],[-155.566,55.821]],
+[[-154.209,56.515],[-154.322,56.571],[-154.11,56.603],[-154.209,56.515]],
+[[-146.394,60.45],[-146.102,60.411],[-146.595,60.268],[-146.703,60.396],[-146.394,60.45]],
+[[-147.736,59.813],[-147.872,59.828],[-147.181,60.358],[-146.958,60.289],[-147.736,59.813]],
+[[-148.022,60.065],[-148.272,60.053],[-147.914,60.092],[-148.022,60.065]],
+[[-147.658,60.45],[-147.816,60.185],[-147.891,60.299],[-147.658,60.45]],
+[[-132.862,54.894],[-132.617,54.892],[-132.706,54.684],[-133.429,55.304],[-133.097,55.214],[-132.862,54.894]],
+[[-133.99,56.845],[-133.738,56.65],[-133.95,56.128],[-134.19,56.077],[-134.195,56.414],[-134.084,56.456],[-134.374,56.839],[-133.99,56.845]],
+[[-133.305,55.544],[-133.65,55.269],[-133.737,55.497],[-133.305,55.544]],
+[[-131.34,55.08],[-131.232,54.904],[-131.592,55.026],[-131.578,55.249],[-131.34,55.08]],
+[[-132.747,56.526],[-132.948,56.567],[-132.843,56.795],[-132.568,56.576],[-132.747,56.526]],
+[[-132.112,56.109],[-132.133,55.943],[-132.369,55.94],[-132.699,56.198],[-132.38,56.499],[-132.067,56.244],[-132.112,56.109]],
+[[-132.78,56.247],[-133.038,56.365],[-132.643,56.435],[-132.78,56.247]],
+[[-130.927,54.479],[-130.907,54.632],[-130.758,54.614],[-130.927,54.479]],
+[[-130.236,53.959],[-130.384,53.844],[-130.707,53.921],[-130.448,54.089],[-130.236,53.959]],
+[[-129.849,53.168],[-130.518,53.544],[-130.395,53.62],[-129.945,53.436],[-129.755,53.245],[-129.849,53.168]],
+[[-127.925,51.474],[-128.142,51.647],[-127.999,51.704],[-127.925,51.474]],
+[[-128.369,52.401],[-128.44,52.696],[-128.247,52.784],[-128.369,52.401]],
+[[-129.168,53.118],[-129.324,53.142],[-129.238,53.33],[-129.168,53.118]],
+[[-139.043,69.577],[-139.291,69.598],[-138.879,69.59],[-139.043,69.577]],
+[[-60.998,8.867],[-61.069,8.947],[-60.916,9.07],[-60.861,8.95],[-60.998,8.867]],
+[[-80.132,-2.973],[-80.273,-2.996],[-80.224,-2.753],[-79.909,-2.726],[-80.132,-2.973]],
+[[-51.833,-1.434],[-51.938,-1.453],[-51.546,-0.65],[-51.254,-0.541],[-51.161,-0.667],[-51.276,-1.022],[-51.833,-1.434]],
+[[-60.821,9.138],[-60.941,9.106],[-60.736,9.203],[-60.821,9.138]],
+[[-44.499,-2.94],[-44.598,-3.038],[-44.481,-2.718],[-44.499,-2.94]],
+[[-38.744,-13.097],[-38.783,-13.119],[-38.787,-13.055],[-38.685,-12.975],[-38.668,-12.88],[-38.615,-12.924],[-38.601,-12.993],[-38.744,-13.097]],
+[[-38.904,-13.473],[-38.938,-13.532],[-38.978,-13.524],[-39.022,-13.446],[-38.98,-13.398],[-38.907,-13.401],[-38.904,-13.473]],
+[[-49.738,0.268],[-49.917,-0.023],[-50.339,0.043],[-50.273,0.232],[-49.738,0.268]],
+[[-50.299,1.939],[-50.456,1.91],[-50.491,2.129],[-50.342,2.142],[-50.299,1.939]],
+[[-50.653,-0.132],[-50.926,-0.327],[-51.038,-0.226],[-50.842,-0.05],[-50.653,-0.132]],
+[[-49.444,-0.112],[-49.83,-0.094],[-49.503,0.084],[-49.372,0.001],[-49.444,-0.112]],
+[[-50.426,0.139],[-50.444,-0.008],[-50.624,0.054],[-50.373,0.591],[-50.426,0.139]],
+[[-50.153,0.393],[-50.261,0.359],[-50.282,0.517],[-50.059,0.638],[-50.153,0.393]],
+[[-90.335,-0.772],[-90.532,-0.581],[-90.269,-0.485],[-90.193,-0.659],[-90.335,-0.772]],
+[[-89.419,-0.911],[-89.609,-0.889],[-89.288,-0.69],[-89.419,-0.911]],
+[[-81.603,7.333],[-81.852,7.453],[-81.812,7.592],[-81.603,7.333]],
+[[-91.426,-0.461],[-91.611,-0.444],[-91.647,-0.284],[-91.46,-0.256],[-91.426,-0.461]],
+[[-91.272,0.025],[-90.8,-0.752],[-91.131,-1.02],[-91.495,-0.861],[-91.121,-0.559],[-91.429,-0.023],[-91.597,0.002],[-91.361,0.126],[-91.272,0.025]],
+[[-90.574,-0.334],[-90.868,-0.271],[-90.78,-0.16],[-90.574,-0.334]],
+[[-106.502,21.611],[-106.607,21.561],[-106.639,21.698],[-106.502,21.611]],
+[[-110.914,18.741],[-111.064,18.782],[-110.989,18.863],[-110.914,18.741]],
+[[-110.567,25.003],[-110.539,24.892],[-110.699,25.081],[-110.567,25.003]],
+[[-113.156,29.052],[-113.496,29.308],[-113.587,29.573],[-113.202,29.302],[-113.156,29.052]],
+[[-115.171,28.069],[-115.353,28.104],[-115.234,28.368],[-115.171,28.069]],
+[[-112.203,29.005],[-112.278,28.769],[-112.514,28.848],[-112.424,29.204],[-112.285,29.24],[-112.203,29.005]],
+[[-112.057,24.546],[-112.297,24.79],[-112.159,25.286],[-112.195,24.841],[-112.057,24.546]],
+[[166.979,-45.18],[167.023,-45.3],[166.893,-45.241],[166.979,-45.18]],
+[[124.608,11.492],[124.36,11.666],[124.511,11.687],[124.608,11.492]],
+[[122.977,-8.545],[122.888,-8.587],[123.153,-8.476],[122.977,-8.545]],
+[[117.556,-8.367],[117.491,-8.183],[117.665,-8.148],[117.556,-8.367]],
+[[70.021,66.502],[69.469,66.716],[70.077,66.696],[70.021,66.502]],
+[[96.854,76.199],[96.739,76.207],[96.835,76.345],[97.053,76.303],[96.854,76.199]],
+[[100.136,79.614],[99.915,79.602],[100.3,79.67],[100.136,79.614]],
+[[161.467,68.901],[161.137,69.11],[161.083,69.406],[161.505,69.639],[161.609,69.501],[161.351,69.369],[161.467,68.901]],
+[[113.998,22.21],[113.839,22.242],[114.044,22.333],[113.998,22.21]],
+[[-86.589,71.011],[-85.644,71.152],[-84.824,71.029],[-84.699,71.631],[-85.339,71.697],[-85.912,71.987],[-85.322,72.233],[-84.284,72.044],[-84.842,72.308],[-84.623,72.377],[-85.341,72.422],[-85.65,72.722],[-85.262,72.954],[-84.257,72.797],[-85.455,73.105],[-84.416,73.456],[-83.782,73.417],[-83.904,73.528],[-83.41,73.632],[-81.605,73.696],[-81.152,73.314],[-80.603,73.121],[-80.592,72.928],[-80.277,72.77],[-81.229,72.312],[-80.611,72.451],[-80.941,72.21],[-80.691,72.103],[-80.921,72.072],[-80.925,71.908],[-80.182,72.209],[-79.884,72.177],[-80.109,72.332],[-79.831,72.446],[-79.0,72.272],[-79.008,72.043],[-78.585,71.881],[-78.863,72.101],[-78.699,72.351],[-77.517,72.178],[-78.287,72.36],[-78.484,72.471],[-78.422,72.572],[-76.894,72.721],[-75.704,72.572],[-75.071,72.323],[-75.923,71.717],[-75.148,72.063],[-74.266,72.038],[-74.316,71.843],[-75.205,71.709],[-74.701,71.676],[-74.996,71.218],[-74.488,71.648],[-73.867,71.771],[-73.714,71.72],[-74.197,71.404],[-73.713,71.588],[-73.181,71.283],[-73.278,71.538],[-72.902,71.678],[-71.641,71.516],[-71.187,71.279],[-72.633,70.831],[-71.743,71.047],[-70.673,71.052],[-70.762,70.792],[-71.89,70.432],[-71.276,70.5],[-71.429,70.128],[-70.98,70.581],[-70.085,70.83],[-68.496,70.61],[-68.358,70.523],[-68.483,70.415],[-70.058,70.043],[-68.778,70.204],[-69.008,69.979],[-68.744,69.941],[-68.231,70.112],[-68.327,70.18],[-68.121,70.315],[-67.855,70.282],[-67.364,70.034],[-67.193,69.757],[-68.02,69.77],[-69.251,69.512],[-67.361,69.473],[-66.676,69.258],[-66.803,69.153],[-67.938,69.248],[-69.041,69.098],[-68.416,69.172],[-67.752,69.039],[-67.883,68.784],[-69.319,68.857],[-68.21,68.703],[-67.938,68.524],[-66.714,68.446],[-67.033,68.326],[-66.831,68.216],[-66.923,68.066],[-66.663,68.034],[-66.631,68.211],[-66.212,68.28],[-66.526,67.851],[-65.942,68.071],[-65.864,67.923],[-65.509,67.968],[-65.541,67.766],[-65.401,67.675],[-65.415,67.879],[-64.977,68.043],[-64.835,67.99],[-65.021,67.788],[-64.638,67.84],[-63.85,67.566],[-64.077,67.496],[-64.008,67.347],[-64.7,67.351],[-64.589,67.316],[-63.836,67.264],[-63.592,67.378],[-63.04,67.235],[-63.702,66.822],[-62.38,66.905],[-62.124,67.047],[-61.3,66.649],[-62.123,66.643],[-61.576,66.412],[-61.863,66.313],[-62.553,66.407],[-62.406,66.316],[-62.534,66.227],[-61.992,66.035],[-62.624,66.016],[-62.382,65.833],[-62.659,65.64],[-63.169,65.657],[-63.459,65.853],[-63.421,65.709],[-63.651,65.661],[-63.337,65.617],[-63.363,65.23],[-63.607,64.928],[-64.346,65.172],[-64.27,65.401],[-64.555,65.117],[-65.402,65.764],[-64.445,66.317],[-65.004,66.078],[-65.826,65.997],[-65.656,66.205],[-66.064,66.133],[-66.986,66.627],[-67.307,66.57],[-67.225,66.31],[-67.883,66.467],[-67.183,66.034],[-67.35,65.93],[-67.828,65.965],[-68.46,66.249],[-68.749,66.2],[-68.217,66.079],[-68.187,65.871],[-67.866,65.774],[-67.937,65.565],[-67.57,65.644],[-67.118,65.44],[-67.337,65.347],[-66.831,65.074],[-66.697,64.815],[-66.635,65.0],[-66.224,64.854],[-66.215,64.722],[-65.939,64.886],[-65.432,64.726],[-65.275,64.632],[-65.529,64.505],[-65.075,64.437],[-65.58,64.294],[-65.17,64.028],[-64.678,64.028],[-64.798,63.916],[-64.411,63.706],[-64.562,63.68],[-64.514,63.264],[-64.665,63.245],[-65.192,63.764],[-65.069,63.263],[-64.672,62.922],[-65.163,62.933],[-65.108,62.626],[-66.224,63.107],[-66.229,62.991],[-66.414,63.027],[-66.655,63.265],[-66.697,63.07],[-67.893,63.734],[-67.723,63.423],[-68.494,63.725],[-68.911,63.703],[-68.141,63.172],[-67.676,63.094],[-67.737,63.01],[-65.98,62.209],[-66.133,62.102],[-66.059,61.914],[-66.324,61.87],[-68.634,62.281],[-69.605,62.768],[-70.236,62.763],[-71.106,63.002],[-70.946,63.121],[-71.347,63.066],[-71.992,63.416],[-71.381,63.58],[-72.29,63.728],[-72.174,63.893],[-72.498,63.823],[-73.455,64.399],[-73.271,64.583],[-73.91,64.578],[-74.065,64.425],[-74.13,64.608],[-74.681,64.831],[-74.919,64.766],[-74.695,64.497],[-75.715,64.524],[-75.767,64.392],[-76.856,64.238],[-77.791,64.367],[-78.175,64.618],[-78.055,64.983],[-77.361,65.197],[-77.46,65.356],[-77.327,65.453],[-75.828,65.227],[-75.52,65.056],[-75.589,64.905],[-75.452,64.842],[-75.357,65.009],[-75.799,65.298],[-73.551,65.485],[-73.746,65.767],[-74.416,66.167],[-73.033,66.728],[-72.789,67.031],[-72.22,67.254],[-73.284,68.357],[-73.821,68.363],[-73.852,68.701],[-74.118,68.701],[-73.989,68.549],[-74.422,68.58],[-74.91,68.823],[-74.743,68.913],[-74.954,68.961],[-74.717,69.046],[-74.855,69.066],[-76.585,68.699],[-76.557,69.009],[-75.954,69.031],[-75.648,69.213],[-76.52,69.517],[-76.234,69.662],[-77.09,69.635],[-76.859,69.775],[-77.592,69.846],[-77.774,70.239],[-78.283,70.229],[-79.066,70.604],[-79.405,70.401],[-78.81,70.179],[-78.819,70.01],[-79.093,69.925],[-81.652,70.095],[-81.024,69.9],[-80.843,69.792],[-80.922,69.731],[-81.565,69.943],[-82.294,69.837],[-83.15,70.009],[-85.78,70.037],[-86.322,70.145],[-86.5,70.35],[-86.397,70.465],[-87.901,70.252],[-88.848,70.523],[-89.456,71.062],[-87.14,71.012],[-89.693,71.423],[-90.025,71.949],[-89.664,72.158],[-89.859,72.248],[-89.817,72.468],[-89.358,72.804],[-89.225,73.108],[-88.705,73.403],[-87.72,73.723],[-86.769,73.834],[-85.009,73.779],[-86.086,73.26],[-86.668,72.763],[-86.323,72.461],[-86.218,71.899],[-85.023,71.353],[-86.589,71.011]],
+[[-69.489,83.017],[-66.423,82.927],[-68.469,82.653],[-64.905,82.901],[-63.499,82.793],[-63.643,82.713],[-63.085,82.565],[-63.247,82.45],[-61.697,82.489],[-61.207,82.341],[-62.177,82.043],[-68.689,81.293],[-64.78,81.493],[-69.551,80.383],[-70.713,80.54],[-70.265,80.234],[-72.056,80.123],[-70.559,80.071],[-71.356,79.911],[-71.11,79.848],[-71.388,79.762],[-72.437,79.694],[-74.394,79.874],[-74.66,79.835],[-73.472,79.756],[-73.201,79.597],[-75.503,79.414],[-76.899,79.512],[-75.603,79.24],[-74.481,79.229],[-74.532,79.053],[-78.582,79.075],[-77.883,78.942],[-76.256,79.007],[-74.433,78.724],[-74.879,78.545],[-76.416,78.512],[-75.193,78.328],[-75.97,77.993],[-78.013,77.946],[-78.076,77.519],[-78.493,77.369],[-80.573,77.315],[-81.659,77.525],[-81.278,77.365],[-82.057,77.297],[-79.497,77.196],[-79.221,76.936],[-78.289,76.978],[-77.999,76.852],[-78.284,76.571],[-80.8,76.174],[-80.997,76.215],[-80.835,76.369],[-80.975,76.47],[-82.53,76.723],[-82.233,76.466],[-83.886,76.453],[-84.224,76.675],[-84.275,76.357],[-85.344,76.313],[-86.454,76.585],[-86.68,76.377],[-87.354,76.448],[-87.49,76.586],[-87.498,76.386],[-88.396,76.405],[-88.496,76.773],[-88.614,76.651],[-88.546,76.421],[-89.57,76.492],[-89.5,76.827],[-88.556,77.072],[-86.812,77.185],[-87.681,77.436],[-88.095,77.719],[-88.017,77.785],[-86.755,77.864],[-85.588,77.461],[-84.487,77.368],[-83.608,77.442],[-82.595,77.992],[-83.779,77.533],[-84.861,77.5],[-85.289,77.559],[-85.292,77.764],[-85.548,77.928],[-84.223,78.176],[-84.91,78.24],[-84.783,78.528],[-85.586,78.11],[-86.218,78.081],[-85.92,78.343],[-86.913,78.127],[-87.552,78.177],[-87.491,78.417],[-86.808,78.774],[-85.004,78.912],[-83.271,78.77],[-81.75,78.976],[-84.412,78.997],[-84.568,79.071],[-83.576,79.054],[-85.269,79.664],[-86.421,79.845],[-86.615,80.124],[-86.499,80.258],[-83.724,80.229],[-81.688,79.686],[-80.476,79.606],[-80.124,79.669],[-81.01,79.693],[-82.987,80.323],[-76.863,80.865],[-78.716,80.952],[-78.287,81.168],[-76.885,81.43],[-79.198,81.118],[-79.761,80.842],[-81.007,80.655],[-82.884,80.578],[-82.222,80.772],[-85.146,80.521],[-86.615,80.63],[-85.246,80.988],[-83.289,81.148],[-85.781,81.035],[-87.712,80.656],[-89.263,80.914],[-86.477,81.036],[-84.941,81.286],[-89.623,81.032],[-89.981,81.125],[-89.209,81.25],[-89.674,81.329],[-89.427,81.387],[-87.597,81.526],[-90.304,81.401],[-90.609,81.43],[-89.822,81.635],[-91.684,81.636],[-90.942,81.827],[-88.063,82.096],[-87.018,81.959],[-85.045,81.983],[-86.616,82.219],[-84.897,82.449],[-82.634,82.077],[-82.327,82.092],[-82.747,82.196],[-82.537,82.247],[-79.425,81.854],[-82.448,82.395],[-81.681,82.519],[-82.117,82.629],[-80.81,82.586],[-81.178,82.745],[-81.01,82.779],[-78.749,82.679],[-80.155,82.911],[-79.886,82.939],[-77.48,82.883],[-76.009,82.535],[-75.566,82.609],[-77.125,83.009],[-74.414,83.013],[-72.659,82.722],[-73.441,82.946],[-72.069,83.106],[-70.94,82.902],[-71.424,83.021],[-69.97,83.116],[-69.489,83.017]],
+[[-94.308,71.765],[-93.81,71.766],[-93.031,71.336],[-92.883,71.069],[-92.981,70.852],[-91.564,70.178],[-92.321,70.235],[-92.512,70.104],[-91.977,70.039],[-92.888,69.668],[-91.912,69.531],[-91.202,69.645],[-91.44,69.526],[-90.416,69.457],[-91.237,69.286],[-90.479,68.881],[-90.574,68.475],[-90.248,68.267],[-89.898,68.491],[-89.667,69.015],[-89.28,69.255],[-88.041,68.812],[-87.828,68.3],[-88.347,68.288],[-88.314,67.95],[-87.359,67.177],[-86.561,67.482],[-86.398,67.8],[-85.953,68.072],[-85.69,68.671],[-84.868,68.773],[-85.107,68.844],[-84.862,69.074],[-85.387,69.232],[-85.507,69.845],[-82.618,69.691],[-82.374,69.642],[-82.755,69.494],[-82.31,69.41],[-82.228,69.249],[-81.322,69.139],[-81.958,68.884],[-81.381,68.85],[-81.282,68.657],[-82.553,68.446],[-82.222,68.145],[-82.013,68.194],[-82.063,67.928],[-81.294,67.497],[-81.387,67.189],[-82.642,66.588],[-83.523,66.369],[-83.998,66.729],[-84.846,67.029],[-85.111,66.891],[-84.639,66.902],[-83.798,66.238],[-84.324,66.291],[-84.478,66.179],[-85.604,66.568],[-86.708,66.523],[-86.685,66.36],[-85.959,66.119],[-87.453,65.339],[-87.97,65.349],[-89.749,65.936],[-91.427,65.948],[-89.924,65.78],[-88.974,65.348],[-87.392,65.261],[-87.003,65.109],[-88.106,64.183],[-88.818,63.992],[-89.201,64.114],[-89.132,63.969],[-90.042,64.141],[-89.856,63.957],[-90.168,63.979],[-90.013,63.804],[-90.245,63.642],[-90.946,63.588],[-92.338,63.788],[-93.696,64.147],[-93.56,63.865],[-93.27,63.841],[-93.379,63.948],[-92.157,63.692],[-92.465,63.555],[-91.842,63.698],[-90.97,63.443],[-90.711,63.304],[-90.699,63.064],[-91.449,62.804],[-92.361,62.819],[-91.936,62.592],[-92.551,62.547],[-92.768,62.38],[-92.528,62.168],[-93.205,62.365],[-92.906,62.215],[-93.333,61.933],[-93.582,61.942],[-93.312,61.767],[-93.913,61.481],[-93.889,61.344],[-94.083,61.304],[-94.068,61.139],[-94.509,60.605],[-94.762,60.498],[-94.647,60.416],[-94.788,59.268],[-94.957,59.069],[-94.287,58.716],[-94.332,58.297],[-94.123,58.737],[-93.179,58.726],[-92.433,57.32],[-92.798,56.922],[-90.592,57.224],[-88.826,56.814],[-87.482,56.021],[-85.677,55.601],[-85.218,55.349],[-85.365,55.079],[-85.061,55.286],[-83.911,55.315],[-82.393,55.068],[-82.219,54.813],[-82.424,54.245],[-82.141,53.818],[-82.292,53.031],[-81.599,52.433],[-81.828,52.224],[-81.466,52.204],[-80.588,51.667],[-80.443,51.389],[-80.851,51.125],[-80.478,51.307],[-80.104,51.283],[-79.348,50.763],[-79.737,51.186],[-79.339,51.628],[-78.903,51.2],[-78.731,51.497],[-78.982,51.775],[-78.448,52.261],[-78.744,52.655],[-79.1,53.657],[-78.946,53.832],[-79.075,53.932],[-78.996,54.002],[-79.242,54.099],[-79.139,54.157],[-79.712,54.672],[-77.775,55.291],[-76.762,55.996],[-76.546,56.359],[-76.573,57.181],[-76.891,57.758],[-77.157,58.019],[-78.515,58.682],[-78.431,58.902],[-77.761,59.38],[-77.859,59.476],[-77.726,59.676],[-77.349,59.579],[-77.485,59.685],[-77.289,60.022],[-77.586,60.088],[-77.453,60.146],[-77.681,60.427],[-77.504,60.543],[-77.791,60.64],[-77.59,60.809],[-78.181,60.819],[-77.514,61.556],[-78.021,61.832],[-78.133,62.282],[-77.372,62.573],[-75.676,62.25],[-75.79,62.18],[-75.341,62.312],[-74.633,62.116],[-73.705,62.473],[-72.687,62.125],[-72.772,61.84],[-72.226,61.832],[-72.04,61.68],[-72.216,61.587],[-71.638,61.617],[-71.854,61.44],[-71.423,61.159],[-70.279,61.069],[-69.992,60.856],[-69.503,61.04],[-69.405,60.847],[-69.751,60.487],[-69.674,60.076],[-70.655,60.026],[-69.734,59.918],[-69.579,59.675],[-69.682,59.342],[-69.344,59.303],[-69.532,58.869],[-69.784,58.956],[-70.154,58.761],[-69.79,58.689],[-68.698,58.905],[-68.381,58.744],[-68.229,58.485],[-68.357,58.163],[-69.041,57.902],[-68.414,58.052],[-68.021,58.485],[-67.888,58.296],[-68.064,58.139],[-67.756,58.405],[-67.678,57.991],[-67.57,58.213],[-66.722,58.491],[-66.362,58.791],[-66.091,58.659],[-66.002,58.431],[-66.043,58.821],[-65.384,59.06],[-65.7,59.213],[-65.412,59.315],[-65.475,59.47],[-65.038,59.388],[-65.407,59.539],[-65.433,59.777],[-65.028,59.771],[-65.172,59.908],[-64.817,60.331],[-64.499,60.268],[-64.42,60.171],[-64.768,60.012],[-64.283,60.064],[-64.226,59.741],[-64.056,59.823],[-63.75,59.513],[-63.945,59.38],[-63.415,59.194],[-63.971,59.054],[-63.248,59.068],[-63.282,58.867],[-63.05,58.878],[-62.874,58.672],[-63.537,58.33],[-62.594,58.474],[-62.812,58.2],[-63.262,58.015],[-62.486,58.154],[-61.959,57.912],[-61.968,57.612],[-62.496,57.489],[-61.921,57.421],[-61.977,57.248],[-61.334,57.011],[-61.372,56.681],[-62.497,56.802],[-61.738,56.526],[-61.94,56.424],[-61.425,56.361],[-61.713,56.231],[-61.365,56.216],[-61.301,56.047],[-61.45,55.996],[-61.089,55.866],[-60.743,55.941],[-60.562,55.727],[-60.341,55.785],[-60.408,55.65],[-60.192,55.481],[-60.617,55.06],[-59.759,55.31],[-59.438,55.176],[-59.838,54.814],[-59.26,55.2],[-58.997,55.149],[-58.78,54.838],[-57.962,54.876],[-57.404,54.591],[-58.633,54.05],[-59.823,53.834],[-60.145,53.596],[-60.395,53.653],[-60.1,53.487],[-60.329,53.266],[-58.652,53.978],[-57.928,54.104],[-58.361,54.154],[-58.192,54.228],[-57.416,54.163],[-57.135,53.792],[-57.524,53.611],[-57.332,53.469],[-56.841,53.739],[-56.465,53.765],[-55.859,53.344],[-55.803,52.643],[-56.325,52.545],[-55.746,52.475],[-55.777,52.364],[-56.012,52.394],[-55.695,52.138],[-56.976,51.458],[-58.51,51.295],[-59.886,50.316],[-61.725,50.104],[-62.715,50.302],[-66.496,50.212],[-66.941,49.994],[-67.372,49.348],[-68.282,49.197],[-69.674,48.199],[-71.018,48.456],[-69.775,48.098],[-70.706,47.14],[-71.268,46.796],[-72.981,46.21],[-73.477,45.738],[-74.315,45.531],[-73.974,45.345],[-74.709,45.004],[-73.558,45.425],[-73.16,46.01],[-72.109,46.551],[-70.519,47.033],[-68.816,48.366],[-66.598,49.126],[-65.523,49.266],[-64.568,49.105],[-64.216,48.874],[-64.514,48.841],[-64.246,48.691],[-64.254,48.55],[-65.259,48.021],[-65.927,48.189],[-66.704,48.022],[-65.849,47.911],[-65.607,47.67],[-65.002,47.847],[-64.703,47.725],[-64.912,47.369],[-65.319,47.101],[-64.831,47.061],[-64.906,46.888],[-64.542,46.24],[-63.916,46.166],[-63.832,46.107],[-64.056,46.021],[-63.293,45.752],[-62.701,45.741],[-62.75,45.648],[-62.483,45.622],[-61.956,45.868],[-61.777,45.656],[-61.35,45.574],[-61.282,45.441],[-61.461,45.367],[-61.032,45.292],[-63.306,44.643],[-63.604,44.683],[-63.61,44.48],[-64.0,44.645],[-64.101,44.487],[-64.286,44.55],[-64.276,44.334],[-64.862,43.868],[-65.344,43.55],[-65.738,43.561],[-65.887,43.795],[-66.126,43.814],[-66.193,44.144],[-65.868,44.569],[-66.146,44.436],[-66.022,44.562],[-64.448,45.337],[-64.135,45.023],[-64.093,45.217],[-63.368,45.365],[-64.873,45.355],[-64.315,45.836],[-64.633,45.947],[-64.779,45.638],[-65.884,45.223],[-66.11,45.317],[-66.027,45.418],[-66.44,45.096],[-67.125,45.169],[-66.987,44.828],[-68.057,44.384],[-68.451,44.508],[-68.533,44.259],[-68.812,44.339],[-68.763,44.571],[-69.226,43.986],[-69.624,43.881],[-69.653,43.994],[-69.808,43.772],[-70.179,43.766],[-70.778,42.941],[-70.829,42.825],[-70.781,42.721],[-70.736,42.669],[-70.624,42.672],[-70.613,42.623],[-70.831,42.553],[-71.046,42.331],[-70.738,42.229],[-70.618,42.04],[-70.656,41.987],[-70.549,41.939],[-70.515,41.803],[-70.427,41.757],[-70.295,41.729],[-70.001,41.826],[-70.11,42.03],[-70.173,42.063],[-70.196,42.035],[-70.241,42.091],[-70.109,42.078],[-69.942,41.808],[-70.06,41.677],[-70.405,41.627],[-70.657,41.534],[-70.666,41.71],[-70.701,41.715],[-70.974,41.549],[-71.08,41.538],[-71.169,41.489],[-71.204,41.641],[-71.149,41.746],[-71.271,41.681],[-71.39,41.795],[-71.364,41.703],[-71.427,41.633],[-71.444,41.454],[-71.523,41.379],[-71.769,41.331],[-71.93,41.341],[-72.265,41.292],[-72.371,41.312],[-72.479,41.276],[-72.925,41.285],[-73.024,41.216],[-73.583,41.022],[-73.987,40.751],[-73.907,40.912],[-73.872,41.055],[-73.882,41.171],[-73.97,41.25],[-73.918,41.136],[-73.927,40.914],[-74.025,40.756],[-74.187,40.648],[-74.264,40.529],[-74.242,40.456],[-74.05,40.43],[-73.998,40.452],[-73.972,40.4],[-73.958,40.328],[-74.08,39.788],[-74.065,39.993],[-74.118,39.938],[-74.176,39.727],[-74.257,39.614],[-74.331,39.536],[-74.407,39.549],[-74.39,39.487],[-74.429,39.387],[-74.603,39.293],[-74.605,39.248],[-74.794,39.002],[-74.954,38.95],[-74.92,39.047],[-74.897,39.145],[-75.05,39.211],[-75.136,39.208],[-75.353,39.34],[-75.524,39.49],[-75.524,39.602],[-75.422,39.79],[-75.353,39.83],[-75.154,39.871],[-75.074,39.983],[-75.173,39.895],[-75.401,39.832],[-75.588,39.641],[-75.574,39.477],[-75.413,39.281],[-75.392,39.093],[-75.089,38.778],[-75.187,38.591],[-75.039,38.426],[-75.934,37.152],[-75.975,37.398],[-75.659,37.954],[-75.851,37.972],[-75.859,38.362],[-76.051,38.28],[-76.265,38.436],[-76.264,38.6],[-76.017,38.625],[-76.341,38.71],[-76.168,38.853],[-76.331,38.909],[-76.135,39.082],[-76.236,39.192],[-75.976,39.367],[-75.876,39.376],[-75.939,39.399],[-75.955,39.46],[-75.873,39.511],[-75.97,39.505],[-75.959,39.585],[-76.421,39.225],[-76.57,39.269],[-76.428,39.126],[-76.559,39.065],[-76.394,38.369],[-76.669,38.538],[-76.341,38.087],[-77.001,38.445],[-77.233,38.408],[-77.03,38.889],[-77.314,38.397],[-76.264,37.894],[-76.344,37.676],[-76.492,37.682],[-77.111,38.166],[-76.306,37.571],[-76.263,37.357],[-76.454,37.274],[-76.758,37.505],[-76.283,37.053],[-77.251,37.329],[-76.672,37.173],[-76.488,36.897],[-75.999,36.913],[-75.534,35.819],[-75.946,36.659],[-75.82,36.113],[-76.148,36.279],[-76.15,36.146],[-76.559,36.015],[-76.734,36.229],[-76.726,35.958],[-76.07,35.97],[-76.084,35.691],[-75.854,35.96],[-75.759,35.843],[-75.774,35.647],[-76.174,35.354],[-76.577,35.532],[-76.741,35.431],[-77.04,35.527],[-76.513,35.27],[-76.779,34.99],[-77.07,35.155],[-76.975,35.025],[-76.457,34.989],[-76.44,34.843],[-77.296,34.603],[-77.412,34.731],[-77.38,34.527],[-77.751,34.285],[-77.928,33.94],[-77.953,34.169],[-78.013,33.912],[-78.841,33.724],[-79.194,33.244],[-79.226,33.405],[-79.276,33.135],[-79.933,32.81],[-79.941,32.667],[-80.634,32.512],[-80.474,32.423],[-80.579,32.287],[-80.803,32.448],[-80.694,32.216],[-81.113,31.879],[-81.175,31.531],[-81.381,31.353],[-81.288,31.264],[-81.442,31.2],[-81.516,30.802],[-81.25,29.794],[-80.524,28.486],[-80.457,27.901],[-80.607,28.523],[-80.694,28.345],[-80.838,28.758],[-80.05,26.808],[-80.126,25.833],[-80.485,25.23],[-81.11,25.138],[-81.136,25.31],[-80.94,25.264],[-81.365,25.831],[-81.715,25.983],[-81.959,26.49],[-81.829,26.687],[-82.04,26.552],[-82.013,26.962],[-82.29,26.871],[-82.715,27.5],[-82.401,27.835],[-82.636,27.981],[-82.661,27.718],[-82.844,27.846],[-82.651,28.887],[-83.694,29.926],[-84.044,30.104],[-85.319,29.68],[-85.354,29.876],[-85.676,30.122],[-85.604,30.287],[-85.756,30.167],[-86.454,30.399],[-86.124,30.406],[-86.257,30.493],[-87.201,30.339],[-86.986,30.431],[-86.998,30.57],[-87.281,30.339],[-88.006,30.231],[-87.79,30.292],[-88.011,30.694],[-88.135,30.367],[-88.905,30.415],[-89.588,30.166],[-90.126,30.369],[-90.332,30.278],[-90.413,30.14],[-90.175,30.029],[-89.737,30.172],[-89.815,30.007],[-89.632,29.904],[-89.401,30.046],[-89.354,29.82],[-89.721,29.619],[-89.016,29.203],[-89.156,29.017],[-89.376,28.981],[-89.443,29.194],[-90.159,29.537],[-90.052,29.431],[-90.136,29.136],[-90.502,29.3],[-90.751,29.131],[-91.29,29.289],[-91.151,29.318],[-91.249,29.564],[-91.514,29.555],[-91.893,29.836],[-92.261,29.557],[-93.176,29.779],[-93.826,29.725],[-93.841,29.98],[-93.89,29.689],[-94.76,29.384],[-94.526,29.548],[-94.778,29.548],[-94.742,29.75],[-95.023,29.702],[-94.888,29.371],[-95.853,28.64],[-96.235,28.489],[-96.011,28.632],[-96.64,28.709],[-96.421,28.457],[-96.774,28.422],[-96.84,28.194],[-97.156,28.144],[-97.073,27.986],[-97.431,27.837],[-97.289,27.671],[-97.439,27.328],[-97.768,27.458],[-97.485,27.237],[-97.435,26.486],[-97.14,26.03],[-97.668,24.39],[-97.858,22.625],[-97.763,22.106],[-97.315,21.564],[-97.409,21.273],[-97.383,21.567],[-97.754,22.027],[-97.186,20.717],[-95.778,18.806],[-95.92,18.82],[-95.182,18.701],[-94.46,18.167],[-92.441,18.675],[-91.974,18.716],[-91.914,18.529],[-91.534,18.457],[-91.275,18.624],[-91.437,18.89],[-90.739,19.352],[-90.693,19.73],[-90.492,19.947],[-90.353,21.009],[-89.82,21.275],[-88.467,21.569],[-87.251,21.447],[-87.188,21.546],[-87.369,21.574],[-87.035,21.592],[-86.824,21.422],[-86.816,21.005],[-87.688,19.637],[-87.425,19.583],[-87.659,19.352],[-87.501,19.288],[-87.853,18.269],[-88.056,18.524],[-88.032,18.839],[-88.349,18.359],[-88.085,18.226],[-88.272,17.61],[-88.313,16.633],[-88.894,15.891],[-88.603,15.764],[-88.594,15.95],[-88.131,15.701],[-87.702,15.911],[-86.907,15.762],[-86.357,15.783],[-85.986,16.024],[-85.484,15.9],[-84.974,15.99],[-84.261,15.823],[-83.765,15.405],[-83.973,15.52],[-84.095,15.401],[-83.76,15.22],[-83.498,15.222],[-83.646,15.368],[-83.369,15.24],[-83.158,14.993],[-83.414,14.825],[-83.188,14.34],[-83.494,13.739],[-83.511,12.412],[-83.627,12.459],[-83.593,12.713],[-83.754,12.502],[-83.68,12.024],[-83.829,11.861],[-83.652,11.642],[-83.868,11.3],[-83.347,10.315],[-82.778,9.67],[-82.371,9.429],[-82.078,8.935],[-81.78,8.957],[-81.894,9.14],[-81.546,8.827],[-81.063,8.813],[-79.577,9.598],[-79.112,9.537],[-77.831,9.068],[-76.787,7.932],[-76.92,8.574],[-76.277,8.989],[-76.027,9.366],[-75.639,9.45],[-75.539,10.205],[-75.708,10.143],[-75.248,10.783],[-74.845,11.11],[-74.33,10.997],[-74.516,10.863],[-74.401,10.765],[-74.143,11.321],[-73.313,11.296],[-71.597,12.434],[-71.262,12.335],[-71.137,12.046],[-71.415,11.755],[-71.957,11.57],[-71.594,10.657],[-72.113,9.816],[-71.62,9.048],[-71.241,9.16],[-71.053,9.706],[-71.494,10.533],[-71.47,10.964],[-70.097,11.52],[-69.805,11.474],[-69.817,11.672],[-70.193,11.625],[-70.287,11.886],[-70.004,12.178],[-69.632,11.48],[-68.828,11.432],[-68.399,11.161],[-68.14,10.493],[-66.247,10.632],[-65.852,10.258],[-65.129,10.07],[-63.732,10.503],[-64.298,10.635],[-61.879,10.741],[-62.914,10.531],[-62.686,10.29],[-62.741,10.056],[-62.55,10.2],[-62.32,9.783],[-62.077,9.975],[-61.736,9.631],[-61.766,9.814],[-61.589,9.895],[-60.792,9.361],[-61.247,8.6],[-61.619,8.597],[-61.304,8.41],[-60.167,8.617],[-58.812,7.736],[-58.477,7.326],[-58.673,6.391],[-58.415,6.851],[-57.983,6.786],[-57.228,6.178],[-57.182,5.529],[-56.97,5.993],[-55.898,5.699],[-55.828,5.962],[-54.356,5.91],[-54.054,5.808],[-54.156,5.359],[-53.847,5.782],[-52.899,5.425],[-52.291,4.942],[-52.325,4.771],[-52.22,4.863],[-52.058,4.717],[-52.003,4.352],[-51.828,4.636],[-51.653,4.061],[-51.547,4.311],[-51.22,4.094],[-50.714,2.134],[-50.459,1.83],[-49.957,1.66],[-49.899,1.163],[-50.755,0.223],[-51.283,-0.085],[-51.981,-1.368],[-52.664,-1.552],[-51.948,-1.587],[-50.895,-0.938],[-50.69,-1.762],[-50.403,-2.016],[-49.314,-1.732],[-49.637,-2.657],[-49.211,-1.917],[-48.71,-1.488],[-48.463,-1.614],[-48.35,-1.482],[-48.45,-1.146],[-48.115,-0.738],[-47.419,-0.766],[-47.439,-0.648],[-47.269,-0.645],[-45.459,-1.356],[-45.329,-1.717],[-45.076,-1.466],[-44.779,-1.799],[-44.651,-1.746],[-44.538,-2.053],[-44.756,-2.266],[-44.662,-2.373],[-44.435,-2.168],[-44.382,-2.366],[-44.589,-2.573],[-44.723,-3.205],[-44.229,-2.471],[-44.106,-2.493],[-44.193,-2.81],[-43.38,-2.376],[-41.48,-2.917],[-39.965,-2.862],[-38.476,-3.717],[-37.626,-4.592],[-36.747,-5.051],[-36.591,-5.098],[-36.162,-5.094],[-35.98,-5.054],[-35.549,-5.129],[-35.393,-5.251],[-35.235,-5.567],[-35.095,-6.185],[-34.988,-6.394],[-34.93,-6.785],[-34.88,-6.908],[-34.876,-7.003],[-34.834,-7.024],[-34.805,-7.288],[-34.879,-7.747],[-34.835,-7.971],[-34.891,-8.092],[-34.967,-8.408],[-35.158,-8.931],[-35.341,-9.231],[-35.597,-9.541],[-35.764,-9.703],[-35.83,-9.719],[-35.891,-9.687],[-35.848,-9.772],[-35.885,-9.848],[-36.055,-10.076],[-36.224,-10.225],[-36.398,-10.484],[-36.768,-10.672],[-36.938,-10.82],[-37.093,-11.055],[-37.125,-11.085],[-37.183,-11.068],[-37.181,-11.188],[-37.356,-11.404],[-37.322,-11.215],[-37.359,-11.253],[-37.438,-11.394],[-37.412,-11.497],[-37.469,-11.654],[-37.689,-12.1],[-38.019,-12.591],[-38.24,-12.844],[-38.402,-12.966],[-38.499,-12.957],[-38.525,-12.762],[-38.691,-12.624],[-38.744,-12.749],[-38.852,-12.79],[-38.784,-12.844],[-38.764,-12.907],[-38.833,-13.033],[-38.835,-13.147],[-39.031,-13.365],[-39.089,-13.588],[-39.035,-13.559],[-38.989,-13.615],[-39.041,-13.758],[-39.048,-14.044],[-39.008,-14.101],[-38.967,-14.003],[-38.942,-14.031],[-39.06,-14.655],[-38.996,-15.254],[-38.881,-15.864],[-39.063,-16.504],[-39.203,-17.178],[-39.215,-17.316],[-39.154,-17.704],[-39.278,-17.849],[-39.487,-17.99],[-39.651,-18.252],[-39.74,-18.64],[-39.7,-19.278],[-39.783,-19.572],[-39.845,-19.649],[-40.001,-19.742],[-40.142,-19.968],[-40.203,-20.206],[-40.299,-20.293],[-40.319,-20.426],[-40.396,-20.569],[-40.597,-20.784],[-40.789,-20.906],[-40.829,-21.031],[-40.955,-21.238],[-41.047,-21.506],[-40.988,-21.92],[-41.0,-21.999],[-41.123,-22.084],[-41.706,-22.31],[-41.98,-22.581],[-41.986,-22.736],[-41.941,-22.788],[-42.042,-22.947],[-42.958,-22.967],[-43.081,-22.903],[-43.101,-22.85],[-43.065,-22.771],[-43.086,-22.723],[-43.154,-22.725],[-43.229,-22.748],[-43.242,-22.795],[-43.194,-22.939],[-43.224,-22.991],[-43.899,-23.101],[-43.974,-23.057],[-43.676,-23.009],[-43.703,-22.966],[-43.866,-22.911],[-44.047,-22.945],[-44.148,-23.011],[-44.368,-23.005],[-44.637,-23.055],[-44.681,-23.107],[-44.674,-23.207],[-44.57,-23.274],[-44.667,-23.335],[-44.952,-23.381],[-45.215,-23.576],[-45.325,-23.6],[-45.423,-23.685],[-45.464,-23.803],[-45.665,-23.765],[-45.843,-23.764],[-45.972,-23.796],[-46.867,-24.236],[-47.137,-24.493],[-47.592,-24.781],[-47.877,-24.997],[-47.989,-25.036],[-47.908,-25.068],[-47.929,-25.168],[-48.203,-25.417],[-48.242,-25.403],[-48.186,-25.31],[-48.402,-25.272],[-48.458,-25.311],[-48.428,-25.403],[-48.476,-25.443],[-48.644,-25.437],[-48.732,-25.369],[-48.692,-25.492],[-48.507,-25.521],[-48.43,-25.55],[-48.401,-25.597],[-48.545,-25.816],[-48.666,-25.844],[-48.679,-25.875],[-48.613,-25.875],[-48.576,-25.935],[-48.619,-26.179],[-48.748,-26.269],[-48.652,-26.406],[-48.678,-26.703],[-48.554,-27.196],[-48.596,-27.264],[-48.572,-27.373],[-48.643,-27.558],[-48.606,-27.825],[-48.8,-28.575],[-49.746,-29.363],[-50.748,-31.068],[-52.039,-32.115],[-52.063,-31.83],[-51.681,-31.775],[-51.272,-31.477],[-51.161,-31.119],[-50.98,-31.094],[-50.689,-30.704],[-50.716,-30.426],[-50.582,-30.439],[-50.564,-30.254],[-51.025,-30.369],[-51.298,-30.035],[-51.157,-30.364],[-51.283,-30.752],[-51.359,-30.675],[-51.506,-31.104],[-51.972,-31.384],[-52.194,-31.886],[-52.127,-32.168],[-52.652,-33.138],[-54.169,-34.671],[-54.902,-34.933],[-55.673,-34.776],[-56.195,-34.906],[-57.171,-34.452],[-57.829,-34.477],[-58.438,-33.719],[-58.364,-33.182],[-58.093,-32.967],[-58.201,-32.472],[-58.171,-32.959],[-58.424,-33.112],[-58.547,-33.663],[-58.392,-34.193],[-58.525,-34.296],[-58.466,-34.457],[-57.304,-35.188],[-57.159,-35.506],[-57.354,-35.72],[-57.335,-36.027],[-56.698,-36.426],[-56.727,-36.958],[-57.646,-38.17],[-58.179,-38.436],[-59.828,-38.838],[-61.603,-38.999],[-62.335,-38.8],[-62.295,-39.243],[-62.054,-39.374],[-62.179,-39.38],[-62.132,-39.825],[-62.402,-40.197],[-62.246,-40.675],[-62.395,-40.891],[-63.622,-41.16],[-64.869,-40.736],[-65.133,-40.881],[-64.986,-42.102],[-64.538,-42.255],[-64.571,-42.416],[-64.42,-42.434],[-64.101,-42.395],[-64.061,-42.266],[-64.229,-42.218],[-63.796,-42.114],[-63.63,-42.283],[-63.617,-42.696],[-64.035,-42.881],[-64.488,-42.513],[-64.971,-42.666],[-65.027,-42.759],[-64.319,-42.969],[-64.84,-43.189],[-65.252,-43.572],[-65.266,-44.28],[-65.648,-44.661],[-65.639,-45.008],[-66.19,-44.965],[-66.941,-45.257],[-67.6,-46.053],[-67.506,-46.443],[-66.777,-47.006],[-65.854,-47.157],[-65.775,-47.568],[-66.225,-47.827],[-65.81,-47.941],[-67.466,-48.952],[-67.914,-49.984],[-68.257,-50.105],[-68.668,-49.753],[-68.662,-49.936],[-68.98,-50.003],[-68.598,-50.009],[-68.422,-50.158],[-68.939,-50.382],[-69.359,-51.028],[-69.201,-50.994],[-69.058,-51.547],[-69.465,-51.584],[-68.965,-51.677],[-68.443,-52.357],[-69.241,-52.205],[-69.62,-52.465],[-70.795,-52.769],[-70.996,-53.779],[-71.298,-53.883],[-72.174,-53.632],[-72.413,-53.35],[-71.942,-53.234],[-71.892,-53.524],[-71.791,-53.485],[-71.741,-53.233],[-71.289,-53.034],[-71.227,-52.811],[-72.278,-53.132],[-72.549,-53.461],[-73.053,-53.243],[-72.728,-52.762],[-71.511,-52.605],[-72.712,-52.536],[-73.122,-53.074],[-73.645,-52.837],[-73.241,-52.707],[-73.124,-52.488],[-73.586,-52.686],[-74.014,-52.639],[-74.296,-52.118],[-73.834,-52.234],[-73.684,-52.078],[-73.26,-52.158],[-72.795,-51.95],[-72.571,-52.2],[-72.714,-52.357],[-72.523,-52.255],[-72.543,-51.706],[-73.169,-51.454],[-72.6,-51.799],[-73.518,-52.041],[-73.753,-51.796],[-74.197,-51.681],[-73.93,-51.618],[-73.94,-51.266],[-74.815,-51.063],[-75.095,-50.681],[-74.686,-50.662],[-74.776,-50.47],[-74.644,-50.361],[-73.807,-50.938],[-73.654,-50.493],[-73.978,-50.827],[-74.197,-50.61],[-74.186,-50.485],[-73.95,-50.511],[-74.63,-50.194],[-74.334,-49.975],[-73.959,-49.995],[-74.324,-49.783],[-74.291,-49.604],[-73.836,-49.609],[-74.094,-49.43],[-73.935,-49.021],[-74.221,-49.501],[-74.367,-49.4],[-74.341,-48.596],[-74.009,-48.475],[-74.474,-48.464],[-74.585,-47.999],[-73.391,-48.146],[-73.61,-47.994],[-73.716,-47.655],[-73.941,-47.929],[-74.227,-47.969],[-74.655,-47.702],[-74.534,-47.568],[-74.134,-47.591],[-74.483,-47.43],[-74.158,-47.183],[-74.314,-46.788],[-74.512,-46.885],[-75.006,-46.741],[-74.984,-46.512],[-75.54,-46.699],[-75.43,-46.935],[-75.706,-46.705],[-74.924,-46.16],[-75.067,-45.875],[-74.158,-45.767],[-74.123,-45.496],[-73.957,-45.404],[-73.825,-45.447],[-74.02,-46.056],[-74.393,-46.217],[-73.968,-46.154],[-73.879,-45.847],[-73.735,-45.812],[-73.708,-46.07],[-73.949,-46.533],[-73.845,-46.566],[-73.592,-45.899],[-73.731,-45.48],[-73.266,-45.346],[-72.934,-45.452],[-73.445,-45.238],[-73.405,-45.102],[-72.68,-44.594],[-72.664,-44.436],[-73.265,-44.169],[-72.997,-43.632],[-73.076,-43.324],[-72.758,-43.039],[-72.848,-42.669],[-72.632,-42.51],[-72.773,-42.258],[-72.631,-42.2],[-72.412,-42.388],[-72.499,-41.981],[-72.824,-41.909],[-72.318,-41.499],[-72.542,-41.691],[-72.953,-41.515],[-73.242,-41.781],[-73.624,-41.774],[-73.966,-41.118],[-73.671,-39.963],[-73.41,-39.789],[-73.226,-39.224],[-73.52,-38.509],[-73.465,-38.04],[-73.662,-37.699],[-73.662,-37.341],[-73.602,-37.188],[-73.216,-37.167],[-73.118,-36.688],[-72.587,-35.76],[-72.624,-35.586],[-72.224,-35.096],[-72.003,-34.165],[-71.664,-33.653],[-71.743,-33.095],[-71.452,-32.66],[-71.709,-30.628],[-71.669,-30.33],[-71.4,-30.143],[-71.316,-29.65],[-71.519,-28.926],[-70.926,-27.589],[-70.647,-26.329],[-70.714,-25.784],[-70.452,-25.252],[-70.574,-24.644],[-70.392,-23.566],[-70.593,-23.255],[-70.332,-22.849],[-70.088,-21.493],[-70.148,-19.805],[-70.362,-18.398],[-71.337,-17.683],[-71.436,-17.366],[-72.468,-16.708],[-73.728,-16.202],[-75.104,-15.412],[-75.934,-14.634],[-76.376,-13.863],[-76.224,-13.371],[-77.153,-12.06],[-77.22,-11.663],[-77.633,-11.288],[-78.762,-8.617],[-79.995,-6.769],[-81.181,-5.942],[-80.931,-5.841],[-80.882,-5.635],[-81.337,-4.67],[-81.283,-4.322],[-80.799,-3.731],[-79.963,-3.158],[-79.73,-2.579],[-79.842,-2.067],[-79.926,-2.549],[-80.03,-2.557],[-80.007,-2.354],[-80.285,-2.707],[-80.932,-2.269],[-80.761,-1.935],[-80.902,-1.079],[-80.554,-0.848],[-80.455,-0.585],[-80.282,-0.621],[-80.482,-0.368],[-80.046,0.155],[-80.088,0.785],[-78.9,1.206],[-78.86,1.455],[-79.025,1.624],[-78.793,1.849],[-78.577,1.774],[-78.592,2.357],[-77.814,2.716],[-77.077,3.913],[-77.264,3.893],[-77.278,4.058],[-77.358,3.945],[-77.409,4.248],[-77.521,4.213],[-77.286,4.722],[-77.534,5.537],[-77.249,5.78],[-77.469,6.177],[-77.369,6.576],[-78.422,8.061],[-78.142,8.386],[-77.761,8.133],[-78.099,8.497],[-78.223,8.397],[-78.399,8.506],[-78.41,8.355],[-78.514,8.628],[-78.955,8.933],[-79.442,9.006],[-79.687,8.851],[-79.75,8.596],[-80.459,8.214],[-80.011,7.5],[-80.846,7.22],[-81.064,7.9],[-81.268,7.625],[-81.504,7.721],[-81.728,8.138],[-82.68,8.322],[-82.866,8.246],[-82.879,8.071],[-83.286,8.664],[-83.47,8.707],[-83.292,8.406],[-83.605,8.48],[-83.734,8.614],[-83.614,8.804],[-83.737,9.15],[-84.582,9.568],[-84.715,9.899],[-85.236,10.242],[-84.886,9.821],[-85.077,9.602],[-85.625,9.902],[-85.85,10.292],[-85.663,10.635],[-85.908,10.898],[-85.745,11.089],[-87.668,12.904],[-87.585,13.043],[-87.339,12.95],[-87.489,13.353],[-87.814,13.399],[-88.023,13.169],[-88.686,13.281],[-88.512,13.184],[-90.479,13.901],[-91.377,13.99],[-94.374,16.285],[-94.001,16.019],[-94.662,16.202],[-94.617,16.348],[-94.791,16.287],[-94.9,16.417],[-95.021,16.278],[-94.799,16.21],[-96.511,15.652],[-97.755,15.967],[-98.762,16.535],[-99.691,16.72],[-100.848,17.2],[-101.919,17.96],[-103.442,18.325],[-103.912,18.828],[-104.938,19.309],[-105.482,19.976],[-105.669,20.386],[-105.26,20.579],[-105.511,20.809],[-105.237,21.119],[-105.209,21.491],[-105.649,21.988],[-105.792,22.627],[-106.935,23.881],[-107.765,24.472],[-107.527,24.36],[-107.512,24.489],[-107.951,24.615],[-108.281,25.082],[-108.051,25.067],[-108.787,25.538],[-109.029,25.48],[-108.887,25.733],[-109.196,25.593],[-109.385,25.727],[-109.426,26.033],[-109.117,26.253],[-109.276,26.534],[-109.483,26.71],[-109.755,26.703],[-109.944,27.079],[-110.478,27.323],[-110.615,27.654],[-110.53,27.864],[-111.121,27.967],[-112.162,29.019],[-113.058,30.651],[-113.047,31.179],[-113.623,31.346],[-113.759,31.558],[-113.948,31.629],[-114.149,31.507],[-114.934,31.901],[-114.79,31.647],[-114.882,31.156],[-114.55,30.022],[-112.871,28.424],[-112.734,27.826],[-112.329,27.523],[-111.863,26.679],[-111.699,26.581],[-111.795,26.88],[-111.57,26.708],[-111.292,25.79],[-110.687,24.868],[-110.659,24.341],[-110.367,24.1],[-110.263,24.345],[-109.421,23.48],[-109.496,23.16],[-110.006,22.894],[-110.363,23.605],[-112.073,24.84],[-112.07,25.573],[-112.377,26.214],[-113.021,26.583],[-113.156,26.946],[-113.599,26.721],[-114.445,27.218],[-114.994,27.736],[-115.036,27.842],[-114.301,27.873],[-114.069,27.676],[-114.266,27.934],[-114.048,28.426],[-114.937,29.352],[-115.674,29.756],[-116.062,30.804],[-116.662,31.565],[-116.621,31.851],[-117.063,32.344],[-117.467,33.296],[-118.081,33.722],[-118.41,33.744],[-118.506,34.017],[-119.144,34.112],[-119.606,34.418],[-120.645,34.58],[-120.659,35.122],[-121.877,36.331],[-121.807,36.851],[-122.395,37.208],[-122.499,37.543],[-122.446,37.798],[-122.071,37.478],[-122.314,38.007],[-121.525,38.056],[-122.393,38.145],[-122.521,37.826],[-122.999,37.989],[-122.908,38.197],[-123.701,38.907],[-123.833,39.775],[-124.357,40.371],[-124.072,41.46],[-124.54,42.813],[-124.149,43.692],[-123.929,45.577],[-123.989,46.219],[-123.221,46.154],[-124.073,46.279],[-124.044,46.605],[-123.946,46.433],[-123.889,46.66],[-124.113,46.863],[-123.843,46.963],[-124.139,46.955],[-124.376,47.659],[-124.663,47.974],[-124.71,48.38],[-123.976,48.168],[-122.779,48.138],[-122.657,47.881],[-123.136,47.356],[-122.922,47.408],[-123.06,47.454],[-122.533,47.92],[-122.675,47.612],[-122.578,47.293],[-122.768,47.218],[-122.828,47.337],[-123.028,47.139],[-122.627,47.144],[-122.354,47.372],[-122.402,47.784],[-122.242,48.011],[-122.494,48.13],[-122.409,48.294],[-122.662,48.446],[-122.497,48.506],[-122.545,48.762],[-123.196,49.148],[-123.229,49.26],[-122.879,49.399],[-123.277,49.344],[-123.188,49.68],[-123.531,49.397],[-123.948,49.535],[-123.993,49.736],[-123.817,49.587],[-123.582,49.681],[-123.874,49.737],[-123.88,50.174],[-124.142,49.793],[-124.702,49.958],[-125.057,50.419],[-124.86,50.872],[-125.059,50.514],[-125.476,50.497],[-125.539,50.649],[-125.641,50.466],[-126.094,50.498],[-126.447,50.588],[-125.904,50.705],[-126.514,50.679],[-126.375,50.837],[-126.522,50.866],[-126.517,51.057],[-126.632,50.915],[-127.058,50.868],[-127.708,51.151],[-127.42,51.608],[-126.691,51.703],[-127.339,51.707],[-127.669,51.478],[-127.851,51.673],[-127.795,52.191],[-127.438,52.356],[-127.242,52.395],[-126.714,52.061],[-127.194,52.458],[-126.951,52.721],[-127.008,52.843],[-127.066,52.653],[-127.834,52.251],[-128.102,51.788],[-128.358,52.159],[-128.037,52.318],[-127.94,52.545],[-128.272,52.363],[-128.053,52.911],[-128.365,52.826],[-128.525,53.141],[-129.081,53.367],[-129.172,53.534],[-128.855,53.705],[-128.906,53.559],[-127.928,53.275],[-128.207,53.483],[-128.676,53.555],[-128.764,53.747],[-128.532,53.858],[-128.959,53.841],[-129.564,53.251],[-130.335,53.724],[-130.043,54.134],[-129.626,54.23],[-130.084,54.181],[-130.43,54.421],[-129.561,55.463],[-129.795,55.56],[-130.048,55.057],[-130.025,55.888],[-130.147,55.654],[-130.037,55.298],[-130.204,54.947],[-130.535,54.749],[-130.85,54.808],[-131.048,55.158],[-130.748,55.318],[-131.128,55.96],[-131.033,56.088],[-131.784,55.877],[-131.945,55.554],[-132.119,55.57],[-132.208,55.753],[-131.844,56.16],[-131.551,56.207],[-132.182,56.421],[-132.802,56.895],[-132.825,57.056],[-133.466,57.172],[-133.649,57.642],[-133.117,57.566],[-133.535,57.833],[-133.194,57.878],[-133.722,57.844],[-134.031,58.072],[-133.877,58.518],[-134.209,58.233],[-134.664,58.385],[-135.132,58.843],[-135.364,59.419],[-135.502,59.202],[-135.09,58.246],[-135.898,58.4],[-136.043,58.822],[-135.826,58.898],[-136.017,58.874],[-136.15,59.048],[-136.226,58.765],[-136.989,59.034],[-137.059,58.874],[-136.614,58.809],[-136.061,58.453],[-136.607,58.244],[-137.544,58.581],[-138.515,59.166],[-139.799,59.546],[-139.513,59.698],[-139.512,59.954],[-139.331,59.877],[-139.287,59.611],[-139.221,59.82],[-138.988,59.835],[-139.431,60.012],[-140.42,59.711],[-141.408,59.903],[-141.29,60.004],[-141.409,60.118],[-141.67,59.97],[-142.946,60.097],[-144.147,60.016],[-144.185,60.151],[-144.901,60.335],[-144.691,60.669],[-145.248,60.38],[-145.899,60.478],[-145.675,60.651],[-146.57,60.729],[-146.392,60.811],[-146.638,60.897],[-146.599,61.054],[-146.285,61.113],[-147.991,60.948],[-147.752,61.219],[-148.342,61.06],[-148.209,61.03],[-148.344,60.854],[-148.556,60.827],[-148.257,60.675],[-148.64,60.489],[-147.964,60.485],[-148.182,60.393],[-148.198,60.168],[-148.431,59.989],[-149.395,60.106],[-149.598,59.77],[-149.714,59.92],[-149.782,59.75],[-150.005,59.784],[-150.198,59.567],[-150.607,59.563],[-150.935,59.249],[-151.95,59.265],[-151.046,59.772],[-151.45,59.65],[-151.853,59.782],[-151.396,60.274],[-151.322,60.743],[-150.441,61.024],[-149.075,60.876],[-150.053,61.171],[-149.329,61.497],[-149.625,61.486],[-149.976,61.279],[-150.612,61.301],[-151.594,60.98],[-152.541,60.265],[-153.025,60.296],[-152.665,60.125],[-152.66,59.997],[-153.211,59.843],[-153.025,59.794],[-153.094,59.709],[-153.653,59.647],[-154.178,59.156],[-153.418,58.96],[-153.327,58.884],[-153.438,58.755],[-154.289,58.304],[-154.247,58.159],[-155.007,58.016],[-156.436,57.36],[-156.4,57.205],[-156.629,57.01],[-158.414,56.436],[-158.552,56.313],[-158.276,56.196],[-158.476,56.075],[-158.591,56.185],[-158.79,55.987],[-159.523,55.81],[-159.66,55.626],[-159.771,55.841],[-161.178,55.389],[-161.464,55.383],[-161.413,55.536],[-161.202,55.544],[-161.517,55.618],[-162.074,55.139],[-162.386,55.052],[-162.63,55.247],[-162.674,54.997],[-163.12,55.065],[-163.335,54.839],[-163.279,55.122],[-162.907,55.196],[-161.697,55.907],[-161.216,56.021],[-160.899,55.994],[-161.005,55.887],[-160.803,55.754],[-160.706,55.87],[-160.292,55.805],[-160.539,56.006],[-160.302,56.314],[-158.918,56.882],[-158.675,56.795],[-158.661,57.039],[-158.321,57.298],[-157.846,57.528],[-157.462,57.506],[-157.697,57.679],[-157.611,58.051],[-157.194,58.194],[-157.488,58.254],[-157.524,58.421],[-156.975,58.736],[-156.809,59.134],[-157.142,58.878],[-158.191,58.614],[-158.503,58.85],[-158.426,58.999],[-158.081,58.977],[-158.423,59.09],[-158.809,58.974],[-158.789,58.441],[-158.951,58.405],[-159.67,58.911],[-159.92,58.82],[-160.363,59.051],[-161.361,58.67],[-162.145,58.644],[-161.724,58.794],[-161.789,59.016],[-161.644,59.11],[-161.981,59.146],[-161.829,59.589],[-162.421,60.284],[-161.947,60.685],[-162.685,60.269],[-162.527,60.199],[-162.571,59.99],[-163.907,59.807],[-165.027,60.501],[-165.354,60.541],[-164.805,60.892],[-164.319,60.771],[-164.372,60.592],[-164.0,60.766],[-163.73,60.59],[-163.421,60.757],[-163.907,60.854],[-163.587,60.903],[-165.115,60.933],[-164.869,61.112],[-165.345,61.198],[-165.274,61.275],[-165.566,61.102],[-165.864,61.336],[-165.845,61.536],[-166.094,61.507],[-166.168,61.651],[-165.809,61.696],[-166.079,61.803],[-165.613,61.869],[-165.707,62.1],[-165.195,62.474],[-164.758,62.497],[-164.844,62.581],[-164.589,62.709],[-164.793,62.623],[-164.8,62.918],[-164.384,63.03],[-164.525,63.128],[-164.409,63.215],[-163.943,63.247],[-163.616,63.125],[-163.738,63.016],[-163.288,63.046],[-162.283,63.529],[-161.505,63.468],[-160.927,63.661],[-160.779,63.819],[-160.988,64.251],[-161.491,64.434],[-160.932,64.579],[-160.887,64.796],[-161.13,64.925],[-161.759,64.816],[-162.711,64.378],[-163.204,64.652],[-163.303,64.606],[-163.052,64.52],[-163.144,64.424],[-163.713,64.588],[-164.979,64.454],[-166.143,64.583],[-166.481,64.728],[-166.415,64.927],[-166.928,65.157],[-166.157,65.286],[-167.404,65.422],[-168.088,65.658],[-166.399,66.144],[-165.63,66.131],[-165.812,66.288],[-164.46,66.588],[-163.638,66.575],[-163.894,66.576],[-163.775,66.531],[-164.034,66.216],[-163.695,66.084],[-161.934,66.043],[-161.455,66.281],[-161.034,66.189],[-161.12,66.334],[-161.828,66.371],[-162.607,66.894],[-162.362,66.947],[-161.591,66.46],[-160.232,66.42],[-160.361,66.612],[-161.398,66.552],[-161.857,66.7],[-161.622,66.979],[-161.72,67.021],[-163.532,67.103],[-164.125,67.607],[-166.786,68.36],[-166.381,68.425],[-166.209,68.885],[-164.302,68.936],[-163.536,69.17],[-163.161,69.388],[-162.952,69.758],[-161.881,70.332],[-161.761,70.258],[-162.074,70.162],[-160.117,70.591],[-159.963,70.568],[-160.095,70.333],[-159.866,70.279],[-159.815,70.497],[-159.387,70.525],[-160.082,70.635],[-159.681,70.787],[-157.909,70.86],[-156.47,71.408],[-156.567,71.342],[-155.579,71.121],[-156.147,70.928],[-155.974,70.842],[-155.167,71.099],[-154.195,70.801],[-153.233,70.933],[-152.3,70.847],[-152.471,70.654],[-151.769,70.56],[-151.945,70.452],[-149.269,70.501],[-147.705,70.217],[-144.619,69.982],[-143.218,70.116],[-141.408,69.653],[-139.182,69.516],[-137.869,69.093],[-135.259,68.684],[-135.895,68.927],[-135.576,69.027],[-135.91,69.111],[-135.141,69.468],[-134.457,69.478],[-134.409,69.682],[-133.88,69.508],[-134.174,69.253],[-132.404,69.659],[-132.488,69.738],[-131.136,69.907],[-130.665,70.127],[-129.538,70.105],[-130.832,69.651],[-131.938,69.535],[-133.418,68.844],[-133.197,68.74],[-133.337,68.835],[-132.706,68.815],[-132.533,68.876],[-132.739,68.922],[-132.719,69.079],[-131.788,69.432],[-131.063,69.451],[-130.971,69.209],[-130.118,69.72],[-128.899,69.966],[-129.158,69.8],[-128.853,69.751],[-128.279,70.108],[-127.684,70.26],[-128.17,70.418],[-127.991,70.574],[-127.226,70.296],[-126.612,69.73],[-125.728,69.38],[-125.172,69.428],[-125.346,69.662],[-124.768,69.99],[-124.99,70.027],[-124.555,70.151],[-124.407,69.767],[-124.125,69.69],[-124.481,69.425],[-124.338,69.365],[-123.528,69.389],[-123.026,69.81],[-121.742,69.798],[-120.14,69.381],[-117.227,68.913],[-115.442,68.941],[-114.62,68.746],[-113.964,68.399],[-114.096,68.267],[-114.765,68.27],[-115.434,67.902],[-115.133,67.819],[-112.503,67.682],[-110.074,67.993],[-109.63,67.733],[-109.038,67.691],[-108.852,67.422],[-108.613,67.598],[-107.989,67.256],[-107.991,67.095],[-108.496,67.092],[-107.259,66.399],[-107.71,66.74],[-107.746,66.961],[-107.156,66.882],[-107.958,67.819],[-107.763,67.907],[-107.798,68.037],[-106.424,68.201],[-105.75,68.592],[-106.458,68.516],[-106.608,68.357],[-107.619,68.331],[-107.734,68.174],[-108.718,68.297],[-108.346,68.598],[-106.164,68.92],[-105.686,68.828],[-105.377,68.414],[-104.487,68.063],[-103.474,68.115],[-102.32,67.736],[-98.412,67.807],[-98.704,67.966],[-98.632,68.073],[-97.607,67.631],[-97.155,67.726],[-97.547,67.961],[-98.193,67.923],[-98.65,68.364],[-97.794,68.388],[-97.939,68.51],[-97.829,68.533],[-97.336,68.479],[-96.977,68.255],[-96.431,68.311],[-96.722,68.039],[-95.97,68.249],[-96.369,67.51],[-96.141,67.272],[-95.72,67.317],[-95.778,67.185],[-95.416,67.156],[-95.419,67.013],[-96.423,67.052],[-95.788,66.617],[-96.037,66.938],[-95.4,66.949],[-95.259,67.263],[-95.65,67.737],[-95.461,68.021],[-94.744,68.071],[-93.449,68.619],[-93.644,68.633],[-93.852,69.0],[-94.065,68.785],[-94.6,68.803],[-94.084,69.123],[-94.255,69.151],[-94.255,69.314],[-93.619,69.417],[-93.749,69.226],[-93.431,69.375],[-93.65,69.519],[-94.271,69.455],[-94.634,69.65],[-94.823,69.578],[-96.05,69.831],[-96.492,70.125],[-96.546,70.327],[-96.226,70.542],[-95.879,70.549],[-95.988,70.617],[-95.886,70.694],[-96.359,70.679],[-96.549,70.809],[-96.525,71.127],[-96.062,71.414],[-95.564,71.337],[-95.406,71.492],[-95.872,71.573],[-95.201,71.904],[-94.557,71.979],[-94.308,71.765]],
+[[-80.732,52.747],[-82.039,53.05],[-81.847,53.186],[-81.136,53.206],[-80.732,52.747]],
+[[-73.622,67.784],[-74.481,67.805],[-74.749,68.018],[-73.435,67.97],[-73.407,67.793],[-73.622,67.784]],
+[[-77.877,63.471],[-77.533,63.234],[-77.942,63.114],[-78.537,63.424],[-77.877,63.471]],
+[[-82.0,62.954],[-82.114,62.652],[-83.016,62.21],[-83.699,62.16],[-83.912,62.426],[-83.376,62.905],[-82.0,62.954]],
+[[-79.545,62.412],[-79.272,62.186],[-79.669,61.644],[-80.265,61.818],[-80.26,62.109],[-80.022,62.343],[-79.545,62.412]],
+[[-104.558,77.142],[-105.215,77.182],[-106.066,77.725],[-105.29,77.642],[-104.542,77.338],[-104.454,77.249],[-104.558,77.142]],
+[[-95.484,77.792],[-93.129,77.66],[-93.836,77.452],[-95.987,77.484],[-96.277,77.631],[-95.484,77.792]],
+[[-98.792,79.981],[-98.79,79.785],[-98.945,79.724],[-100.126,80.001],[-99.731,80.144],[-98.792,79.981]],
+[[-89.833,77.268],[-90.993,77.329],[-91.183,77.557],[-90.172,77.595],[-89.719,77.442],[-89.833,77.268]],
+[[-93.543,75.028],[-93.573,74.669],[-94.535,74.637],[-96.6,75.032],[-95.955,75.444],[-94.878,75.63],[-93.909,75.423],[-93.498,75.137],[-93.543,75.028]],
+[[-109.816,78.65],[-109.467,78.567],[-109.352,78.369],[-113.293,78.334],[-110.878,78.735],[-109.816,78.65]],
+[[-118.328,75.58],[-119.395,75.617],[-117.513,76.099],[-118.328,75.58]],
+[[-105.289,72.92],[-106.95,73.51],[-106.614,73.696],[-105.512,73.766],[-104.588,73.578],[-104.622,73.311],[-105.289,72.92]],
+[[-100.002,73.946],[-99.158,73.732],[-97.67,73.888],[-97.112,73.79],[-97.002,73.667],[-97.626,73.502],[-97.273,73.387],[-98.431,72.958],[-97.636,73.028],[-97.083,72.763],[-97.128,72.628],[-96.542,72.699],[-96.473,72.434],[-96.801,72.322],[-96.593,72.204],[-96.766,72.046],[-96.613,71.834],[-97.582,71.63],[-98.181,71.662],[-98.323,71.852],[-98.459,71.773],[-98.199,71.441],[-98.663,71.302],[-99.167,71.367],[-100.594,72.152],[-101.724,72.315],[-102.709,72.765],[-102.551,72.978],[-102.204,73.077],[-101.273,72.722],[-100.485,72.773],[-100.396,72.977],[-100.128,72.907],[-100.536,73.198],[-99.825,73.214],[-100.366,73.359],[-100.889,73.275],[-101.523,73.486],[-100.976,73.6],[-100.522,73.449],[-100.985,73.765],[-99.991,73.795],[-100.227,73.889],[-100.002,73.946]],
+[[-84.92,65.261],[-84.501,65.458],[-84.085,65.218],[-82.05,64.644],[-81.676,64.213],[-81.887,64.016],[-80.829,64.09],[-80.569,63.932],[-80.668,63.901],[-80.261,63.802],[-81.046,63.462],[-82.378,63.707],[-82.467,63.927],[-83.304,64.144],[-84.633,63.309],[-85.393,63.12],[-85.769,63.7],[-87.177,63.595],[-86.932,63.902],[-86.252,64.137],[-86.374,64.566],[-86.075,65.534],[-85.814,65.832],[-85.555,65.919],[-85.241,65.796],[-85.105,65.623],[-85.24,65.51],[-84.92,65.261]],
+[[-75.676,68.323],[-75.078,68.173],[-75.202,67.459],[-76.694,67.236],[-77.005,67.267],[-77.224,67.508],[-77.229,67.85],[-76.74,68.231],[-75.676,68.323]],
+[[-79.537,73.654],[-77.207,73.5],[-76.09,72.881],[-79.501,72.756],[-79.937,72.864],[-80.183,73.225],[-80.776,73.334],[-80.861,73.671],[-80.412,73.765],[-79.537,73.654]],
+[[-97.701,76.467],[-97.531,76.109],[-97.602,75.851],[-97.891,75.76],[-97.408,75.673],[-97.336,75.42],[-97.878,75.416],[-97.66,75.151],[-98.069,75.199],[-97.992,75.046],[-100.234,75.008],[-100.483,75.188],[-100.146,75.246],[-100.731,75.347],[-99.195,75.698],[-102.798,75.6],[-102.145,75.875],[-100.973,75.798],[-101.288,75.789],[-101.506,75.918],[-101.431,75.992],[-101.872,76.083],[-101.557,76.236],[-102.138,76.285],[-101.788,76.451],[-99.865,75.924],[-99.689,75.96],[-100.113,76.117],[-99.541,76.146],[-100.414,76.243],[-99.978,76.312],[-100.891,76.475],[-100.069,76.635],[-98.89,76.466],[-99.024,76.615],[-98.711,76.694],[-97.701,76.467]],
+[[-103.426,79.316],[-102.914,79.231],[-102.576,78.879],[-101.704,79.079],[-101.037,78.939],[-101.128,78.802],[-100.015,78.729],[-99.582,78.563],[-99.848,78.438],[-99.751,78.303],[-99.0,77.997],[-99.166,77.857],[-99.956,77.794],[-100.586,77.892],[-101.074,78.194],[-102.607,78.249],[-102.731,78.371],[-104.513,78.295],[-104.996,78.519],[-103.571,78.54],[-103.483,78.594],[-104.021,78.635],[-103.372,78.736],[-104.185,78.781],[-103.876,78.903],[-104.152,78.99],[-104.896,78.808],[-104.747,79.027],[-105.58,79.114],[-105.388,79.324],[-103.426,79.316]],
+[[-91.886,81.133],[-90.643,80.594],[-89.236,80.511],[-89.198,80.263],[-88.857,80.166],[-88.2,80.111],[-88.612,80.255],[-88.525,80.418],[-87.675,80.372],[-87.625,80.187],[-87.922,80.098],[-87.202,80.043],[-86.977,79.894],[-87.295,79.58],[-86.337,79.635],[-86.007,79.479],[-85.648,79.611],[-85.042,79.285],[-86.957,78.975],[-87.617,78.676],[-87.922,78.751],[-87.817,79.036],[-88.04,78.995],[-88.254,78.672],[-87.983,78.537],[-88.742,78.584],[-88.606,78.392],[-88.822,78.186],[-90.037,78.607],[-89.49,78.172],[-90.459,78.331],[-90.652,78.308],[-90.327,78.185],[-91.41,78.188],[-92.848,78.46],[-91.867,78.543],[-93.267,78.608],[-93.634,78.751],[-93.16,78.776],[-94.17,78.973],[-91.3,79.373],[-92.822,79.45],[-95.103,79.29],[-95.733,79.418],[-94.402,79.736],[-95.858,79.674],[-96.463,79.848],[-96.773,80.136],[-94.646,80.049],[-94.263,80.195],[-95.405,80.135],[-96.394,80.315],[-95.549,80.367],[-96.152,80.553],[-96.133,80.691],[-95.927,80.721],[-93.928,80.559],[-95.515,80.838],[-95.27,81.001],[-93.236,81.129],[-94.194,81.241],[-94.179,81.339],[-93.035,81.346],[-91.886,81.133]],
+[[-94.295,76.912],[-93.212,76.755],[-93.535,76.448],[-92.995,76.62],[-91.305,76.681],[-90.543,76.496],[-91.415,76.456],[-89.285,76.302],[-89.407,76.189],[-91.407,76.22],[-89.278,75.795],[-89.646,75.565],[-88.917,75.454],[-88.852,75.625],[-88.645,75.658],[-88.201,75.512],[-87.539,75.485],[-87.257,75.618],[-85.951,75.395],[-86.069,75.502],[-83.932,75.819],[-82.154,75.831],[-79.66,75.45],[-79.509,75.26],[-80.382,75.034],[-79.401,74.918],[-80.348,74.903],[-80.149,74.796],[-80.278,74.582],[-81.94,74.473],[-82.931,74.566],[-83.103,74.817],[-83.522,74.901],[-83.341,74.765],[-83.532,74.586],[-84.426,74.508],[-85.061,74.607],[-88.423,74.494],[-88.558,74.57],[-88.34,74.785],[-88.535,74.832],[-89.559,74.555],[-90.553,74.613],[-90.967,74.715],[-90.88,74.818],[-91.135,74.65],[-91.508,74.651],[-91.962,74.793],[-92.174,75.051],[-92.076,75.124],[-92.389,75.263],[-92.411,75.406],[-92.069,75.658],[-92.185,75.847],[-93.092,76.354],[-95.274,76.264],[-96.04,76.487],[-95.651,76.585],[-96.898,76.754],[-96.402,76.797],[-96.758,76.972],[-95.85,77.066],[-94.295,76.912]],
+[[-96.204,78.531],[-94.915,78.391],[-95.329,78.225],[-94.934,78.076],[-96.99,77.806],[-97.658,78.091],[-96.945,78.152],[-98.05,78.326],[-98.317,78.477],[-98.06,78.558],[-98.341,78.751],[-97.382,78.783],[-96.204,78.531]],
+[[-110.458,78.103],[-109.619,78.057],[-110.866,77.834],[-110.153,77.763],[-110.198,77.525],[-111.952,77.344],[-113.164,77.53],[-113.283,77.813],[-110.458,78.103]],
+[[-115.551,77.363],[-115.47,77.309],[-116.329,77.137],[-115.81,76.939],[-116.253,76.901],[-115.946,76.711],[-116.999,76.532],[-117.234,76.282],[-117.993,76.406],[-117.78,76.784],[-117.881,76.805],[-118.791,76.513],[-118.625,76.366],[-118.994,76.145],[-119.58,76.327],[-119.74,76.118],[-119.526,75.997],[-119.913,75.859],[-120.409,75.826],[-120.848,76.183],[-121.213,75.984],[-122.4,75.944],[-122.64,76.009],[-122.593,76.162],[-122.903,76.135],[-122.423,76.39],[-121.561,76.453],[-119.09,77.305],[-116.844,77.34],[-116.704,77.38],[-117.04,77.465],[-116.511,77.548],[-115.551,77.363]],
+[[-108.292,76.057],[-107.723,75.995],[-108.021,75.805],[-107.216,75.892],[-106.914,75.68],[-106.693,75.81],[-106.862,75.93],[-106.677,76.024],[-105.905,76.009],[-105.604,75.93],[-105.481,75.702],[-106.093,75.089],[-107.153,74.927],[-108.831,75.065],[-112.519,74.417],[-113.514,74.43],[-114.377,74.671],[-112.836,74.976],[-111.671,75.019],[-111.033,75.227],[-113.712,75.069],[-113.853,75.259],[-113.467,75.416],[-114.017,75.434],[-114.168,75.24],[-114.514,75.275],[-114.358,75.171],[-114.452,75.088],[-115.02,74.976],[-115.413,75.115],[-115.729,74.968],[-117.6,75.272],[-117.258,75.46],[-115.142,75.679],[-117.164,75.645],[-114.992,75.896],[-116.665,75.958],[-116.21,76.194],[-114.779,76.173],[-115.832,76.296],[-114.998,76.497],[-114.194,76.451],[-113.823,76.207],[-112.698,76.202],[-111.865,75.939],[-112.057,75.834],[-111.549,75.822],[-111.053,75.549],[-109.086,75.506],[-108.945,75.699],[-109.871,75.929],[-109.43,76.109],[-110.309,76.397],[-108.832,76.821],[-108.467,76.738],[-108.628,76.587],[-108.123,76.233],[-108.406,76.085],[-108.292,76.057]],
+[[-93.171,74.161],[-90.355,73.869],[-91.554,73.236],[-91.426,73.195],[-92.118,72.754],[-94.211,72.757],[-93.771,72.668],[-93.542,72.437],[-94.144,72.001],[-95.193,72.027],[-95.251,72.502],[-95.602,72.884],[-95.633,73.695],[-94.698,73.664],[-95.134,73.881],[-94.974,74.041],[-93.171,74.161]],
+[[-97.439,69.643],[-96.3,69.344],[-95.751,68.898],[-95.268,68.826],[-96.599,68.461],[-98.904,68.932],[-99.254,68.863],[-99.564,69.034],[-98.504,69.308],[-98.546,69.573],[-98.041,69.457],[-98.304,69.669],[-98.081,69.833],[-97.691,69.841],[-97.439,69.643]],
+[[-114.522,72.593],[-113.578,72.652],[-113.45,72.863],[-113.074,72.995],[-111.27,72.714],[-111.895,72.356],[-111.675,72.3],[-110.205,72.661],[-110.661,73.008],[-110.008,72.984],[-108.755,72.551],[-108.188,71.724],[-107.813,71.626],[-107.306,71.895],[-107.696,72.149],[-108.237,73.15],[-107.936,73.217],[-108.029,73.349],[-106.482,73.196],[-105.415,72.788],[-104.878,71.98],[-104.386,71.577],[-104.515,71.064],[-103.585,70.631],[-103.077,70.509],[-103.05,70.655],[-101.676,70.278],[-101.562,70.135],[-101.091,70.136],[-100.906,69.812],[-101.044,69.669],[-101.484,69.85],[-101.648,69.699],[-102.234,69.842],[-102.596,69.718],[-102.621,69.552],[-103.435,69.668],[-103.049,69.472],[-103.12,69.205],[-102.151,69.488],[-101.978,69.425],[-102.046,69.258],[-101.789,69.182],[-101.857,69.024],[-102.895,68.824],[-105.106,68.92],[-105.02,69.081],[-106.141,69.162],[-106.659,69.44],[-107.44,69.002],[-109.472,68.677],[-113.02,68.481],[-113.555,68.768],[-113.694,69.195],[-116.513,69.425],[-117.104,69.804],[-117.195,70.054],[-114.592,70.312],[-111.633,70.309],[-113.757,70.691],[-117.587,70.63],[-118.377,70.968],[-115.303,71.494],[-117.936,71.392],[-118.226,71.467],[-117.742,71.659],[-118.988,71.764],[-118.945,71.986],[-118.213,72.263],[-118.481,72.428],[-118.375,72.534],[-116.573,73.055],[-114.638,73.373],[-114.206,73.298],[-114.075,72.907],[-114.522,72.593]],
+[[-119.736,74.113],[-119.206,74.198],[-119.118,74.016],[-118.544,74.245],[-117.515,74.232],[-115.393,73.502],[-118.962,72.684],[-119.513,72.303],[-120.18,72.213],[-120.619,71.506],[-121.749,71.445],[-122.84,71.097],[-123.315,71.169],[-124.008,71.677],[-125.845,71.979],[-125.627,72.255],[-124.987,72.588],[-124.97,72.843],[-124.565,72.944],[-124.804,73.126],[-123.797,73.768],[-124.192,73.902],[-124.696,74.348],[-121.504,74.545],[-119.563,74.233],[-119.736,74.113]],
+[[-94.527,75.749],[-94.901,75.931],[-94.499,75.992],[-94.296,75.788],[-94.527,75.749]],
+[[-79.384,51.952],[-79.644,52.01],[-79.271,52.087],[-79.384,51.952]],
+[[-78.936,56.266],[-79.175,55.885],[-79.274,55.922],[-79.182,56.212],[-79.495,55.875],[-79.765,55.807],[-79.545,56.128],[-80.008,55.911],[-79.515,56.327],[-79.459,56.54],[-79.536,56.18],[-79.272,56.6],[-78.936,56.266]],
+[[-79.717,57.516],[-79.838,57.483],[-79.743,57.608],[-79.717,57.516]],
+[[-79.978,56.207],[-80.057,56.287],[-79.58,56.466],[-79.978,56.207]],
+[[-80.064,59.771],[-80.167,59.764],[-79.899,59.853],[-80.064,59.771]],
+[[-96.782,72.937],[-97.093,72.997],[-97.069,73.13],[-96.598,73.074],[-96.782,72.937]],
+[[-97.356,74.526],[-97.75,74.511],[-97.417,74.627],[-97.356,74.526]],
+[[-98.27,73.869],[-99.417,73.895],[-97.659,74.072],[-98.27,73.869]],
+[[-90.2,69.419],[-90.295,69.258],[-90.492,69.37],[-90.2,69.419]],
+[[-74.881,68.349],[-75.396,68.589],[-74.984,68.648],[-74.798,68.458],[-74.881,68.349]],
+[[-78.532,60.729],[-78.669,60.717],[-78.242,60.819],[-78.532,60.729]],
+[[-78.983,68.193],[-79.153,68.335],[-78.829,68.268],[-78.983,68.193]],
+[[-76.678,63.394],[-77.365,63.588],[-77.134,63.682],[-76.652,63.504],[-76.678,63.394]],
+[[-64.824,62.559],[-64.418,62.487],[-64.956,62.458],[-64.824,62.559]],
+[[-62.682,67.056],[-62.872,67.063],[-62.396,67.178],[-62.682,67.056]],
+[[-68.234,60.241],[-68.368,60.315],[-68.142,60.562],[-67.819,60.45],[-68.234,60.241]],
+[[-70.337,62.549],[-70.766,62.597],[-71.22,62.874],[-70.443,62.734],[-70.337,62.549]],
+[[-64.833,61.366],[-65.432,61.65],[-64.79,61.662],[-64.67,61.593],[-64.833,61.366]],
+[[-67.915,69.541],[-68.221,69.617],[-67.755,69.631],[-67.915,69.541]],
+[[-79.431,69.788],[-79.365,69.712],[-79.553,69.631],[-80.048,69.634],[-79.978,69.51],[-80.795,69.689],[-79.431,69.788]],
+[[-78.029,69.715],[-78.04,69.608],[-78.848,69.483],[-78.029,69.715]],
+[[-83.123,66.283],[-82.931,66.257],[-83.238,66.332],[-83.123,66.283]],
+[[-79.211,68.845],[-79.406,68.923],[-78.65,69.351],[-78.229,69.304],[-79.211,68.845]],
+[[-76.995,69.144],[-77.322,69.194],[-77.341,69.404],[-76.669,69.366],[-76.995,69.144]],
+[[-65.031,61.879],[-64.847,61.762],[-65.235,61.898],[-65.031,61.879]],
+[[-86.913,70.113],[-86.515,70.017],[-87.323,70.08],[-86.913,70.113]],
+[[-83.726,65.797],[-83.234,65.697],[-84.118,65.772],[-84.467,66.088],[-83.787,65.966],[-83.726,65.797]],
+[[-86.596,67.736],[-86.893,67.837],[-86.96,68.1],[-86.702,68.306],[-86.421,68.183],[-86.396,67.889],[-86.596,67.736]],
+[[-84.675,65.575],[-85.096,65.756],[-85.15,66.015],[-84.757,65.859],[-84.675,65.575]],
+[[-102.227,76.015],[-102.008,75.939],[-103.315,75.764],[-103.042,75.919],[-103.77,75.892],[-103.985,75.933],[-103.801,76.037],[-104.406,76.108],[-102.728,76.307],[-102.227,76.015]],
+[[-101.226,76.579],[-101.613,76.605],[-100.269,76.734],[-101.226,76.579]],
+[[-104.023,76.583],[-103.034,76.431],[-104.358,76.335],[-104.603,76.583],[-104.023,76.583]],
+[[-103.003,78.146],[-103.274,78.166],[-102.788,78.218],[-103.003,78.146]],
+[[-101.694,77.697],[-102.378,77.728],[-102.472,77.873],[-101.639,77.892],[-101.002,77.735],[-101.694,77.697]],
+[[-89.726,76.507],[-90.165,76.524],[-90.562,76.754],[-89.949,76.836],[-89.695,76.741],[-89.822,76.631],[-89.726,76.507]],
+[[-96.079,75.51],[-96.857,75.369],[-97.021,75.468],[-96.368,75.655],[-95.96,75.554],[-96.079,75.51]],
+[[-95.307,74.505],[-95.851,74.582],[-95.51,74.637],[-95.307,74.505]],
+[[-113.832,77.755],[-114.608,77.769],[-115.029,77.968],[-114.33,78.078],[-113.618,77.832],[-113.832,77.755]],
+[[-121.076,75.745],[-121.241,75.752],[-120.888,75.928],[-121.076,75.745]],
+[[-113.561,76.743],[-114.835,76.795],[-113.892,76.895],[-113.561,76.743]],
+[[-104.12,75.036],[-104.887,75.148],[-104.346,75.43],[-103.851,75.371],[-103.644,75.187],[-104.12,75.036]],
+[[-55.459,51.537],[-55.583,51.389],[-56.031,51.328],[-55.8,51.033],[-56.732,50.008],[-56.822,49.613],[-56.179,50.115],[-56.161,49.94],[-55.503,49.983],[-56.14,49.619],[-55.87,49.67],[-56.087,49.452],[-55.376,49.49],[-55.344,49.373],[-55.23,49.508],[-55.353,49.079],[-54.502,49.527],[-54.448,49.329],[-53.958,49.442],[-53.619,49.322],[-53.573,49.141],[-54.161,48.788],[-53.853,48.811],[-53.966,48.707],[-53.706,48.656],[-54.114,48.394],[-53.028,48.635],[-53.136,48.402],[-53.87,48.02],[-53.638,48.015],[-53.864,47.787],[-53.672,47.648],[-53.283,47.998],[-52.866,48.113],[-53.17,47.512],[-52.782,47.769],[-52.654,47.549],[-53.07,46.681],[-53.59,46.639],[-53.597,47.146],[-54.01,46.84],[-54.174,46.88],[-53.85,47.44],[-54.192,47.86],[-54.488,47.404],[-54.474,47.547],[-54.857,47.385],[-55.316,46.906],[-55.789,46.867],[-55.919,47.017],[-54.785,47.665],[-55.366,47.661],[-55.576,47.465],[-56.127,47.503],[-55.867,47.592],[-55.858,47.819],[-56.774,47.565],[-58.337,47.731],[-59.26,47.634],[-59.341,47.934],[-58.33,48.522],[-59.168,48.558],[-58.842,48.746],[-58.906,48.65],[-58.716,48.598],[-58.404,49.084],[-57.991,48.988],[-58.099,49.077],[-57.98,49.23],[-58.213,49.387],[-58.016,49.542],[-57.791,49.49],[-57.926,49.701],[-57.433,50.506],[-57.18,50.615],[-57.298,50.699],[-57.036,51.011],[-56.682,51.333],[-56.026,51.568],[-55.459,51.537]],
+[[-55.536,50.72],[-55.634,50.74],[-55.469,50.796],[-55.536,50.72]],
+[[-54.094,49.744],[-53.981,49.662],[-54.286,49.595],[-54.094,49.744]],
+[[-56.267,46.838],[-56.385,46.819],[-56.365,47.099],[-56.267,46.838]],
+[[-54.227,47.441],[-54.326,47.408],[-54.128,47.647],[-54.227,47.441]],
+[[-100.217,68.807],[-100.597,68.766],[-100.612,68.99],[-100.33,68.998],[-100.217,68.807]],
+[[-100.308,70.496],[-100.678,70.646],[-100.276,70.595],[-100.308,70.496]],
+[[-95.514,69.574],[-95.381,69.507],[-95.496,69.35],[-95.73,69.348],[-95.764,69.56],[-95.986,69.392],[-95.876,69.606],[-95.514,69.574]],
+[[-101.172,69.397],[-101.351,69.559],[-101.001,69.462],[-101.172,69.397]],
+[[-101.846,68.586],[-102.308,68.682],[-101.828,68.799],[-101.722,68.724],[-101.846,68.586]],
+[[-104.541,68.406],[-105.051,68.559],[-104.602,68.562],[-104.445,68.471],[-104.541,68.406]],
+[[-107.9,67.402],[-108.152,67.429],[-108.128,67.629],[-107.9,67.402]],
+[[-108.093,67.005],[-107.806,66.999],[-107.944,66.858],[-108.093,67.005]],
+[[-61.744,57.555],[-61.638,57.416],[-62.011,57.548],[-61.744,57.555]],
+[[-69.16,59.04],[-69.353,58.961],[-69.303,59.145],[-69.16,59.04]],
+[[22.175,60.371],[22.416,60.303],[22.361,60.166],[22.077,60.286],[22.175,60.371]],
+[[24.848,64.991],[24.577,65.043],[24.998,65.039],[24.848,64.991]],
+[[29.956,69.797],[29.744,69.792],[29.836,69.906],[30.055,69.838],[29.956,69.797]],
+[[8.103,63.338],[7.804,63.414],[8.074,63.471],[8.103,63.338]],
+[[8.471,63.667],[8.287,63.687],[8.809,63.771],[8.471,63.667]],
+[[19.767,70.217],[20.088,70.102],[19.781,70.077],[19.599,70.266],[19.767,70.217]],
+[[23.441,70.816],[22.829,70.542],[21.995,70.657],[23.441,70.816]],
+[[20.779,70.09],[20.405,70.119],[20.655,70.231],[20.819,70.205],[20.779,70.09]],
+[[25.586,71.142],[26.147,71.04],[25.315,71.034],[25.586,71.142]],
+[[23.615,70.549],[23.271,70.296],[22.918,70.385],[23.615,70.549]],
+[[24.018,70.567],[23.663,70.675],[23.956,70.7],[24.018,70.567]],
+[[13.873,68.265],[14.119,68.247],[13.229,67.995],[13.3,68.16],[13.873,68.265]],
+[[12.972,67.874],[12.824,67.821],[13.123,68.049],[12.972,67.874]],
+[[17.503,69.596],[18.077,69.396],[17.951,69.198],[16.81,69.071],[16.972,69.138],[17.002,69.362],[17.361,69.381],[17.23,69.478],[17.503,69.596]],
+[[19.255,70.066],[19.608,70.019],[18.785,69.579],[18.062,69.602],[18.674,69.782],[19.133,70.244],[19.255,70.066]],
+[[15.76,68.561],[16.276,68.868],[16.547,68.717],[15.975,68.402],[14.258,68.191],[15.413,68.616],[15.564,68.874],[15.483,69.043],[16.129,69.274],[15.812,69.024],[15.928,68.733],[15.76,68.561]],
+[[15.207,68.943],[15.397,68.784],[15.222,68.616],[14.373,68.711],[14.802,68.791],[15.038,69.001],[15.207,68.943]],
+[[11.231,64.866],[10.74,64.87],[11.021,64.979],[11.231,64.866]],
+[[5.086,60.308],[4.997,60.198],[4.957,60.447],[5.086,60.308]],
+[[-79.063,75.926],[-79.699,75.883],[-78.845,76.106],[-79.063,75.926]],
+[[-71.667,77.325],[-72.495,77.386],[-71.433,77.394],[-71.667,77.325]],
+[[-44.865,82.084],[-46.752,82.348],[-47.351,82.599],[-46.399,82.692],[-44.917,82.481],[-44.75,82.401],[-44.865,82.084]],
+[[-18.665,81.846],[-19.031,81.827],[-19.611,82.078],[-19.315,82.123],[-18.665,81.846]],
+[[-17.613,79.826],[-18.662,79.72],[-19.138,79.852],[-18.547,80.011],[-17.471,80.029],[-17.401,79.94],[-17.613,79.826]],
+[[-18.997,77.974],[-19.129,77.939],[-19.315,78.344],[-18.935,78.424],[-18.997,77.974]],
+[[-18.583,76.042],[-19.085,76.43],[-19.059,76.695],[-18.733,76.642],[-18.583,76.042]],
+[[-18.001,75.407],[-17.886,75.204],[-17.392,75.037],[-18.891,75.072],[-18.856,75.319],[-18.001,75.407]],
+[[-17.954,77.642],[-18.22,77.668],[-17.681,77.859],[-17.954,77.642]],
+[[-29.953,83.565],[-25.795,83.261],[-31.993,83.085],[-32.033,82.983],[-25.123,83.16],[-24.47,82.877],[-22.525,82.789],[-21.521,82.595],[-23.118,82.325],[-29.887,82.055],[-29.544,81.94],[-25.149,82.001],[-24.293,81.701],[-23.496,81.773],[-22.94,82.031],[-21.338,82.069],[-21.13,81.934],[-21.147,81.695],[-21.504,81.438],[-23.072,80.927],[-23.196,80.847],[-23.118,80.778],[-19.63,81.64],[-17.456,81.398],[-16.121,81.777],[-14.242,81.814],[-11.426,81.481],[-13.126,81.088],[-14.452,80.993],[-14.229,80.87],[-14.504,80.763],[-16.761,80.573],[-15.937,80.428],[-16.489,80.252],[-19.429,80.258],[-20.15,80.011],[-20.069,79.774],[-19.353,79.734],[-19.414,79.349],[-18.992,79.178],[-21.134,78.659],[-20.956,78.555],[-21.73,77.709],[-20.863,77.912],[-19.49,77.719],[-19.296,77.585],[-20.681,77.619],[-20.232,77.368],[-18.443,77.259],[-18.292,77.133],[-18.337,76.921],[-18.606,76.763],[-20.487,76.921],[-21.615,76.688],[-22.334,76.794],[-22.607,76.681],[-21.877,76.573],[-21.488,76.272],[-19.863,76.121],[-19.958,75.997],[-19.509,75.758],[-19.4,75.494],[-19.375,75.298],[-19.526,75.18],[-20.485,75.314],[-21.649,75.023],[-22.233,75.12],[-21.695,74.964],[-20.986,75.074],[-20.795,74.806],[-21.038,74.654],[-20.862,74.636],[-20.417,74.975],[-19.985,74.975],[-19.287,74.546],[-19.272,74.343],[-21.129,74.111],[-21.955,74.244],[-21.762,74.483],[-21.983,74.567],[-21.973,74.39],[-22.334,74.286],[-22.196,74.206],[-22.335,74.063],[-22.135,73.99],[-20.367,73.848],[-20.637,73.464],[-22.347,73.269],[-23.233,73.398],[-24.158,73.764],[-24.677,73.602],[-25.521,73.852],[-24.778,73.54],[-26.062,73.253],[-27.27,73.436],[-26.542,73.249],[-27.562,73.138],[-24.133,73.409],[-22.036,72.918],[-22.075,72.399],[-22.28,72.345],[-22.293,72.12],[-24.069,72.499],[-24.63,73.038],[-26.658,72.716],[-24.813,72.902],[-24.701,72.506],[-25.204,72.393],[-24.572,72.42],[-21.96,71.745],[-22.503,71.5],[-22.48,71.383],[-22.418,71.249],[-22.299,71.432],[-21.752,71.478],[-21.523,70.526],[-22.384,70.462],[-22.437,70.86],[-22.691,70.437],[-23.328,70.451],[-23.971,70.649],[-24.562,71.224],[-25.885,71.572],[-27.087,71.627],[-27.107,71.533],[-25.843,71.48],[-25.668,71.265],[-26.718,70.95],[-28.398,70.993],[-27.979,70.84],[-28.146,70.656],[-29.072,70.445],[-26.508,70.397],[-27.629,70.028],[-27.384,69.992],[-27.028,70.201],[-25.53,70.353],[-22.207,70.108],[-23.088,69.883],[-23.05,69.793],[-23.866,69.737],[-23.739,69.589],[-24.297,69.586],[-24.296,69.439],[-25.189,69.261],[-25.092,69.165],[-26.483,68.676],[-30.196,68.199],[-30.72,68.251],[-30.611,68.118],[-30.979,68.061],[-32.327,68.437],[-32.18,68.257],[-32.367,68.213],[-32.165,67.991],[-33.108,67.658],[-34.102,66.726],[-34.633,66.435],[-35.189,66.25],[-35.867,66.441],[-35.63,66.14],[-36.379,65.831],[-36.527,66.008],[-36.665,65.79],[-37.063,65.871],[-37.754,65.593],[-38.001,65.71],[-37.279,66.304],[-38.157,66.386],[-37.752,66.262],[-38.14,65.904],[-38.52,66.01],[-38.203,65.712],[-40.174,65.556],[-39.578,65.341],[-40.253,65.049],[-41.089,65.035],[-40.966,64.869],[-40.655,64.915],[-40.182,64.48],[-40.782,64.222],[-41.581,64.298],[-40.618,64.132],[-40.55,63.725],[-41.049,63.514],[-41.108,63.274],[-41.388,63.062],[-42.175,63.209],[-41.634,62.972],[-41.909,62.737],[-42.942,62.72],[-42.153,62.568],[-42.321,62.153],[-42.11,61.857],[-42.585,61.717],[-42.324,61.682],[-42.717,60.767],[-43.044,60.524],[-43.923,60.595],[-43.213,60.391],[-43.123,60.061],[-43.32,59.928],[-43.955,60.025],[-43.658,59.859],[-43.907,59.815],[-44.413,59.923],[-44.224,60.274],[-44.613,60.017],[-45.379,60.203],[-45.368,60.373],[-44.757,60.665],[-45.381,60.445],[-46.047,60.616],[-46.142,60.777],[-45.87,61.218],[-46.874,60.816],[-48.181,60.769],[-47.77,60.998],[-48.386,61.005],[-48.428,61.187],[-48.922,61.277],[-49.049,61.524],[-49.289,61.59],[-49.193,61.686],[-49.38,61.89],[-48.829,62.08],[-49.624,61.999],[-49.553,62.233],[-50.319,62.473],[-50.299,62.722],[-49.793,63.045],[-50.39,62.822],[-51.469,63.642],[-51.548,64.006],[-50.261,64.214],[-50.487,64.209],[-50.437,64.313],[-51.542,64.097],[-51.708,64.205],[-51.232,64.561],[-50.684,64.678],[-50.355,64.683],[-50.009,64.447],[-50.122,64.704],[-50.517,64.767],[-50.961,65.201],[-50.722,64.798],[-51.221,64.628],[-51.139,64.786],[-51.255,64.758],[-51.923,64.219],[-52.259,65.155],[-52.538,65.329],[-51.619,65.713],[-51.092,65.776],[-52.551,65.461],[-53.199,65.594],[-53.106,65.977],[-53.392,66.048],[-51.225,66.882],[-53.036,66.201],[-53.615,66.154],[-53.635,66.414],[-53.419,66.649],[-52.387,66.881],[-53.687,66.986],[-53.884,67.136],[-53.799,67.418],[-52.512,67.761],[-50.613,67.528],[-51.171,67.694],[-50.969,67.807],[-52.345,67.837],[-53.735,67.549],[-53.152,68.208],[-51.597,68.055],[-51.169,68.385],[-52.199,68.221],[-53.383,68.297],[-53.039,68.611],[-52.605,68.709],[-51.623,68.535],[-51.133,68.598],[-50.801,68.791],[-51.249,68.74],[-51.085,69.128],[-50.297,69.171],[-51.077,69.209],[-50.804,69.663],[-50.349,69.796],[-50.5,69.936],[-50.323,70.027],[-52.255,70.059],[-54.014,70.422],[-54.531,70.699],[-54.166,70.82],[-52.802,70.751],[-51.524,70.439],[-50.682,70.397],[-51.323,70.589],[-51.257,70.853],[-51.774,71.01],[-51.019,71.001],[-53.008,71.18],[-53.117,71.313],[-51.779,71.683],[-53.44,71.579],[-53.145,71.807],[-53.334,71.79],[-53.81,72.293],[-53.652,72.363],[-53.928,72.319],[-53.462,71.894],[-54.02,71.658],[-53.963,71.459],[-54.689,71.367],[-55.594,71.554],[-55.669,71.692],[-55.316,72.111],[-54.84,72.356],[-55.581,72.179],[-55.636,72.3],[-55.296,72.354],[-55.602,72.453],[-54.925,72.572],[-54.738,72.873],[-55.669,73.008],[-55.693,73.113],[-55.288,73.327],[-56.104,73.558],[-55.838,73.76],[-56.225,74.129],[-57.231,74.125],[-56.706,74.219],[-56.718,74.429],[-56.255,74.527],[-58.566,75.353],[-58.25,75.507],[-58.516,75.689],[-61.188,76.158],[-63.291,76.352],[-65.37,76.131],[-67.079,76.195],[-66.675,75.977],[-66.826,75.969],[-68.317,76.091],[-69.484,76.399],[-68.114,76.651],[-69.888,76.827],[-69.694,76.989],[-70.613,76.822],[-71.155,77.074],[-68.978,77.195],[-68.136,77.38],[-66.389,77.28],[-66.453,77.393],[-66.266,77.515],[-66.824,77.687],[-69.351,77.467],[-70.562,77.717],[-70.114,77.841],[-71.272,77.813],[-72.818,78.194],[-72.473,78.482],[-71.651,78.623],[-68.993,78.857],[-68.377,79.038],[-65.826,79.174],[-65.288,79.437],[-64.792,80.001],[-64.179,80.099],[-66.844,80.076],[-67.193,80.28],[-64.516,81],[-63.722,81.057],[-63.059,80.886],[-63.235,81.083],[-62.993,81.207],[-61.436,81.134],[-61.1,81.396],[-61.203,81.747],[-60.432,81.92],[-59.282,81.884],[-56.615,81.363],[-59.268,81.982],[-54.549,82.351],[-53.671,82.164],[-53.556,81.653],[-53.041,81.871],[-52.926,82.038],[-53.102,82.119],[-53.023,82.322],[-50.894,81.895],[-49.541,81.918],[-50.713,82.237],[-50.99,82.46],[-50.037,82.472],[-44.729,81.78],[-44.532,81.849],[-44.637,82.104],[-44.239,82.368],[-44.327,82.472],[-45.557,82.747],[-41.37,82.75],[-46.478,82.952],[-43.009,83.265],[-41.3,83.101],[-40.357,83.332],[-38.156,82.999],[-37.935,83.161],[-38.75,83.371],[-36.606,83.537],[-29.953,83.565]],
+[[-57.021,-63.373],[-56.835,-63.631],[-57.461,-63.514],[-58.263,-63.763],[-59.005,-64.195],[-58.799,-64.293],[-58.905,-64.352],[-58.786,-64.524],[-59.461,-64.346],[-59.646,-64.584],[-59.963,-64.431],[-61.06,-64.981],[-61.703,-64.987],[-61.577,-65.186],[-62.145,-65.332],[-61.756,-65.569],[-62.305,-65.84],[-62.005,-66.113],[-60.565,-65.979],[-61.009,-66.111],[-60.903,-66.191],[-61.028,-66.337],[-61.432,-66.145],[-61.756,-66.429],[-62.117,-66.209],[-62.682,-66.237],[-62.629,-66.706],[-63.258,-66.264],[-63.753,-66.278],[-63.654,-66.383],[-64.078,-66.654],[-63.755,-66.873],[-64.686,-66.806],[-64.878,-67.025],[-64.785,-67.124],[-65.027,-67.214],[-64.819,-67.307],[-65.503,-67.377],[-65.418,-67.66],[-65.6,-67.876],[-65.469,-68.009],[-65.64,-68.131],[-64.829,-68.127],[-65.452,-68.337],[-64.996,-68.408],[-65.158,-68.618],[-64.078,-68.771],[-64.169,-68.583],[-63.924,-68.498],[-62.933,-68.443],[-63.773,-68.632],[-63.344,-68.81],[-63.456,-69.042],[-62.587,-69.477],[-62.407,-69.827],[-61.961,-70.12],[-62.014,-70.279],[-62.378,-70.365],[-61.505,-70.491],[-61.994,-70.729],[-61.961,-70.901],[-61.313,-70.868],[-60.962,-71.245],[-61.959,-71.658],[-61.214,-71.564],[-60.995,-71.661],[-61.035,-71.82],[-62.257,-72.018],[-60.719,-72.073],[-60.73,-72.426],[-61.28,-72.468],[-61.286,-72.601],[-60.532,-72.673],[-60.385,-73.007],[-60.01,-72.938],[-60.122,-73.275],[-61.081,-73.328],[-62.008,-73.148],[-61.637,-73.5],[-61.08,-73.539],[-60.79,-73.712],[-61.203,-73.957],[-61.692,-73.924],[-61.838,-74.032],[-61.042,-74.122],[-61.843,-74.29],[-60.704,-74.307],[-61.37,-74.512],[-62.235,-74.441],[-61.855,-74.777],[-62.138,-74.926],[-63.178,-74.684],[-63.198,-74.909],[-63.925,-75.004],[-63.231,-75.154],[-64.28,-75.293],[-63.258,-75.399],[-63.363,-75.451],[-66.37,-76.013],[-69.304,-76.351],[-70.21,-76.674],[-71.799,-76.753],[-75.268,-76.581],[-77.287,-76.702],[-76.249,-77.275],[-75.387,-77.474],[-72.852,-77.59],[-73.252,-77.894],[-74.042,-78.109],[-75.398,-78.158],[-80.602,-77.752],[-81.581,-77.846],[-77.858,-78.351],[-77.433,-78.435],[-77.452,-78.56],[-77.869,-78.746],[-80.292,-78.823],[-82.608,-78.412],[-83.779,-77.984],[-83.227,-78.402],[-83.763,-78.461],[-83.26,-78.774],[-81.661,-79.1],[-80.892,-79.502],[-80.535,-79.513],[-80.489,-79.321],[-80.151,-79.268],[-76.218,-79.387],[-76.032,-79.627],[-76.558,-79.904],[-79.66,-79.997],[-78.176,-80.167],[-76.407,-80.095],[-75.709,-80.383],[-75.076,-80.86],[-73.029,-80.917],[-70.688,-80.626],[-69.772,-80.962],[-68.59,-80.968],[-65.574,-81.461],[-62.354,-81.577],[-62.165,-81.636],[-64.696,-81.652],[-65.62,-81.729],[-64.137,-81.869],[-66.134,-81.953],[-65.844,-81.993],[-65.913,-82.183],[-65.714,-82.279],[-64.92,-82.371],[-60.528,-82.2],[-62.736,-82.527],[-61.917,-82.977],[-61.218,-82.992],[-61.59,-83.341],[-61.425,-83.396],[-59.516,-83.458],[-55.801,-82.478],[-53.986,-82.201],[-48.361,-81.892],[-46.258,-81.947],[-46.046,-82.159],[-46.517,-82.455],[-45.789,-82.495],[-43.669,-82.27],[-41.434,-81.298],[-38.772,-80.882],[-37.209,-81.064],[-35.966,-80.891],[-35.327,-80.651],[-31.312,-80.45],[-31.015,-80.308],[-29.531,-80.182],[-23.574,-79.965],[-23.407,-79.859],[-29.949,-79.599],[-30.211,-79.485],[-30.316,-79.163],[-32.994,-79.229],[-35.516,-78.933],[-36.239,-78.774],[-36.266,-78.616],[-35.509,-78.041],[-34.076,-77.425],[-32.063,-77.16],[-28.934,-76.37],[-24.27,-75.767],[-18.305,-75.431],[-18.749,-75.242],[-17.436,-74.379],[-15.673,-74.407],[-14.574,-73.938],[-16.22,-73.916],[-15.936,-73.758],[-16.519,-73.644],[-16.435,-73.426],[-15.596,-73.097],[-14.321,-73.123],[-14.0,-73.001],[-14.298,-72.733],[-13.209,-72.785],[-11.497,-72.413],[-10.958,-71.902],[-11.009,-71.758],[-12.148,-71.614],[-12.351,-71.39],[-11.926,-71.289],[-10.825,-71.553],[-10.033,-71.131],[-10.331,-71.024],[-10.271,-70.936],[-9.231,-71.174],[-8.646,-71.673],[-7.714,-71.546],[-7.59,-71.224],[-7.873,-70.94],[-7.753,-70.843],[-5.936,-70.713],[-5.588,-70.857],[-6.08,-71.154],[-6.117,-71.326],[-2.61,-71.321],[-2.015,-71.433],[-1.068,-71.266],[-0.543,-71.713],[0.538,-71.274],[1.909,-71.004],[7.401,-70.494],[7.677,-70.356],[8.523,-70.474],[9.142,-70.184],[11.701,-70.767],[12.929,-70.213],[12.626,-70.066],[13.066,-70.054],[13.823,-70.343],[15.807,-70.324],[16.381,-70.145],[16.709,-70.397],[18.125,-70.54],[18.433,-70.29],[19.009,-70.212],[19.196,-70.293],[19.027,-70.674],[19.409,-70.917],[21.071,-70.843],[21.705,-70.258],[22.366,-70.475],[22.278,-70.696],[22.979,-70.81],[24.024,-70.413],[24.757,-70.892],[26.499,-71.02],[30.003,-70.3],[32.621,-70.001],[32.989,-69.624],[32.568,-69.074],[32.642,-68.869],[33.466,-68.671],[34.193,-68.702],[33.814,-69.099],[34.596,-69.095],[35.357,-69.681],[36.586,-69.638],[37.115,-69.81],[37.787,-69.726],[38.886,-70.172],[38.859,-70.006],[39.705,-69.426],[39.864,-68.967],[40.216,-68.805],[42.409,-68.352],[42.961,-68.095],[46.399,-67.618],[46.317,-67.402],[46.56,-67.268],[47.352,-67.362],[47.117,-67.573],[47.49,-67.728],[48.21,-67.699],[48.375,-67.988],[48.648,-67.794],[48.63,-67.521],[49.219,-67.227],[48.714,-67.217],[48.465,-67.043],[49.247,-66.942],[50.553,-67.194],[50.521,-66.82],[50.244,-66.603],[50.332,-66.445],[51.885,-66.02],[53.672,-65.859],[55.29,-65.954],[57.185,-66.613],[56.146,-66.626],[56.48,-66.859],[55.803,-67.199],[56.155,-67.265],[57.627,-67.014],[58.737,-67.23],[59.251,-67.485],[60.482,-67.385],[62.688,-67.648],[63.699,-67.508],[68.328,-67.89],[69.559,-67.763],[69.603,-68.041],[69.982,-68.464],[69.534,-68.737],[69.629,-69.232],[68.906,-69.373],[69.188,-69.655],[69.083,-69.867],[68.178,-69.837],[67.268,-70.273],[67.941,-70.423],[69.021,-70.325],[69.25,-70.431],[68.873,-71.035],[68.037,-71.391],[67.432,-72.003],[66.892,-72.949],[66.498,-73.125],[67.322,-73.3],[67.971,-73.086],[67.971,-72.751],[68.42,-72.515],[69.555,-72.375],[71.277,-71.624],[71.771,-70.801],[72.76,-70.396],[72.822,-70.096],[73.325,-69.849],[73.942,-69.743],[74.571,-69.88],[75.636,-69.849],[76.112,-69.487],[77.817,-69.069],[78.489,-68.626],[78.563,-68.394],[79.035,-68.175],[83.304,-67.603],[84.485,-67.114],[85.711,-67.161],[87.98,-66.788],[89.698,-66.823],[92.073,-66.508],[94.089,-66.689],[94.84,-66.501],[95.541,-66.631],[97.101,-66.499],[97.72,-66.607],[98.258,-66.467],[98.859,-66.671],[99.37,-66.648],[100.889,-66.358],[101.381,-65.973],[102.674,-65.865],[109.463,-66.909],[110.622,-66.524],[110.587,-66.312],[110.907,-66.077],[113.099,-65.8],[113.71,-65.93],[114.337,-66.36],[115.31,-66.561],[115.635,-66.771],[115.274,-67.028],[113.991,-67.212],[113.912,-67.368],[114.027,-67.441],[116.713,-67.047],[118.714,-67.172],[120.375,-66.984],[118.922,-67.32],[119.133,-67.371],[123.969,-66.608],[124.822,-66.695],[125.866,-66.364],[126.665,-66.498],[126.874,-66.759],[127.541,-67.051],[128.431,-67.119],[129.237,-67.042],[129.741,-66.469],[130.579,-66.209],[133.445,-66.081],[134.179,-66.277],[134.398,-66.48],[135.352,-66.127],[136.553,-66.439],[137.336,-66.346],[138.271,-66.564],[141.973,-66.807],[142.688,-67.013],[143.73,-66.877],[143.911,-67.091],[144.348,-67.018],[144.621,-67.141],[143.977,-67.865],[145.128,-67.626],[145.975,-67.624],[146.828,-67.965],[146.798,-68.274],[147.094,-68.369],[148.456,-68.467],[150.936,-68.358],[151.289,-68.817],[151.562,-68.694],[153.082,-68.857],[153.705,-68.729],[153.785,-68.35],[153.908,-68.323],[155.52,-69.024],[157.481,-69.309],[157.933,-69.181],[159.784,-69.522],[160.126,-69.734],[160.21,-69.975],[161.037,-70.317],[161.425,-70.827],[162.189,-71.04],[162.287,-70.969],[162.022,-70.44],[162.675,-70.305],[163.349,-70.621],[164.403,-70.51],[167.569,-70.81],[168.173,-71.183],[170.162,-71.63],[170.436,-71.419],[170.859,-71.869],[170.224,-71.948],[170.03,-72.116],[169.954,-72.403],[170.259,-72.371],[170.206,-72.565],[168.428,-72.383],[169.829,-72.729],[169.545,-73.05],[169.033,-73.2],[168.381,-73.066],[167.156,-73.147],[166.453,-72.936],[166.834,-73.224],[167.709,-73.394],[165.86,-73.593],[166.106,-73.735],[165.347,-73.879],[165.129,-73.383],[164.813,-73.397],[164.75,-73.559],[164.98,-73.926],[164.776,-74.029],[165.409,-74.559],[163.735,-74.564],[163.398,-74.382],[162.604,-74.823],[162.41,-75.238],[160.911,-75.335],[162.19,-75.467],[162.239,-75.622],[162.816,-75.846],[162.437,-76.155],[162.728,-76.225],[162.825,-76.464],[162.675,-76.569],[162.763,-76.746],[162.45,-76.956],[163.087,-77.032],[163.608,-77.388],[163.766,-77.7],[164.492,-77.954],[163.978,-78.224],[164.628,-78.316],[165.418,-78.042],[165.663,-78.306],[167.058,-78.518],[167.049,-78.686],[164.635,-78.603],[162.639,-78.898],[161.669,-78.536],[161.502,-78.677],[161.951,-79.03],[160.874,-79.05],[160.483,-79.201],[160.646,-79.427],[159.976,-79.586],[160.346,-79.692],[159.872,-79.79],[160.559,-80.011],[158.574,-80.423],[160.637,-80.45],[160.521,-80.583],[160.83,-80.73],[160.26,-80.787],[160.717,-80.907],[160.717,-81.2],[160.47,-81.341],[163.68,-82.187],[161.167,-82.408],[161.283,-82.49],[163.012,-82.535],[164.747,-82.354],[167.116,-82.801],[167.602,-83.047],[168.607,-83.065],[167.658,-83.272],[168.11,-83.362],[171.036,-83.448],[171.917,-83.644],[180,-84.352],[180,-89.999],[-180,-89.999],[-180,-84.352],[-171.704,-84.542],[-167.492,-84.834],[-156.459,-85.186],[-157.454,-84.912],[-156.49,-84.889],[-156.621,-84.84],[-165.135,-84.41],[-165.24,-84.381],[-163.758,-84.305],[-164.685,-84.155],[-164.011,-84.016],[-164.951,-83.806],[-167.801,-83.791],[-169.168,-83.45],[-174.236,-82.793],[-173.071,-82.916],[-171.821,-82.847],[-168.418,-83.229],[-165.619,-83.216],[-164.446,-83.468],[-163.111,-83.329],[-162.197,-83.519],[-159.444,-83.543],[-157.428,-83.346],[-157.028,-83.234],[-157.679,-83.129],[-155.459,-82.981],[-153.01,-82.45],[-154.717,-81.941],[-153.957,-81.7],[-157.033,-81.319],[-156.528,-81.162],[-148.023,-80.836],[-150.575,-80.354],[-150.221,-80.15],[-148.317,-80.071],[-148.433,-79.929],[-148.129,-79.908],[-148.177,-79.776],[-151.048,-79.46],[-152.091,-79.242],[-152.138,-79.116],[-154.518,-79.047],[-156.115,-78.745],[-156.469,-78.635],[-154.293,-78.259],[-157.267,-78.2],[-158.286,-77.951],[-158.5,-77.778],[-158.23,-77.498],[-158.214,-77.157],[-158.003,-77.091],[-157.139,-77.242],[-154.815,-77.127],[-153.461,-77.416],[-151.719,-77.426],[-149.718,-77.797],[-148.156,-77.462],[-148.744,-77.343],[-148.777,-77.125],[-147.566,-77.325],[-146.928,-77.26],[-146.074,-77.487],[-145.601,-77.455],[-145.808,-77.273],[-145.516,-77.199],[-145.967,-77.069],[-145.629,-76.954],[-145.75,-76.749],[-146.777,-76.507],[-149.654,-76.365],[-148.32,-76.104],[-145.442,-76.409],[-146.383,-76.1],[-145.988,-75.889],[-144.721,-75.832],[-143.574,-75.564],[-142.33,-75.491],[-140.874,-75.746],[-141.223,-75.546],[-139.149,-75.16],[-136.65,-75.162],[-136.228,-74.836],[-135.362,-74.69],[-133.796,-74.855],[-132.049,-74.766],[-129.791,-74.891],[-127.02,-74.698],[-121.544,-74.75],[-119.677,-74.655],[-118.342,-74.382],[-115.223,-74.487],[-114.624,-73.903],[-113.508,-74.089],[-113.753,-74.367],[-113.333,-74.454],[-113.903,-74.644],[-114.11,-74.982],[-111.696,-74.792],[-111.584,-74.751],[-111.789,-74.572],[-111.696,-74.504],[-111.806,-74.27],[-111.63,-74.181],[-110.307,-74.367],[-110.3,-74.711],[-111.463,-75.133],[-111.359,-75.22],[-106.619,-75.344],[-104.902,-75.115],[-103.121,-75.095],[-101.708,-75.127],[-101.039,-75.422],[-98.752,-75.317],[-98.558,-75.19],[-100.473,-74.872],[-100.013,-74.662],[-100.238,-74.484],[-101.252,-74.486],[-101.715,-74.024],[-102.863,-73.784],[-102.8,-73.646],[-102.411,-73.616],[-100.718,-73.758],[-98.896,-73.611],[-100.436,-73.353],[-102.909,-73.285],[-103.375,-72.819],[-103.11,-72.721],[-102.363,-72.76],[-102.272,-72.835],[-102.409,-72.987],[-98.209,-73.022],[-96.394,-73.301],[-92.828,-73.165],[-90.921,-73.319],[-90.431,-73.243],[-90.295,-72.978],[-89.341,-72.89],[-89.127,-72.693],[-88.78,-72.683],[-88.194,-72.787],[-88.561,-73.121],[-88.419,-73.229],[-87.401,-73.192],[-86.791,-73.364],[-85.801,-73.192],[-84.981,-73.502],[-82.183,-73.857],[-81.309,-73.738],[-81.163,-73.632],[-81.176,-73.249],[-80.336,-73.414],[-80.614,-73.083],[-80.442,-72.945],[-79.522,-73.09],[-78.786,-73.507],[-76.85,-73.46],[-76.765,-73.566],[-77.049,-73.844],[-75.293,-73.639],[-73.996,-73.7],[-72.929,-73.448],[-69.282,-73.17],[-67.667,-72.835],[-66.828,-72.09],[-67.46,-71.527],[-67.692,-70.686],[-68.403,-70.02],[-68.47,-69.644],[-68.708,-69.432],[-67.372,-69.412],[-66.975,-69.161],[-67.391,-68.861],[-67.134,-68.771],[-66.793,-68.24],[-67.15,-68.025],[-66.677,-67.56],[-67.545,-67.535],[-67.493,-67.113],[-67.034,-66.945],[-66.902,-67.256],[-66.499,-67.289],[-66.504,-66.69],[-65.766,-66.625],[-65.775,-66.288],[-65.617,-66.135],[-65.172,-66.117],[-65.267,-65.994],[-64.514,-65.96],[-64.647,-65.748],[-63.818,-65.532],[-64.071,-65.278],[-63.76,-65.033],[-63.059,-65.139],[-63.12,-64.942],[-62.528,-64.833],[-62.503,-64.656],[-62.243,-64.747],[-61.632,-64.605],[-60.864,-64.073],[-57.39,-63.226],[-57.021,-63.373]],
+[[178.862,70.826],[178.684,71.106],[180,71.538],[180,70.993],[178.862,70.826]],
+[[17.98,59.329],[18.618,59.327],[16.978,58.654],[16.214,58.637],[16.924,58.493],[16.652,58.434],[16.77,58.214],[16.555,57.812],[16.652,57.501],[16.476,57.265],[16.528,57.068],[15.997,56.223],[14.714,56.134],[14.755,56.033],[14.215,55.833],[14.342,55.528],[14.174,55.397],[12.886,55.411],[12.974,55.748],[12.471,56.291],[12.802,56.264],[12.656,56.441],[12.857,56.452],[12.884,56.618],[12.421,56.906],[11.735,57.718],[11.703,57.973],[11.449,58.118],[11.432,58.34],[11.248,58.369],[11.147,58.989],[11.386,59.066],[10.834,59.184],[10.645,59.389],[10.595,59.765],[10.179,59.009],[9.843,58.958],[9.557,59.113],[9.657,58.971],[8.166,58.145],[6.731,58.068],[6.555,58.123],[6.66,58.263],[5.586,58.62],[5.612,59.013],[6.099,58.87],[6.363,59.001],[6.099,58.952],[5.889,59.098],[5.952,59.299],[6.415,59.547],[5.173,59.163],[5.242,59.564],[6.217,59.818],[5.73,59.863],[6.349,60.353],[6.574,60.361],[6.527,60.153],[6.996,60.512],[6.153,60.346],[5.146,59.639],[5.206,60.088],[5.689,60.123],[5.286,60.206],[5.137,60.446],[5.648,60.688],[5.116,60.636],[5.009,61.038],[6.778,61.142],[7.039,60.953],[7.04,61.091],[7.604,61.211],[7.347,61.301],[7.443,61.435],[7.276,61.181],[6.6,61.29],[6.383,61.134],[5.325,61.108],[4.99,61.378],[5.339,61.485],[4.91,61.81],[6.731,61.87],[5.096,62.027],[5.718,62.379],[6.692,62.468],[6.136,62.407],[6.353,62.611],[7.57,62.548],[7.691,62.586],[7.538,62.672],[8.096,62.732],[6.735,62.721],[6.94,62.93],[7.572,63.1],[8.101,63.091],[8.623,62.846],[8.158,63.162],[8.636,63.342],[8.361,63.499],[8.576,63.601],[9.136,63.594],[9.156,63.459],[9.697,63.625],[10.021,63.391],[10.76,63.461],[10.725,63.625],[11.371,63.805],[11.176,63.899],[11.458,64.003],[11.307,64.049],[10.914,63.921],[11.047,63.845],[10.935,63.77],[10.055,63.513],[9.567,63.706],[10.566,64.418],[11.633,64.814],[11.297,64.755],[11.489,64.976],[12.16,65.179],[12.508,65.099],[12.916,65.339],[12.418,65.184],[12.134,65.279],[12.689,65.902],[13.033,65.956],[12.784,66.1],[14.034,66.298],[13.119,66.231],[13.211,66.641],[13.959,66.794],[13.652,66.907],[14.109,67.119],[15.416,67.202],[14.442,67.271],[14.962,67.574],[15.594,67.349],[15.692,67.521],[15.249,67.602],[15.304,67.765],[14.781,67.675],[14.799,67.809],[15.134,67.973],[15.621,67.948],[15.293,68.036],[16.008,68.229],[16.312,67.881],[16.392,68.092],[16.204,68.317],[17.553,68.426],[16.514,68.533],[18.101,69.156],[18.079,69.325],[18.26,69.471],[18.859,69.314],[18.614,69.491],[19.687,69.805],[19.642,69.424],[19.961,69.825],[20.324,69.945],[20.338,69.617],[20.107,69.341],[20.739,69.521],[20.533,69.692],[20.622,69.914],[21.433,70.013],[21.975,69.835],[21.803,70.066],[21.356,70.233],[22.685,70.375],[23.354,69.983],[23.379,70.247],[24.038,70.485],[24.42,70.702],[24.263,70.826],[24.765,71.008],[25.781,70.817],[25.274,70.552],[25.044,70.109],[26.507,70.913],[26.734,70.854],[26.558,70.669],[26.585,70.41],[27.546,70.804],[27.235,70.947],[27.332,70.997],[28.142,71.043],[28.383,70.869],[27.898,70.678],[28.272,70.668],[28.193,70.249],[28.832,70.864],[29.738,70.647],[30.065,70.703],[30.961,70.344],[30.263,70.125],[28.781,70.145],[29.601,69.977],[29.695,69.745],[30.088,69.718],[30.238,69.862],[30.428,69.722],[31.547,69.697],[31.998,69.81],[31.985,69.954],[33.008,69.722],[32.915,69.602],[32.092,69.633],[32.378,69.479],[33.454,69.428],[33.141,69.069],[33.684,69.31],[35.858,69.192],[37.731,68.692],[38.43,68.356],[39.569,68.072],[39.809,68.151],[40.381,67.832],[40.966,67.713],[41.134,67.267],[41.359,67.21],[41.189,66.826],[40.103,66.3],[38.654,66.069],[35.513,66.396],[34.825,66.611],[34.483,66.55],[33.15,66.844],[32.848,67.022],[32.93,67.087],[31.895,67.161],[33.656,66.443],[33.361,66.33],[34.113,66.225],[34.692,65.952],[34.777,65.768],[34.406,65.396],[34.804,64.986],[34.952,64.756],[34.87,64.56],[35.035,64.44],[37.442,63.813],[38.062,64.091],[37.954,64.32],[37.184,64.408],[36.579,64.791],[36.535,64.939],[36.786,64.987],[36.883,65.172],[39.758,64.577],[40.058,64.771],[40.445,64.779],[39.798,65.35],[39.817,65.598],[41.476,66.123],[42.211,66.52],[43.233,66.416],[43.653,66.251],[43.542,66.123],[44.104,66.009],[44.097,66.235],[44.489,66.672],[44.429,66.938],[43.782,67.254],[44.225,67.996],[44.205,68.254],[43.333,68.673],[45.892,68.48],[46.69,67.849],[45.529,67.758],[44.902,67.413],[45.562,67.186],[45.885,66.891],[46.492,66.8],[47.656,66.976],[47.875,67.584],[48.833,67.681],[48.754,67.896],[49.155,67.87],[51.995,68.539],[52.397,68.352],[52.723,68.484],[52.344,68.608],[53.802,68.996],[54.491,68.992],[53.798,68.907],[53.971,68.844],[53.759,68.634],[53.931,68.436],[53.261,68.267],[54.861,68.202],[54.923,68.374],[55.418,68.568],[57.127,68.554],[59.057,69.006],[59.371,68.738],[59.112,68.616],[59.099,68.444],[59.726,68.352],[59.923,68.471],[59.896,68.706],[60.489,68.729],[60.934,68.987],[60.171,69.591],[60.909,69.847],[64.19,69.535],[64.896,69.248],[67.002,68.874],[67.731,68.514],[68.504,68.348],[69.141,68.951],[68.543,68.967],[68.117,69.236],[68.006,69.48],[67.624,69.584],[67.064,69.694],[66.897,69.554],[66.803,69.74],[66.926,70.014],[67.239,70.108],[67.146,70.22],[67.285,70.739],[66.702,70.819],[66.847,71.064],[66.64,71.081],[68.269,71.683],[69.391,72.956],[71.617,72.902],[72.812,72.691],[72.574,72.013],[71.867,71.457],[72.581,71.151],[72.704,70.963],[72.7,70.457],[72.469,70.275],[72.577,68.969],[73.592,68.482],[73.139,68.181],[73.067,67.767],[72.594,67.587],[71.847,67.008],[71.365,66.962],[71.54,66.683],[70.725,66.519],[70.383,66.602],[70.691,66.745],[69.013,66.788],[69.194,66.579],[69.982,66.401],[72.068,66.253],[72.322,66.332],[72.417,66.561],[73.792,66.995],[74.075,67.414],[74.77,67.766],[74.743,68.074],[74.391,68.421],[74.58,68.751],[75.125,68.862],[76.459,68.978],[77.238,68.47],[77.174,67.779],[77.772,67.57],[78.922,67.589],[77.588,67.752],[77.536,68.008],[77.665,68.19],[77.995,68.259],[77.651,68.903],[76.001,69.235],[74.815,69.091],[73.776,69.198],[73.891,69.418],[73.578,69.803],[74.343,70.579],[73.086,71.445],[73.672,71.845],[74.992,72.145],[75.06,72.549],[74.787,72.812],[75.369,72.797],[75.604,72.581],[75.741,72.296],[75.274,71.959],[75.247,71.813],[75.503,71.655],[75.28,71.43],[75.734,71.266],[79.015,70.95],[78.491,71.025],[78.213,71.266],[76.433,71.552],[76.032,71.91],[76.871,72.033],[77.551,71.842],[78.187,71.907],[78.016,72.092],[77.411,72.108],[78.483,72.395],[79.422,72.381],[80.763,72.089],[81.662,71.716],[83.107,71.721],[83.234,71.668],[82.977,71.451],[82.323,71.26],[82.336,70.807],[82.163,70.598],[82.221,70.396],[82.592,70.89],[83.01,70.895],[83.03,70.581],[82.682,70.218],[83.081,70.093],[83.074,70.277],[83.497,70.345],[83.736,70.546],[83.151,71.104],[83.534,71.684],[83.2,71.875],[82.645,71.925],[82.094,72.265],[80.827,72.488],[80.656,72.712],[80.842,72.949],[80.425,73.231],[80.583,73.568],[86.893,73.887],[87.029,73.824],[85.793,73.438],[85.818,73.327],[86.677,73.107],[85.91,73.39],[87.571,73.811],[86.571,74.244],[86.001,74.316],[86.396,74.45],[87.23,74.364],[85.791,74.645],[86.201,74.816],[86.863,74.718],[87.468,75.013],[86.939,75.068],[87.006,75.17],[87.671,75.13],[90.185,75.591],[94.156,75.959],[92.859,75.979],[93.259,76.099],[95.579,76.137],[96.075,76.082],[95.653,75.892],[96.601,75.99],[96.497,75.891],[98.662,76.243],[99.77,76.029],[99.442,75.803],[99.541,75.799],[99.851,75.93],[99.825,76.136],[98.806,76.481],[101.598,76.439],[101.684,76.485],[100.928,76.557],[101.099,76.704],[100.906,76.901],[102.61,77.509],[104.015,77.73],[106.06,77.391],[104.202,77.102],[107.43,76.927],[106.414,76.512],[107.722,76.522],[108.182,76.738],[111.115,76.723],[112.094,76.48],[111.943,76.38],[112.62,76.384],[112.798,76.13],[112.656,76.054],[113.273,76.252],[113.564,75.892],[113.857,75.921],[113.568,75.568],[112.466,75.844],[112.956,75.572],[113.726,75.451],[112.925,75.015],[109.84,74.322],[109.81,74.169],[108.2,73.694],[107.271,73.621],[106.679,73.331],[106.189,73.308],[105.144,72.777],[106.478,73.139],[107.75,73.173],[110.868,73.731],[109.666,73.8],[110.261,74.017],[111.551,74.029],[111.228,73.969],[112.147,73.709],[112.795,73.746],[112.94,73.836],[112.836,73.962],[113.033,73.914],[113.416,73.648],[113.157,73.46],[113.491,73.346],[113.475,73.048],[113.128,72.831],[113.312,72.657],[113.665,72.635],[113.216,72.806],[113.543,73.054],[113.559,73.233],[113.886,73.346],[113.51,73.505],[114.061,73.585],[115.338,73.703],[118.45,73.59],[118.936,73.481],[118.457,73.464],[118.43,73.247],[119.75,72.979],[122.537,72.878],[122.752,72.906],[122.527,73.017],[123.16,72.955],[123.622,73.193],[123.323,73.431],[123.416,73.637],[124.541,73.751],[125.599,73.447],[126.254,73.548],[126.292,73.394],[126.553,73.335],[127.031,73.547],[127.74,73.482],[129.101,73.112],[128.599,72.895],[129.017,72.872],[129.25,72.705],[128.418,72.535],[129.281,72.438],[129.412,72.315],[129.283,72.092],[127.726,72.413],[128.911,71.755],[129.21,71.917],[129.461,71.739],[128.843,71.663],[129.762,71.12],[130.537,70.893],[130.757,70.962],[131.022,70.746],[131.562,70.901],[132.654,71.926],[133.689,71.434],[134.703,71.387],[136.09,71.62],[137.94,71.133],[137.844,71.227],[138.314,71.326],[137.918,71.384],[138.234,71.596],[139.984,71.492],[139.695,71.7],[139.723,71.885],[139.359,71.951],[140.188,72.191],[139.176,72.163],[139.141,72.33],[139.601,72.496],[141.079,72.587],[140.652,72.843],[140.808,72.891],[146.253,72.442],[144.169,72.259],[144.471,72.175],[146.832,72.295],[146.113,71.945],[146.006,71.945],[146.23,72.138],[145.759,72.226],[145.757,71.941],[145.064,71.926],[144.99,71.753],[145.189,71.696],[146.073,71.808],[147.262,72.328],[149.502,72.164],[150.017,71.896],[148.923,71.715],[150.668,71.455],[150.098,71.227],[150.968,71.38],[151.582,71.287],[152.093,71.023],[151.762,70.982],[152.509,70.834],[155.895,71.096],[158.702,70.935],[159.912,70.506],[160.006,70.31],[159.729,69.87],[159.833,69.785],[160.911,69.606],[161.036,69.098],[161.341,68.905],[160.856,68.538],[161.566,68.905],[161.537,69.38],[162.166,69.612],[163.201,69.715],[166.82,69.5],[167.857,69.728],[168.15,69.577],[168.303,69.271],[169.311,69.08],[169.61,68.786],[170.538,68.825],[170.997,69.135],[170.582,69.583],[170.161,69.627],[170.503,69.857],[170.487,70.108],[173.277,69.824],[173.439,69.947],[175.921,69.895],[178.848,69.387],[180,68.983],[180,65.067],[178.52,64.603],[177.749,64.717],[176.881,65.082],[176.341,65.047],[177.037,65.0],[177.223,64.862],[176.061,64.961],[174.549,64.684],[176.057,64.905],[176.351,64.705],[176.141,64.586],[177.387,64.774],[177.433,64.444],[177.688,64.305],[178.045,64.22],[178.229,64.364],[178.692,63.842],[178.731,63.667],[178.466,63.574],[178.744,63.395],[178.793,63.54],[179.332,63.19],[179.405,63.078],[179.26,63.008],[179.571,62.773],[179.121,62.32],[177.293,62.599],[177.339,62.781],[177.024,62.777],[176.965,62.659],[177.159,62.561],[174.514,61.824],[173.623,61.716],[173.132,61.407],[172.857,61.469],[172.908,61.312],[172.393,61.062],[170.608,60.435],[170.351,59.966],[169.227,60.596],[167.227,60.406],[166.273,59.856],[166.136,59.979],[166.352,60.485],[165.085,60.099],[164.954,59.844],[164.525,60.061],[164.113,59.898],[163.744,60.028],[163.365,59.781],[163.273,59.303],[162.142,58.447],[161.96,58.077],[162.391,57.717],[162.654,57.948],[163.226,57.79],[162.762,57.244],[162.803,56.811],[163.257,56.688],[163.336,56.233],[162.84,56.066],[162.628,56.232],[163.038,56.522],[162.671,56.49],[162.489,56.399],[162.528,56.261],[162.085,56.09],[161.724,55.496],[162.106,54.752],[161.625,54.516],[160.773,54.541],[160.074,54.189],[159.844,53.784],[160.025,53.13],[159.586,53.238],[158.745,52.909],[158.472,53.032],[158.609,52.874],[158.493,52.383],[158.104,51.81],[156.748,50.969],[156.521,51.38],[156.365,52.509],[156.11,52.866],[155.564,55.199],[155.983,56.695],[156.849,57.29],[156.977,57.466],[156.83,57.78],[157.45,57.799],[157.666,58.02],[158.275,58.009],[162.068,60.466],[163.71,60.917],[163.554,61.026],[164.005,61.344],[163.804,61.461],[164.207,62.292],[164.598,62.471],[165.208,62.374],[165.397,62.494],[164.418,62.705],[163.332,62.551],[163.018,61.891],[163.258,61.699],[163.085,61.571],[162.856,61.705],[162.393,61.662],[160.767,60.753],[160.174,60.638],[160.379,61.025],[159.79,60.957],[160.309,61.894],[159.552,61.719],[159.189,61.929],[157.084,61.676],[154.293,59.833],[154.15,59.529],[154.971,59.45],[155.167,59.36],[155.16,59.19],[154.458,59.217],[154.011,59.076],[153.361,59.215],[152.818,58.926],[152.32,59.031],[151.327,58.875],[151.121,59.083],[152.261,59.224],[151.348,59.561],[150.484,59.494],[150.667,59.556],[149.643,59.77],[149.065,59.631],[149.205,59.488],[148.797,59.532],[148.744,59.374],[148.965,59.369],[148.727,59.258],[148.257,59.414],[147.514,59.269],[146.537,59.457],[146.05,59.171],[145.555,59.414],[143.869,59.411],[142.58,59.24],[140.79,58.303],[140.447,57.814],[138.662,56.966],[137.692,56.139],[135.262,54.943],[135.258,54.731],[135.852,54.584],[136.797,54.621],[136.719,53.804],[137.155,53.822],[137.258,54.025],[137.142,54.182],[137.666,54.283],[137.339,54.101],[137.835,53.947],[137.254,53.546],[137.95,53.604],[138.528,53.96],[138.569,53.819],[138.25,53.524],[138.451,53.537],[138.661,53.745],[138.696,54.32],[139.796,54.256],[140.688,53.596],[141.374,53.293],[141.181,53.015],[140.84,53.088],[141.256,52.84],[141.132,52.436],[141.485,52.179],[141.367,51.921],[140.933,51.62],[140.521,50.8],[140.625,50.082],[140.463,49.911],[140.378,48.964],[140.113,48.423],[138.587,47.057],[138.337,46.543],[137.685,45.818],[135.875,44.374],[135.483,43.835],[134.01,42.947],[133.16,42.697],[132.304,42.883],[132.31,43.314],[131.947,43.095],[132.013,43.28],[131.795,43.255],[131.158,42.626],[130.709,42.656],[130.834,42.523],[130.73,42.326],[130.236,42.183],[129.756,41.712],[129.709,40.857],[128.511,40.13],[127.568,39.782],[127.395,39.208],[128.329,38.681],[129.418,37.059],[129.404,36.052],[129.562,35.948],[129.214,35.182],[128.511,35.101],[128.444,34.87],[128.036,35.022],[127.715,34.955],[127.715,34.721],[127.404,34.823],[127.479,34.625],[127.325,34.463],[127.173,34.546],[127.247,34.755],[126.531,34.314],[126.264,34.673],[126.593,34.824],[126.421,34.823],[126.291,35.154],[126.614,35.571],[126.488,35.647],[126.753,35.872],[126.54,36.166],[126.488,36.694],[126.161,36.772],[126.487,37.007],[126.872,36.824],[126.977,36.939],[126.746,37.194],[126.634,37.782],[126.37,37.878],[126.117,37.743],[125.769,37.985],[125.358,37.725],[124.989,37.931],[125.207,38.082],[124.691,38.129],[125.067,38.557],[125.554,38.686],[125.169,38.806],[125.41,39.288],[125.361,39.527],[124.775,39.758],[124.638,39.615],[124.35,40.012],[124.106,39.841],[123.651,39.882],[122.84,39.601],[121.982,39.053],[121.677,39.003],[121.65,38.865],[121.164,38.732],[121.107,38.921],[121.68,39.109],[121.628,39.22],[121.818,39.387],[121.275,39.385],[121.267,39.545],[121.518,39.639],[121.517,39.845],[121.801,39.951],[122.264,40.5],[121.835,40.974],[121.729,40.846],[121.175,40.901],[120.479,40.231],[119.391,39.752],[118.977,39.183],[117.785,39.134],[117.554,38.691],[117.656,38.424],[118.015,38.183],[118.94,38.043],[119.089,37.701],[118.953,37.331],[119.287,37.138],[119.761,37.155],[120.257,37.679],[120.75,37.834],[121.64,37.46],[122.667,37.403],[122.447,37.068],[122.52,36.947],[122.341,36.832],[121.933,36.959],[120.811,36.633],[120.896,36.444],[120.712,36.413],[120.638,36.13],[120.393,36.054],[120.328,36.228],[120.183,36.202],[120.094,36.119],[120.285,35.984],[119.43,35.301],[119.165,34.849],[120.267,34.274],[120.871,33.017],[120.853,32.661],[121.342,32.425],[121.856,31.816],[121.866,31.704],[121.681,31.712],[120.52,32.106],[120.036,31.936],[120.716,31.984],[121.661,31.32],[121.878,30.917],[121.419,30.79],[120.821,30.355],[120.45,30.388],[120.195,30.241],[120.495,30.303],[120.633,30.133],[121.258,30.304],[122.083,29.87],[121.506,29.485],[121.888,29.628],[121.968,29.491],[121.918,29.135],[121.717,29.256],[121.448,29.131],[121.68,28.953],[121.54,28.932],[121.662,28.851],[121.475,28.641],[121.61,28.292],[121.146,28.327],[120.959,28.037],[120.748,28.01],[120.833,27.891],[120.608,27.412],[120.087,26.672],[119.882,26.61],[119.824,26.846],[119.588,26.785],[119.881,26.334],[119.463,26.055],[119.139,26.122],[119.332,25.949],[119.619,26.004],[119.622,25.391],[119.18,25.45],[119.286,25.232],[118.978,25.209],[118.909,24.929],[118.637,24.836],[118.657,24.621],[118.087,24.627],[117.843,24.474],[118.056,24.246],[117.466,23.841],[117.368,23.589],[117.291,23.714],[117.083,23.579],[116.911,23.647],[116.471,22.946],[115.64,22.853],[115.498,22.719],[115.196,22.817],[114.854,22.617],[114.652,22.755],[114.554,22.529],[114.266,22.541],[114.268,22.296],[113.903,22.396],[114.015,22.512],[113.52,23.102],[113.331,22.912],[113.553,22.594],[113.548,22.223],[113.149,22.075],[113.089,22.208],[112.954,21.907],[112.586,21.777],[112.36,21.978],[112.305,21.742],[111.944,21.85],[111.603,21.559],[111.017,21.512],[110.567,21.214],[110.411,21.338],[110.154,20.945],[110.512,20.518],[110.345,20.295],[109.938,20.295],[109.663,20.917],[109.931,21.481],[109.521,21.693],[109.544,21.538],[109.082,21.44],[109.102,21.59],[108.772,21.63],[108.594,21.901],[108.48,21.905],[108.502,21.633],[107.809,21.497],[107.41,21.285],[107.165,20.949],[106.683,21.0],[106.753,20.735],[106.518,20.289],[105.984,19.939],[105.622,18.966],[105.888,18.502],[106.499,17.946],[106.479,17.72],[106.371,17.747],[107.834,16.322],[108.029,16.331],[108.821,15.378],[109.303,13.856],[109.272,13.279],[109.445,12.6],[109.336,12.752],[109.219,12.646],[109.259,11.955],[108.987,11.336],[107.262,10.398],[107.007,10.661],[106.947,10.4],[106.606,10.465],[106.757,10.296],[106.464,10.298],[106.785,10.116],[106.596,9.86],[106.136,10.222],[106.572,9.641],[106.378,9.556],[105.831,10.001],[106.168,9.397],[105.501,9.093],[105.114,8.629],[104.77,8.598],[104.896,8.747],[104.845,9.606],[105.093,9.901],[105.028,10.067],[104.663,10.17],[104.262,10.541],[103.871,10.655],[103.587,10.552],[103.722,10.89],[103.532,11.147],[103.354,10.922],[103.153,10.914],[103.125,11.461],[102.594,12.203],[102.54,12.109],[101.724,12.689],[100.898,12.654],[100.963,13.432],[100.603,13.568],[100.017,13.353],[99.989,12.171],[99.165,10.32],[99.254,9.265],[99.836,9.288],[99.99,8.589],[100.279,8.269],[100.545,7.227],[100.257,7.775],[100.161,7.599],[100.424,7.188],[101.018,6.861],[101.498,6.865],[103.197,5.262],[103.454,4.669],[103.439,2.933],[103.968,2.261],[104.288,1.481],[104.176,1.365],[103.981,1.624],[103.992,1.455],[103.48,1.329],[103.357,1.546],[101.296,2.885],[101.3,3.253],[100.715,3.966],[100.343,5.984],[100.119,6.442],[99.696,6.877],[99.597,7.356],[99.359,7.372],[98.704,8.257],[98.579,8.344],[98.305,8.226],[98.242,8.768],[98.703,10.19],[98.563,10.035],[98.465,10.676],[98.876,11.72],[98.636,11.738],[98.576,13.162],[98.2,13.98],[98.111,13.713],[97.91,14.653],[98.019,14.653],[97.812,14.859],[97.71,15.876],[97.584,16.02],[97.726,16.569],[97.376,16.523],[97.2,17.095],[96.851,17.401],[96.909,17.031],[96.765,16.71],[96.431,16.505],[96.189,16.768],[96.324,16.444],[95.763,16.169],[95.39,15.723],[95.347,16.098],[95.177,15.826],[94.943,15.818],[94.893,16.183],[94.662,15.904],[94.703,16.512],[94.442,16.094],[94.224,16.016],[94.589,17.569],[94.246,18.741],[94.07,18.893],[94.045,19.287],[93.929,18.9],[93.493,19.369],[93.825,19.238],[93.998,19.441],[93.612,19.776],[93.707,19.912],[93.25,20.07],[93.129,19.858],[93.002,20.075],[93.067,20.378],[92.828,20.178],[92.891,20.34],[92.736,20.563],[92.723,20.296],[92.308,20.79],[92.056,21.175],[91.863,22.35],[91.48,22.885],[90.946,22.597],[90.656,23.025],[90.604,23.591],[90.556,23.422],[90.269,23.456],[90.591,23.266],[90.435,22.752],[90.616,22.362],[90.231,21.83],[90.071,21.887],[90.21,22.157],[89.954,22.023],[89.918,22.116],[89.985,22.466],[89.812,21.983],[89.569,21.767],[89.483,22.276],[89.501,21.914],[89.354,21.721],[89.094,21.873],[89.051,22.093],[88.949,21.938],[89.052,21.654],[88.858,21.745],[88.745,21.584],[88.642,22.122],[88.585,21.66],[88.287,21.758],[88.122,21.636],[88.196,22.14],[87.941,22.374],[88.159,22.122],[87.948,21.825],[87.101,21.501],[86.86,21.237],[86.975,20.7],[86.75,20.313],[86.377,20.007],[86.245,20.053],[86.216,19.896],[85.575,19.693],[85.504,19.888],[85.249,19.758],[85.181,19.595],[85.442,19.627],[84.771,19.125],[84.104,18.293],[82.36,17.096],[82.259,16.56],[81.762,16.329],[81.286,16.337],[80.979,15.758],[80.647,15.895],[80.293,15.711],[80.053,15.074],[80.307,13.485],[80.156,13.714],[80.062,13.606],[80.342,13.361],[79.693,11.313],[79.849,11.197],[79.838,10.323],[79.315,10.257],[78.94,9.566],[79.02,9.333],[79.411,9.192],[78.98,9.269],[78.421,9.105],[78.192,8.891],[78.06,8.385],[77.518,8.078],[77.066,8.316],[76.553,8.903],[76.325,9.452],[76.242,9.927],[76.459,9.536],[76.346,9.922],[75.724,11.362],[74.946,12.565],[74.382,14.495],[73.949,15.075],[73.833,15.659],[73.68,15.709],[73.338,16.46],[72.875,18.643],[73.006,19.021],[72.972,19.153],[72.835,18.976],[72.803,19.079],[72.812,19.299],[72.987,19.277],[72.788,19.363],[72.668,19.831],[72.894,20.673],[72.624,21.372],[72.735,21.471],[72.613,21.462],[73.112,21.75],[72.543,21.697],[72.7,21.972],[72.522,21.976],[72.553,22.16],[72.809,22.233],[72.183,22.27],[72.274,22.09],[72.037,21.823],[72.254,21.531],[72.015,21.156],[71.025,20.739],[70.485,20.84],[68.97,22.29],[69.052,22.437],[69.277,22.285],[70.177,22.573],[70.489,23.09],[69.665,22.759],[68.817,23.054],[68.417,23.571],[68.777,23.852],[68.235,23.597],[68.165,23.857],[68.116,23.753],[67.563,23.882],[67.309,24.175],[67.171,24.756],[66.703,24.861],[66.699,25.226],[66.429,25.575],[66.131,25.493],[66.468,25.445],[64.777,25.307],[64.659,25.184],[64.059,25.403],[63.557,25.353],[63.491,25.211],[62.665,25.265],[61.412,25.102],[60.511,25.437],[60.4,25.312],[59.456,25.481],[59.046,25.417],[57.796,25.653],[57.335,25.792],[57.036,26.801],[56.728,27.128],[56.118,27.143],[54.645,26.509],[53.706,26.726],[52.692,27.323],[52.476,27.617],[51.589,27.864],[51.279,28.131],[50.876,29.063],[50.675,29.147],[50.65,29.42],[50.072,30.199],[49.555,30.029],[49.002,30.374],[49.225,30.472],[49.002,30.507],[48.832,30.035],[47.983,30.011],[48.143,29.572],[47.97,29.617],[47.723,29.393],[48.051,29.355],[48.797,27.724],[50.15,26.663],[50.008,26.679],[50.214,26.308],[50.155,26.101],[50.032,26.111],[50.081,25.961],[50.804,24.789],[50.755,25.399],[51.003,25.981],[51.262,26.153],[51.543,25.902],[51.609,25.053],[51.268,24.607],[51.418,24.531],[51.31,24.34],[51.605,24.338],[51.843,24.011],[52.119,23.971],[52.648,24.155],[53.802,24.069],[54.148,24.171],[54.397,24.278],[54.747,24.81],[56.413,26.351],[56.373,25.018],[56.641,24.47],[57.22,23.923],[58.773,23.517],[59.429,22.661],[59.823,22.509],[59.824,22.305],[59.371,21.499],[58.896,21.113],[58.474,20.407],[58.209,20.424],[58.169,20.59],[57.862,20.244],[57.714,19.678],[57.812,19.017],[56.826,18.754],[56.383,17.988],[55.479,17.843],[55.064,17.039],[54.068,17.006],[52.581,16.47],[52.237,16.171],[52.217,15.656],[51.322,15.226],[49.35,14.638],[48.668,14.05],[47.99,14.048],[46.789,13.466],[45.657,13.339],[45.039,12.816],[43.93,12.617],[43.488,12.699],[43.232,13.267],[43.282,13.693],[43.089,14.011],[42.936,14.939],[42.658,15.233],[42.799,15.326],[42.79,16.452],[42.294,17.435],[41.658,18.008],[40.759,19.755],[39.728,20.39],[39.276,20.974],[38.988,21.882],[39.062,22.592],[38.464,23.712],[37.92,24.185],[37.543,24.292],[37.181,24.82],[37.149,25.291],[35.18,28.035],[34.625,28.065],[34.973,29.555],[34.736,29.271],[34.22,27.764],[33.248,28.568],[32.566,29.974],[32.473,29.925],[32.36,29.631],[32.599,29.322],[32.659,28.928],[33.547,27.898],[33.959,26.649],[35.194,24.475],[35.784,23.938],[35.541,23.921],[35.504,23.779],[35.698,22.946],[36.87,22.016],[36.927,21.587],[37.259,21.109],[37.141,20.982],[37.193,20.121],[37.471,18.82],[38.574,18.073],[39.507,15.532],[39.786,15.125],[39.864,15.47],[40.204,15.014],[41.176,14.62],[41.658,13.983],[42.245,13.588],[42.399,13.213],[42.796,12.864],[43.083,12.825],[43.354,12.367],[43.337,12.027],[42.54,11.504],[43.162,11.566],[44.279,10.472],[44.943,10.437],[45.817,10.836],[46.565,10.746],[47.405,11.174],[49.062,11.271],[50.11,11.529],[50.792,11.984],[51.255,11.831],[51.032,10.445],[51.193,10.555],[51.385,10.387],[50.93,10.336],[50.825,9.428],[49.852,7.963],[49.049,6.174],[47.975,4.497],[46.051,2.475],[44.92,1.81],[43.718,0.858],[41.98,-0.973],[41.387,-1.867],[40.996,-1.951],[40.813,-2.392],[40.279,-2.629],[39.491,-4.478],[39.228,-4.666],[38.805,-6.07],[38.874,-6.331],[39.546,-7.024],[39.288,-7.518],[39.441,-8.012],[39.304,-8.444],[39.641,-9.192],[39.725,-10.0],[40.389,-10.354],[40.612,-10.662],[40.403,-11.332],[40.581,-12.636],[40.437,-12.983],[40.569,-12.985],[40.646,-14.539],[40.818,-14.468],[40.835,-14.792],[40.559,-15.473],[39.791,-16.295],[39.845,-16.436],[39.084,-16.973],[37.512,-17.571],[36.939,-17.993],[36.404,-18.77],[36.263,-18.72],[36.236,-18.861],[35.854,-18.993],[34.948,-19.813],[34.649,-19.701],[34.756,-19.822],[34.705,-20.473],[34.982,-20.806],[35.268,-21.651],[35.316,-22.397],[35.456,-22.116],[35.54,-22.303],[35.438,-24.171],[34.992,-24.651],[33.347,-25.261],[32.792,-25.644],[32.59,-26.004],[32.849,-26.268],[32.955,-26.084],[32.889,-26.83],[32.375,-28.498],[31.335,-29.378],[29.971,-31.322],[27.861,-33.054],[26.614,-33.707],[25.806,-33.737],[25.574,-34.035],[25.003,-33.974],[24.827,-34.169],[24.596,-34.175],[23.698,-33.993],[22.554,-34.01],[21.789,-34.373],[20.53,-34.463],[20.021,-34.786],[19.298,-34.615],[19.331,-34.492],[19.098,-34.35],[18.831,-34.364],[18.752,-34.083],[18.5,-34.109],[18.462,-34.347],[18.352,-34.188],[18.433,-33.717],[17.851,-32.827],[18.325,-32.505],[18.211,-31.742],[17.347,-30.445],[16.739,-29.009],[15.342,-27.387],[15.139,-26.508],[14.968,-26.318],[14.837,-25.033],[14.502,-24.202],[14.463,-22.449],[13.451,-20.917],[12.458,-18.927],[11.776,-18.002],[11.751,-15.832],[12.016,-15.514],[12.55,-13.438],[12.983,-12.776],[13.417,-12.52],[13.686,-12.124],[13.847,-11.054],[12.999,-9.048],[13.359,-8.687],[13.379,-8.37],[12.823,-6.955],[12.283,-6.124],[13.068,-5.865],[12.453,-6.0],[12.24,-5.807],[12.177,-5.325],[11.778,-4.566],[9.722,-2.468],[10.062,-2.55],[9.625,-2.367],[9.299,-1.903],[9.483,-1.895],[9.266,-1.825],[9.036,-1.309],[9.319,-1.632],[9.501,-1.555],[9.296,-1.515],[9.347,-1.325],[9.065,-1.298],[8.703,-0.591],[8.946,-0.689],[9.297,-0.351],[9.355,0.344],[9.797,0.044],[10.001,0.195],[9.546,0.296],[9.325,0.552],[9.495,0.665],[9.618,0.577],[9.599,1.054],[9.386,1.139],[9.807,1.927],[9.948,3.079],[9.672,3.538],[9.766,3.624],[9.556,3.798],[9.74,3.853],[9.689,4.056],[9.484,4.066],[9.425,3.922],[9.0,4.092],[8.918,4.554],[8.66,4.671],[8.574,4.526],[8.571,4.752],[8.253,4.924],[8.293,4.558],[7.644,4.525],[7.531,4.655],[7.284,4.548],[7.077,4.716],[7.155,4.514],[6.923,4.391],[6.768,4.725],[6.86,4.373],[6.633,4.34],[6.58,4.476],[6.555,4.341],[6.264,4.309],[6.271,4.432],[6.077,4.291],[5.493,4.839],[5.368,5.338],[5.55,5.474],[5.386,5.402],[5.199,5.534],[5.457,5.612],[5.112,5.642],[4.431,6.349],[3.451,6.427],[3.717,6.598],[3.336,6.397],[1.311,6.147],[0.95,5.81],[0.26,5.757],[-2.002,4.762],[-3.246,5.114],[-3.019,5.131],[-3.151,5.348],[-3.348,5.131],[-4.357,5.301],[-4.609,5.236],[-4.037,5.23],[-5.282,5.21],[-5.368,5.151],[-5.062,5.131],[-5.914,5.011],[-7.545,4.351],[-9.132,5.055],[-10.276,6.078],[-10.786,6.31],[-11.733,7.089],[-12.486,7.386],[-12.48,7.753],[-12.851,7.819],[-12.957,8.145],[-13.273,8.43],[-12.894,8.63],[-13.182,8.577],[-13.207,8.843],[-13.059,8.881],[-13.272,8.987],[-13.436,9.42],[-13.691,9.536],[-13.69,9.928],[-14.427,10.248],[-14.594,10.767],[-14.677,10.689],[-14.887,10.968],[-15.012,10.804],[-15.055,11.142],[-15.222,11.031],[-15.393,11.217],[-15.429,11.499],[-15.073,11.598],[-15.413,11.615],[-15.5,11.778],[-15.078,11.969],[-15.942,11.787],[-15.92,11.938],[-16.328,12.052],[-16.245,12.237],[-16.437,12.204],[-16.785,12.473],[-16.443,12.609],[-16.598,12.715],[-16.768,12.628],[-16.75,13.425],[-16.413,13.27],[-15.427,13.468],[-16.441,13.353],[-16.767,13.905],[-16.618,14.041],[-16.792,14.004],[-17.168,14.641],[-17.536,14.755],[-17.147,14.922],[-16.571,15.734],[-16.464,16.602],[-16.03,17.888],[-16.213,19.003],[-16.514,19.362],[-16.305,19.513],[-16.445,19.473],[-16.21,20.228],[-16.876,21.086],[-17.099,20.857],[-16.931,21.9],[-16.359,22.595],[-15.789,23.793],[-15.981,23.67],[-15.899,23.844],[-14.904,24.72],[-14.795,25.404],[-14.414,26.254],[-13.576,26.735],[-12.949,27.914],[-11.553,28.31],[-10.201,29.38],[-9.667,30.109],[-9.653,30.448],[-9.875,30.718],[-9.809,31.425],[-9.347,32.086],[-9.246,32.572],[-8.513,33.252],[-6.901,33.969],[-6.353,34.776],[-5.925,35.786],[-5.278,35.903],[-5.253,35.615],[-4.628,35.206],[-3.395,35.212],[-2.972,35.407],[-2.84,35.128],[-1.913,35.094],[-0.917,35.668],[-0.426,35.862],[-0.048,35.833],[0.312,36.162],[1.257,36.52],[2.593,36.601],[3.779,36.896],[4.758,36.896],[5.295,36.648],[6.487,37.086],[6.928,36.919],[7.432,37.059],[7.91,36.856],[8.824,36.998],[9.688,37.34],[9.838,37.309],[9.83,37.135],[9.876,37.254],[10.196,37.206],[10.412,36.732],[10.951,37.059],[11.127,36.874],[10.488,36.255],[10.591,35.887],[11.004,35.634],[11.12,35.24],[10.691,34.678],[10.065,34.212],[10.305,33.728],[10.713,33.689],[10.723,33.514],[10.958,33.626],[11.203,33.249],[12.28,32.859],[13.283,32.915],[15.177,32.391],[15.706,31.426],[17.83,30.928],[18.936,30.29],[19.59,30.414],[20.013,30.801],[20.141,31.196],[19.926,31.818],[20.121,32.219],[20.621,32.58],[21.721,32.942],[23.091,32.619],[23.106,32.331],[23.286,32.214],[24.879,31.984],[25.225,31.534],[25.893,31.621],[26.769,31.47],[29.072,30.83],[30.223,31.258],[30.395,31.458],[30.924,31.567],[30.563,31.417],[31.002,31.463],[31.083,31.603],[31.524,31.458],[31.889,31.541],[32.136,31.341],[31.892,31.482],[31.771,31.293],[32.102,31.093],[32.251,31.295],[32.603,31.069],[33.667,31.13],[34.176,31.304],[34.484,31.592],[35.648,34.248],[35.978,34.547],[35.902,35.421],[35.764,35.572],[35.957,35.998],[35.811,36.31],[36.188,36.659],[36.18,36.807],[36.049,36.911],[35.393,36.575],[34.704,36.817],[33.695,36.182],[32.795,36.036],[32.378,36.184],[32.022,36.535],[31.241,36.822],[30.644,36.866],[30.446,36.27],[29.689,36.157],[29.224,36.324],[28.97,36.715],[28.304,36.812],[28.112,36.646],[28.084,36.751],[27.54,36.684],[27.467,36.746],[28.005,36.832],[28.242,37.029],[27.263,36.977],[27.3,37.127],[27.535,37.164],[27.068,37.658],[27.224,37.725],[27.232,37.979],[26.291,38.277],[26.441,38.641],[26.674,38.336],[27.144,38.452],[26.907,38.482],[26.764,38.71],[27.014,38.887],[26.815,38.961],[26.682,39.292],[26.899,39.55],[26.113,39.467],[26.181,39.99],[26.738,40.4],[27.728,40.329],[27.875,40.513],[27.963,40.37],[29.007,40.39],[28.788,40.534],[29.849,40.76],[29.114,40.938],[29.148,41.221],[31.255,41.108],[32.306,41.73],[33.381,42.018],[34.75,41.957],[35.006,42.063],[35.298,41.729],[36.052,41.683],[36.405,41.275],[36.778,41.363],[37.066,41.184],[38.381,40.925],[39.426,41.106],[40.265,40.961],[41.414,41.424],[41.763,41.97],[41.419,42.738],[39.874,43.473],[38.717,44.288],[36.628,45.151],[36.941,45.29],[36.72,45.372],[36.866,45.427],[37.214,45.272],[37.647,45.377],[37.612,45.565],[37.933,46.002],[38.492,46.091],[37.914,46.406],[37.767,46.636],[38.501,46.664],[38.439,46.813],[39.271,47.044],[39.196,47.269],[37.543,47.075],[36.795,46.714],[35.827,46.624],[35.015,46.106],[35.28,46.279],[35.23,46.441],[34.85,46.19],[35.023,45.701],[35.458,45.316],[36.575,45.394],[36.393,45.065],[35.473,45.098],[35.088,44.803],[34.47,44.722],[33.91,44.388],[33.451,44.554],[33.555,45.098],[32.508,45.404],[33.665,45.947],[33.594,46.096],[32.477,46.084],[31.831,46.282],[32.008,46.43],[31.555,46.554],[32.361,46.475],[32.578,46.616],[32.044,46.642],[31.759,47.213],[31.873,46.65],[31.532,46.665],[31.563,46.777],[31.403,46.629],[30.796,46.552],[30.219,45.867],[29.628,45.722],[29.727,45.343],[29.558,44.843],[29.048,44.758],[29.095,44.975],[28.931,44.966],[28.888,44.575],[28.645,44.296],[28.562,43.501],[28.134,43.396],[27.929,43.186],[27.889,42.75],[27.485,42.468],[27.983,42.047],[28.198,41.554],[29.057,41.23],[28.956,41.008],[27.499,40.973],[27.258,40.687],[26.203,40.075],[26.254,40.315],[26.792,40.627],[26.105,40.611],[25.856,40.844],[25.104,40.995],[24.793,40.858],[24.477,40.948],[24.082,40.724],[23.763,40.748],[23.867,40.419],[24.343,40.148],[23.728,40.33],[23.947,39.966],[23.426,40.264],[23.627,39.924],[22.896,40.4],[22.922,40.591],[22.629,40.496],[22.592,40.037],[23.328,39.175],[23.155,39.101],[23.162,39.258],[22.921,39.306],[22.886,39.17],[23.067,39.038],[22.569,38.867],[23.967,38.275],[24.062,37.775],[23.972,37.677],[23.537,38.033],[23.047,37.903],[23.198,37.62],[23.491,37.464],[23.162,37.334],[22.725,37.542],[23.16,36.448],[22.717,36.794],[22.489,36.447],[22.08,37.029],[21.892,36.737],[21.738,36.863],[21.583,37.081],[21.679,37.387],[21.125,37.892],[21.404,38.197],[21.658,38.175],[21.825,38.328],[22.846,37.968],[23.183,38.134],[22.422,38.439],[21.113,38.385],[20.769,38.874],[21.112,38.896],[21.118,39.03],[20.78,39.009],[20.301,39.327],[19.852,40.044],[19.322,40.407],[19.459,40.405],[19.337,40.664],[19.578,41.788],[18.646,42.443],[17.045,43.015],[17.724,42.851],[16.903,43.392],[15.986,43.52],[15.186,44.172],[15.123,44.257],[15.471,44.272],[14.981,44.603],[14.855,45.081],[14.55,45.298],[14.313,45.338],[13.861,44.837],[13.517,45.482],[13.783,45.627],[13.628,45.771],[13.206,45.771],[12.274,45.446],[12.226,45.242],[12.523,44.968],[12.248,44.723],[12.396,44.224],[13.564,43.571],[14.01,42.69],[14.541,42.244],[15.169,41.934],[16.165,41.896],[15.9,41.512],[17.955,40.655],[18.461,40.221],[18.344,39.821],[18.078,39.937],[17.865,40.28],[16.928,40.458],[16.522,39.748],[17.115,39.381],[17.175,38.998],[16.617,38.8],[16.546,38.409],[16.057,37.942],[15.646,38.034],[15.879,38.614],[16.197,38.759],[16.21,38.941],[15.693,39.99],[14.951,40.239],[14.766,40.668],[14.34,40.599],[14.461,40.729],[14.044,40.812],[13.733,41.236],[13.089,41.244],[11.637,42.288],[11.141,42.39],[11.168,42.535],[10.515,42.968],[10.188,43.948],[8.766,44.422],[8.005,43.877],[7.262,43.696],[6.57,43.199],[6.116,43.072],[5.06,43.445],[4.712,43.373],[4.053,43.593],[3.259,43.193],[3.043,42.838],[3.307,42.289],[3.15,42.162],[3.248,41.944],[2.083,41.287],[1.033,41.062],[0.715,40.823],[0.891,40.722],[0.596,40.615],[-0.327,39.52],[-0.205,39.063],[0.202,38.759],[-0.521,38.317],[-0.815,37.77],[-0.722,37.631],[-1.641,37.387],[-2.112,36.777],[-4.367,36.718],[-5.171,36.424],[-5.625,36.026],[-6.041,36.188],[-6.384,36.637],[-6.217,36.914],[-6.396,36.832],[-6.864,37.279],[-7.834,37.006],[-8.598,37.121],[-8.998,37.032],[-8.814,37.431],[-8.881,38.447],[-8.668,38.424],[-9.213,38.448],[-9.25,38.657],[-8.792,39.078],[-9.136,38.743],[-9.48,38.799],[-9.375,39.338],[-8.838,40.116],[-8.685,40.753],[-8.755,41.698],[-8.888,41.765],[-8.777,41.941],[-8.887,42.105],[-8.691,42.274],[-8.816,42.285],[-8.812,42.64],[-9.033,42.594],[-8.927,42.799],[-9.235,42.977],[-9.178,43.174],[-8.355,43.397],[-8.257,43.58],[-7.698,43.765],[-7.061,43.554],[-5.847,43.645],[-4.523,43.416],[-3.605,43.519],[-1.991,43.345],[-1.485,43.564],[-1.246,44.56],[-1.077,44.69],[-1.245,44.667],[-1.081,45.532],[-0.548,45.001],[-0.791,45.468],[-1.196,45.714],[-1.032,45.741],[-1.146,46.311],[-1.787,46.515],[-2.092,46.865],[-2.019,47.038],[-2.149,47.224],[-1.743,47.216],[-2.434,47.291],[-2.53,47.382],[-2.428,47.471],[-2.77,47.514],[-2.787,47.626],[-4.312,47.823],[-4.679,48.04],[-4.329,48.17],[-4.577,48.29],[-4.241,48.304],[-4.719,48.363],[-4.721,48.54],[-4.531,48.62],[-3.231,48.841],[-2.692,48.537],[-1.376,48.653],[-1.565,48.806],[-1.583,49.202],[-1.69,49.313],[-1.87,49.595],[-1.856,49.684],[-1.588,49.668],[-1.366,49.707],[-1.259,49.68],[-1.232,49.495],[-1.139,49.388],[-0.521,49.355],[-0.163,49.297],[-0.011,49.33],[0.136,49.402],[0.417,49.448],[0.439,49.473],[0.278,49.463],[0.129,49.508],[0.109,49.558],[0.187,49.703],[0.616,49.863],[0.924,49.91],[1.246,49.998],[1.407,50.089],[1.593,50.252],[1.552,50.294],[1.579,50.739],[1.61,50.819],[1.672,50.885],[1.913,50.991],[2.446,51.067],[2.96,51.265],[4.226,51.386],[3.449,51.541],[4.274,51.472],[4.005,51.596],[4.183,51.61],[3.947,51.811],[4.026,51.928],[4.483,52.309],[4.769,52.941],[5.061,52.961],[5.532,53.269],[6.816,53.441],[7.197,53.282],[7.053,53.376],[7.206,53.655],[7.629,53.697],[8.009,53.691],[8.201,53.432],[8.334,53.606],[8.495,53.394],[8.619,53.875],[9.206,53.856],[9.784,53.555],[8.978,53.926],[8.907,54.261],[8.645,54.295],[8.957,54.538],[8.682,54.792],[8.616,55.418],[8.132,55.6],[8.121,56.14],[8.164,56.607],[8.672,56.496],[8.888,56.735],[9.196,56.702],[9.255,57.012],[8.993,57.016],[8.772,56.725],[8.468,56.665],[8.268,56.754],[8.427,56.984],[9.434,57.174],[9.962,57.581],[10.61,57.737],[10.445,57.562],[10.524,57.243],[10.296,56.999],[10.283,56.621],[10.926,56.443],[10.753,56.242],[10.319,56.213],[10.183,55.865],[9.904,55.843],[10.024,55.761],[9.591,55.493],[9.671,55.266],[9.454,55.04],[10.022,54.674],[9.869,54.472],[11.013,54.379],[10.855,54.01],[11.4,53.945],[12.575,54.467],[13.029,54.411],[13.448,54.141],[13.724,54.153],[13.95,53.801],[14.583,53.639],[14.558,53.823],[13.926,53.879],[13.828,54.127],[14.384,53.925],[18.086,54.836],[18.759,54.685],[18.436,54.745],[18.836,54.37],[19.407,54.386],[19.859,54.634],[19.975,54.921],[20.679,55.103],[21.115,55.617],[21.032,55.35],[20.595,54.982],[21.189,54.935],[21.238,55.455],[21.062,55.813],[21.031,56.637],[21.729,57.571],[22.555,57.724],[23.287,57.09],[23.648,56.971],[24.383,57.25],[24.302,57.784],[24.529,58.354],[23.768,58.361],[23.509,58.659],[23.681,58.787],[23.432,58.921],[23.494,59.196],[24.38,59.473],[25.444,59.521],[25.509,59.639],[27.893,59.414],[28.064,59.554],[28.058,59.782],[28.335,59.693],[29.147,60.0],[30.173,59.957],[29.721,60.195],[29.069,60.191],[28.643,60.375],[28.492,60.54],[28.622,60.492],[28.651,60.611],[28.513,60.677],[26.535,60.413],[26.569,60.625],[26.378,60.424],[25.956,60.474],[26.036,60.342],[25.758,60.268],[23.464,59.986],[23.021,59.816],[23.198,60.022],[22.912,60.21],[22.463,60.029],[22.585,60.381],[21.436,60.596],[21.361,60.967],[21.606,61.592],[21.256,61.99],[21.343,62.277],[21.104,62.623],[21.474,63.033],[21.651,63.039],[21.545,63.204],[22.32,63.31],[22.243,63.438],[22.532,63.648],[23.599,64.041],[24.558,64.801],[25.288,64.86],[25.228,64.951],[25.373,65.009],[25.256,65.143],[25.348,65.479],[24.675,65.671],[24.628,65.859],[23.102,65.735],[22.401,65.862],[22.254,65.598],[21.566,65.408],[21.609,65.261],[21.41,65.317],[21.574,65.126],[21.138,64.809],[21.52,64.463],[20.763,63.868],[18.606,63.178],[18.313,62.996],[18.502,62.989],[18.463,62.896],[18.17,62.789],[17.88,62.873],[18.037,62.601],[17.378,62.463],[17.634,62.233],[17.375,61.866],[17.465,61.684],[17.196,61.725],[17.131,61.576],[17.251,60.701],[17.661,60.535],[17.956,60.59],[18.99,59.828],[17.98,59.329]]
+];
+
+var wikiOrigins = [
+  ["Agnaldo Rayol", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/1860222"],
+  ["Al Green", "Forrest City", "US", -90.79, 35.01, "Born in Forrest City", "https://www.discogs.com/artist/25261"],
+  ["Al-Dos Band", "Greenville, SC", "US", -82.4, 34.85, "From Greenville", "https://www.discogs.com/artist/3215594"],
+  ["Alex Malheiros", "Niterói", "Brazil", -43.1, -22.88, "Born in Niterói", "https://www.discogs.com/artist/300988"],
+  ["Alfa Mist", "London", "UK", -0.13, 51.51, "Born in Newham, London", "https://www.discogs.com/artist/4751065"],
+  ["Alicia Myers", "Detroit", "US", -83.05, 42.33, "Born in Detroit", "https://www.discogs.com/artist/62826"],
+  ["Alison Limerick", "London", "UK", -0.13, 51.51, "Born in Stepney, London", "https://www.discogs.com/artist/4690"],
+  ["Anderson .Paak", "Oxnard", "US", -119.18, 34.2, "From Oxnard", "https://www.discogs.com/artist/4003501"],
+  ["Andrew Ashong", "London", "UK", -0.13, 51.51, "From south London", "https://www.discogs.com/artist/2889931"],
+  ["Andrés", "Detroit", "US", -83.05, 42.33, "From Detroit", "https://www.discogs.com/artist/1095"],
+  ["Antônio Carlos Jobim", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/27991"],
+  ["Aretha Franklin", "Memphis", "US", -90.05, 35.15, "Born in Memphis", "https://www.discogs.com/artist/38863"],
+  ["Arp Frique", "Rotterdam", "Netherlands", 4.48, 51.92, "From Rotterdam", "https://www.discogs.com/artist/6065079"],
+  ["Arthur Verocai", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/167876"],
+  ["Asha Puthli", "Mumbai", "India", 72.88, 19.08, "Born in Mumbai (then Bombay)", "https://www.discogs.com/artist/147751"],
+  ["Ashley Henry", "London", "UK", -0.13, 51.51, "From south London", "https://www.discogs.com/artist/4942194"],
+  ["Azymuth", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Founding trio came together in Rio de Janeiro", "https://www.discogs.com/artist/78"],
+  ["Banda Black Rio", "Rio de Janeiro", "Brazil", -43.17, -22.91, "From Rio de Janeiro", "https://www.discogs.com/artist/46713"],
+  ["Beach House", "Baltimore", "US", -76.61, 39.29, "From Baltimore", "https://www.discogs.com/artist/592308"],
+  ["Betty Wright", "Miami", "US", -80.19, 25.76, "Born in Miami", "https://www.discogs.com/artist/97072"],
+  ["Bill Withers", "Slab Fork", "US", -81.34, 37.66, "Born in Slab Fork", "https://www.discogs.com/artist/59249"],
+  ["Billy Paul", "Philadelphia", "US", -75.17, 39.95, "Born in Philadelphia", "https://www.discogs.com/artist/171857"],
+  ["Bobbi Humphrey", "Marlin", "US", -96.89, 31.31, "Born in Marlin", "https://www.discogs.com/artist/29960"],
+  ["Bobby Hutcherson", "Los Angeles", "US", -118.24, 34.05, "Born in Los Angeles", "https://www.discogs.com/artist/29968"],
+  ["Brenda Lee Jones", "Dayton", "US", -84.19, 39.76, "Born in Dayton", "https://www.discogs.com/artist/688231"],
+  ["C.R.A.C.", "Upstate New York", "US", -75.5, 43.0, "From Upstate New York", "https://www.discogs.com/artist/1084714"],
+  ["Caserta", "Boston", "US", -71.06, 42.36, "From Boston", "https://www.discogs.com/artist/3026152"],
+  ["Chaka Khan", "Chicago", "US", -87.63, 41.88, "Raised on Chicago’s South Side", "https://www.discogs.com/artist/17035"],
+  ["Chaos In The CBD", "Auckland", "New Zealand", 174.76, -36.85, "From Auckland", "https://www.discogs.com/artist/2008749"],
+  ["COEO", "Munich", "Germany", 11.58, 48.14, "From Munich", "https://www.discogs.com/artist/3629525"],
+  ["Cristina Camargo", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/1272747"],
+  ["D'Angelo", "Richmond", "US", -77.44, 37.54, "Born in Richmond", "https://www.discogs.com/artist/44944"],
+  ["Darondo", "Berkeley", "US", -122.27, 37.87, "Born in Berkeley", "https://www.discogs.com/artist/214348"],
+  ["Dave Lee", "Isle of Wight", "UK", -1.3, 50.68, "Born in Isle of Wight", "https://www.discogs.com/artist/22312"],
+  ["David Bowie", "London", "UK", -0.13, 51.51, "Born in Brixton, London", "https://www.discogs.com/artist/10263"],
+  ["Dawn Penn", "Kingston", "Jamaica", -76.79, 17.99, "Born in Kingston", "https://www.discogs.com/artist/42109"],
+  ["Dee Edwards", "Birmingham", "US", -86.8, 33.52, "Born in Birmingham", "https://www.discogs.com/artist/292471"],
+  ["Diana Ross", "Detroit", "US", -83.05, 42.33, "Born in Detroit", "https://www.discogs.com/artist/47742"],
+  ["Dimitri From Paris", "Istanbul", "Turkey", 28.98, 41.01, "Born in Istanbul", "https://www.discogs.com/artist/1060"],
+  ["Don Blackman", "New York", "US", -74.01, 40.71, "Born in Queens, New York", "https://www.discogs.com/artist/18977"],
+  ["Donald Byrd", "Detroit", "US", -83.05, 42.33, "Born in Detroit", "https://www.discogs.com/artist/20956"],
+  ["Doves", "Manchester", "UK", -2.24, 53.48, "From Manchester", "https://www.discogs.com/artist/3855"],
+  ["Earth, Wind & Fire", "Chicago", "US", -87.63, 41.88, "Formed in Chicago", "https://www.discogs.com/artist/22164"],
+  ["Ebo Taylor", "Cape Coast", "Ghana", -1.25, 5.11, "Born in Cape Coast", "https://www.theguardian.com/world/2026/feb/13/ebo-taylor-obituary"],
+  ["Eddie Chacon", "Oakland", "US", -122.27, 37.8, "Born in Oakland", "https://www.discogs.com/artist/537248"],
+  ["Eddie Kendricks", "Union Springs", "US", -85.71, 32.14, "Born in Union Springs", "https://www.discogs.com/artist/29810"],
+  ["Eko Roosevelt Louis", "Kribi", "Cameroon", 9.91, 2.94, "Born in Kribi", "https://www.discogs.com/artist/1094694"],
+  ["Emma-Jean Thackray", "Leeds", "UK", -1.55, 53.8, "From Leeds", "https://www.discogs.com/artist/6182894"],
+  ["Erykah Badu", "Dallas", "US", -96.8, 32.78, "Born in Dallas", "https://www.discogs.com/artist/10995"],
+  ["Evinha", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/529223"],
+  ["Fabiano do Nascimento", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://fabianonascimento.bandcamp.com/music"],
+  ["Family Of Swede", "Oakland", "US", -122.27, 37.8, "From Oakland", "https://www.discogs.com/artist/918819"],
+  ["Fela Kuti", "Abeokuta", "Nigeria", 3.35, 7.16, "Born in Abeokuta", "https://www.discogs.com/artist/19812"],
+  ["Fleetwood Mac", "London", "UK", -0.13, 51.51, "Formed in London", "https://www.discogs.com/artist/47333"],
+  ["Fruko Y Sus Tesos", "Colombia", "Colombia", -73.0, 4.0, "From Colombia", "https://www.discogs.com/artist/743174"],
+  ["Gang Starr", "Boston", "US", -71.06, 42.36, "Original group formed in Boston", "https://www.discogs.com/artist/29058"],
+  ["Gary Bartz", "Baltimore", "US", -76.61, 39.29, "Born in Baltimore", "https://www.discogs.com/artist/45008"],
+  ["George Benson", "Pittsburgh", "US", -80.0, 40.44, "Born in Pittsburgh", "https://www.discogs.com/artist/2266"],
+  ["George Duke", "San Rafael", "US", -122.53, 37.97, "Born in San Rafael", "https://www.discogs.com/artist/12803"],
+  ["George McCrae", "West Palm Beach", "US", -80.05, 26.72, "Born in West Palm Beach", "https://www.discogs.com/artist/87814"],
+  ["Georges Ouedraogo", "Burkina Faso", "Burkina Faso", -1.56, 12.24, "Born in Burkina Faso", "https://www.discogs.com/artist/1094693"],
+  ["Gianluca Petrella", "Bari", "Italy", 16.87, 41.12, "Born in Bari", "https://www.discogs.com/artist/50616"],
+  ["Gigi Masin", "Venice", "Italy", 12.32, 45.44, "Born in Venice", "https://www.discogs.com/artist/491206"],
+  ["Gil Scott-Heron", "Chicago", "US", -87.63, 41.88, "Born in Chicago", "https://www.discogs.com/artist/16533"],
+  ["Gilles Peterson", "Caen", "France", -0.37, 49.18, "Born in Caen", "https://www.discogs.com/artist/8278"],
+  ["Gwen Guthrie", "Newark", "US", -74.17, 40.74, "Born in Newark", "https://www.discogs.com/artist/10582"],
+  ["Gwen McCrae", "Pensacola", "US", -87.22, 30.42, "Born in Pensacola", "https://www.discogs.com/artist/177651"],
+  ["Hank Mobley", "Eastman", "US", -83.18, 32.2, "Born in Eastman", "https://www.discogs.com/artist/135872"],
+  ["Herbie Hancock", "Chicago", "US", -87.63, 41.88, "Born in Chicago", "https://www.discogs.com/artist/3865"],
+  ["Jackie Mittoo", "Brown's Town", "Jamaica", -77.37, 18.39, "Born in Brown's Town", "https://www.discogs.com/artist/116683"],
+  ["Jackson Sisters", "Compton", "US", -118.22, 33.9, "From Compton", "https://www.discogs.com/artist/69330"],
+  ["Jimmy James & The Vagabonds", "Jamaica", "Jamaica", -77.3, 18.1, "From Jamaica", "https://www.discogs.com/artist/185741"],
+  ["Joey Negro", "Isle of Wight", "UK", -1.3, 50.68, "Born in Isle of Wight", "https://www.discogs.com/artist/22312"],
+  ["Jorge Ben", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/30700"],
+  ["Jorge Ben Jor", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/30700"],
+  ["Joyce", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/5253"],
+  ["Joyce Moreno", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/5253"],
+  ["João Gilberto", "Juazeiro", "Brazil", -40.5, -9.41, "Born in Juazeiro", "https://www.discogs.com/artist/346760"],
+  ["Jumani", "New Jersey", "US", -74.5, 40.06, "From New Jersey", "https://www.discogs.com/artist/1286940"],
+  ["Kaidi Tatham", "Redditch", "UK", -1.94, 52.31, "Born in Redditch", "https://www.discogs.com/artist/3515"],
+  ["Kathy Sledge", "Philadelphia", "US", -75.17, 39.95, "Born in Philadelphia", "https://www.discogs.com/artist/4683"],
+  ["KC & The Sunshine Band", "Hialeah", "US", -80.28, 25.86, "Formed in Hialeah", "https://www.discogs.com/artist/64664"],
+  ["Kendrick Lamar", "Compton", "US", -118.22, 33.9, "Born in Compton", "https://www.discogs.com/artist/1778977"],
+  ["Kenny Dorham", "Fairfield", "US", -96.17, 31.72, "Born in Fairfield", "https://www.discogs.com/artist/254945"],
+  ["Kiki Gyan", "Takoradi", "Ghana", -1.75, 4.9, "Born in Takoradi", "https://www.discogs.com/artist/574108"],
+  ["Kuniyuki Takahashi", "Sapporo", "Japan", 141.35, 43.06, "From Sapporo", "https://www.discogs.com/artist/298915"],
+  ["Late Nite Tuff Guy", "Australia", "Australia", 133.78, -25.27, "From Australia", "https://www.discogs.com/artist/863391"],
+  ["Lee Morgan", "Philadelphia", "US", -75.17, 39.95, "Born in Philadelphia", "https://www.discogs.com/artist/29976"],
+  ["Leon Ware", "Detroit", "US", -83.05, 42.33, "Born in Detroit", "https://www.discogs.com/artist/21259"],
+  ["Leroy Burgess", "New York", "US", -74.01, 40.71, "Born in New York", "https://www.discogs.com/artist/32439"],
+  ["Leroy Hutson", "Newark", "US", -74.17, 40.74, "Born in Newark", "https://www.discogs.com/artist/5668"],
+  ["Letta Mbulu", "Soweto", "South Africa", 27.86, -26.25, "Raised in Soweto", "https://www.discogs.com/artist/97988"],
+  ["Lewis Taylor", "London", "UK", -0.13, 51.51, "Born in London", "https://www.discogs.com/artist/26479"],
+  ["Linkwood", "Edinburgh", "UK", -3.19, 55.95, "From Edinburgh", "https://www.discogs.com/artist/276286"],
+  ["Liverpool Express", "Liverpool", "UK", -2.99, 53.41, "Formed in Liverpool", "https://www.discogs.com/artist/397169"],
+  ["Loleatta Holloway", "Chicago", "US", -87.63, 41.88, "Born in Chicago", "https://www.discogs.com/artist/17413"],
+  ["Lynda Dawn", "London", "UK", -0.13, 51.51, "From London", "https://www.discogs.com/artist/6819683"],
+  ["Marcia Griffiths", "Kingston", "Jamaica", -76.79, 17.99, "Born in Kingston", "https://www.discogs.com/artist/29823"],
+  ["Marcos Valle", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/3756"],
+  ["Mario Biondi", "Catania", "Italy", 15.09, 37.51, "Born in Catania", "https://www.discogs.com/artist/244654"],
+  ["Mark de Clive-Lowe", "Auckland", "New Zealand", 174.76, -36.85, "Born in Auckland", "https://www.discogs.com/artist/1694"],
+  ["Martin Dumas Jr", "Chicago", "US", -87.63, 41.88, "From Chicago", "https://www.discogs.com/artist/882918"],
+  ["Marvin Gaye", "Washington, DC", "US", -77.04, 38.91, "Born in Washington, DC", "https://www.discogs.com/artist/18984"],
+  ["Maston", "Los Angeles", "US", -118.24, 34.05, "Born in Los Angeles", "https://maston.fr/about"],
+  ["Matt Wilde", "Manchester", "UK", -2.24, 53.48, "From Manchester", "https://www.discogs.com/artist/10914025"],
+  ["Merry Clayton", "New Orleans", "US", -90.07, 29.95, "Born in New Orleans", "https://www.discogs.com/artist/83904"],
+  ["Minnie Riperton", "Chicago", "US", -87.63, 41.88, "Born in Chicago", "https://www.discogs.com/artist/61686"],
+  ["Motor City Drum Ensemble", "Stuttgart", "Germany", 9.18, 48.78, "From Stuttgart", "https://www.discogs.com/artist/970905"],
+  ["Mr. Scruff", "Macclesfield", "UK", -2.13, 53.26, "Born in Macclesfield", "https://www.discogs.com/artist/3586"],
+  ["Musclecars", "New York", "US", -74.01, 40.71, "From Brooklyn, New York", "https://www.discogs.com/artist/7714837"],
+  ["Myele Manzanza", "Wellington", "New Zealand", 174.78, -41.29, "From Wellington", "https://www.discogs.com/artist/1860674"],
+  ["Nathan Haines", "Auckland", "New Zealand", 174.76, -36.85, "Born in Auckland", "https://www.discogs.com/artist/5826"],
+  ["Ned Doheny", "Beverly Hills", "US", -118.4, 34.07, "Born in Beverly Hills", "https://www.discogs.com/artist/185748"],
+  ["Nicola Conte", "Bari", "Italy", 16.87, 41.12, "From Bari", "https://www.discogs.com/artist/3753"],
+  ["Nu Genea", "Naples", "Italy", 14.27, 40.85, "From Naples", "https://www.discogs.com/artist/10053688"],
+  ["Nubya Garcia", "London", "UK", -0.13, 51.51, "Born in Camden, London", "https://www.discogs.com/artist/5261803"],
+  ["Opolopo", "Zirc", "Hungary", 17.87, 47.26, "Born in Zirc", "https://www.discogs.com/artist/208298"],
+  ["Pat Thomas", "Ghana", "Ghana", -1.02, 7.95, "Born in Ghana", "https://www.discogs.com/artist/924762"],
+  ["Patrice Rushen", "Los Angeles", "US", -118.24, 34.05, "Born in Los Angeles", "https://www.discogs.com/artist/21262"],
+  ["Pharoah Sanders", "Little Rock", "US", -92.29, 34.75, "Born in Little Rock", "https://www.discogs.com/artist/21147"],
+  ["Phyllis Hyman", "Philadelphia", "US", -75.17, 39.95, "Born in Philadelphia", "https://www.discogs.com/artist/92798"],
+  ["Quincy Jones", "Chicago", "US", -87.63, 41.88, "Born in Chicago", "https://www.discogs.com/artist/17546"],
+  ["Radiohead", "Oxfordshire", "UK", -1.28, 51.8, "From Oxfordshire", "https://www.discogs.com/artist/3840"],
+  ["Rhyze", "Jersey City", "US", -74.08, 40.73, "From Jersey City", "https://www.discogs.com/artist/120594"],
+  ["Richard Hawley", "Sheffield", "UK", -1.47, 53.38, "Born in Sheffield", "https://www.discogs.com/artist/164784"],
+  ["Ron Trent", "Chicago", "US", -87.63, 41.88, "From Chicago", "https://www.discogs.com/artist/693"],
+  ["Roy Ayers", "Los Angeles", "US", -118.24, 34.05, "Born in Los Angeles", "https://www.discogs.com/artist/2265"],
+  ["Rufus & Chaka Khan", "Chicago", "US", -87.63, 41.88, "From Chicago", "https://www.discogs.com/artist/18982"],
+  ["Róisín Murphy", "Arklow", "Ireland", -6.15, 52.79, "Born in Arklow", "https://www.discogs.com/artist/455520"],
+  ["Sandra De Sá", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/358470"],
+  ["Secret Night Gang", "Manchester", "UK", -2.24, 53.48, "From Manchester", "https://www.discogs.com/artist/8155674"],
+  ["Seu Jorge", "Belford Roxo", "Brazil", -43.4, -22.76, "Born in Belford Roxo", "https://www.discogs.com/artist/17751"],
+  ["Shy One", "Harrow", "UK", -0.34, 51.58, "Grew up in Harrow, north-west London", "https://crackmagazine.net/article/profiles/shy-one-cover-story/"],
+  ["Simone", "Salvador", "Brazil", -38.5, -12.97, "Born in Salvador", "https://www.discogs.com/artist/185704"],
+  ["Sister Sledge", "Philadelphia", "US", -75.17, 39.95, "Formed in Philadelphia", "https://www.discogs.com/artist/37224"],
+  ["Sivuca", "Itabaiana", "Brazil", -35.33, -7.33, "Born in Itabaiana", "https://pesquisaescolar.fundaj.gov.br/pt-br/artigo/sivuca-severino-dias-de-oliveira/"],
+  ["Soichi Terada", "Tokyo", "Japan", 139.69, 35.69, "Born in Tokyo", "https://www.allmusic.com/artist/mn0001357228"],
+  ["Souls Of Mischief", "Oakland", "US", -122.27, 37.8, "From Oakland", "https://www.discogs.com/artist/25775"],
+  ["Sparklmami", "Texas", "US", -99.9, 31.0, "Born in Texas", "https://tbaagency.com/artist/sparklmami/"],
+  ["Stan Getz", "Philadelphia", "US", -75.17, 39.95, "Born in Philadelphia", "https://www.discogs.com/artist/30486"],
+  ["Stee Downes", "Dublin", "Ireland", -6.26, 53.35, "Born in Dublin", "https://www.discogs.com/artist/175568"],
+  ["Steely Dan", "New York", "US", -74.01, 40.71, "From New York", "https://www.discogs.com/artist/160906"],
+  ["Stevie Wonder", "Saginaw", "US", -83.95, 43.42, "Born in Saginaw", "https://www.discogs.com/artist/18956"],
+  ["Sufjan Stevens", "Detroit", "US", -83.05, 42.33, "Born in Detroit", "https://www.discogs.com/artist/202598"],
+  ["Sundown", "Detroit", "US", -83.05, 42.33, "From Detroit", "https://www.discogs.com/artist/2606896"],
+  ["Sweet Mixture", "Chicago", "US", -87.63, 41.88, "From Chicago", "https://www.discogs.com/artist/1332019"],
+  ["Tabu Ley Rochereau", "Democratic Republic of the Congo", "Democratic Republic of the Congo", 23.66, -2.88, "From Democratic Republic of the Congo", "https://www.discogs.com/artist/454639"],
+  ["Takuya Kuroda", "Kobe", "Japan", 135.2, 34.69, "Born in Kobe", "https://www.bluenote.com/artist/takuya-kuroda/"],
+  ["Tania Maria", "São Luís", "Brazil", -44.3, -2.53, "Born in São Luís", "https://www.discogs.com/artist/10464"],
+  ["Tashan", "Poughkeepsie", "US", -73.93, 41.7, "Born in Poughkeepsie", "https://www.discogs.com/artist/46765"],
+  ["The Beatles", "Liverpool", "UK", -2.99, 53.41, "From Liverpool", "https://www.discogs.com/artist/82730"],
+  ["The Fatback Band", "New York", "US", -74.01, 40.71, "Formed in New York", "https://www.discogs.com/artist/215582"],
+  ["The Isley Brothers", "Cincinnati", "US", -84.51, 39.1, "From Cincinnati", "https://www.discogs.com/artist/47512"],
+  ["The Jones Girls", "Detroit", "US", -83.05, 42.33, "From Detroit", "https://www.discogs.com/artist/85863"],
+  ["The Latin Brothers", "Colombia", "Colombia", -73.0, 4.0, "From Colombia", "https://www.discogs.com/artist/188019"],
+  ["The O'Jays", "Canton", "US", -81.38, 40.8, "Formed in Canton as the Mascots", "https://www.discogs.com/artist/163490"],
+  ["The Phenomenal Handclap Band", "New York", "US", -74.01, 40.71, "From Brooklyn, New York", "https://www.discogs.com/artist/1396444"],
+  ["The Premonitions", "Long Island", "US", -73.1, 40.8, "From Long Island", "https://www.discogs.com/artist/2560045"],
+  ["The Rolling Stones", "London", "UK", -0.13, 51.51, "Formed in London", "https://www.discogs.com/artist/20991"],
+  ["The S.T.U.D. Band", "Atlanta", "US", -84.39, 33.75, "From Atlanta", "https://www.discogs.com/artist/1679654"],
+  ["Thelma Houston", "Leland", "US", -90.9, 33.41, "Born in Leland", "https://www.discogs.com/artist/28384"],
+  ["Theo Parrish", "Washington, DC", "US", -77.04, 38.91, "Born in Washington, DC", "https://www.discogs.com/artist/149"],
+  ["Tim Maia", "Rio de Janeiro", "Brazil", -43.17, -22.91, "Born in Rio de Janeiro", "https://www.discogs.com/artist/130782"],
+  ["TLC", "Atlanta", "US", -84.39, 33.75, "From Atlanta", "https://www.discogs.com/artist/77859"],
+  ["Toast (13)", "Baltimore", "US", -76.61, 39.29, "From Baltimore", "https://www.discogs.com/artist/2482200"],
+  ["Tom Noble", "Milwaukee", "US", -87.91, 43.04, "From Milwaukee", "https://www.discogs.com/artist/1457957"],
+  ["Trio Mocotó", "São Paulo", "Brazil", -46.63, -23.55, "Formed in São Paulo", "https://www.discogs.com/artist/14078"],
+  ["Wayne Shorter", "Newark", "US", -74.17, 40.74, "Born in Newark", "https://www.discogs.com/artist/29979"],
+  ["Zero 7", "London", "UK", -0.13, 51.51, "Formed in London", "https://www.discogs.com/artist/26647"],
+  ["Zopelar", "Brazil", "Brazil", -51.93, -14.24, "From Brazil", "https://www.discogs.com/artist/1558981"],
+  ["СОЮЗ", "Minsk", "Belarus", 27.56, 53.9, "From Minsk", "https://www.discogs.com/artist/7250162"]
+];
+
+// A marker identifies an album session. The Spotify ID opens that record via a
+// representative track; it does not place this individual performance there.
+// Coordinates are approximate city centres. Discogs release links refer only
+// to explicit "Recorded" credits in sleeve-notes.json, never to release country.
+var wikiRecordingPlaces = [
+  ["1WT11QmhZutciEv1NsHt1R","Washington, DC","United States",-77.04,38.91,"Sessions at House Studios","https://www.discogs.com/release/7568442"],
+  ["2w3ScXudq4aD3K5HFO5xvx","Los Angeles","United States",-118.24,34.05,"Sessions at Record Plant and Wally Heider Recording Studio","https://www.discogs.com/release/503889"],
+  ["2w3ScXudq4aD3K5HFO5xvx","Sausalito","United States",-122.49,37.86,"Sessions at Record Plant","https://www.discogs.com/release/503889"],
+  ["6S5vGVyWqxCXkBwrF32wHJ","Englewood Cliffs","United States",-73.95,40.88,"Recorded at Van Gelder Studio","https://www.discogs.com/release/28940779"],
+  ["5iHZPMtBg8IpmexpVZ38FL","Los Angeles","United States",-118.24,34.05,"Recorded at Record Plant","https://www.discogs.com/release/35089718"],
+  ["6ayWyHIyAUboDbQaspKTQD","Minsk","Belarus",27.56,53.9,"Sessions at Studio 42","https://www.discogs.com/release/24951277"],
+  ["27CtoPCCBOFuvmphbHUC7W","London","United Kingdom",-0.13,51.51,"Sessions at Red Bull Studios","https://www.discogs.com/release/19420858"],
+  ["5LLa7Xb6xfRVpRXgjyevvM","Brooklyn","United States",-73.99,40.69,"Sessions at St Paul’s Episcopal Church","https://www.discogs.com/release/29031520"],
+  ["5LLa7Xb6xfRVpRXgjyevvM","Clarksboro","United States",-75.22,39.8,"Sessions at the New Jerusalem Recreational Room","https://www.discogs.com/release/29031520"],
+  ["7sQ9eys8uVNrCsPyzYlDgG","Los Angeles","United States",-118.24,34.05,"Sessions at Record Plant","https://www.discogs.com/release/1725651"],
+  ["28aFkLpKN47UqrWbYBRmWK","Sausalito","United States",-122.49,37.86,"Sessions at Record Plant","https://www.discogs.com/release/5902516"],
+  ["7x6nWI6V1XS9yUsIBHMZZm","Rio de Janeiro","Brazil",-43.17,-22.91,"Sessions at Valle Studios","https://www.discogs.com/release/13783740"],
+  ["5hRYLrELCDHJ7a0oRYsSP8","New York","United States",-74.01,40.71,"Sessions at Battery Studios","https://www.discogs.com/release/9401499"],
+  ["1fs6jfw4daGEu61bKwW3ml","Rio de Janeiro","Brazil",-43.17,-22.91,"Sessions at RCA Studios","https://www.discogs.com/release/13207696"],
+  ["7ty2Ql1Tt8FD87rvwenHTH","Johannesburg","South Africa",28.05,-26.2,"Recorded at Manley van Niekerk Studios","https://www.discogs.com/release/23481923"],
+  ["0cr5hx2QaBnVDnMC16m2WT","Lagos","Nigeria",3.38,6.52,"Compilation includes recordings from Decca and EMI studios","https://www.discogs.com/release/9425519"],
+  ["5qTv4hfZ11dZfdKpWMlPHA","Melbourne","Australia",144.96,-37.81,"Compilation sessions at Grove Studios","https://www.discogs.com/release/13909511"],
+
+  // Studio locations checked against the studios’ own listings.
+  // https://www.castlesound.co.uk/ · https://powerstation.nyc/ · https://electricladystudios.com/contact/
+  ["3BnwmZWl2vW4bWTSCebq1n","Pencaitland","United Kingdom",-2.9,55.91,"Recorded at Castlesound Studios","https://www.discogs.com/release/12577820"],
+  ["3nP9Az1Pu51n0przqaVS0h","New York","United States",-74.01,40.71,"Recorded at Power Station","https://www.discogs.com/release/496781"],
+  ["2rmZBFkpLjHOFCj8AP2d7U","New York","United States",-74.01,40.71,"Recorded at Power Station","https://www.discogs.com/release/100002"],
+  ["1Tf75KLOTg4wAjyD4eOVrf","New York","United States",-74.01,40.71,"Sessions at Power Station","https://www.discogs.com/release/94532"],
+  ["6FTBZdL2sXXUSBXMwrQTut","New York","United States",-74.01,40.71,"Recorded at Electric Lady Studios","https://www.discogs.com/release/7427994"],
+  ["4NJxaO2r7TYl2WC2XJRpP3","New York","United States",-74.01,40.71,"Sessions at Electric Lady Studios","https://www.discogs.com/release/2253743"],
+  // https://hummstudios.co.uk/ · https://www.postelectricstudio.com/
+  ["15tWZWlT2RimzWFa0pgMM7","Bristol","United Kingdom",-2.59,51.45,"Recorded at Humm Studios","https://www.discogs.com/release/37525128"],
+  ["6zyTWzEBtLzhcAfAhEST0L","Edinburgh","United Kingdom",-3.19,55.95,"Sessions at Post Electric Studio","https://www.discogs.com/release/15564568"],
+  // https://capsulerecords.co.uk/products/the-fish-factory-sessions
+  ["6zyTWzEBtLzhcAfAhEST0L","London","United Kingdom",-0.13,51.51,"Sessions at Fish Factory Studio","https://www.discogs.com/release/15564568"],
+  ["5qX8bL5bbzFKKyys7ZUcQJ","London","United Kingdom",-0.13,51.51,"Recorded at Fish Factory Studio","https://www.discogs.com/release/30421574"],
+  ["0YJB3Kj68FJCvSGvsUXOFQ","London","United Kingdom",-0.13,51.51,"Recorded at Fish Factory Studio","https://www.discogs.com/release/31355569"],
+  ["25LQbXt0U8tNrMoeL54WRq","London","United Kingdom",-0.13,51.51,"Compilation sessions at Fish Factory Studio","https://www.discogs.com/release/11427555"],
+
+  // Corroborating record credits for sessions in multiple cities.
+  ["5mVNAL01dr6qjEWqwIMmmo","Los Angeles","United States",-118.24,34.05,"Sessions at Sargent Recorders","https://www.allmusic.com/album/promises-mw0003479180"],
+  ["5mVNAL01dr6qjEWqwIMmmo","London","United Kingdom",-0.13,51.51,"Sessions at AIR Studios","https://www.allmusic.com/album/promises-mw0003479180"],
+  ["29YzgCf2tv0dj8jSHMZxRA","São Paulo","Brazil",-46.63,-23.55,"Sessions at Estúdio Cosmo","https://sessa.bandcamp.com/album/pequena-vertigem-de-amor"],
+  ["29YzgCf2tv0dj8jSHMZxRA","Brooklyn","United States",-73.99,40.69,"String sessions at Gary’s Electric Studio","https://sessa.bandcamp.com/album/pequena-vertigem-de-amor"],
+  ["0llJvf7Y3vXIbsoUfAIvJR","Auckland","New Zealand",174.76,-36.85,"Sessions at the Audio Foundation","https://thecirclingsun.bandcamp.com/album/orbits"]
+];
+
+/* Artist birth and group formation areas, and release recorded-at links.
+   MusicBrainz core facts, 16 Dec 2026 CC0 snapshot via tompipe/musicbrainz.
+   City coordinates adapted from GeoNames (CC BY 4.0) and Natural Earth.
+   Final flag 1 means a broad area. Never infer a shared city from a region.
+   Individual references open from the globe. */
+var wikiAdditionalArtists = [
+  ["10cc","Stockport","UK",-2.158,53.41,"Formed in Stockport","https://musicbrainz.org/artist/f37c537b-3557-4031-bfd6-ab63ced32854",0],
+  ["1990s","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/007dbf51-6ee0-4038-8e90-94a954e25ca3",0],
+  ["1995","Paris","France",2.349,48.853,"Formed in 15e arrondissement de Paris","https://musicbrainz.org/artist/38923a6b-1c6d-4e81-9a41-0323b6ce4339",1],
+  ["2 Bad Mice","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/ac3a4610-ddc0-4b65-96dd-d7f9faf85eb5",0],
+  ["2 Chainz","College Park","US",-84.449,33.653,"Born in College Park","https://musicbrainz.org/artist/dff0d392-4cd5-4052-9fbb-f485df3891e5",0],
+  ["3rd Bass","New York","US",-74.006,40.714,"Formed in Queens","https://musicbrainz.org/artist/34ea2ef9-c05c-427e-a26f-0bb35c7d6524",1],
+  ["4hero","Brent","UK",-0.252,51.558,"Formed in Dollis Hill","https://musicbrainz.org/artist/3d05eb8b-1644-4143-9a61-b28e33c4d85f",1],
+  ["50 Cent","New York","US",-74.006,40.714,"Born in South Jamaica","https://musicbrainz.org/artist/8e68819d-71be-4e7d-b41d-f1df81b01d3f",1],
+  ["52nd Street","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/ad289e3d-ad4d-4f5d-922c-b49bdb436c03",0],
+  ["808 State","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/36f35db0-bc09-43e7-8650-a123224943c7",0],
+  ["94 East","Minneapolis","US",-93.264,44.98,"Formed in Minneapolis","https://musicbrainz.org/artist/21c0fd52-4234-4407-bc4e-9870b0a48a3d",0],
+  ["A Girl Called Eddy","New Jersey","US",-74.465,40.045,"Born in Neptune Township","https://musicbrainz.org/artist/9e2ad889-2ca0-4f7a-8e57-1ad4ac59c40c",1],
+  ["A Guy Called Gerald","Manchester","UK",-2.237,53.481,"Born in Moss Side","https://musicbrainz.org/artist/b343730d-a34e-44d5-9191-a83f00231716",1],
+  ["A Taste Of Honey","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/8fb61843-e724-41b4-86bd-6e3b3dfe9c6e",0],
+  ["A Tribe Called Quest","New York","US",-74.006,40.714,"Formed in St. Albans","https://musicbrainz.org/artist/9689aa5a-4471-4fb4-9721-07cecda0fa9f",1],
+  ["A.D.O.R.","New York","US",-74.006,40.714,"Born in Washington Heights","https://musicbrainz.org/artist/63edbf7d-091a-4b68-878f-845e367d637c",1],
+  ["Aaliyah","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/bc85da58-52d9-457d-ae8d-5d8d4ec870a9",1],
+  ["Aaron Frazer","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/ed924a5c-b7a6-4df4-ada5-1fde52f17387",0],
+  ["Aaron Neville","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/2f53411b-ec29-4979-aa46-62786a2bb377",0],
+  ["Abhi//Dijon","Maryland","US",-77.045,39.387,"Formed in Howard County","https://musicbrainz.org/artist/71dd3c2d-c302-4c24-b0a1-1b60a2d91070",1],
+  ["Action Bronson","New York","US",-74.006,40.714,"Born in Flushing","https://musicbrainz.org/artist/031bc934-28c9-491a-8648-c078450187dc",1],
+  ["Adalberto Santiago","Ciales","Puerto Rico",-66.469,18.336,"Born in Ciales","https://musicbrainz.org/artist/a2573ff2-dd80-42fc-948c-f01e4745fdd0",0],
+  ["Adam Blackstone","Trenton","US",-74.743,40.217,"Born in Trenton","https://musicbrainz.org/artist/f99b8427-69bd-41a5-b169-600ee1cf7475",0],
+  ["Addict Ameba","Milano","Italy",9.19,45.464,"Formed in Milano","https://musicbrainz.org/artist/fb883f20-f8fc-4bc0-ae67-a27d286d73dc",0],
+  ["Addison Groove","Bristol","UK",-2.597,51.455,"Born in Bristol","https://musicbrainz.org/artist/0b32db28-1a2a-4b4e-b9f2-ce0524987d4c",0],
+  ["Adeva","Paterson","US",-74.172,40.917,"Born in Paterson","https://musicbrainz.org/artist/5fd73629-465b-44ac-9061-765babd7b5c2",0],
+  ["Adja","Mortsel","Belgium",4.451,51.167,"Born in Mortsel","https://musicbrainz.org/artist/d45a0f92-006c-45de-9ae1-1225e1ed112a",0],
+  ["Adonis y Osain del Monte","La Habana","Cuba",-82.383,23.133,"Formed in La Habana","https://musicbrainz.org/artist/40e41a0c-1b7c-479c-810b-c0ee60bd8e92",0],
+  ["Adrian Younge","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/69bb7a74-99ee-4da0-bc3d-84586676e4ea",0],
+  ["Ady Suleiman","Nottingham","UK",-1.151,52.954,"Born in Nottingham","https://musicbrainz.org/artist/14c892a4-eea9-42a3-999c-fd13b0c5c84e",0],
+  ["Aeroplane","Brussels","Belgium",4.349,50.85,"Formed in Brussels","https://musicbrainz.org/artist/118c5949-3023-4262-a646-dda45e02f49d",0],
+  ["Aesop Rock","Syosset","US",-73.502,40.826,"Born in Syosset","https://musicbrainz.org/artist/aba64937-3334-4c65-90a1-4e6b9d4d7ada",0],
+  ["Against All Logic","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/c8e6242c-bc88-446c-8723-e354b806243d",0],
+  ["Agoria","Valencin","France",5.029,45.611,"Born in Valencin","https://musicbrainz.org/artist/90ba97be-5daf-4365-8704-9a74b780591b",0],
+  ["Agustin Pereyra Lucena","Buenos Aires","Argentina",-58.377,-34.613,"Born in Buenos Aires","https://musicbrainz.org/artist/3406ab72-7dd7-4572-a71f-9c1136fc48de",0],
+  ["Ahmed Fakroun","Libya","Libya",18.011,26.639,"Born in Banghāzī","https://musicbrainz.org/artist/e71d25ac-af0c-47ef-8ead-48ef634e11d0",1],
+  ["Aim","Barrow-in-Furness","UK",-3.228,54.111,"Born in Barrow-in-Furness","https://musicbrainz.org/artist/8e678953-c97b-435b-af18-2425b6db71d0",0],
+  ["Air","Versailles","France",2.134,48.804,"Formed in Versailles","https://musicbrainz.org/artist/cb67438a-7f50-4f2b-a6f1-2bb2729fd538",0],
+  ["Air France","Gothenburg","Sweden",11.967,57.707,"Formed in Gothenburg","https://musicbrainz.org/artist/0d360231-f492-46ac-baf0-4f84ac6e8b17",0],
+  ["Airto Moreira","Santa Catarina","Brazil",-51.159,-27.039,"Born in Santa Catarina","https://musicbrainz.org/artist/dd2abaa1-0b73-4ded-82ed-c80cce8d6378",1],
+  ["Akofa Akoussah","Togo","Togo",1.058,8.807,"Born in Togo","https://musicbrainz.org/artist/3c3e867f-1ad3-4da0-b37f-ad8fe42c6895",1],
+  ["Al B. Sure!","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/92787b5b-23c4-4f60-a74d-bf2469740b60",0],
+  ["Al Jarreau","Milwaukee","US",-87.906,43.039,"Born in Milwaukee","https://musicbrainz.org/artist/3e54ba8b-f4cc-4192-9813-890d570e2b7a",0],
+  ["Al Johnson","Newport News","US",-76.43,36.98,"Born in Newport News","https://musicbrainz.org/artist/4ac31ed7-811c-493d-a924-c1d26cfa2c47",0],
+  ["Al Kent","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/bea0a868-58e0-4730-84a1-3ad1858c9f8e",0],
+  ["Al Wilson","Meridian","US",-88.704,32.364,"Born in Meridian","https://musicbrainz.org/artist/5f9afa6a-ef83-44ba-b5f3-44c576b9d737",0],
+  ["Alabama Shakes","Athens, AL","US",-86.972,34.802,"Formed in Athens","https://musicbrainz.org/artist/40419b33-18e9-4d5a-a674-30b4bb14bac2",0],
+  ["Alan Braxe","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/26b513d8-199c-492e-9be7-72c340e40214",0],
+  ["Albert Hammond Jr","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/a0498514-c21c-4e85-8dbf-a1b92374a06b",0],
+  ["Alberto Continentino","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/35664d47-155a-4219-bb16-41d0e9e9d2a2",0],
+  ["Alcione","São Luís","Brazil",-44.303,-2.53,"Born in São Luís","https://musicbrainz.org/artist/51bde19b-feed-4e6c-99e7-84327defabe2",0],
+  ["Aldous Harding","Lyttelton","New Zealand",172.718,-43.603,"Born in Lyttelton","https://musicbrainz.org/artist/1d779dfd-d292-48b5-b232-a09687b9881a",0],
+  ["Alewya","Saudi Arabia","Saudi Arabia",44.7,23.807,"Born in Saudi Arabia","https://musicbrainz.org/artist/49b5386b-a606-41b1-90e8-d9e7983b6f1b",1],
+  ["Alex Reece","Barnet","UK",-0.205,51.611,"Born in Barnet","https://musicbrainz.org/artist/1c8e46d4-9343-48ce-aed8-0862e03878fd",1],
+  ["Alex Turner","Sheffield","UK",-1.466,53.383,"Born in High Green","https://musicbrainz.org/artist/ee953029-6de8-4c50-8d0f-215a1e4e8dd6",1],
+  ["Alexander Flood","Adelaide","Australia",138.6,-34.93,"Grew up in Adelaide","https://www.indailysa.com.au/salife/archive/2023/06/09/three-minutes-with-alexander-flood"],
+  ["Alexander O'Neal","Natchez","US",-91.403,31.56,"Born in Natchez","https://musicbrainz.org/artist/fc4af92a-1aa8-4f35-9aea-29b2ecbe0779",0],
+  ["Alfredo De La Fé","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/ae7fc9ee-06c9-49da-a77b-1469cd853cb3",0],
+  ["Alfredo Linares","Lima","Peru",-77.028,-12.043,"Born in Lima","https://musicbrainz.org/artist/a6ea6a70-75aa-4f30-8403-5c7347b4b86f",0],
+  ["Ali Shaheed Muhammad","New York","US",-74.006,40.714,"Born in Bedford–Stuyvesant","https://musicbrainz.org/artist/d5ee9a6f-8e10-47e7-bca7-7e3f82aad769",1],
+  ["Alice Phoebe Lou","Cape Town","South Africa",18.423,-33.926,"Born in Cape Town","https://musicbrainz.org/artist/9c14317c-87b9-4f7c-a5a5-80add17a1709",0],
+  ["Alice Russell","Suffolk","UK",1.06,52.159,"Born in Suffolk","https://musicbrainz.org/artist/870bd642-f7e2-4712-a89f-7b1950a693ac",1],
+  ["Alicia Keys","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/8ef1df30-ae4f-4dbd-9351-1a32b208a01e",1],
+  ["Alina Bzhezhinska","Poland","Poland",19.491,51.99,"Born in Poland","https://musicbrainz.org/artist/156f2e34-903e-4a2f-9d35-81a3a739891c",1],
+  ["All We Are","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/a77ecc68-bd2d-483e-b21a-3b3dc21f611d",0],
+  ["Allah-Las","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/cfd1fdcc-3c1d-4854-a500-31d96a6d5184",0],
+  ["Alphabeat","Silkeborg","Denmark",9.545,56.17,"Formed in Silkeborg","https://musicbrainz.org/artist/ce6d5579-1f03-4992-8189-a40f8f0489b0",0],
+  ["Alpine","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/d7f0c2fe-00fb-4248-995a-dbfd5a87331a",0],
+  ["Alton Miller","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/1170797e-b83a-47a9-b4c0-68513901841a",0],
+  ["AlunaGeorge","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/e9da3ed5-eb9a-4f70-a0ed-4e59e380601f",0],
+  ["Alvvays","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/99450990-b24e-4132-bb68-235f8c3e2564",0],
+  ["Amber Mark","Tennessee","US",-86.341,35.751,"Born in Tennessee","https://musicbrainz.org/artist/b44e2752-deb5-4f10-b8e9-6671484acb34",1],
+  ["Ambrosia","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/1fbed090-3b82-4766-b1e8-abab89e47417",0],
+  ["Amerie","Fitchburg","US",-71.802,42.583,"Born in Fitchburg","https://musicbrainz.org/artist/56ef1af4-5184-49f8-a972-583f35c2485c",0],
+  ["Amii Stewart","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/8d1d5ded-96ed-4b5f-9cf0-a2174a2322f0",0],
+  ["Amp Fiddler","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/852cc178-8678-4e98-a34b-6a319dc00c8c",0],
+  ["Amp Live","Texas","US",-99.9,31,"Born in Texas","https://musicbrainz.org/artist/0780be69-eb62-4ffa-bb76-e4f466f4fc47",1],
+  ["Amtrac","Morehead","US",-83.433,38.184,"Born in Morehead","https://musicbrainz.org/artist/348c486f-3d12-4361-8cc7-37b3c93f0aed",0],
+  ["Amuzement Park","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/9d494251-6fb2-47e4-8a5a-e7fc786ccfa3",0],
+  ["Amy Gadiaga","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/c364340d-d21f-47b8-941e-6a41398d65fc",0],
+  ["Amy Winehouse","Enfield","UK",-0.091,51.644,"Born in Southgate","https://musicbrainz.org/artist/dfe9a7c4-8cf2-47f4-9dcb-d233c2b86ec3",1],
+  ["Ana Frango Elétrico","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/cd8086e3-9249-4d5a-a3a0-a20731c98653",0],
+  ["Ana Mazzotti","Caxias do Sul","Brazil",-51.179,-29.168,"Born in Caxias do Sul","https://musicbrainz.org/artist/73df7f01-b8d6-4263-8e8f-0aae8037348d",0],
+  ["Ana Tijoux","Lille","France",3.055,50.634,"Born in Lille","https://musicbrainz.org/artist/3ac6b6fc-05e9-456f-a7d8-6ddf69756d3f",0],
+  ["Ancient Infinity Orchestra","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/16a23fe8-97e3-40ee-a5e7-4734e41da6d3",0],
+  ["Andre Gibson","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/8624bc0f-e903-48cf-b12c-e8f7b2575ae0",0],
+  ["Andres","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/51b3f8e4-5b95-4c3c-ab43-659f4ae81b6c",0],
+  ["Andres Landero","Bolívar","Colombia",-74.181,8.578,"Born in Bolívar","https://musicbrainz.org/artist/970b6941-2a9f-4b99-9040-fa9d5beff577",1],
+  ["Andrew Gold","Burbank","US",-118.309,34.181,"Born in Burbank","https://musicbrainz.org/artist/10876f5a-9ac7-49c7-a2b6-46a3f1ac3523",0],
+  ["Andreya Triana","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/f7533313-24a9-490a-a648-700167d42ae6",0],
+  ["Andy Montañez","San Juan","Puerto Rico",-66.106,18.466,"Born in San Juan","https://musicbrainz.org/artist/6bc17c45-0c18-4665-aa5a-87b201ff0a17",0],
+  ["Angela Bofill","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/03282c56-8a24-42f4-8bfc-96188933aefa",1],
+  ["Angelique Kidjo","Cotonou","Benin",2.418,6.365,"Born in Cotonou","https://musicbrainz.org/artist/80fe34d0-6b4f-4ccd-81c3-281ab37f0451",0],
+  ["Angelo De Augustine","Thousand Oaks","US",-118.88,34.19,"Grew up in Thousand Oaks","https://asthmatickitty.com/artists/angelo-de-augustine/"],
+  ["Angelo Outlaw","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/0ef767b7-6c26-4145-9e11-bc51330a9ce1",0],
+  ["Angie Brown","Lambeth","UK",-0.109,51.46,"Born in Brixton","https://musicbrainz.org/artist/ed7aa7be-6b1f-44b3-aba9-12414d1b18b1",1],
+  ["Angie Stone","Columbia","US",-81.035,34.001,"Born in Columbia","https://musicbrainz.org/artist/82f8dd22-0319-4f35-953c-358b3f883027",0],
+  ["Animal Collective","Baltimore","US",-76.612,39.29,"Formed in Baltimore","https://musicbrainz.org/artist/0c751690-c784-4a4f-b1e4-c1de27d47581",0],
+  ["Animanz","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/e0be339e-cdaa-4ae6-8983-b4a4b0c2d41a",0],
+  ["Ann Peebles","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/a7e05e3f-7459-4ba6-9041-8b5cacf6338c",0],
+  ["Ann Sexton","Greenville, SC","US",-82.394,34.853,"Born in Greenville","https://musicbrainz.org/artist/efc7cf2f-f004-41ec-91b1-c418ead12978",0],
+  ["Anna Calvi","Richmond upon Thames","UK",-0.298,51.407,"Born in Richmond upon Thames","https://musicbrainz.org/artist/462a9ce0-e1f3-4cbc-a21e-0998003d9386",1],
+  ["Anna Wise","US","US",-97.483,39.538,"Born in the US","https://musicbrainz.org/artist/21dce87c-0f36-4c81-abbf-e7d2c152d65f",1],
+  ["Annie","Trondheim","Norway",10.395,63.431,"Born in Trondheim","https://musicbrainz.org/artist/2a9ea5bf-fc08-4fbc-ab73-17afa7906a52",0],
+  ["Another Taste","Rotterdam","Netherlands",4.48,51.92,"Band formed in Rotterdam","https://another-taste.bandcamp.com/album/another-taste"],
+  ["Anthony Hamilton","Charlotte","US",-80.843,35.227,"Born in Charlotte","https://musicbrainz.org/artist/af7f5e8e-ac05-4d55-b860-a4dc72c78e66",0],
+  ["Antonio Adolfo","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/a4ec3c49-52f0-4d9d-a964-133ec8ac0893",0],
+  ["Antonio Carlos Jobim","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Tijuca","https://musicbrainz.org/artist/7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",1],
+  ["Antonio Sánchez","Ciudad de México","Mexico",-99.128,19.428,"Born in Ciudad de México","https://musicbrainz.org/artist/3bb7845a-bc8a-4ac6-bc31-32046b604e47",0],
+  ["Antony Szmierek","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/4e892967-3080-4a28-840f-66717360e535",0],
+  ["Arawak","Piedimonte Matese","Italy",14.368,41.351,"Born in Piedimonte Matese","https://musicbrainz.org/artist/0fe1f49d-733c-47c2-bfff-b6f7aaee0434",0],
+  ["Arcade Fire","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/52074ba6-e495-4ef3-9bb4-0703888a9f68",0],
+  ["Archie Bell & The Drells","Houston","US",-95.363,29.763,"Formed in Houston","https://musicbrainz.org/artist/9b89f290-eb18-4bc3-977a-e20c7d90db2d",0],
+  ["Archie Shepp","Fort Lauderdale","US",-80.143,26.122,"Born in Fort Lauderdale","https://musicbrainz.org/artist/5ceff60b-8183-49bf-a855-328d3c172106",0],
+  ["Architecture In Helsinki","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/b91f0973-002e-4237-a39f-c7e02e786e53",0],
+  ["Arctic Monkeys","Sheffield","UK",-1.466,53.383,"Formed in High Green","https://musicbrainz.org/artist/ada7a83c-e3e1-40f1-93f9-3e73dbc9298a",1],
+  ["Ari Lennox","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/6fe9125b-bd80-4704-9084-56bc7e07e48f",0],
+  ["Ariana Grande","Boca Raton","US",-80.083,26.359,"Born in Boca Raton","https://musicbrainz.org/artist/f4fdbb4c-e4b7-47a0-b83b-d91bbfcfa387",0],
+  ["Ariel Pink's Haunted Graffiti","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/4ac6c2fd-daad-4c31-b266-017c79d2e9a9",0],
+  ["Arin Ray","Cincinnati","US",-84.514,39.127,"Born in Cincinnati","https://musicbrainz.org/artist/ba09f88f-d95a-4dad-8e99-60ce49349251",0],
+  ["Arjuna Oakes","New Zealand","New Zealand",172.787,-39.759,"Born in New Zealand","https://musicbrainz.org/artist/52c8da2a-50ab-40b3-98cc-12b73bd0bcb9",1],
+  ["Arlo Parks","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/6e8e3717-a62d-4a3f-886d-6a4e82507930",0],
+  ["Armand Van Helden","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/b09b5127-c62e-4bb2-b790-1e4aa18749ed",0],
+  ["Arnaud Rodrigues","Pernambuco","Brazil",-37.296,-8.473,"Born in Pernambuco","https://musicbrainz.org/artist/af97de51-db74-47ae-948e-c8761da036b3",1],
+  ["Arnett Cobb","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/648cb346-c77e-4787-a822-549815b69b75",0],
+  ["Arrested Development","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/d8b15d32-609e-44a6-bff1-65c4df53a9f1",0],
+  ["Art Blakey & The Jazz Messengers","New York","US",-74.01,40.71,"Formed in New York","https://www.allmusic.com/artist/jazz-messengers-mn0000597266"],
+  ["Art Themen","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/02fa6226-713c-4c6b-848e-666cf2dd9e85",0],
+  ["Artful Dodger","Southampton","UK",-1.404,50.904,"Formed in Southampton","https://musicbrainz.org/artist/1cfbc7d1-299c-46e6-ba4c-1facb84ba435",0],
+  ["Arthur Conley","Georgia","US",-83.408,32.855,"Born in McIntosh County","https://musicbrainz.org/artist/162fc0a7-4385-4433-a85d-73619272d237",1],
+  ["Arthur Russell","Oskaloosa","US",-92.644,41.296,"Born in Oskaloosa","https://musicbrainz.org/artist/f43370e3-6d86-44e7-ae4c-ca098962dcd0",0],
+  ["Ashford & Simpson","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/403bec82-50c4-47fe-a8be-1882a5a43d82",0],
+  ["Aster Aweke","Gondar","Ethiopia",37.467,12.6,"Born in Gondar","https://musicbrainz.org/artist/a9a3acea-e026-44ac-90d5-7768eaf183ed",0],
+  ["Astrud Gilberto","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/8d08cabf-03a3-4f38-a815-8197a0984f19",0],
+  ["Athlete","Lewisham","UK",-0.011,51.442,"Formed in Deptford","https://musicbrainz.org/artist/906cbb69-b793-463a-832d-b5bf850f01a2",1],
+  ["Atlantic Starr","Greenburgh","US",-73.843,41.033,"Formed in Greenburgh","https://musicbrainz.org/artist/d793cf63-a10c-48fc-809c-9064d71328da",0],
+  ["Atmosfear","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/0ce1ea9e-d09e-4962-bc65-994ed005f74c",0],
+  ["Atoms For Peace","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/9e299bee-d7e2-49f3-8cd7-d6b28ab204d1",0],
+  ["Audrey Powne","Melbourne","Australia",144.96,-37.81,"Born in Melbourne","https://www.audreypowne.com/"],
+  ["Augusto Martelli","Genova","Italy",8.944,44.405,"Born in Genova","https://musicbrainz.org/artist/834cfff6-c823-4de4-ab49-fad4b6776ffa",0],
+  ["Auntie Flo","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/390c3ad2-d9d0-4f2c-92f4-aa6c84d17b4c",0],
+  ["Aura Safari","Perugia","Italy",12.389,43.112,"Formed in Perugia","https://musicbrainz.org/artist/5f11a21b-05e5-4da3-8920-17688018cc66",0],
+  ["Aurra","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/4ec7c9bb-9ddc-4e43-9a8c-5806e91740c1",0],
+  ["Autre Ne Veut","Raleigh","US",-78.639,35.772,"Born in Raleigh","https://musicbrainz.org/artist/ef971f23-57a5-4e4d-a757-37dbf3937ab5",0],
+  ["Ava Rocha","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/284c9a32-7136-4895-ad15-fd2bc97a4a0f",0],
+  ["Avalon Emerson","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/f91ec397-c4be-4672-8faa-2d2983682b1c",0],
+  ["Azar Lawrence","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/8935ef74-e1ac-4683-858f-64ebc7808fad",0],
+  ["Azari & III","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/4b238c9c-c5eb-4900-92ef-1af425356f5a",0],
+  ["Aztec Camera","East Kilbride","UK",-4.177,55.764,"Formed in East Kilbride","https://musicbrainz.org/artist/53578264-7436-437b-87a0-3b034a3661f0",0],
+  ["B.T. Express","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/6254fb8f-cf90-429a-b042-264295e62fb5",1],
+  ["BADBADNOTGOOD","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/754294d5-d7d2-4ea2-8184-1dcaaf55a56f",0],
+  ["BANKS","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/faa28a33-5470-4b90-90c3-e71955d93a44",0],
+  ["BICEP","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/10e8f0df-90f9-4957-aedd-c4e0d187e3a8",0],
+  ["BILL BRANDON","Huntsville","US",-86.586,34.73,"Born in Huntsville","https://musicbrainz.org/artist/0587aa98-d98d-4e30-8590-ba610b5090d0",0],
+  ["BJ The Chicago Kid","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/112beffb-1adc-488b-8d61-7b2ab3475d52",0],
+  ["BUSDRIVER","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/ccd5bf1f-f83d-4e81-86aa-2aff85d5d6c5",0],
+  ["Baby Rose","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/dff72d7d-751c-4b59-8aaa-7c61136191a3",0],
+  ["Bacao Rhythm & Steel Band","Hamburg","Germany",9.993,53.551,"Formed in Hamburg","https://musicbrainz.org/artist/7247ef92-6c65-484d-9cf1-a737382a4721",0],
+  ["Bad Rabbits","Boston","US",-71.06,42.358,"Formed in Boston","https://musicbrainz.org/artist/40164a19-3880-4566-acf7-875239a64516",0],
+  ["Badly Drawn Boy","Dunstable","UK",-0.523,51.886,"Born in Dunstable","https://musicbrainz.org/artist/0881daf1-20df-4a3e-a84f-6476a84bb172",0],
+  ["Bahamadia","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/fc433b50-0061-4298-8beb-af6f51cbd677",0],
+  ["BaianaSystem","Salvador","Brazil",-38.491,-12.976,"Formed in Salvador","https://musicbrainz.org/artist/15741996-1794-42a8-a2c7-1ce3e32d0d75",0],
+  ["Bakar","Camden","UK",-0.15,51.549,"Born in Camden","https://musicbrainz.org/artist/49ab0e3b-97ad-40c0-a664-5f40ce8129c7",1],
+  ["Bala Desejo","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/8e6d22bd-e84e-4a87-97fd-6844c1d15d8d",0],
+  ["Ball Park Music","Brisbane","Australia",153.028,-27.468,"Formed in Brisbane","https://musicbrainz.org/artist/cd43cafe-ff56-491e-99bb-31770bdd78a6",0],
+  ["Balla Et Ses Balladins","Conakry","Guinea",-13.685,9.539,"Formed in Conakry","https://musicbrainz.org/artist/f361ad6e-b504-4ba5-b494-799bf65449a0",1],
+  ["Bambie","Macroom","Ireland",-8.97,51.907,"Born in Macroom","https://musicbrainz.org/artist/1c7c518e-5037-4ced-b89f-6879b60c2c42",0],
+  ["Band Of Horses","Seattle","US",-122.332,47.606,"Formed in Seattle","https://musicbrainz.org/artist/07b6020a-c539-4d68-aeef-f159f3befc76",0],
+  ["Barbara Mason","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/91cfbe94-7fc3-4bcc-9d95-767d87ac2ae5",0],
+  ["Barbara Tucker","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/123eec02-145a-4d61-92c0-35529632c0fd",1],
+  ["Barney Wilen","Nice","France",7.266,43.703,"Born in Nice","https://musicbrainz.org/artist/4a0f81a8-0e00-4049-a305-33470ea8fc52",0],
+  ["Barrett Strong","West Point","US",-88.65,33.608,"Born in West Point","https://musicbrainz.org/artist/31ee774b-6248-48d5-a8b5-0d9bebeaba9d",0],
+  ["Barry Can't Swim","Edinburgh","UK",-3.196,55.952,"Born in Edinburgh","https://musicbrainz.org/artist/7dcf3b98-701a-4309-a90c-eb4179b96ea9",0],
+  ["Bartô Galeno","Paraíba","Brazil",-36.273,-7.342,"Born in Paraíba","https://musicbrainz.org/artist/01a6bc5d-9ed7-4c47-bc9a-95f7e1fbd497",1],
+  ["Basement Jaxx","Lambeth","UK",-0.109,51.46,"Formed in Brixton","https://musicbrainz.org/artist/28cbf94d-0700-4095-a188-37e373b069a7",1],
+  ["Bashy","Hammersmith and Fulham","UK",-0.208,51.489,"Born in Hammersmith","https://musicbrainz.org/artist/9452e740-00f8-4941-9214-a0a6f265f2a8",1],
+  ["Bastille","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/7808accb-6395-4b25-858c-678bbb73896b",0],
+  ["Battles","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/8522b9b6-b295-48d7-9a10-8618fb80beb8",0],
+  ["Beach Fossils","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/3df3818e-7984-4c62-bee3-81f95f8c6651",1],
+  ["Beastie Boys","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/9beb62b2-88db-4cea-801e-162cd344ee53",0],
+  ["Bebel Gilberto","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/8777a849-fb4e-4430-9918-170f619c5286",1],
+  ["Bebeto Castilho","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/466fc5c8-6bb3-4a8d-8d5e-f910744d7862",0],
+  ["Beck","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/309c62ba-7a22-4277-9f67-4a162526d18a",0],
+  ["Becky and the Birds","Örebro","Sweden",15.207,59.274,"Born in Örebro","https://musicbrainz.org/artist/5b058994-fa43-42d6-96ad-2f19d84030d8",0],
+  ["Bedouine","Aleppo","Syria",37.161,36.201,"Born in Aleppo","https://musicbrainz.org/artist/a3bc4e59-18bd-4936-b605-2b01e33a6da9",0],
+  ["Beggar & Co.","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/1876da23-fcf3-4669-bb2a-363b295f36bc",0],
+  ["Beirut","Santa Fe","US",-105.938,35.687,"Formed in Santa Fe","https://musicbrainz.org/artist/0af78501-5647-4c18-9a0d-66ac8789e13b",0],
+  ["Bell Biv DeVoe","Boston","US",-71.06,42.358,"Formed in Boston","https://musicbrainz.org/artist/9b16908a-a78c-45a7-8366-d2a41967f745",0],
+  ["Belle and Sebastian","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/e5c7b94f-e264-473c-bb0f-37c85d4d5c70",0],
+  ["Ben E. King","Henderson","US",-78.399,36.33,"Born in Henderson","https://musicbrainz.org/artist/837555ba-012e-45f1-9a9c-9628da13ee54",0],
+  ["Ben Folds","Winston-Salem","US",-80.244,36.1,"Born in Winston-Salem","https://musicbrainz.org/artist/51b7f46f-6c0f-46f2-9496-08c9ec2624d4",0],
+  ["Ben Folds Five","Chapel Hill","US",-79.056,35.913,"Formed in Chapel Hill","https://musicbrainz.org/artist/abe2669a-a612-4bf6-9193-bb4f4b8a9088",0],
+  ["Ben Hauke","London","UK",-0.13,51.51,"Born in south-east London","https://lbbonline.com/news/thinking-in-sound-ben-hauke?edition=uk"],
+  ["Ben Marc","Birmingham","UK",-1.9,52.481,"Born in Birmingham","https://musicbrainz.org/artist/1bf41653-37f0-4b0f-a46b-a3e00820d72f",0],
+  ["Ben Pearce","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/5da9fa64-75bb-4e1f-bb13-2f0eae6b40d6",0],
+  ["Ben Sidran","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/2f84b66f-06c5-4f45-b19a-b8947ca5b0ba",0],
+  ["Ben Westbeech","Hertfordshire","UK",-0.265,51.811,"Born in Hertfordshire","https://musicbrainz.org/artist/cf103c39-b85b-4fbd-805b-ab3076ef0e11",1],
+  ["Benjamin Booker","Virginia Beach","US",-75.978,36.853,"Born in Virginia Beach","https://musicbrainz.org/artist/51b13502-903f-4c6c-b0a2-9cccfbfea9b1",0],
+  ["Benjamin Clementine","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/578e5d1c-be21-4158-b147-30aad67f207d",0],
+  ["Benjamin Francis Leftwich","York","UK",-1.083,53.958,"Born in York","https://musicbrainz.org/artist/b9e82c61-c1ec-4b42-9233-ca3567d2f2da",0],
+  ["Benny Golson","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/486bfccd-e9d5-4d7e-96b1-b9bbc6218743",0],
+  ["Bent","Nottingham","UK",-1.151,52.954,"Formed in Nottingham","https://musicbrainz.org/artist/0a77bec1-12ef-4caa-b36a-f533001fcd29",0],
+  ["Bernie Worrell","Long Branch","US",-73.992,40.304,"Born in Long Branch","https://musicbrainz.org/artist/e68abd50-e5ec-4b5c-87dd-0fd0437cafd1",0],
+  ["Best Coast","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/5ab8835e-ac44-4055-9c11-7878199606b5",0],
+  ["Beth Orton","Dereham","UK",0.933,52.683,"Born in Dereham","https://musicbrainz.org/artist/214d84a5-e9e5-4432-af95-8c84da7ba4c0",0],
+  ["Better Oblivion Community Center","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/9861b813-3e8e-4e3a-b5ec-78ac6280489a",0],
+  ["Bettye LaVette","Muskegon","US",-86.248,43.234,"Born in Muskegon","https://musicbrainz.org/artist/af558762-abed-4f46-8324-34fc51f57b2b",0],
+  ["Bibio","UK","UK",-2.116,54.403,"Born in West Midlands","https://musicbrainz.org/artist/9f9953f0-68bb-4ce3-aace-2f44c87f0aa3",1],
+  ["Biffy Clyro","Kilmarnock","UK",-4.496,55.612,"Formed in Kilmarnock","https://musicbrainz.org/artist/892500b7-09a6-4049-ba92-2d192dd70563",0],
+  ["Big Boi","Savannah","US",-81.1,32.084,"Born in Savannah","https://musicbrainz.org/artist/9724aa19-fdf9-49d0-9f9d-944e462e2a5c",0],
+  ["Big Daddy Kane","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/8e75d270-4d53-4a4a-bc14-e3ace37ebd4e",1],
+  ["Big Deal","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/c3867418-f669-4952-9384-ce68ee04c5cd",0],
+  ["Big Muff","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/44c9b496-6be8-4fc0-a127-bb5410a6f63e",0],
+  ["Big Thief","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/9f81247f-7f57-42f3-a8ba-75bef554e591",1],
+  ["Biig Piig","Cork","Ireland",-8.471,51.898,"Born in Cork","https://musicbrainz.org/artist/b618a5f3-085d-4966-887f-6d264c61524a",0],
+  ["Bilal","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/260097c7-d628-4a3f-966f-956ea430c0d8",0],
+  ["Bill Coday","Coldwater","US",-89.977,34.692,"Born in Coldwater","https://musicbrainz.org/artist/9fd86208-eee6-4a7a-bf08-841f25758fe3",0],
+  ["Bill Evans","Plainfield","US",-74.407,40.634,"Born in Plainfield","https://musicbrainz.org/artist/8247a3f2-3a8e-4256-b322-6c57b03a4e36",0],
+  ["Bill Ryder-Jones","Warrington","UK",-2.555,53.377,"Born in Warrington","https://musicbrainz.org/artist/1d58d218-e1bb-469c-bfa6-91d85755c6de",1],
+  ["Billie Holiday","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/d59c4cda-11d9-48db-8bfe-b557ee602aed",0],
+  ["Billy Gault","Buffalo","US",-78.878,42.886,"Born in Buffalo","https://musicbrainz.org/artist/c6026278-4b4b-42da-893b-6f6833e3588d",0],
+  ["Billy Griffin","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/b66335d8-6be3-4a77-b269-4613e511d342",0],
+  ["Billy Nichols","Mississippi","US",-89.719,32.866,"Born in Carroll County","https://musicbrainz.org/artist/7437ef48-aa6f-4009-abd7-15487b27b376",1],
+  ["Bishop Nehru","New York (state)","US",-75.324,43.199,"Born in Rockland County","https://musicbrainz.org/artist/0735e073-b829-4c10-9144-8ca286ec68b2",1],
+  ["Biz Markie","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/48b48175-5ffd-49a2-88e2-ca84118544ca",1],
+  ["Björk","Reykjavík","Iceland",-21.895,64.135,"Born in Reykjavík","https://musicbrainz.org/artist/87c5dedd-371d-4a53-9f7f-80522fb7f3cb",0],
+  ["Black Coffee","Durban","South Africa",31.029,-29.858,"Born in Durban","https://musicbrainz.org/artist/7fa03932-cd68-498f-aa4f-d4a6a2ce6071",0],
+  ["Black Country, New Road","Cambridge","UK",0.117,52.2,"Formed in Cambridge","https://musicbrainz.org/artist/e9403d9c-329b-4108-a26f-564159d441d9",0],
+  ["Black Ivory","New York","US",-74.006,40.714,"Formed in Harlem","https://musicbrainz.org/artist/f0cefa84-b55d-456a-a761-1b089497710d",1],
+  ["Black Kids","Jacksonville, FL","US",-81.656,30.332,"Formed in Jacksonville","https://musicbrainz.org/artist/38f953ac-af97-40b1-b95c-ab35cc0d7a81",0],
+  ["Black Milk","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/7f4e8866-a462-4785-ae83-5c35adef2db3",0],
+  ["Black Moon","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/7057a0c4-481f-48c8-9c64-28d8400539ea",1],
+  ["Black Riot","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/0fcbf911-0a7d-4934-a59f-14e134f9ae51",1],
+  ["Black Sheep","New York","US",-74.006,40.714,"Formed in Queens","https://musicbrainz.org/artist/63034f55-692a-4f3b-a19a-ac2072eac3bb",1],
+  ["Black Uhuru","Kingston","Jamaica",-76.765,17.98,"Formed in Waterhouse","https://musicbrainz.org/artist/8ee00333-ec2c-439b-a619-ae160aca2a15",1],
+  ["Blackalicious","Sacramento","US",-121.494,38.582,"Formed in Sacramento","https://musicbrainz.org/artist/92ee5562-3c1b-4e02-ac22-aae6261edac5",0],
+  ["Blackbird Blackbird","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/46e32991-1e7b-4575-9206-8e6519c97c14",0],
+  ["Blackstreet","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/d72d000b-b860-44f4-9ac1-5d82e3fff9a9",0],
+  ["Blanco","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/5678e96a-8b2b-4332-a257-c8055d35d09b",0],
+  ["Blaze","Newark","US",-74.172,40.736,"Formed in Newark","https://musicbrainz.org/artist/65e331ed-ab1b-475a-81d1-4dad7e55043b",0],
+  ["Blind Melon","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/38c5cdab-5d6d-43d1-85b0-dac41bde186e",0],
+  ["Blind Pilot","Astoria","US",-123.831,46.188,"Formed in Astoria","https://musicbrainz.org/artist/215f057c-fb64-4b27-abf2-1871e71912d9",0],
+  ["Blink 182","Poway","US",-117.036,32.963,"Formed in Poway","https://musicbrainz.org/artist/0743b15a-3c32-48c8-ad58-cb325350befa",0],
+  ["Bloc Party","Reading","UK",-0.971,51.456,"Formed in Reading","https://musicbrainz.org/artist/8c538f11-c141-4588-8ecb-931083524186",0],
+  ["Blood Orange","Redbridge","UK",0.085,51.573,"Born in Ilford","https://musicbrainz.org/artist/3d254f1e-7d18-431b-baeb-68e57695dfdb",1],
+  ["Blu","California","US",-119.591,36.75,"Born in San Pedro","https://musicbrainz.org/artist/dc1610f0-2838-46cb-98d7-9b6b073a7408",1],
+  ["Blu & Exile","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/681aefe6-c611-4c43-ae2d-726ea058fb96",0],
+  ["Blue Boy","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/b494e318-ce8c-433b-8623-653b5319a86b",0],
+  ["Blue Hawaii","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/1a151a4b-b482-4358-b19c-30653e7b9dc4",0],
+  ["Blue Lab Beats","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/1dc143d2-9eed-42a0-bcaf-903494079d78",0],
+  ["Blue Mitchell","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/ee287f2c-b209-4edf-acbd-c2fa23e8da40",0],
+  ["Blue Six","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/008a551c-926a-48ae-aabf-8527fbec8bc5",0],
+  ["Blur","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/ba853904-ae25-4ebb-89d6-c44cfbd71bd2",0],
+  ["Blutch","Morlaix","France",-3.828,48.578,"Born in Morlaix","https://musicbrainz.org/artist/8a00f1b8-eae9-4bad-9bb6-20a40e341ccd",0],
+  ["Boards of Canada","Edinburgh","UK",-3.196,55.952,"Formed in Edinburgh","https://musicbrainz.org/artist/69158f97-4c07-4c4e-baf8-4e4ab1ed666e",0],
+  ["Boat Club","Gothenburg","Sweden",11.967,57.707,"Formed in Gothenburg","https://musicbrainz.org/artist/e0cfec84-d6cb-4dd3-8c0b-2c381a4585c1",0],
+  ["Bob Dylan","Minnesota","US",-93.364,46.059,"Born in Duluth","https://musicbrainz.org/artist/72c536dc-7137-4477-a521-567eeb840fa8",1],
+  ["Bob Moses","Vancouver","Canada",-123.119,49.25,"Formed in Vancouver","https://musicbrainz.org/artist/7ce3d484-d681-437c-8d33-913261d0ad51",0],
+  ["Bobby \"Blue\" Bland","Tennessee","US",-86.341,35.751,"Born in Barretville","https://musicbrainz.org/artist/66ebc271-6a26-4fe7-848b-f217da119d92",1],
+  ["Bobby Broom","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/a5393110-610b-440c-8b90-6bca66be4739",0],
+  ["Bobby Caldwell","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/139a00a8-6b21-47c3-9315-60ac5ab2c715",1],
+  ["Bobby McFerrin","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/a996b5bd-db99-4257-b036-336f63448aa2",1],
+  ["Bobby Moore & The Rhythm Aces","Montgomery","US",-86.3,32.367,"Formed in Montgomery","https://musicbrainz.org/artist/9b4d096c-2ac1-46aa-a522-417ba57e7a42",0],
+  ["Bobby Thurston","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/52151ee6-78e1-4e61-9317-b1dc28bd96fc",0],
+  ["Bobby Womack","Cleveland","US",-81.695,41.499,"Born in Cleveland","https://musicbrainz.org/artist/48e78462-2f0b-4a1a-9fa4-0585e2991e80",0],
+  ["Body Language","Hartford","US",-72.685,41.764,"Formed in Hartford","https://musicbrainz.org/artist/1a98f1f2-c2e1-4c3c-8ce5-c746979be489",0],
+  ["Bohannon","Newnan","US",-84.8,33.381,"Born in Newnan","https://musicbrainz.org/artist/9f794f0c-e66a-4fe4-bf7c-2e263b21abc5",0],
+  ["Bokani Dyer","Gaborone","Botswana",25.909,-24.654,"Born in Gaborone","https://musicbrainz.org/artist/73bde100-740f-45ee-beb2-93c735bb4684",0],
+  ["Bola Johnson","Lagos","Nigeria",3.395,6.454,"Born in Lagos","https://musicbrainz.org/artist/4fb1308f-bf40-4049-a267-5ad3f66aaf83",0],
+  ["Bomba Estéreo","Bogotá","Colombia",-74.082,4.61,"Formed in Bogotá","https://musicbrainz.org/artist/aea8576d-7ad5-4430-bf2e-63725d80f05c",0],
+  ["Bombay Bicycle Club","Haringey","UK",-0.096,51.583,"Formed in Crouch End","https://musicbrainz.org/artist/0ae49abe-d6af-44fa-8ab0-b9ace5690e6f",1],
+  ["Bon Iver","Eau Claire","US",-91.499,44.811,"Formed in Eau Claire","https://musicbrainz.org/artist/437a0e49-c6ae-42f6-a6c1-84f25ed366bc",0],
+  ["Bonaparte","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/ebeb557a-1360-4e75-9dc5-3739ef2d6a5f",0],
+  ["Boncana Maïga","Gao","Mali",-0.045,16.272,"Born in Gao","https://musicbrainz.org/artist/02493ad1-a424-46cb-8483-23f2bb584176",0],
+  ["Bonnie Raitt","Burbank","US",-118.309,34.181,"Born in Burbank","https://musicbrainz.org/artist/0f0da09c-3940-4cb5-879f-4cea28907810",0],
+  ["Bonobo","Brighton","UK",-0.14,50.828,"Born in Brighton","https://musicbrainz.org/artist/9a709693-b4f8-4da9-8cc1-038c911a61be",0],
+  ["Boo Williams","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/265c41ad-2e21-4c7a-9523-bb447906bc8c",0],
+  ["Booker T. & the M.G.'s","Memphis","US",-90.049,35.15,"Formed in Memphis","https://musicbrainz.org/artist/377015fb-c02f-4b05-960b-e0df6a7ea99e",0],
+  ["Bootsy Collins","Cincinnati","US",-84.514,39.127,"Born in Cincinnati","https://musicbrainz.org/artist/b0ca0d85-24a8-4a00-860d-357ff688b69c",0],
+  ["Boozoo Bajou","Nürnberg","Germany",11.078,49.454,"Formed in Nürnberg","https://musicbrainz.org/artist/97f3a6c0-fe2d-465a-919a-4269cbb735d6",0],
+  ["Boris Gardiner","Kingston","Jamaica",-76.765,17.98,"Born in Rollington Town","https://musicbrainz.org/artist/ae15e0d3-3d92-4fd5-b232-f3c270416c0b",1],
+  ["Born74","Bristol","UK",-2.597,51.455,"Born in Bristol","https://musicbrainz.org/artist/272cc6c5-491f-4405-9ae0-33e6524f059b",0],
+  ["Bosq","Massachusetts","US",-71.999,42.374,"Born in Barnstable County","https://musicbrainz.org/artist/bc369d7d-0c06-4944-9eb5-e90a104f4a47",1],
+  ["Bossacucanova","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/ebc52916-ae5b-450b-b06f-6b7a9bfb3e24",0],
+  ["Boxed In","UK","UK",-2.116,54.403,"Formed in the UK","https://musicbrainz.org/artist/4bdf98d2-37a1-4455-8466-49013d0cf0e2",1],
+  ["Boy Kill Boy","Waltham Forest","UK",-0.013,51.595,"Formed in Leytonstone","https://musicbrainz.org/artist/7145ed99-fcff-4148-af73-04847d3d23f6",1],
+  ["Boys Noize","Hamburg","Germany",9.993,53.551,"Born in Hamburg","https://musicbrainz.org/artist/d2f4a968-1f6e-4a4a-9376-ee2b2a50c87a",0],
+  ["Boz Scaggs","Canton","US",-81.379,40.799,"Born in Canton","https://musicbrainz.org/artist/18a33653-bbaf-4aa7-884c-73f02a7a4515",0],
+  ["Brainstorm","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/fbf10c02-cf42-40e3-b048-f3572ee88db3",0],
+  ["Bran Van 3000","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/0dd79a1d-021f-4159-8a7d-d9c107e52a9d",0],
+  ["Brand Nubian","New Rochelle","US",-73.782,40.911,"Formed in New Rochelle","https://musicbrainz.org/artist/37da13d4-8bbc-41bb-9957-4d94de3d311e",0],
+  ["Brandee Younger","Hempstead","US",-73.619,40.706,"Born in Hempstead","https://musicbrainz.org/artist/61d68647-258e-43e2-942f-11321df5a96a",0],
+  ["Brandon Coleman","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/4ecde345-81cf-4973-94b0-660e69a7a84e",0],
+  ["Brandy","McComb","US",-90.453,31.244,"Born in McComb","https://musicbrainz.org/artist/01e60eba-52df-4694-8f09-39f43abe54e9",0],
+  ["Brassroots","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/141d957c-5565-44ec-802c-577cd405312b",0],
+  ["Brasstracks","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/23289051-ea7e-4b94-91c8-e116431cb127",0],
+  ["Brazilian Girls","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/8b2350de-b682-4fe7-ad8f-4508d7b6c697",0],
+  ["Breakbot","Yvelines","France",1.901,48.819,"Born in Yvelines","https://musicbrainz.org/artist/64c9974f-20a9-491d-bd94-2168cd738e2a",1],
+  ["Breakwater","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/cbf1e36c-5f6f-4825-9527-d875e06bcfdc",0],
+  ["Bremer/McCoy","Copenhagen","Denmark",12.566,55.676,"Formed in Copenhagen","https://musicbrainz.org/artist/d3fe0251-0d0d-4d3a-ad2e-53188d7065d5",0],
+  ["Brenda Boykin","Oakland","US",-122.271,37.804,"Born in Oakland","https://musicbrainz.org/artist/03e38604-afc8-4f63-a3b2-2cbd73aab612",0],
+  ["Brenton Wood","Shreveport","US",-93.75,32.525,"Born in Shreveport","https://musicbrainz.org/artist/bc86d48c-5393-4436-bb5d-2c214d07a676",0],
+  ["Brian Auger","Hammersmith and Fulham","UK",-0.208,51.489,"Born in Hammersmith","https://musicbrainz.org/artist/6536929c-9bbf-4f99-a5cf-14a574cabea9",1],
+  ["Brian Jackson","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/c4cdf239-e646-4339-b064-7a94f5af6583",1],
+  ["Brian Nasty","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/58d2217f-a36f-434a-a823-02b675a3cbc8",0],
+  ["Brian Protheroe","Salisbury","UK",-1.796,51.069,"Born in Salisbury","https://musicbrainz.org/artist/f986ecb6-c4c4-4d6b-a498-93aa23cb4208",0],
+  ["Brief Encounter","North Wilkesboro","US",-81.15,36.16,"Soul band from North Wilkesboro, North Carolina","https://aotns.bandcamp.com/album/brief-encounter-singles"],
+  ["British Sea Power","Reading","UK",-0.971,51.456,"Formed in Reading","https://musicbrainz.org/artist/8830afec-83b3-4213-aad0-f6377f1d73ac",0],
+  ["Brittany Howard","Athens, AL","US",-86.972,34.802,"Born in Athens","https://musicbrainz.org/artist/03eda2c4-a2b3-4a4e-9527-6791b0ed9d2d",0],
+  ["Broken Bells","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/62d364d2-550b-420e-b918-b3bd1e4a2efc",0],
+  ["Brooke Combe","Dalkeith","UK",-3.068,55.893,"Born in Dalkeith","https://musicbrainz.org/artist/7621d315-cc2e-40c5-ac86-9a62fa8accb0",0],
+  ["Brother Valentino","Saint George","Grenada",-61.723,12.068,"Born in Saint George","https://musicbrainz.org/artist/9708e97f-84cd-4b74-8055-b0f1dd2630df",1],
+  ["Brownstone","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/9b214042-4154-4571-8f6c-5643eb4bc06f",0],
+  ["Bruno Mars","Honolulu","US",-157.858,21.307,"Born in Honolulu","https://musicbrainz.org/artist/afb680f2-b6eb-4cd7-a70b-a63b25c763d5",0],
+  ["Bruno Pernadas","Lisboa","Portugal",-9.15,38.725,"Born in Lisboa","https://musicbrainz.org/artist/974b6392-b793-47fd-aa57-b143d6d070ed",0],
+  ["Budgie","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/19583b63-ae19-49fe-9868-a4bd9569ad9c",0],
+  ["Buffalo Springfield","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/22dc19af-d085-4c9b-adfb-22ec256251f1",0],
+  ["Buika","Palma","Spain",2.65,39.569,"Born in Palma","https://musicbrainz.org/artist/349076a6-d2e3-4f84-a879-d3f01374a5bf",0],
+  ["Bunny Sigler","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/3778a413-6202-44c4-a11c-aaeb78feb7de",0],
+  ["Buraka Som Sistema","Amadora","Portugal",-9.231,38.754,"Formed in Amadora","https://musicbrainz.org/artist/2061f628-01cd-4343-a078-900f639d67fe",0],
+  ["Burial","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",0],
+  ["Butcher Brown","Richmond","US",-77.46,37.554,"Formed in Richmond","https://musicbrainz.org/artist/c0937ba4-6869-456b-afd0-10335ae50245",0],
+  ["Buttering Trio","Tel Aviv","Israel",34.781,32.081,"Formed in Tel Aviv","https://musicbrainz.org/artist/fd2120d3-7c64-4390-aafb-ad31ccaaa207",0],
+  ["Byron the Aquarius","Birmingham","US",-86.8,33.52,"From Birmingham, Alabama","https://www.amsterdam-dance-event.nl/en/artists-speakers/byron-the-aquarius/24178/"],
+  ["Bäs Noir","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/17914737-a391-4493-a7c1-78c5dd979431",0],
+  ["C Duncan","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/e4f5617d-0f9f-4548-bc41-840b492ea190",0],
+  ["C2C","Nantes","France",-1.553,47.217,"Formed in Nantes","https://musicbrainz.org/artist/b7b79181-af53-4496-be15-a7b7d7cbe71c",0],
+  ["CARRTOONS","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/91199713-88d9-4f57-a15a-fd558ed9e749",0],
+  ["CFCF","Montréal","Canada",-73.588,45.509,"Born in Montréal","https://musicbrainz.org/artist/c06cb96b-2a5c-439a-8171-fe3bd7d01ac3",0],
+  ["CHAPPO","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/2f5fc3db-2771-4bf6-8281-ec3f959bc450",1],
+  ["CHIC","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/a4ed036b-5f18-439c-b1e1-96d205bab255",0],
+  ["CHVRCHES","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/6a93afbb-257f-4166-b389-9f2a1e5c5df8",0],
+  ["CINTHIE","Berlin","Germany",13.4,52.52,"Cinthie Christl was born in East Berlin","https://5mag.net/features/cinthies-got-the-groove/"],
+  ["CSS","São Paulo","Brazil",-46.636,-23.547,"Formed in São Paulo","https://musicbrainz.org/artist/23b58ea2-1cc3-468a-9e76-5027e196e851",0],
+  ["Cab Calloway","Rochester","US",-77.616,43.155,"Born in Rochester","https://musicbrainz.org/artist/315bd083-892b-4e76-a9f0-91a7408168fc",0],
+  ["Caetano Veloso","Santo Amaro","Brazil",-38.712,-12.547,"Born in Santo Amaro","https://musicbrainz.org/artist/f07dbc2f-317b-470f-bad4-5f1b0eb6faf1",0],
+  ["Caixa Cubo","São Paulo","Brazil",-46.63,-23.55,"Formed in São Paulo","https://www.allmusic.com/artist/caixa-cubo-trio-mn0003713924"],
+  ["Cajmere","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/18d18849-fd22-4720-9ae4-5bc3ce39f93d",0],
+  ["Cajun Dance Party","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/bb9b2f6f-0cdd-45e2-88b2-e04c13c3d4f6",0],
+  ["Cal Tjader","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/1015b5e3-8e3d-4d78-806a-c530cf742e66",0],
+  ["Calvin Harris","Dumfries","UK",-3.611,55.07,"Born in Dumfries","https://musicbrainz.org/artist/8dd98bdc-80ec-4e93-8509-2f46bafc09a7",0],
+  ["Cam'ron","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/ea6b7199-901d-4c0e-8242-6d7bc2bf62b7",1],
+  ["Camelle Hinds","Ipswich","UK",1.155,52.059,"Born in Ipswich","https://musicbrainz.org/artist/4bce4bf4-9e99-47a2-8fd0-e4208e8b7813",0],
+  ["Cameo","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/ef4d808a-2113-44c3-9b44-1b31f026ef1e",0],
+  ["Cameron Winter","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/79c6b6f4-cb92-4f03-a1ef-82e7aa4eddbb",1],
+  ["Camille Yarbrough","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/70537ac4-c792-4e1e-b30d-caf4d9be421c",0],
+  ["Camp Lo","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/a5474ad8-1671-4ace-a5ea-82df42245bda",1],
+  ["Candi Staton","Hanceville","US",-86.767,34.061,"Born in Hanceville","https://musicbrainz.org/artist/6afcc957-d742-41c6-ad0b-31b2f1967353",0],
+  ["Candido","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/1f92d1d9-7b72-4774-9cf2-719b1203c0ff",0],
+  ["Cannonball Adderley","Tampa","US",-82.458,27.948,"Born in Tampa","https://musicbrainz.org/artist/a4c73ebe-b2c7-4f13-b99d-2fe1f9f27da8",0],
+  ["Cannonball Adderley Sextet","US","US",-97.483,39.538,"Formed in the US","https://musicbrainz.org/artist/93be8f4b-f0d2-464d-aea0-3ddfc7c4456b",1],
+  ["Cantoma","London","UK",-0.13,51.51,"Phil Mison, originally from London","https://eist.radio/archive/sound-atlas-guest-dj-mixes-from-around-the-globe-phil-mison-2025-05-01/"],
+  ["Car Seat Headrest","Leesburg, VA","US",-77.564,39.116,"Formed in Leesburg","https://musicbrainz.org/artist/0fabbc1d-8d94-4a61-bd1d-1099ad1e4559",0],
+  ["Caravan Palace","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/72eabb1a-4d2c-4de6-90f2-671b2cada42b",0],
+  ["Caribou","Dundas","Canada",-79.95,43.27,"Dan Snaith grew up in Dundas, Ontario","https://www.theguardian.com/music/2010/nov/20/caribou-swim-dan-snaith"],
+  ["Carl McIntosh","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/d3c2d163-b7ee-4a83-8569-2819db4aca7d",0],
+  ["Carla Thomas","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/66e2a444-5303-4cdf-b20f-d377ecf465ed",0],
+  ["Carleen Anderson","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/cd3dc0d1-bad1-4faa-8618-0d28ecbdc0ed",0],
+  ["Carlos Dafé","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/4797b457-55e1-48e1-b73e-6827b59ee81e",0],
+  ["Carlos Garnett","Panamá","Panama",-78.928,9.086,"Born in Panamá","https://musicbrainz.org/artist/f9bc86ec-d720-4e6d-b6d8-a25223b049c1",1],
+  ["Carolyn Franklin","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/f7e8bede-c700-4091-8bf2-5d72d5b7a9d1",0],
+  ["Carroll Thompson","Letchworth","UK",-0.227,51.979,"Born in Letchworth","https://musicbrainz.org/artist/9dfe78a6-6d91-454e-9b95-9d7722cbc476",0],
+  ["Cashmere Cat","Halden","Norway",11.387,59.125,"Born in Halden","https://musicbrainz.org/artist/8fbcd70f-bf1e-4624-b94a-fcff6b0c637e",0],
+  ["Cass McCombs","Concord","US",-122.031,37.978,"Born in Concord","https://musicbrainz.org/artist/c213f661-70a8-42aa-b858-62f5bd2d72e9",0],
+  ["Cassius","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/256160e8-37fd-4f8c-a3ef-530ebbaa4b3d",0],
+  ["Cat Power","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/05755bf1-380c-487f-983f-d1a02401fa28",0],
+  ["CeCe Peniston","Dayton","US",-84.192,39.759,"Born in Dayton","https://musicbrainz.org/artist/16b3f3fc-6c76-4fec-8f0b-9fa9a4ec8e91",0],
+  ["CeCe Rogers","East Cleveland","US",-81.579,41.533,"Born in East Cleveland","https://musicbrainz.org/artist/b9c5ad5d-8fb6-4f69-a7af-5b5380d4c6d6",0],
+  ["Cedar Walton","Dallas","US",-96.807,32.783,"Born in Dallas","https://musicbrainz.org/artist/115474d3-9d44-4c96-b5d0-00891187c6e8",0],
+  ["Cee Lo Green","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/2c69465c-0f76-45ce-90a2-1ed0fdacc997",0],
+  ["Celeste","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/1b8a634e-9fa2-4ddb-bdcf-50bc7e4b167c",0],
+  ["Celso Fonseca","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/23383ac8-f635-4981-a755-cbe45c13b351",0],
+  ["Central Line","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/22c68616-1c32-4888-a6c4-df818cc58b2b",0],
+  ["Cerrone","Vitry-sur-Seine","France",2.403,48.787,"Born in Vitry-sur-Seine","https://musicbrainz.org/artist/9ec90f51-2c4a-495b-b478-2dfc9c07f8bc",0],
+  ["Cesária Evora","São Vicente","Cape Verde",-24.972,16.845,"Born in São Vicente","https://musicbrainz.org/artist/ceafdf2f-bc18-4b99-8c71-d1834b0065c3",1],
+  ["Chad Valley","Oxford","UK",-1.256,51.752,"Born in Oxford","https://musicbrainz.org/artist/dab9de0a-3517-44a9-b8a6-048f51b53490",0],
+  ["Chairlift","Boulder","US",-105.271,40.015,"Formed in Boulder","https://musicbrainz.org/artist/a3cd61ef-7fd4-44af-a27f-99641a82b22b",0],
+  ["Champaign","Champaign","US",-88.243,40.116,"Formed in Champaign","https://musicbrainz.org/artist/524ce360-117c-4911-8344-9c303e353ca0",0],
+  ["Chance","Waco","US",-97.147,31.549,"Born in Waco","https://musicbrainz.org/artist/17243d1f-af6d-47c4-bbea-e7aee335e0f2",0],
+  ["Change","Bologna","Italy",11.415,44.395,"Formed in Bologna","https://musicbrainz.org/artist/9974d324-3d58-4f93-812b-41eb3ca75eed",1],
+  ["Channel Tres","Compton","US",-118.22,33.896,"Born in Compton","https://musicbrainz.org/artist/a9d53ca9-6c28-4be9-ab10-6c936a11d70b",0],
+  ["Chantal Curtis","Tunisia","Tunisia",9.008,33.687,"Born in Tunisia","https://musicbrainz.org/artist/c8b3d32f-234b-41d9-b393-9f7a1a86ff56",1],
+  ["Chanté Moore","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/17e359d0-966e-4c2a-a632-3e5c7de0a1d4",0],
+  ["Chapel Club","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/ab729b59-92b1-4cda-95d3-173f4000faf8",0],
+  ["Charles Bradley","Gainesville","US",-82.325,29.652,"Born in Gainesville","https://musicbrainz.org/artist/dc6d2ba1-012c-47a7-ba3f-d74e76c30d53",0],
+  ["Charles Earland","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/82a74a77-0349-48ea-b45f-ad61f2562fca",0],
+  ["Charles Mingus","Nogales","US",-110.934,31.34,"Born in Nogales","https://musicbrainz.org/artist/f3b8e107-abe8-4743-b6a3-4a4ee995e71f",0],
+  ["Charles Stepney","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/1bc69d11-fd48-4866-8999-adeeb283f08c",0],
+  ["Charles Wright & The Watts 103rd Street Rhythm Band","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/38d92e5b-8945-4080-aac2-6f8f444682d4",0],
+  ["Charlie Mariano","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/9f7f5005-99da-4f89-aae5-4ae58c82d475",0],
+  ["Charlotte Day Wilson","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/a78f1671-3ebf-4822-b2bd-70ccc3088c2d",0],
+  ["Charlotte Dos Santos","Oslo","Norway",10.746,59.913,"Born in Oslo","https://musicbrainz.org/artist/6d87d609-beda-4bd7-8bd1-1e55cb692c49",0],
+  ["Charlotte OC","Blackburn","UK",-2.483,53.75,"Born in Blackburn","https://musicbrainz.org/artist/337f63df-942b-46e1-8e13-9876610be279",0],
+  ["Chaseiro","Jakarta","Indonesia",106.837,-6.225,"Formed in Jakarta","https://musicbrainz.org/artist/9fbea414-8c9b-46cc-8e9e-48cd059e059d",1],
+  ["Chaz Jankel","Harrow","UK",-0.333,51.589,"Born in Stanmore","https://musicbrainz.org/artist/ae49f3a6-8610-4bd2-97b9-795f5e78cd3e",1],
+  ["Cheryl Lynn","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/c2b8f775-455c-44c3-97ca-f377938da19e",0],
+  ["Chet Baker","Yale","US",-96.699,36.114,"Born in Yale","https://musicbrainz.org/artist/1ba1d493-7114-45e2-b163-a36d49a0c065",0],
+  ["Chet Faker","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/a21b2652-62ed-4767-a3d2-0aa802abf080",0],
+  ["Chez Damier","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/9eef0a84-41bb-4b34-80f5-4f37cbc54ad8",0],
+  ["Chez N Trent","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/d4ae58ab-5cc4-4fa9-a23a-a3e067cbac2c",0],
+  ["Chiara Civello","Roma","Italy",12.511,41.892,"Born in Roma","https://musicbrainz.org/artist/e7f7be70-670c-47f0-ada7-63486c502cc2",0],
+  ["Chico Buarque","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/3a5d1cc7-627e-48ea-aba3-fdd20d782c33",0],
+  ["Chico Hamilton","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/699067a0-ae8c-45fc-82c1-6227d91f9bb4",0],
+  ["Childish Gambino","California","US",-119.591,36.75,"Born in Edwards Air Force Base","https://musicbrainz.org/artist/7fb57fba-a6ef-44c2-abab-2fa3bdee607e",1],
+  ["Children of Zeus","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/73025ea6-9955-428f-b9ab-f788560a6fa6",0],
+  ["Chilly Gonzales","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/9c306413-56b6-4ff6-982a-7e4b87d01340",0],
+  ["Chip Wickham","Brighton","UK",-0.14,50.82,"Originally from Brighton","https://chipwickham.com/"],
+  ["Chloé Caillet","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/e9139284-f58d-4440-927b-8a3bf41eee51",1],
+  ["Chocolate Puma","Haarlem","Netherlands",4.637,52.381,"Formed in Haarlem","https://musicbrainz.org/artist/60752459-01cb-48ed-9ac4-09d8e2b6aa37",0],
+  ["Chris Bangs","Kingston upon Thames","UK",-0.27,51.392,"Born in Kingston upon Thames","https://musicbrainz.org/artist/50fc8952-e674-454b-a71b-958a646e9005",1],
+  ["Chris Malinchak","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/e609ddc2-c61d-49bf-8992-67976cd2c37d",1],
+  ["Chrisette Michele","Islip","US",-73.21,40.73,"Born in Central Islip","https://musicbrainz.org/artist/197db30d-0886-41ad-908e-c9dd70e62739",1],
+  ["Chrissie Hynde","Akron","US",-81.519,41.081,"Born in Akron","https://musicbrainz.org/artist/a5d79c54-81c3-4a73-af6a-ad5c143d3f21",0],
+  ["Christian Gaubert","Marseille","France",5.381,43.297,"Born in Marseille","https://musicbrainz.org/artist/4f4cd02f-b8f7-46ed-a370-33f949062015",0],
+  ["Christopher Cross","San Antonio","US",-98.494,29.424,"Born in San Antonio","https://musicbrainz.org/artist/883e4ba4-8ccc-47ed-81df-df51e41792a9",0],
+  ["Christy Essien Igbokwe","Akwa Ibom","Nigeria",7.91,4.899,"Born in Akwa Ibom","https://musicbrainz.org/artist/cbd2fc31-e1ee-492c-a36e-659ff4ccf42e",1],
+  ["Chromatics","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/c89ea689-c053-4d97-bada-8b81a6236f58",0],
+  ["Chromeo","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/647221d0-f6b1-4e03-924c-c59b8059536f",0],
+  ["Chronixx","Spanish Town","Jamaica",-76.957,17.991,"Born in Spanish Town","https://musicbrainz.org/artist/0de2154a-6c01-4cd6-8795-78d21211d6e6",0],
+  ["Chuck Cissel","Tulsa","US",-95.993,36.154,"Born in Tulsa","https://musicbrainz.org/artist/c9277b71-6562-46fa-aa72-f164fe68a2bd",0],
+  ["Ciara","Austin","US",-97.743,30.267,"Born in Austin","https://musicbrainz.org/artist/03172286-f7ed-4864-a4db-459cd5ca9790",0],
+  ["Cimafunk","Pinar del Río","Cuba",-83.674,22.495,"Born in Pinar del Río","https://musicbrainz.org/artist/1be1831c-48ac-4adc-aca9-cc4c5b3b6912",1],
+  ["Cindy Mizelle","Englewood","US",-73.973,40.893,"Born in Englewood","https://musicbrainz.org/artist/0a84499b-cf33-43cd-b29d-8b2fb67ebbb3",0],
+  ["Clairo","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/d786f59b-1836-4ddb-8393-ab753edbe984",0],
+  ["Clap Your Hands Say Yeah","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/4b2d6a23-034d-4a29-9bb9-d2462796da4e",0],
+  ["Clara Nunes","Minas Gerais","Brazil",-44.481,-18.59,"Born in Minas Gerais","https://musicbrainz.org/artist/1fe4421e-850f-46e2-a8be-b760c57cb9c7",1],
+  ["Clare Maguire","Birmingham","UK",-1.9,52.481,"Born in Birmingham","https://musicbrainz.org/artist/b76bac0e-fd50-4afb-9b83-87cd96280713",0],
+  ["Clarence Reid","Cochran","US",-83.355,32.387,"Born in Cochran","https://musicbrainz.org/artist/80bc029c-f2c9-463c-8701-5973aaf1cee6",0],
+  ["Class Action","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/9dd3d849-b16e-40a9-960d-6a5c96445a20",0],
+  ["Classixx","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/efd54131-7dba-4dac-ba44-8c8eebe4f000",0],
+  ["Claudia","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/e9ccdca1-156a-4a08-9e07-bf0019453511",0],
+  ["Claudya","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/e9ccdca1-156a-4a08-9e07-bf0019453511",0],
+  ["Cleo Sol","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/37e87694-b263-4ff4-839f-463f78cfef54",0],
+  ["Clifford Brown","Wilmington","US",-75.547,39.746,"Born in Wilmington","https://musicbrainz.org/artist/2a291f34-73cb-40c5-b721-eab1269c7ba8",0],
+  ["Cloud Control","Australia","Australia",134.05,-24.13,"Formed in City of Blue Mountains","https://musicbrainz.org/artist/51f33514-92ec-470d-b373-2f05be28e1a0",1],
+  ["Cláudio Zoli","São Gonçalo","Brazil",-43.054,-22.827,"Born in São Gonçalo","https://musicbrainz.org/artist/274059f0-c3e1-49f8-8fb3-c5ab924dda6c",0],
+  ["Coco York","Strong","US",-92.335,33.108,"Born in Strong","https://musicbrainz.org/artist/aa5e91b0-65ad-42b2-91fd-da15479c812e",0],
+  ["Cody Chesnutt","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/cd103368-a248-44d6-90d7-ed36afda8d7d",0],
+  ["Cody Currie","London","UK",-0.13,51.51,"Born in east London","https://codycurrie.bandcamp.com/album/lucas"],
+  ["Cold Blood","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/6f007e8d-cb04-4b1e-b259-f122a929687e",0],
+  ["Coldplay","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/cc197bad-dc9c-440d-a5b5-d52ba2e14234",0],
+  ["Com Truise","Oneida","US",-75.651,43.093,"Born in Oneida","https://musicbrainz.org/artist/51f1ca49-846a-4ef1-b4fa-187ecc88bbe5",0],
+  ["Common","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/c0a1179b-b14a-4d68-a3c1-1fdab16ed602",0],
+  ["Connan Mockasin","Te Awanga","New Zealand",176.983,-39.633,"Born in Te Awanga","https://musicbrainz.org/artist/5e290025-aca1-4035-b26d-bd36e105eb52",0],
+  ["Connie Constance","Watford","UK",-0.396,51.655,"Born in Watford","https://musicbrainz.org/artist/278161b3-eb37-45cc-b62e-8d124055c374",0],
+  ["Conor Oberst","Omaha","US",-95.94,41.256,"Born in Omaha","https://musicbrainz.org/artist/0eee89dc-7d86-4a15-97be-011652c49288",0],
+  ["Conrad Sewell","Brisbane","Australia",153.028,-27.468,"Born in Brisbane","https://musicbrainz.org/artist/758faf3d-bda4-489a-8701-b66d7e7b7ac7",0],
+  ["Cookin' On 3 Burners","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/5c55bacc-dce2-493d-95ea-937c2e96373c",0],
+  ["Corinne Bailey Rae","Leeds","UK",-1.548,53.797,"Born in Leeds","https://musicbrainz.org/artist/bc85c6f6-6b06-44c1-8754-ef32c1e6b824",0],
+  ["Cortex","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/37e91401-0402-40cb-a5e9-b2a63746bd32",0],
+  ["Count Basie","Red Bank","US",-74.064,40.347,"Born in Red Bank","https://musicbrainz.org/artist/0dbd6300-efdc-420b-857e-895e18fad317",0],
+  ["Counting Crows","Berkeley","US",-122.273,37.872,"Formed in Berkeley","https://musicbrainz.org/artist/a0327dc2-dc76-44d5-aec6-47cd2dff1469",0],
+  ["Courteeners","Middleton","UK",-2.2,53.55,"Formed in Middleton","https://musicbrainz.org/artist/1975afe1-8ad0-4ba0-a4a4-d3acd2ba9d5b",0],
+  ["Courtney Barnett","Sydney","Australia",151.207,-33.868,"Born in Sydney","https://musicbrainz.org/artist/55111838-f001-494a-a1b5-9d818db85810",0],
+  ["Courtney Pine","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/2f254220-3fcc-4606-9b01-9d67413922ae",0],
+  ["Crackazat","Bristol","UK",-2.597,51.455,"Born in Bristol","https://musicbrainz.org/artist/22b46247-7dbe-4640-a6f1-16c4926cfa4c",0],
+  ["Craft Spells","Stockton","US",-121.291,37.958,"Formed in Stockton","https://musicbrainz.org/artist/d3afff73-119e-406e-8551-9403e80c531b",0],
+  ["Craig Mack","Trenton","US",-74.743,40.217,"Born in Trenton","https://musicbrainz.org/artist/d67e2f50-a3c9-4ee7-b41d-2b90ebb31196",0],
+  ["Crazy P","Nottingham","UK",-1.151,52.954,"Formed in Nottingham","https://musicbrainz.org/artist/45644225-982e-4b76-a529-d8f9688e9a7d",0],
+  ["Creative Source","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/7cf7c106-14e1-4c22-9341-7e7eb73b26a2",0],
+  ["Criolo","São Paulo (state)","Brazil",-48.521,-22.227,"Born in São Paulo","https://musicbrainz.org/artist/51af0b6a-083a-4da7-99ee-3a94843269c2",1],
+  ["Crosby, Stills & Nash","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/cfafad90-b736-4c74-8ded-f3f4d7b2c792",0],
+  ["Crown Heights Affair","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/a5755348-3a50-4c27-a577-6d09fd5b95c9",1],
+  ["Crystal Castles","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/b1570544-93ab-4b2b-8398-131735394202",0],
+  ["Crystal Fighters","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/309ec98f-3066-4501-8761-1db9fb0c7a83",0],
+  ["Cults","New York","US",-74.006,40.714,"Formed in Manhattan","https://musicbrainz.org/artist/4c671d5a-7027-4398-8055-03e61d1a3967",1],
+  ["Curtis Fuller","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/006307bc-af41-4da1-aa11-b35a9c6f0316",0],
+  ["Curtis Harding","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/3381882a-9e5a-44f9-b383-89759edf1dbd",0],
+  ["Curtis Mayfield","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/4dca4bb2-23ba-4103-97e6-5810311db33a",0],
+  ["Cut Copy","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/caaba574-dfbc-4681-8e56-19b5150897d2",0],
+  ["Cymande","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/21c5fb53-6fbc-4080-989a-b26d4540f4fd",0],
+  ["Cyrille Aimee","Fontainebleau","France",2.702,48.409,"Born in Fontainebleau","https://musicbrainz.org/artist/626c5a3c-b9a0-414f-89d6-756b0f1eceb5",0],
+  ["Cátia de França","Paraíba","Brazil",-36.273,-7.342,"Born in Paraíba","https://musicbrainz.org/artist/53ae4c45-d780-40fd-9c27-3be07bcd7d85",1],
+  ["Céu","São Paulo (state)","Brazil",-48.521,-22.227,"Born in São Paulo","https://musicbrainz.org/artist/7739f53a-f809-48a3-942a-fbea493f0a17",1],
+  ["D-Influence","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/2c8a8574-4712-4197-832f-b3038d97c79a",0],
+  ["D-Train","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/1d0b2ed9-56a2-4792-a5a1-a47313fb24c4",1],
+  ["D.I.T.C.","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/a607bac0-41f2-489c-976e-e884c3fe8e4a",0],
+  ["D.J. Rogers","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/7c985f41-7db2-45c9-8ae3-1898682e44b7",0],
+  ["DARKSIDE","Providence","US",-71.413,41.824,"Formed in Providence","https://musicbrainz.org/artist/116b79ab-b049-4299-8fd8-17ac8a18b7f3",0],
+  ["DIIV","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/b5ff61dd-0154-4e80-b46b-c733f87db602",1],
+  ["DJ BORING","Australia","Australia",134.05,-24.13,"Born in Australia","https://musicbrainz.org/artist/eea116c0-4829-4d3f-88c9-ff2c687c9bd9",1],
+  ["DJ Koze","Flensburg","Germany",9.437,54.788,"Born in Flensburg","https://musicbrainz.org/artist/dd4458c8-6728-4a44-980c-48107fa72bb8",0],
+  ["DJ Marky","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/20f4225f-f50e-4382-8b6e-b18448bc037d",0],
+  ["DJ Patife","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/8f052bad-354f-478e-bd8d-3f6ecf720ca8",0],
+  ["DJ Premier","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/084e06f5-3c82-4b71-bd94-dd69e7bd515e",0],
+  ["DJ Rasoul","Côte d'Ivoire","Côte d'Ivoire",-5.569,7.491,"Born in Côte d'Ivoire","https://musicbrainz.org/artist/8b6b0b0f-838d-4d8c-b192-6b0215363930",1],
+  ["DJ Shadow","San Jose","US",-121.895,37.339,"Born in San Jose","https://musicbrainz.org/artist/efa2c11a-1a35-4b60-bc1b-66d37de88511",0],
+  ["DJ Spen","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/8e0bbc75-0423-4d78-8dfd-8cfef97f20b4",0],
+  ["DJ Vadim","Sankt-Peterburg","Russia",30.314,59.939,"Born in Sankt-Peterburg","https://musicbrainz.org/artist/66fce392-d89d-4eaa-a346-c50aa1021f00",0],
+  ["DRAM","Neustadt an der Weinstraße","Germany",8.139,49.35,"Born in Neustadt an der Weinstraße","https://musicbrainz.org/artist/6247d69d-426f-440f-97e0-74a9a0b00358",0],
+  ["Da Lata","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/a40de6bc-f955-4171-acb6-8fb5b938d4dc",0],
+  ["Daddy Yankee","San Juan","Puerto Rico",-66.106,18.466,"Born in San Juan","https://musicbrainz.org/artist/2f522f5c-111c-4ce8-8bd0-d82e97c227ad",0],
+  ["Daft Punk","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/056e4f3e-d505-4dad-8ec1-d04f521cbb56",0],
+  ["Daley","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/bb19c7c7-e6f2-471b-bb59-7261a480396c",0],
+  ["Dam Swindle","Amsterdam","Netherlands",4.9,52.37,"Duo formed in Amsterdam as Detroit Swindle","https://www.allmusic.com/artist/dam-swindle-mn0004017268"],
+  ["Damien Jurado","Seattle","US",-122.332,47.606,"Born in Seattle","https://musicbrainz.org/artist/f4805b9d-68f8-438e-8f13-ec7bcb4c8581",0],
+  ["Damien Rice","Celbridge","Ireland",-6.544,53.342,"Born in Celbridge","https://musicbrainz.org/artist/2119beb8-6ac5-4f21-82a4-b831c90c0024",0],
+  ["Damon Albarn","Tower Hamlets","UK",-0.026,51.516,"Born in Whitechapel","https://musicbrainz.org/artist/7d7a5fdd-0d04-4c36-8bee-906feeae239c",1],
+  ["Dan Auerbach","Akron","US",-81.519,41.081,"Born in Akron","https://musicbrainz.org/artist/fa4f4b89-3ddc-4e97-88fa-0e30121f986a",0],
+  ["Dan Croll","Newcastle-under-Lyme","UK",-2.233,53.0,"Born in Newcastle-under-Lyme","https://musicbrainz.org/artist/480801c6-bd47-4d0d-b9fc-c20289529760",0],
+  ["Danger Mouse","White Plains","US",-73.763,41.034,"Born in White Plains","https://musicbrainz.org/artist/4b356f05-bcc2-4544-925b-fd9a1bf708be",0],
+  ["Daniel Casimir","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/a3f73920-1895-4e7d-994e-d49d5e822ed0",0],
+  ["Daniel Rossen","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/39d64c18-3018-40b7-af86-b2f658a57b4d",0],
+  ["Daniela Casa","Roma","Italy",12.511,41.892,"Born in Roma","https://musicbrainz.org/artist/0a4426a1-2279-40e6-884a-45adaa63cf9c",0],
+  ["Danny Elfman","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/5b24fbab-c58f-4c37-a59d-ab232e2d98c4",0],
+  ["Danny Krivit","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/ee9dbe8d-c23c-4784-bf46-c515fd9db3ab",0],
+  ["Danny Tenaglia","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/3c470d9e-71d2-4c66-8bb0-064823fe48fe",1],
+  ["Daphni","Dundas","Canada",-79.96,43.27,"Dan Snaith, from Dundas, Ontario","https://lecanalauditif.ca/artistes/daphni/"],
+  ["Dario G","Crewe","UK",-2.442,53.098,"Formed in Crewe","https://musicbrainz.org/artist/8b763a0b-7951-4d24-b12a-58c2ab6cce8e",0],
+  ["Daryl Hall & John Oates","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/debabff3-2559-46e5-862d-ef2a906d7010",0],
+  ["Daughter","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/a1ced3e5-476c-4046-bd74-d428f419989b",0],
+  ["Dave Angel","Kensington and Chelsea","UK",-0.18,51.492,"Born in Chelsea","https://musicbrainz.org/artist/98572ea2-67a6-4ea5-8a3b-fcd1740c0115",1],
+  ["Dave Guy","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/7c281b74-13fb-4c64-9d89-bac386627a9c",1],
+  ["Dave Holland","Wolverhampton","UK",-2.123,52.586,"Born in Wolverhampton","https://musicbrainz.org/artist/7ea233ad-c340-4f62-8678-dbad528aa58e",0],
+  ["Dave Pike","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/d3b8fe27-fb57-4256-b8a9-df8586929103",0],
+  ["David Bendeth","Hackney","UK",-0.052,51.552,"Born in Stoke Newington","https://musicbrainz.org/artist/4dbb27db-13a4-48c0-9431-185275742064",1],
+  ["David Benoit","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/34832720-12d3-44b4-bb80-8f06bcfb09ba",0],
+  ["David Crosby","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/e90f9815-221d-4e10-8675-e75c07988113",0],
+  ["David Gray","Sale","UK",-2.324,53.425,"Born in Sale","https://musicbrainz.org/artist/3e8bd859-7d82-49e0-b267-84fc46e2bf68",0],
+  ["Daymé Arocena","Havana","Cuba",-82.37,23.11,"Raised in Havana","https://www.laphil.com/people/dayme-arocena"],
+  ["Dayton","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/cbac7b26-a560-429b-85ba-d57fbdf46618",0],
+  ["De La Soul","Amityville","US",-73.417,40.679,"Formed in Amityville","https://musicbrainz.org/artist/a8ebde98-7e91-46c7-992c-90039ba42017",0],
+  ["DeBarge","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/b6fd4928-89db-4bbd-b5f4-8fb98f9f02ff",0],
+  ["Dead Prez","Tallahassee","US",-84.281,30.438,"Formed in Tallahassee","https://musicbrainz.org/artist/3b02795b-bd2c-4aac-8f6c-e581514cc2d8",0],
+  ["Death Cab for Cutie","Bellingham","US",-122.488,48.76,"Formed in Bellingham","https://musicbrainz.org/artist/0039c7ae-e1a7-4a7d-9b49-0cbc716821a6",0],
+  ["Death In Vegas","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/5b32946a-4c08-4a75-b1b1-60700470671f",0],
+  ["Deborahe Glasgow","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/ee26007c-5c51-4048-90ba-26a5a1ce5570",0],
+  ["Debra Laws","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/41ba646f-120c-4518-bdd7-d8379aae9326",0],
+  ["Dee Dee Bridgewater","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/43826bcf-2c17-4bf5-92cf-671c184e215f",0],
+  ["Deep Dish","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/f1b1cf71-bd35-4e99-8624-24a6e15f133a",0],
+  ["Deerhunter","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/4f416ed7-dda2-45de-a6f1-b986e861cf4b",0],
+  ["Deetron","Bern","Switzerland",7.447,46.948,"Born in Bern","https://musicbrainz.org/artist/7bf55794-bd9c-4a1e-a3f3-2ad60095c9ee",0],
+  ["Dego","UK","UK",-2.116,54.403,"Born in the UK","https://musicbrainz.org/artist/15a3b89e-f5dd-42ca-8097-f12c3fdc10c3",1],
+  ["Deheb","Lausanne","Switzerland",6.633,46.516,"Born in Lausanne","https://musicbrainz.org/artist/c8e30fb0-9712-4476-8393-bea5fd3799fc",0],
+  ["Del The Funky Homosapien","Oakland","US",-122.271,37.804,"Born in Oakland","https://musicbrainz.org/artist/a31a5e0c-d37a-41a8-90d5-9e256a47d83b",0],
+  ["Delano Smith","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/da6acc00-b435-4be5-823d-4694bf563a9d",0],
+  ["Dele Sosimi","Hackney","UK",-0.052,51.552,"Born in Hackney","https://musicbrainz.org/artist/021898eb-13d7-40fe-a725-56571c925ee7",1],
+  ["Delinquent Habits","East Los Angeles","US",-118.172,34.024,"Formed in East Los Angeles","https://musicbrainz.org/artist/3391c453-9ff3-4b80-b756-f4cb2f2edbb8",0],
+  ["Delorean","Zarautz","Spain",-2.17,43.284,"Formed in Zarautz","https://musicbrainz.org/artist/56c9c56a-3ffc-4489-95f0-c93cb222f1e9",0],
+  ["Demo Cates","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/4c7e771f-ca5d-4e0f-a490-1ada750d071f",0],
+  ["Demon Fuzz","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/4dbaa0f2-4e05-4f3b-8395-a1b3859e03ac",0],
+  ["Demuir","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/2f908e66-7002-4211-b7b8-d256e0a7d171",0],
+  ["Deniece Williams","Gary","US",-87.346,41.593,"Born in Gary","https://musicbrainz.org/artist/f28dc56d-0bd4-485f-92a2-5c3e0e9b57cd",0],
+  ["Denise LaSalle","Mississippi","US",-89.719,32.866,"Born in Leflore County","https://musicbrainz.org/artist/5048de90-abf2-4da7-8f8f-c3a567feef2d",1],
+  ["Dennis Bovell","Saint Peter","Barbados",-59.611,13.268,"Born in Saint Peter","https://musicbrainz.org/artist/77eb63bd-cc38-4044-a23c-c2ff3cfcc610",1],
+  ["Dennis Brown","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/24c0aaf3-4ac2-4f9a-9ce6-a1545a96f017",1],
+  ["Dennis Ferrer","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/a163dbd2-4ec1-416b-af45-64f9ce31351f",0],
+  ["Denroy Morgan","May Pen","Jamaica",-77.245,17.965,"Born in May Pen","https://musicbrainz.org/artist/ed11e387-f24e-4c29-8d24-0370eea9525a",0],
+  ["Dent May","Jackson, MS","US",-90.185,32.299,"Born in Jackson","https://musicbrainz.org/artist/6448f68d-85fd-401d-bfa3-3d85a7b64452",0],
+  ["Denzel Curry","Miami Gardens","US",-80.246,25.942,"Born in Carol City","https://musicbrainz.org/artist/5f95440d-7737-4a36-9bcf-c05337f7129b",1],
+  ["Deodato","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/4b6d948c-372d-44e0-ba09-a649cc0e5c76",0],
+  ["Depeche Mode","Basildon","UK",0.458,51.568,"Formed in Basildon","https://musicbrainz.org/artist/8538e728-ca0b-4321-b7e5-cff6565dd4c0",0],
+  ["Derrick Harriott","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/08881233-2d2d-4e50-8b6e-bd39f8a663bd",1],
+  ["Destiny's Child","Houston","US",-95.363,29.763,"Formed in Houston","https://musicbrainz.org/artist/a796b92e-c137-4895-9c89-10f900617a4f",0],
+  ["Destroyer","Vancouver","Canada",-123.119,49.25,"Formed in Vancouver","https://musicbrainz.org/artist/61604b45-8a91-4e33-a1b6-45d7b1fec4e5",0],
+  ["Devin Morrison","Orlando","US",-81.379,28.538,"Born in Orlando","https://musicbrainz.org/artist/d03a0329-3fda-406e-941a-6cd2e475cd64",0],
+  ["Dexter Wansel","Bryn Mawr","US",-75.316,40.021,"Born in Bryn Mawr","https://musicbrainz.org/artist/c7255a0e-7254-4826-94f2-e23c5e3748ed",0],
+  ["Di Melo","Recife","Brazil",-34.881,-8.054,"Born in Recife","https://musicbrainz.org/artist/06f60a76-ffe5-44b8-b78b-2455e3850f0c",0],
+  ["Diamond D","Connecticut","US",-72.759,41.649,"Born in Deep River","https://musicbrainz.org/artist/c4c0397c-0599-45e0-8de8-536807f21d3d",1],
+  ["Diana King","Spanish Town","Jamaica",-76.957,17.991,"Born in Spanish Town","https://musicbrainz.org/artist/72447757-809b-4de5-8e25-f4a9adc24cf3",0],
+  ["Diane Birch","Michigan","US",-84.948,43.434,"Born in Michigan","https://musicbrainz.org/artist/6d94f018-38ea-403c-9b42-1e94785e06b3",1],
+  ["Diane Tell","Québec","Canada",-71.215,46.812,"Born in Québec","https://musicbrainz.org/artist/412035e4-a609-4c23-9d88-464eef9757f3",0],
+  ["Dianne Reeves","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/069c1f30-fd2a-4342-924a-cca7c605807f",0],
+  ["Digable Planets","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/ff44f779-74ab-48f8-aac3-39ebe8f7c18e",1],
+  ["Digital Underground","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/ff6cb06c-a6e5-4ab9-a5ce-fa2095be45b9",0],
+  ["Digitalism","Hamburg","Germany",9.993,53.551,"Formed in Hamburg","https://musicbrainz.org/artist/7b52603c-a84c-4a76-8dc8-899bb4dd9fa7",0],
+  ["Dilated Peoples","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/c71abd83-9d66-4c7b-9f0d-c9c36e85a955",0],
+  ["Dina Ögon","Stockholm","Sweden",18.07,59.33,"From Stockholm","https://www.femina.se/kultur/dina-ogon-bandet-medlemmar-latar-karriar/10509049"],
+  ["Dinosaur Jr.","Amherst","US",-72.519,42.367,"Formed in Amherst","https://musicbrainz.org/artist/77c167d2-4965-4421-830a-9815e4956475",0],
+  ["Dionne Warwick","East Orange","US",-74.205,40.767,"Born in East Orange","https://musicbrainz.org/artist/6784ee31-6d79-4a37-9e1f-01d6ef31940e",0],
+  ["Diplo","Tupelo","US",-88.705,34.258,"Born in Tupelo","https://musicbrainz.org/artist/a56bd8f9-8ef8-4d63-89a4-794ed1360dd2",0],
+  ["Dirty Pretty Things","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/648615ca-ca74-460d-928a-2bae67ae6d14",0],
+  ["Dirty Projectors","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/71a94ed8-03cc-459a-bd35-a081ca88a402",1],
+  ["Disclosure","Reigate","UK",-0.206,51.237,"Formed in Reigate","https://musicbrainz.org/artist/ae65c507-d9a0-4d42-9a6c-2b1f82158b9f",0],
+  ["Dizzee Rascal","Tower Hamlets","UK",-0.026,51.516,"Born in Bow","https://musicbrainz.org/artist/1a99cc88-aea3-4fe3-96b9-20791667f65f",1],
+  ["Dizzy Gillespie","Cheraw","US",-79.883,34.698,"Born in Cheraw","https://musicbrainz.org/artist/e9ba8ccb-505f-4e5c-b909-65998d0d35b5",0],
+  ["Dj Spinna","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/219f8602-c777-4b90-b0e1-90e8faa43891",1],
+  ["Django Django","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/4bfce038-b1a0-4bc4-abe1-b679ab900f03",0],
+  ["Djavan","Maceió","Brazil",-35.735,-9.666,"Born in Maceió","https://musicbrainz.org/artist/751e517d-9663-4692-8c20-942e16d484c5",0],
+  ["Dobie Gray","Simonton","US",-95.977,29.679,"Born in Simonton","https://musicbrainz.org/artist/fb5d53ea-6090-49cd-b8ab-0d200bacf4c3",0],
+  ["Doechii","Tampa","US",-82.458,27.948,"Born in Tampa","https://musicbrainz.org/artist/9f75277c-b283-4846-ac8c-f932255cd0ac",0],
+  ["Dollar Brand","Cape Town","South Africa",18.423,-33.926,"Born in Cape Town","https://musicbrainz.org/artist/fd64e185-9973-44d5-ad09-5d5562804292",0],
+  ["Domenico Lancellotti","Niterói","Brazil",-43.104,-22.883,"Born in Niterói","https://musicbrainz.org/artist/e15cea4f-e428-4bb3-b0f7-033e233dee88",0],
+  ["Dominguinhos","Pernambuco","Brazil",-37.296,-8.473,"Born in Pernambuco","https://musicbrainz.org/artist/d5956a2f-bab9-4aa3-a9be-ad393518e5b0",1],
+  ["Domu","Bedford","UK",-0.47,52.179,"Born in Bedford","https://musicbrainz.org/artist/354fece9-a4cf-41d4-a508-9f4e99d0e84c",1],
+  ["Don Beto","Brazil","Brazil",-49.559,-12.099,"Born in Brazil","https://musicbrainz.org/artist/ffe84a13-9325-4278-97b0-8a3b2069f890",1],
+  ["Don Glori","Melbourne","Australia",144.96,-37.81,"Gordon Li is from Naarm (Melbourne)","https://lushliferecords.com.au/pages/artist/don-glori"],
+  ["Don Laka","Gauteng","South Africa",28.207,-26.168,"Born in Gauteng","https://musicbrainz.org/artist/a5ae86d6-1baa-4b6c-b945-efa0e7647cdb",1],
+  ["Donald Fagen","Passaic","US",-74.129,40.857,"Born in Passaic","https://musicbrainz.org/artist/70047e57-0153-4117-b0fc-a1d2e322e5ef",0],
+  ["Donavon Frankenreiter","Downey","US",-118.133,33.94,"Born in Downey","https://musicbrainz.org/artist/cf66ee44-360b-445e-bfb8-e20e69325742",0],
+  ["Donell Jones","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/ff1d04f2-2bbd-47d8-b722-6ac8c53b71b3",0],
+  ["Donna Allen","Key West","US",-81.782,24.555,"Born in Key West","https://musicbrainz.org/artist/2560cc99-f6d3-42fa-86f5-4d64eca5039f",0],
+  ["Donna Summer","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/b60527cc-54f3-4bbe-a01b-dcf34c95ae14",0],
+  ["Donny Hathaway","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/3f6ae36d-ffdb-40cf-98e6-8023cb1c41c9",0],
+  ["Donovan","Glasgow","UK",-4.258,55.865,"Born in Maryhill","https://musicbrainz.org/artist/72d7d717-0837-4f2a-9641-d0f9fdd3acf7",1],
+  ["Dora Morelenbaum","Rio de Janeiro","Brazil",-43.17,-22.91,"Born in Rio de Janeiro","https://billboard.com.br/dora-morelenbaum-sao-paulo-final-junho/"],
+  ["Doris Monteiro","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/229938bc-027c-48c3-b00f-8f66567c1e3b",0],
+  ["Dorothy Ashby","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/c0b33447-18d5-4d50-93c1-a9aa7463bd48",0],
+  ["Double Exposure","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/ce16a54b-d14c-428f-8721-7baed0929cc0",0],
+  ["Doug Carn","Florida","US",-81.623,28.157,"Born in St. Augustine","https://musicbrainz.org/artist/44ba7dbf-c18d-4a35-9513-f554c1041266",1],
+  ["Doug Parkinson","Newcastle","Australia",151.78,-32.929,"Born in Newcastle","https://musicbrainz.org/artist/a116ed52-2d58-4a9a-ad87-881a8602be18",0],
+  ["Douglas Dare","Bridport","UK",-2.758,50.734,"Born in Bridport","https://musicbrainz.org/artist/7d7bf684-8146-4ebc-b1d7-d5aed2364600",0],
+  ["Dr Meaker","Bristol","UK",-2.597,51.455,"Formed in Bristol","https://musicbrainz.org/artist/c79a2879-32b3-420a-947a-da199e99a1b4",0],
+  ["Dr. Dre","Compton","US",-118.22,33.896,"Born in Compton","https://musicbrainz.org/artist/5f6ab597-f57a-40da-be9e-adad48708203",0],
+  ["Dr. Hook","New Jersey","US",-74.465,40.045,"Formed in New Jersey","https://musicbrainz.org/artist/1c893468-37a9-4fb7-909f-929751a8ebed",1],
+  ["Drake","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/9fff2f8a-21e6-47de-a2b8-7f449929d43f",0],
+  ["Dry the River","Newham","UK",0.044,51.527,"Formed in Stratford","https://musicbrainz.org/artist/6ba50c3f-a167-4d2a-9dec-5127edba2584",1],
+  ["Dubtribe Sound System","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/1400eb1a-e3b5-4f4c-8e4a-7f3a67bda1dc",0],
+  ["Duck Sauce","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/5269d3d2-63c6-4b8f-8200-6908ffa365d5",0],
+  ["Duke Ellington","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/3af06bc4-68ad-4cae-bb7a-7eeeb45e411f",0],
+  ["Duke Pearson","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/ea39ae7d-5498-4f26-992b-7cf3390253ed",0],
+  ["Dusty Springfield","Camden","UK",-0.15,51.549,"Born in West Hampstead","https://musicbrainz.org/artist/b896aa8c-2761-40ce-b485-0e1fffd26167",1],
+  ["Duval Timothy","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/7c8278d1-f605-4879-a213-a5e89f785501",0],
+  ["Dwele","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/808c1fbb-ccfb-4b15-a541-72bec155e696",0],
+  ["Dynasty","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/2a7d295d-3d88-40c0-a050-b6f4bae2b639",0],
+  ["Dürerstuben","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/a6e3107c-3149-4c9d-8365-073e34b9e6a7",0],
+  ["DāM-FunK","Pasadena","US",-118.144,34.148,"Born in Pasadena","https://musicbrainz.org/artist/6d6d607e-679a-4cdc-a7a0-35e2abe06619",0],
+  ["E.T. Webster","Montego Bay","Jamaica",-77.919,18.471,"Born in Montego Bay","https://musicbrainz.org/artist/63aa66d1-1597-4ab8-80bd-20c238f1ca6a",0],
+  ["EARTHGANG","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/383005e1-657d-468b-a448-08ecf35b3943",0],
+  ["ENNY","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/42ac4e20-b10d-4d95-a103-b749fe386a19",0],
+  ["EPMD","Brentwood","US",-73.246,40.781,"Formed in Brentwood","https://musicbrainz.org/artist/4fa39dc8-c695-4e0e-ba04-92c63d99c9f9",0],
+  ["ESG","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/b3465cab-9628-447c-9897-2d18abab89d3",1],
+  ["Eagle Eye Cherry","Stockholm","Sweden",18.069,59.329,"Born in Stockholm","https://musicbrainz.org/artist/4a5777b3-f55b-437c-8b23-d9ee7791c7fc",0],
+  ["Earl Sweatshirt","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/8b22acd6-20e6-4463-a75c-c14b5cfdb666",0],
+  ["East India Youth","Bournemouth","UK",-1.879,50.721,"Born in Bournemouth","https://musicbrainz.org/artist/73a9da54-c6d0-4d40-a693-36ab462a9c86",0],
+  ["Ed Harcourt","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/0cda9358-1def-49aa-a0ff-10320f40522f",1],
+  ["Ed Motta","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/ffdf7f27-a12c-40fe-8ae3-050b46fc2f79",0],
+  ["Ed O'Brien","Oxford","UK",-1.256,51.752,"Born in Oxford","https://musicbrainz.org/artist/309d9809-cf74-493a-b56b-1378258f20fd",0],
+  ["Eddie C","Ontario","Canada",-84.794,50.524,"Born in Ontario","https://musicbrainz.org/artist/09475ab1-da25-43dd-955e-6ea6ac1638a3",1],
+  ["Eddie Floyd","Montgomery","US",-86.3,32.367,"Born in Montgomery","https://musicbrainz.org/artist/484e8d72-ad54-43cf-bceb-283529ac2b62",0],
+  ["Eddie Harris","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/f9ba6d40-60f3-4c85-ac23-0bf67c3247e4",0],
+  ["Eddie Johns","Liberia","Liberia",-9.46,6.447,"Born in Liberia","https://musicbrainz.org/artist/297c0ebc-6d31-47e8-8b85-f592e8d0fc35",1],
+  ["Eddie Palmieri","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/42b5af45-312e-4dc1-ad0c-84dea2d5dcb2",1],
+  ["Eddie Vedder","Evanston","US",-87.69,42.041,"Born in Evanston","https://musicbrainz.org/artist/1a60d6dd-9d3e-40fc-a66d-3184f9ee0d61",0],
+  ["Edison Machado","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/d0577895-f985-4f5e-80de-1b7d2df73cfe",0],
+  ["Editors","Stafford","UK",-2.116,52.805,"Formed in Stafford","https://musicbrainz.org/artist/0efe858c-89e5-4e47-906a-356fa953fd6e",0],
+  ["Edu Lobo","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/e02d67b8-b581-478e-be33-c988627e4050",0],
+  ["Edwin Birdsong","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/41f1960d-be42-4ca0-8599-8d0fb77ae6d4",0],
+  ["Edwin Starr","Nashville","US",-86.784,36.166,"Born in Nashville","https://musicbrainz.org/artist/9eace815-06f3-487c-bf3a-1a817e248056",0],
+  ["Edy Forey","Edinburgh","UK",-3.196,55.952,"Formed in Edinburgh","https://musicbrainz.org/artist/c7ac9e2d-63bb-4cef-b021-e0e9b6a03175",0],
+  ["Eels","Los Angeles","US",-118.244,34.052,"Formed in Los Feliz","https://musicbrainz.org/artist/14387b0f-765c-4852-852f-135335790466",1],
+  ["Eero Koivistoinen","Helsinki","Finland",24.935,60.169,"Born in Helsinki","https://musicbrainz.org/artist/e6a4d776-739c-4659-bbde-68f7b8b611eb",0],
+  ["Egberto Gismonti","Rio de Janeiro (state)","Brazil",-43.115,-22.405,"Born in Rio de Janeiro","https://musicbrainz.org/artist/2c9bfd68-38d2-4e9f-9baa-7f99ce7f2f79",1],
+  ["Egypt 80","Nigeria","Nigeria",7.503,9.44,"Formed in Nigeria","https://musicbrainz.org/artist/b1196ced-08e8-4f1b-9e36-cac421d532ca",1],
+  ["Eko","South","Cameroon",11.731,2.793,"Born in South","https://musicbrainz.org/artist/5f7168c6-a6a2-4b69-a9ea-181f4044a0a3",1],
+  ["El Guincho","Las Palmas de Gran Canaria","Spain",-15.416,28.102,"Born in Las Palmas de Gran Canaria","https://musicbrainz.org/artist/7e57d8a2-e6eb-48dd-8e50-ff7eaa412ccb",0],
+  ["El Michels Affair","New York (state)","US",-75.324,43.199,"Formed in New York","https://musicbrainz.org/artist/dbf0a5c5-3665-4495-b13b-99438a6a0900",1],
+  ["Elbow","Ramsbottom","UK",-2.317,53.648,"Formed in Ramsbottom","https://musicbrainz.org/artist/3cb3928a-526c-4a3d-93c5-53315fa9bde0",0],
+  ["Electric Light Orchestra","Birmingham","UK",-1.9,52.481,"Formed in Birmingham","https://musicbrainz.org/artist/0c502791-4ee9-4c5f-9696-0602b721ff3b",0],
+  ["Electronic","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/3cdb360e-d0a2-459f-92f6-f0f28e62127d",0],
+  ["Elena Pinderhughes","California","US",-119.591,36.75,"Born in California","https://musicbrainz.org/artist/164f988e-6a25-4514-bf84-14f94e4b08b8",1],
+  ["Elia y Elizabeth","Colombia","Colombia",-73.174,3.373,"Formed in Colombia","https://musicbrainz.org/artist/1e7510f3-9b01-412a-b9d2-dc6b4d913410",1],
+  ["Eliana Pittman","Rio de Janeiro (state)","Brazil",-43.115,-22.405,"Born in Rio de Janeiro","https://musicbrainz.org/artist/2a261097-7b5b-4846-9a84-efec8c7490ab",1],
+  ["Elis Regina","Porto Alegre","Brazil",-51.23,-30.033,"Born in Porto Alegre","https://musicbrainz.org/artist/e9e85a54-074c-4d29-a886-bcaaa9d44f9f",0],
+  ["Eliza Rose","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/afd9baa6-4402-40c8-91ad-d792ae28e819",0],
+  ["Elkie Brooks","Salford","UK",-2.409,53.501,"Born in Broughton","https://musicbrainz.org/artist/936f9130-333f-40dd-813f-6da80fd95c11",1],
+  ["Elkka","Cardiff","UK",-3.18,51.48,"Born in Cardiff","https://musicbrainz.org/artist/6c62dc3c-8e51-4869-ae68-e76c8e4f01c6",0],
+  ["Ellie Goulding","Hereford","UK",-2.715,52.057,"Born in Hereford","https://musicbrainz.org/artist/33ca19f4-18c8-4411-98df-ac23890ce9f5",0],
+  ["Elliott Smith","Omaha","US",-95.94,41.256,"Born in Omaha","https://musicbrainz.org/artist/03ad1736-b7c9-412a-b442-82536d63a5c4",0],
+  ["Elohim","Topanga","US",-118.602,34.094,"Born in Topanga","https://musicbrainz.org/artist/1734fde8-6396-409e-97b0-d14c5fc614fb",0],
+  ["Eloise Laws","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/5b6d7100-ffeb-45d4-a98a-087b760f493b",0],
+  ["Elvin Jones","Pontiac","US",-83.291,42.639,"Born in Pontiac","https://musicbrainz.org/artist/d5ac66e4-ea5d-4ebb-9e0d-bed4063208e7",0],
+  ["Elza Soares","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/a619471e-ee2f-430f-b57b-262f94457559",0],
+  ["Embrace","Calderdale","UK",-1.952,53.745,"Formed in Bailiff Bridge","https://musicbrainz.org/artist/77f049ad-f469-4ad1-8283-7a2606a6722e",1],
+  ["Emile Londonien","Strasbourg","France",7.745,48.584,"Formed in Strasbourg","https://musicbrainz.org/artist/6277f98f-c70c-42d5-a843-b42904c939bb",0],
+  ["Emilíana Torrini","Kópavogur","Iceland",-21.913,64.112,"Born in Kópavogur","https://musicbrainz.org/artist/b2a9731b-9e13-4ff9-af21-5e694a5663e8",0],
+  ["Emma Louise","Cairns","Australia",145.766,-16.924,"Born in Cairns","https://musicbrainz.org/artist/b15e1c57-8cb3-4563-8ffe-349b74b5ced3",0],
+  ["Empire Of The Sun","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/ac7e838c-3d95-47c2-92a9-81767ad7c217",0],
+  ["Emílio Santiago","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/1f97a764-961c-41fa-99f5-d30bc0319952",0],
+  ["En Vogue","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/9a883a69-436b-4d17-9ffd-122a9bf4419a",0],
+  ["English Teacher","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/b60fd6f1-a47a-4021-b8df-83f8e8893e91",0],
+  ["Enji","Ulaanbaatar","Mongolia",106.883,47.908,"Born in Ulaanbaatar","https://musicbrainz.org/artist/b1f6e865-1a10-428c-9478-269b699da12f",0],
+  ["Ephemerals","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/36bd144a-b500-4023-92ad-3aeeb074d69a",0],
+  ["Eric B. & Rakim","New York","US",-74.006,40.714,"Formed in Queens","https://musicbrainz.org/artist/925228de-bbe5-4c7b-b76f-78e382ec9148",1],
+  ["Eric Roberson","Rahway","US",-74.278,40.608,"Born in Rahway","https://musicbrainz.org/artist/b65a7a21-3200-4da1-925e-17cbc92b696c",0],
+  ["Erick Morillo","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/9e983d4f-9436-44f4-a936-ef76396cb73a",0],
+  ["Erika de Casier","Portugal","Portugal",-8.272,39.607,"Born in Portugal","https://musicbrainz.org/artist/071409d0-ce21-4f03-a111-aec4dbc1590d",1],
+  ["Erlend Øye","Bergen","Norway",5.324,60.393,"Born in Bergen","https://musicbrainz.org/artist/bdb8e865-98f6-4dd3-a8ac-74b9b7ae8abd",0],
+  ["Escort","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/d1905c22-27b7-4e14-8e04-caf9a31ec8b4",1],
+  ["Esperanza Spalding","Portland","US",-122.676,45.523,"Born in Portland","https://musicbrainz.org/artist/5c12b265-5e59-44e0-b657-5cf4169f7316",0],
+  ["Esthero","Stratford","Canada",-80.95,43.367,"Born in Stratford","https://musicbrainz.org/artist/681bf706-8664-4658-ab1a-39e1d385fae2",0],
+  ["Etta James","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/e22d2f66-881e-41ca-9356-544697ee5f90",0],
+  ["Evelyn \"Champagne\" King","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/f104e236-9655-4022-b794-d1567357e3b0",1],
+  ["Evergreen","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/e7c2ccc9-eece-4828-b79f-93354c9fa12d",0],
+  ["Everyday People","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/aaf83142-1a1d-4448-889c-e7d3589fa51f",0],
+  ["Everything But The Girl","Kingston upon Hull","UK",-0.373,53.758,"Formed in Kingston upon Hull","https://musicbrainz.org/artist/959cf5bf-ee29-4af6-a85a-0b480181d988",1],
+  ["Everything Is Recorded","Brent","UK",-0.252,51.558,"Born in Dollis Hill","https://musicbrainz.org/artist/c2bb745c-1655-463e-aa24-8007578a2d49",1],
+  ["Ezra Collective","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/d51acca9-a88b-4f5c-a2fe-f069de70ca1d",0],
+  ["FEMME","Rugby","UK",-1.264,52.371,"Born in Rugby","https://musicbrainz.org/artist/4774c492-38fd-4d58-b666-bbc5a328df30",0],
+  ["FKJ","Tours","France",0.704,47.395,"Born in Tours","https://musicbrainz.org/artist/8ef74994-73f6-459c-a10c-56a16e07b362",0],
+  ["Faces","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/8c7a8406-f15a-408d-b0f6-23be813bdddc",0],
+  ["Facta","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/ae2b478b-ac80-4e63-93f0-c541da3b557a",0],
+  ["Fafá de Belém","Belém","Brazil",-48.504,-1.456,"Born in Belém","https://musicbrainz.org/artist/7df5de77-f197-4326-805e-2b2a128feb25",0],
+  ["Faithless","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/23d9d74d-c95e-46a6-be26-a6075c49747a",0],
+  ["Fania All Stars","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/4b61339a-4074-43a6-bf6b-7f9d0d5d530f",0],
+  ["Farnell Newton","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/eff828a2-e528-4c06-870b-3695da86a6ea",0],
+  ["Fat Freddy's Drop","Wellington Region","New Zealand",175.2,-41.227,"Formed in Wellington","https://musicbrainz.org/artist/d451395a-f768-432e-bb70-d38c32baf4cb",1],
+  ["Fat Larry's Band","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/64f6b004-c20b-400e-acf4-6620ff8791b1",0],
+  ["Fat Night","Orlando","US",-81.379,28.538,"Formed in Orlando","https://musicbrainz.org/artist/83c015ca-a043-4693-ad56-c5f5659df474",0],
+  ["Fatback Band","New York","US",-74.01,40.71,"Funk band formed in New York","https://www.allmusic.com/artist/the-fatback-band-p17466"],
+  ["Fatboy Slim","Bromley","UK",0.046,51.365,"Born in Bromley","https://musicbrainz.org/artist/34c63966-445c-4613-afe1-4f0e1e53ae9a",1],
+  ["Father John Misty","Rockville","US",-77.153,39.084,"Born in Rockville","https://musicbrainz.org/artist/172053e5-a7fb-4548-a64d-c53858b5e775",0],
+  ["Fatima","Sweden","Sweden",19.017,65.859,"Born in Sweden","https://musicbrainz.org/artist/cc358d8a-2d5c-4551-a282-60ca62f2fd82",1],
+  ["Fatoumata Diawara","Côte d'Ivoire","Côte d'Ivoire",-5.569,7.491,"Born in Côte d'Ivoire","https://musicbrainz.org/artist/6f5064bb-7dbb-4a44-bac5-04c467394817",1],
+  ["Faze Action","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/b397ce2c-f720-4af7-97ee-8b65f05e55e5",0],
+  ["Faze-O","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/4552e4a2-ebe4-47e6-ab8b-f94129ad703a",0],
+  ["Feed Me","Hertfordshire","UK",-0.265,51.811,"Born in Hertfordshire","https://musicbrainz.org/artist/c8eec78b-f3c5-4d59-a010-e709f7be4508",1],
+  ["Feist","Amherst","Canada",-64.199,45.833,"Born in Amherst","https://musicbrainz.org/artist/a670e05a-cea8-4b37-bce9-d82daf1a0fa4",0],
+  ["Felipe Gordon","Bogotá","Colombia",-74.07,4.71,"Born in Bogotá","https://www.allmusic.com/artist/felipe-gordon-mn0003706076"],
+  ["Felix Da Housecat","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/b004d3c7-5402-4034-be67-13eeccc7b1af",0],
+  ["Fever Ray","Nacka","Sweden",18.164,59.31,"Born in Nacka","https://musicbrainz.org/artist/f7df5df4-4dfa-459d-972b-1ba051c15ddc",0],
+  ["Field Music","Sunderland","UK",-1.382,54.905,"Formed in Sunderland","https://musicbrainz.org/artist/a9ae7a19-be18-4737-8eb1-af560eb177de",0],
+  ["Filó Machado","Ribeirão Preto","Brazil",-47.81,-21.177,"Born in Ribeirão Preto","https://musicbrainz.org/artist/af4b0823-a3f1-4d80-9a9a-4dbc991d685a",0],
+  ["Fingers Inc.","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/6bf6b3f0-3388-481f-8ae8-4023e1a76d70",0],
+  ["Fink","St Ives","UK",-5.487,50.209,"Born in St Ives","https://musicbrainz.org/artist/aa1d542d-11c6-4bf3-8219-28a781de29ea",0],
+  ["Finley Quaye","Edinburgh","UK",-3.196,55.952,"Born in Edinburgh","https://musicbrainz.org/artist/e6fbff56-aee6-4f80-8f6f-d8c345694074",0],
+  ["Finn Rees","Hobart","Australia",147.33,-42.88,"Grew up in Hobart, Tasmania","https://thehobartmagazine.com.au/up-close-and-personal/"],
+  ["Fiona Apple","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/a9ee533f-8871-4f62-a6bb-91eb264abc90",1],
+  ["First Choice","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/bd1510da-7c76-4be3-a71e-9f5c71273176",0],
+  ["Fixers","Oxford","UK",-1.256,51.752,"Formed in Oxford","https://musicbrainz.org/artist/dd86a33c-64b3-4160-809c-2295c0d44532",0],
+  ["Flako","Chile","Chile",-72.319,-38.152,"Born in Chile","https://musicbrainz.org/artist/b8ed4de1-1eb5-4f71-af31-9323ea50d7b1",1],
+  ["Flavia Coelho","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/f8b9ba51-dee0-44a7-85ae-49562482b722",0],
+  ["Flavien Berger","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/32a59d96-37f6-4bb8-aaca-5730f94bf0e5",0],
+  ["Fleet Foxes","Seattle","US",-122.332,47.606,"Formed in Seattle","https://musicbrainz.org/artist/fa97dd36-1b82-43d7-a6e4-2adeafd59cef",0],
+  ["Flight Facilities","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/785e1c02-f535-4fc0-a1d6-23de849ebdcb",0],
+  ["Flo Morrissey","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/dc459b49-2fbb-4c7f-a3fa-b2c7cacb7508",0],
+  ["Floating Points","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/69d9c5ba-7bba-4cb7-ab32-8ccc48ad4f97",0],
+  ["Floetry","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/bd74fb1e-9cc5-46d2-ac64-d44c358db201",0],
+  ["Flora Purim","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/b1091eee-4198-4e66-8b15-05ae12b03353",0],
+  ["Florian Pellissier Quintet","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/cfa6d402-440b-4d53-9f4d-9cfbd2d4c467",1],
+  ["Flume","Sydney","Australia",151.207,-33.868,"Born in Sydney","https://musicbrainz.org/artist/35fd8d42-b4a6-4414-9827-8766bd0daa3c",0],
+  ["Flying Lotus","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/fc7376fe-1a6f-4414-b4a7-83f50ed59c92",0],
+  ["Foals","Oxford","UK",-1.256,51.752,"Formed in Oxford","https://musicbrainz.org/artist/6a65d878-fcd0-42cf-aff9-ca1d636a8bcc",0],
+  ["Folamour","Lyon","France",4.848,45.749,"Born in Lyon","https://musicbrainz.org/artist/6aa08af3-d00b-4de9-afa0-96aa1decad9e",0],
+  ["Fontaines D.C.","Dublin","Ireland",-6.249,53.333,"Formed in Dublin","https://musicbrainz.org/artist/fd87acc7-e0a0-4a45-bc2a-d2ab5c10be68",0],
+  ["Foo Fighters","Seattle","US",-122.332,47.606,"Formed in Seattle","https://musicbrainz.org/artist/67f66c07-6e61-4026-ade5-7e782fad3a5d",0],
+  ["Forest Law","Havering","UK",0.242,51.563,"Born in Hornchurch","https://musicbrainz.org/artist/cdf659d1-8bce-4bd3-bf76-475817dbfd04",1],
+  ["Fort Romeau","Chester","UK",-2.892,53.191,"Born in Chester","https://musicbrainz.org/artist/fb654a6e-8b88-44a3-86de-4068b834033d",0],
+  ["Foster The People","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/e0e1a584-dd0a-4bd1-88d1-c4c62895039d",0],
+  ["Four Tet","Wandsworth","UK",-0.184,51.452,"Born in Putney","https://musicbrainz.org/artist/3bcff06f-675a-451f-9075-99e8657047e8",1],
+  ["Four Tops","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/0d21b01f-21f2-419b-8d98-4158ba0c0aa4",0],
+  ["Foxy","Hialeah","US",-80.278,25.858,"Formed in Hialeah","https://musicbrainz.org/artist/3199d132-4ba1-4dc4-bef6-f024d0e2443b",0],
+  ["Foxygen","Westlake Village","US",-118.806,34.146,"Formed in Westlake Village","https://musicbrainz.org/artist/913e6848-6865-4717-ac5e-3bd9c22826be",0],
+  ["France Joli","Montréal","Canada",-73.588,45.509,"Born in Montréal","https://musicbrainz.org/artist/45306991-40ab-4cb4-be0c-2963bdc0b8d2",0],
+  ["Francis Bebey","Douala","Cameroon",9.704,4.048,"Born in Douala","https://musicbrainz.org/artist/fab6adab-b46f-45f8-8700-bc44408ba583",0],
+  ["Frank Ocean","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/e520459c-dff4-491d-a6e4-c97be35e0044",0],
+  ["Frank Sinatra","Hoboken","US",-74.032,40.744,"Born in Hoboken","https://musicbrainz.org/artist/197450cd-0124-4164-b723-3c22dd16494d",0],
+  ["Frank Turner","Manama","Bahrain",50.586,26.228,"Born in Manama","https://musicbrainz.org/artist/aca5718f-4f49-4439-b8f6-209db3f11757",0],
+  ["Frankie Bones","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/0032a067-7eae-4060-af4b-6bd47e04a32a",1],
+  ["Frankie Knuckles","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/b7a98e65-7ce4-4fab-8cf3-6b3ccda6115a",1],
+  ["Fred Everything","Gatineau","Canada",-75.702,45.477,"Born in Hull","https://musicbrainz.org/artist/f9d503e9-e137-4158-9975-cfc1844f8696",1],
+  ["Fred Wesley","Columbus, GA","US",-84.988,32.461,"Born in Columbus","https://musicbrainz.org/artist/5f7342e9-e1b2-4a8b-a622-c973838789cf",0],
+  ["Freddie Gibbs","Gary","US",-87.346,41.593,"Born in Gary","https://musicbrainz.org/artist/21645c31-fe1c-45a4-955c-3e172b12c3f9",0],
+  ["Freddie Hubbard","Indianapolis","US",-86.158,39.768,"Born in Indianapolis","https://musicbrainz.org/artist/59ae7a1a-f454-435b-8a5a-e327e692bb5a",0],
+  ["Frederic Rabold","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/f3fdcb24-2c65-4095-9909-82b988f53d10",0],
+  ["Free Nationals","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/a536dd07-131b-48ef-ab47-141b752ba082",0],
+  ["Freeez","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/adbd993c-fd28-4885-ad2d-0349546119ab",0],
+  ["Freestyle Fellowship","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/d283285b-5984-4214-ab5d-e70f9c96b63d",0],
+  ["Freestyle Orchestra","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/f4d32af2-fb57-44ec-8f46-3eda04f061db",0],
+  ["French Horn Rebellion","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/2808456b-4c88-4db3-af5c-bb16764b7572",1],
+  ["Fresh & Low","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/5447f9a1-7340-46c6-8d33-4b3ffa47c1e8",0],
+  ["Friendly Fires","Hertfordshire","UK",-0.265,51.811,"Formed in City of St Albans","https://musicbrainz.org/artist/ef656595-bbe8-4386-8953-be8df9f54472",1],
+  ["Friends","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/90b8db83-bdaf-4f6f-9a4e-d33395db57d5",1],
+  ["Funkadelic","Plainfield","US",-74.407,40.634,"Formed in Plainfield","https://musicbrainz.org/artist/cf042013-3edd-46c4-9b0e-a62faac98d0b",0],
+  ["Funkagenda","Maidstone","UK",0.517,51.267,"Born in Maidstone","https://musicbrainz.org/artist/94ec4e28-3b03-4cbc-ba98-2b83bac65a3b",0],
+  ["Funky Destination","Osijek","Croatia",18.694,45.551,"Born in Osijek","https://musicbrainz.org/artist/d51a0ed7-c1c7-42d1-afcc-52758e5c766b",0],
+  ["Future Islands","Greenville, NC","US",-77.366,35.613,"Formed in Greenville","https://musicbrainz.org/artist/74963434-dcb6-4b14-98cc-99873b06db66",0],
+  ["Fyfe Dangerfield","Birmingham","UK",-1.9,52.481,"Born in Moseley","https://musicbrainz.org/artist/11f453ab-b867-440b-9395-fcbbbddd6537",1],
+  ["G.C. Cameron","Jackson, MS","US",-90.185,32.299,"Born in Jackson","https://musicbrainz.org/artist/525ec1da-92b8-42b9-98c5-77b2212ea1ac",0],
+  ["G.Q.","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/a5f87ed6-f0f2-485f-a1c7-7ff64c899724",1],
+  ["GAGLE","Sendai","Japan",140.867,38.267,"Formed in Sendai","https://musicbrainz.org/artist/9496f740-eb95-46eb-a361-97953791b8ab",0],
+  ["GROUPLOVE","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/d8e41375-bd8d-4e39-9da7-f0c171e97086",0],
+  ["Gabriel & Dresden","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/7fedce48-0f20-442d-80fe-324c61339fc3",0],
+  ["Gabriele Poso","Carbonia","Italy",8.521,39.165,"Born in Carbonia","https://musicbrainz.org/artist/b9672e6e-813b-421b-9359-b0e0a63ed420",0],
+  ["Gaetano Partipilo","Bari","Italy",16.87,41.121,"Born in Bari","https://musicbrainz.org/artist/2125a14e-7b9b-495c-8f69-6cacd52db80c",0],
+  ["Gal Costa","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/fc63a914-272d-4b95-9221-61adcce6f793",0],
+  ["Galliano","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/5588744b-0032-48d2-9ea5-ac74defefcdd",0],
+  ["Garden City Movement","Tel Aviv","Israel",34.781,32.081,"Formed in Tel Aviv","https://musicbrainz.org/artist/480ed4c4-a771-401b-bff6-e1d7164f95a5",0],
+  ["Gary's Gang","New York","US",-74.006,40.714,"Formed in Queens","https://musicbrainz.org/artist/bdf0435f-4c35-4115-be37-2d6f6eec4b4a",1],
+  ["Gasper Lawal","Ogun","Nigeria",3.292,7.018,"Born in Ogun","https://musicbrainz.org/artist/75ff0171-e57a-4a0c-bb4f-d019bebba4aa",1],
+  ["Gato Barbieri","Argentina","Argentina",-64.173,-33.501,"Born in Argentina","https://musicbrainz.org/artist/406160eb-24ad-4880-83e0-5f48f077004b",1],
+  ["Gayle Adams","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/d5e51c99-000e-4cb9-96d3-0926c53fded7",0],
+  ["Gaz Coombes","Oxford","UK",-1.256,51.752,"Born in Oxford","https://musicbrainz.org/artist/c05a93d1-c9c4-41f4-8493-f55858c8212d",0],
+  ["Geese","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/e0c97a4d-c392-41a9-a374-57af3e3eeab3",1],
+  ["Gelson Oliveira","Porto Alegre","Brazil",-51.23,-30.033,"Born in Porto Alegre","https://musicbrainz.org/artist/62c673e1-3b7d-4c7c-8da4-f079ebfac3fc",0],
+  ["Gene Ammons","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/00dbf694-d614-44cc-91d3-21bf18800e3d",0],
+  ["Gene Harris","Michigan","US",-84.948,43.434,"Born in Michigan","https://musicbrainz.org/artist/1dbdc230-fe9c-4d71-b72e-88ba98800167",1],
+  ["Generationals","New Orleans","US",-90.075,29.955,"Formed in New Orleans","https://musicbrainz.org/artist/11f34bce-298f-4527-a5eb-28cafee71c4f",0],
+  ["Genesis","Godalming","UK",-0.615,51.186,"Formed in Godalming","https://musicbrainz.org/artist/8e3fcd7d-bda1-4ca0-b987-b8528d2ee74e",0],
+  ["Gengahr","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/bbfee68d-1544-47cb-be5a-98e879bbe3ad",0],
+  ["Gentleman's Dub Club","Leeds","UK",-1.478,53.811,"Formed in Leeds","https://musicbrainz.org/artist/71333d03-2241-46ea-83c5-bd7a4cb2f913",1],
+  ["George Clinton","Kannapolis","US",-80.622,35.487,"Born in Kannapolis","https://musicbrainz.org/artist/84683370-5eae-418b-acd8-883ac028a8a0",0],
+  ["George Ezra","Bristol","UK",-2.597,51.455,"Born in Bristol","https://musicbrainz.org/artist/2c5e2a98-d9ea-46b5-9618-d9bb4863a920",0],
+  ["George FitzGerald","Watford","UK",-0.396,51.655,"Born in Watford","https://musicbrainz.org/artist/ffa167fb-530d-4a46-8874-8511e39a9f57",0],
+  ["Georgia Anne Muldrow","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/caf1cb4b-5bd0-4b4c-aecf-53de52cd18d1",0],
+  ["Geowulf","Sunshine Coast","Australia",153.08,-26.657,"Born in Sunshine Coast","https://musicbrainz.org/artist/1976f81d-fb04-4e2a-90d0-e297b5a99892",0],
+  ["Gerald Mitchell","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/d476130e-2a22-42e0-a3de-877b49b1ef7e",0],
+  ["Geraldine Hunt","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/6e7ee74b-ecbe-4b6e-99d2-eac842208520",0],
+  ["Gerardo Frisina","Milan","Italy",9.19,45.46,"Born and raised in Milan","https://www.allmusic.com/artist/gerardo-frisina-mn0000547655"],
+  ["Geri Allen","Pontiac","US",-83.291,42.639,"Born in Pontiac","https://musicbrainz.org/artist/4d688d75-12e3-481d-bd0d-e4b0cf6cd719",0],
+  ["Get Cape. Wear Cape. Fly","Southend-on-Sea","UK",0.732,51.55,"Born in Southend-on-Sea","https://musicbrainz.org/artist/000d90ec-d64c-48a1-b775-e726fd240e9f",1],
+  ["Gilberto Gil","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/cf6b70f6-2616-481c-912c-0263cabfc974",0],
+  ["Gino Soccio","Westmount","Canada",-73.599,45.483,"Born in Westmount","https://musicbrainz.org/artist/222d2ac7-08e7-47be-8df5-49098b79caee",0],
+  ["Giorgio Lopez","Napoli","Italy",14.268,40.852,"Born in Napoli","https://musicbrainz.org/artist/5e736611-2e3c-491d-9122-1027f4169d2c",0],
+  ["Giorgio Moroder","Urtijëi","Italy",11.672,46.576,"Born in Urtijëi","https://musicbrainz.org/artist/38dd6337-19ae-4793-ab4b-313eff523457",0],
+  ["Girl Ultra","Ciudad de México","Mexico",-99.128,19.428,"Born in Ciudad de México","https://musicbrainz.org/artist/722c286b-39aa-4757-ad40-d2e5550bd254",0],
+  ["Gladys Knight & The Pips","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/ca825016-f7fd-4ccf-a523-6ee36ea88828",0],
+  ["Glamma Kid","Hackney","UK",-0.052,51.552,"Born in Hackney","https://musicbrainz.org/artist/71a82169-2230-4eb6-89f8-686bd398c3e5",1],
+  ["Glass Animals","Oxford","UK",-1.256,51.752,"Formed in Oxford","https://musicbrainz.org/artist/20395131-fbde-43ce-b141-b700cfdae99c",0],
+  ["Glass Beams","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/5bb54b77-2caa-4377-bdc3-3b8c0f5e507f",0],
+  ["Glass Candy","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/ca94595e-955a-495c-8ba1-25eebd9609a9",0],
+  ["Glenn Jones","Jacksonville, FL","US",-81.656,30.332,"Born in Jacksonville","https://musicbrainz.org/artist/4862f06e-8d8a-4fe4-b44a-b343170c711f",0],
+  ["Glenn Underground","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/dde821f9-8847-4dc4-a20a-d909d869567b",0],
+  ["Gloria Ann Taylor","West Virginia","US",-80.713,38.642,"Born in West Virginia","https://musicbrainz.org/artist/18131ab9-2768-4a82-9444-1552f96b3a9d",1],
+  ["Gloria Estefan","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/becd8cc6-a453-4183-af88-dedaaec859a6",0],
+  ["Gloria Gaynor","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/d5c51c36-ac67-4727-91ed-ee9f0df81a2d",0],
+  ["Gnarls Barkley","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/a47c3aa2-7d87-475c-a2c7-1e2047dafb09",0],
+  ["GoGo Penguin","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/b328de0e-ee48-4d74-9d36-7c7ee16ffc69",0],
+  ["Goat","Norrbotten","Sweden",20.453,66.837,"Formed in Pajala Municipality","https://musicbrainz.org/artist/6738d800-5160-4959-b78a-ae12c5dba3d0",1],
+  ["Gold Panda","Southwark","UK",-0.066,51.466,"Born in Peckham","https://musicbrainz.org/artist/bfbccd40-1a06-4ee7-b24d-b2f8cc714fa9",1],
+  ["GoldLink","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/7cb6e306-a75b-48b4-be00-2c4aa6bbe3a8",0],
+  ["Goldfrapp","Bath","UK",-2.362,51.375,"Formed in Bath","https://musicbrainz.org/artist/7b885d42-3c41-4f43-9944-a5855ec5155e",0],
+  ["Goldie","Walsall","UK",-1.952,52.602,"Born in Walsall","https://musicbrainz.org/artist/c5393047-0c44-48eb-b5a8-070759f04371",1],
+  ["Gorillaz","Essex","UK",0.496,51.771,"Formed in Essex","https://musicbrainz.org/artist/e21857d5-3256-4547-afb3-4b6ded592596",1],
+  ["Gotan Project","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/66cc244d-6f96-4668-a6e9-0f9cd5acc940",0],
+  ["Grachan Moncur III","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/2098836b-6ee4-45fd-a5cc-0ab0782360e8",0],
+  ["Graham Collier","Tynemouth","UK",-1.426,55.018,"Born in Tynemouth","https://musicbrainz.org/artist/300e9f75-7602-44a6-b870-038012dd64e7",0],
+  ["Grand Puba","New Rochelle","US",-73.782,40.911,"Born in New Rochelle","https://musicbrainz.org/artist/fabe923b-4c57-4f77-b98a-198bf6ddc1b5",0],
+  ["Grandmaster Flash & The Furious Five","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/1390d663-2f56-4b41-9f75-f45ba489250b",1],
+  ["Grant Green","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/1a88b270-d763-48d5-a62c-2bb9cabb140c",0],
+  ["Grant Nelson","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/3b0adc13-b1d2-4ce9-9f7b-fc4f9dbfabbb",0],
+  ["Greentea Peng","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/2443a94a-03a6-4f0e-a369-ecda74af1c9f",0],
+  ["Greg Foat","Ventnor","UK",-1.21,50.59,"Born in Ventnor on the Isle of Wight","https://www.allmusic.com/artist/greg-foat-mn0001540942"],
+  ["Gregory Hines","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/13aaa140-a087-42c7-928d-5a158a514f49",0],
+  ["Gregory Isaacs","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/9abff216-e204-4dbc-9849-d1dbe1fbbda8",1],
+  ["Gregory Porter","Sacramento","US",-121.494,38.582,"Born in Sacramento","https://musicbrainz.org/artist/7ac1e33f-0cdf-4e81-b914-41830700d746",0],
+  ["Gretchen Parlato","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/e113c220-87a8-4aa3-9edb-f52578084d65",0],
+  ["Greyboy","San Diego","US",-117.165,32.716,"Born in San Diego","https://musicbrainz.org/artist/a580aa0d-b1bb-4e5a-9591-de832ed3ac1b",0],
+  ["Grimes","Vancouver","Canada",-123.119,49.25,"Born in Vancouver","https://musicbrainz.org/artist/7e5a2a59-6d9f-4a17-b7c2-e1eedb7bd222",0],
+  ["Grizzly Bear","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/59a7fbcb-ff74-494d-abd0-9c82359040c9",1],
+  ["Groove Armada","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/35723b60-732e-4bd8-957f-320b416e7b7f",0],
+  ["Grover Washington, Jr.","Buffalo","US",-78.878,42.886,"Born in Buffalo","https://musicbrainz.org/artist/c60e178f-36f1-4169-9c03-84addbdbf104",0],
+  ["Gruff Rhys","Haverfordwest","UK",-4.969,51.802,"Born in Haverfordwest","https://musicbrainz.org/artist/254caf14-7b63-47d1-aa9f-acc7cb541814",0],
+  ["Grum","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/ec4a9bed-1a6e-4b74-ac3e-53bbcea1bb94",0],
+  ["Grupo Magnético","Edinburgh","UK",-3.19,55.95,"Salsa band formed in Edinburgh","https://www.latinolife.co.uk/articles/lukas-music-winners-2019"],
+  ["Gui Boratto","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/f3e2ad21-900e-46a0-8597-2a3e457a7c27",0],
+  ["Guillemots","Birmingham","UK",-1.9,52.481,"Formed in Birmingham","https://musicbrainz.org/artist/42555956-bf57-4240-aadf-b58e6762932c",0],
+  ["Guillermo Portabales","Cienfuegos","Cuba",-80.483,22.325,"Born in Cienfuegos","https://musicbrainz.org/artist/ea562209-d706-401a-8b18-0e832980aae4",1],
+  ["Guru","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/215c6ab2-7888-4061-bd56-9fb650328106",0],
+  ["Gusto","Trenton","US",-74.743,40.217,"Born in Trenton","https://musicbrainz.org/artist/71d819d7-5119-4bf3-88e1-f7a1de993328",0],
+  ["Guts","Boulogne-Billancourt","France",2.241,48.836,"Born in Boulogne-Billancourt","https://musicbrainz.org/artist/a1f8f29c-4163-48d1-9469-35f74e61ee4e",0],
+  ["Guy Mitchell","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/2b898b19-07bd-493e-b63c-6b59f2305dfa",0],
+  ["Gyedu-Blay Ambolley","Ghana","Ghana",-1.037,7.718,"Born in Ghana","https://musicbrainz.org/artist/ad93763f-9bab-4a3f-a476-22fc9504bef3",1],
+  ["HAIM","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/aef06569-098f-4218-a577-b413944d9493",0],
+  ["HNNY","Malmö","Sweden",13.001,55.606,"Born in Malmö","https://musicbrainz.org/artist/1292fb51-2c42-4c3e-b726-7e8cf0d51715",0],
+  ["HUGEL","France","France",2.552,46.696,"Born in France","https://musicbrainz.org/artist/eead7215-59da-45f5-b719-62f349ef4133",1],
+  ["Hamilton Leithauser","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/6b82c839-ea15-4d3b-96f1-d1be924e9cb7",0],
+  ["Hank Crawford","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/7892bb19-96be-4e3a-b537-208700210a3f",0],
+  ["Hannah Cohen","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/21137b4f-85b6-4c7e-8840-d9ab5483891f",0],
+  ["Happy Mondays","Little Hulton","UK",-2.417,53.533,"Formed in Little Hulton","https://musicbrainz.org/artist/01f4fb92-6bf0-4de5-83dc-3fe194e763bf",0],
+  ["Har Mar Superstar","Marshall","US",-95.788,44.447,"Born in Marshall","https://musicbrainz.org/artist/5739643e-3037-4349-8ceb-73e337158f2c",0],
+  ["Hard-Fi","Staines-upon-Thames","UK",-0.506,51.431,"Formed in Staines-upon-Thames","https://musicbrainz.org/artist/46d18823-6a15-49ee-8376-c5f7a49530a6",0],
+  ["Hareton Salvanini","Bauru","Brazil",-49.061,-22.315,"Born in Bauru","https://musicbrainz.org/artist/9e62e65c-2644-46b9-a9a9-f9c37da4c1f5",0],
+  ["Harold Melvin & The Blue Notes","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/4ef24a03-45e8-40b3-b780-955bec848555",0],
+  ["Harri Stojka Express","Wien","Austria",16.372,48.209,"Formed in Wien","https://musicbrainz.org/artist/fb9dc44a-a0c1-4059-9d83-d2b694bb488f",0],
+  ["Harrison BDP","Cardiff","UK",-3.18,51.48,"Born in Cardiff","https://musicbrainz.org/artist/768402c6-83ec-44a7-b05c-81c67c22d8b7",0],
+  ["Harry Beckett","Bridgetown","Barbados",-59.62,13.107,"Born in Bridgetown","https://musicbrainz.org/artist/7eca5f99-b79a-43e8-8e27-163224d08548",0],
+  ["Harry Mosco","Enugu","Nigeria",7.384,6.554,"Born in Enugu","https://musicbrainz.org/artist/0551e25d-d86b-4af0-9ce3-d1890d536eb1",1],
+  ["Harvey Mason","Atlantic City","US",-74.423,39.364,"Born in Atlantic City","https://musicbrainz.org/artist/1081d9bb-17fa-43cf-8b2e-05f7e6029f70",0],
+  ["Hayden James","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/af3d88d4-ba94-44b4-9a78-87976f1acd42",0],
+  ["Hazel Scott","Port of Spain","Trinidad and Tobago",-61.519,10.667,"Born in Port of Spain","https://musicbrainz.org/artist/a3f751eb-f652-4c0d-9c69-38ea299e743d",0],
+  ["Hector Lavoe","Ponce","Puerto Rico",-66.624,18.01,"Born in Ponce","https://musicbrainz.org/artist/2cf18512-c129-482b-aff1-7430a1a7850b",0],
+  ["Hector Rivera","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/3ead0277-5930-477c-b597-5e218fd18951",1],
+  ["Hector Zazou","Sidi Bel Abbès","Algeria",-0.587,34.834,"Born in Sidi Bel Abbès","https://musicbrainz.org/artist/00e9cc4c-e91c-4e2e-8e3b-bd7403139ac5",1],
+  ["Helio Matheus","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/9be74a17-2c83-4d34-b1f2-16ddf144201c",0],
+  ["Henri Texier","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/2d1750ec-4d5b-4388-bac4-bbd753394fce",0],
+  ["Henri-Pierre Noel","Haiti","Haiti",-72.224,19.264,"Born in Haiti","https://musicbrainz.org/artist/696bf768-ce75-46a6-b922-2147a9252792",1],
+  ["Herbie Mann","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/04271c28-b9a7-4724-b7fd-022409fbce60",1],
+  ["Hercules & Love Affair","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/b62ecfe7-b2e6-4d40-b7d2-8f12d3f51ed6",0],
+  ["Here We Go Magic","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/e0546ff4-b8dd-45cb-bf8d-9696ea77bcaf",1],
+  ["Hermanos Gutiérrez","Zürich","Switzerland",8.661,47.43,"Formed in Zürich","https://musicbrainz.org/artist/82b922a4-410d-4b89-ac2e-c0d1f00136cd",1],
+  ["Hermitude","Australia","Australia",134.05,-24.13,"Formed in City of Blue Mountains","https://musicbrainz.org/artist/3b8e479e-c3c9-4500-8a8f-394c290afde4",1],
+  ["Hiatus Kaiyote","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/55c03773-59ea-4d4e-9057-87c2ecab005d",0],
+  ["Hidden Spheres","Kegworth","UK",-1.28,52.84,"Tom Harris grew up in Kegworth","https://medium.com/%40MMagazinePRS/interview-hidden-spheres-4286571bb12e"],
+  ["High Contrast","Penarth","UK",-3.173,51.439,"Born in Penarth","https://musicbrainz.org/artist/889b69e3-7b18-4889-b953-9f2931597204",0],
+  ["High Fashion","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/4c2bce89-ae1a-40b4-9e1f-53c75eb0012b",0],
+  ["Hinds","Madrid","Spain",-3.703,40.416,"Formed in Madrid","https://musicbrainz.org/artist/615ba4a9-e5d2-45dc-bf75-a1b444a33fc9",0],
+  ["Hockey","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/628a6768-fe5c-4306-979c-09a5fc429d16",0],
+  ["Hollie Cook","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/806139a2-556b-45d8-bc5e-93e3d898e4ad",0],
+  ["Holly Miranda","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/a5bc566e-e8ce-4a44-ba53-8f18202dd2ec",0],
+  ["Holy Ghost!","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/3c0d5463-6688-4f4a-8273-a191657d8084",1],
+  ["Homeboy Sandman","New York","US",-74.006,40.714,"Born in Queens","https://musicbrainz.org/artist/65eaa552-1149-4b42-888e-6d6e4affdbff",1],
+  ["Honey Dijon","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/740c6238-3f5d-4e63-8836-826ad6c611ab",0],
+  ["Hooton Tennis Club","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/d120646a-3ca5-478b-b2d9-8830e6c9048d",0],
+  ["Horace Andy","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/2027b08d-45b1-4fb5-aa6d-f6ccc4db78e5",1],
+  ["Horace Silver","Norwalk","US",-73.408,41.118,"Born in Norwalk","https://musicbrainz.org/artist/d185d986-ee96-4fd3-bd61-8c848a4765b6",0],
+  ["Horatio Luna","Melbourne","Australia",144.96,-37.81,"Henry Hicks, from Melbourne","https://www.undertheradar.co.nz/gig/84321/Elemental-Jazz---The-Lahaar--Phoebe-Rings-With-Djs.utr"],
+  ["Hot 8 Brass Band","New Orleans","US",-90.075,29.955,"Formed in New Orleans","https://musicbrainz.org/artist/a13d7621-b81c-4cf5-87ac-eb7e86dda70f",0],
+  ["Hot Chip","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/d8915e13-d67a-4aa0-9c0b-1f126af951af",0],
+  ["Hot Hot Heat","Shawnigan Lake","Canada",-123.645,48.651,"Formed in Shawnigan Lake","https://musicbrainz.org/artist/0e0dd9da-5878-4c46-9a9a-6df43abb5c96",0],
+  ["Hot Natured","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/7104e618-635e-49f8-b165-08c70f71d6b8",0],
+  ["Hot Toddy","UK","UK",-2.116,54.403,"Born in the UK","https://musicbrainz.org/artist/ed357aa7-2585-4148-9231-ca9151693f0f",1],
+  ["Hotmood","Mexico","Mexico",-102.289,23.92,"Born in Mexico","https://musicbrainz.org/artist/68f5f25d-dffa-4aba-a92a-b511c85e3674",1],
+  ["Hovvdy","Austin","US",-97.743,30.267,"Formed in Austin","https://musicbrainz.org/artist/545fce1f-f8d6-46e8-8e01-60a911216541",0],
+  ["How To Dress Well","Boulder","US",-105.271,40.015,"Born in Boulder","https://musicbrainz.org/artist/50a5520c-454a-4d5d-ab74-d442b58e7304",0],
+  ["Hugh Masekela","Witbank","South Africa",29.233,-25.871,"Born in Witbank","https://musicbrainz.org/artist/83a2e0fb-3d9b-46ff-b383-3dde54c15297",0],
+  ["Hundred Reasons","Aldershot","UK",-0.764,51.248,"Formed in Aldershot","https://musicbrainz.org/artist/32301b5a-a2eb-4575-a070-cc661feb003c",0],
+  ["Hyldon","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/88565ca6-ba92-4c71-898e-ef8ed80266d9",0],
+  ["Hyper Go Go","Colchester","UK",0.904,51.889,"Formed in Colchester","https://musicbrainz.org/artist/54f5d294-b06d-4d31-8871-9ddbd7b1f479",0],
+  ["Hypnotic Brass Ensemble","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/cc37d0c1-493d-487e-9694-3cf48ae6370d",0],
+  ["Héctor Lavoe","Ponce","Puerto Rico",-66.624,18.01,"Born in Ponce","https://musicbrainz.org/artist/2cf18512-c129-482b-aff1-7430a1a7850b",0],
+  ["I Am Kloot","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/7bd92ac9-6b2e-4e88-812a-60499ec60a9d",0],
+  ["I Monster","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/f3c3803a-3149-467a-a816-c667146f3bed",0],
+  ["I'm From Barcelona","Jönköping","Sweden",14.156,57.781,"Formed in Jönköping","https://musicbrainz.org/artist/fa0daf56-e94c-4007-9a00-4d1b05d85f96",0],
+  ["I, Ced","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/70c949ee-d4a6-490d-929a-9b07839d2c5e",0],
+  ["I. JORDAN","Doncaster","UK",-1.131,53.523,"Born in Doncaster","https://musicbrainz.org/artist/7a95cc33-3541-4269-8e2f-42453d69b7a9",0],
+  ["I:Cube","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/979d10bc-d1b9-41b1-8a87-7a7c68cbd885",0],
+  ["IAMDDB","Lisboa","Portugal",-9.15,38.725,"Born in Lisboa","https://musicbrainz.org/artist/6325d146-cc5e-4caa-b56e-2d5aa0ee15f7",0],
+  ["Ian Brown","Warrington","UK",-2.555,53.377,"Born in Warrington","https://musicbrainz.org/artist/182d5d8a-94c7-4ef4-8222-a1838353a37b",1],
+  ["Ian Pooley","Mainz","Germany",8.28,49.982,"Born in Mainz","https://musicbrainz.org/artist/2c68a581-5b3a-45b8-a0b1-39c40873277a",0],
+  ["Ibrahim Ferrer","San Luis","Cuba",-75.85,20.188,"Born in San Luis","https://musicbrainz.org/artist/a61930ae-dfe3-4574-bc5b-b0fa8d8efb62",0],
+  ["Ice Cube","Los Angeles","US",-118.244,34.052,"Born in Crenshaw","https://musicbrainz.org/artist/1d11e2a1-4531-4d61-a8c7-7b5c6a608fd2",1],
+  ["Ichiko Aoba","Urayasu","Japan",139.901,35.659,"Born in Urayasu","https://musicbrainz.org/artist/fc3ae4dd-dcc5-4f99-a865-6bc1a5c9b705",0],
+  ["Idlewild","Edinburgh","UK",-3.196,55.952,"Formed in Edinburgh","https://musicbrainz.org/artist/64d62f45-e001-40a1-a055-c3545fcc14de",0],
+  ["Idris Ackamoor","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/82a50a40-c698-4aa8-be6a-7f7fbf86bc98",0],
+  ["Idris Muhammad","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/318c02c2-d766-4843-9035-e186531fc98c",0],
+  ["Ike & Tina Turner","Illinois","US",-89.199,39.946,"Formed in East St. Louis","https://musicbrainz.org/artist/1c7b3786-b99a-40ab-81e4-f3056da19e13",1],
+  ["Illa J","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/cd8311c0-71b4-463b-aeff-dc84683c46be",0],
+  ["Imagination","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f4038a4a-77af-4363-a2a8-5d847bb7f1ba",0],
+  ["Inaya Day","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/82cbed2d-f9cc-40c9-8a8b-957db0123459",0],
+  ["Incognito","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/68fb131b-858d-4b7f-93b8-5b1924908421",0],
+  ["Incubus","California","US",-119.591,36.75,"Formed in Calabasas","https://musicbrainz.org/artist/e3e0abcd-7671-4482-a9d8-462f5acc9be5",1],
+  ["Infinity","Richmond","US",-77.46,37.554,"Formed in Richmond","https://musicbrainz.org/artist/957fc35f-f67b-46e9-824d-6e3e3c479974",0],
+  ["Inner City","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/65a8e571-8a08-433f-a5bf-ead38c269ea6",0],
+  ["Inner Life","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/5a1b05f4-493f-4f32-939c-e1556e2069fe",0],
+  ["Innerzone Orchestra","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/80237f9f-77d9-4c61-9457-40c724e85b2c",0],
+  ["Instant Funk","Trenton","US",-74.743,40.217,"Formed in Trenton","https://musicbrainz.org/artist/1658b247-7a13-439f-911e-5791ba9df3d6",0],
+  ["Irma Thomas","Ponchatoula","US",-90.442,30.439,"Born in Ponchatoula","https://musicbrainz.org/artist/710c7ffa-977e-4431-9f00-c8d4eddf6808",0],
+  ["Isaac Hayes","Covington","US",-89.647,35.564,"Born in Covington","https://musicbrainz.org/artist/a2361c7d-ddb6-41c1-a9a0-be09fbbb8d21",0],
+  ["Isobella Burnham","UK","UK",-2.116,54.403,"Born in the UK","https://musicbrainz.org/artist/3f4304cb-4a54-4dc3-aa4a-ed205f2e34a8",1],
+  ["Isolée","Frankfurt am Main","Germany",8.684,50.115,"Born in Frankfurt am Main","https://musicbrainz.org/artist/4c99c0b4-5d46-44d2-8c49-ba47a522b016",0],
+  ["Ivan Ave","Rjukan","Norway",8.594,59.879,"Born in Rjukan","https://musicbrainz.org/artist/716ec250-83b9-464c-8321-31bd565ef989",0],
+  ["Ivan Conti","Rio de Janeiro (state)","Brazil",-43.115,-22.405,"Born in Rio de Janeiro","https://musicbrainz.org/artist/ca70ca01-8b43-4198-b957-c075b8671399",1],
+  ["Ivy Sole","Charlotte","US",-80.843,35.227,"Born in Charlotte","https://musicbrainz.org/artist/c8663105-7e85-4f99-b09b-97f116823794",0],
+  ["Izzy Bizu","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/9ed99a76-6c01-455e-9e3d-a233e48ece45",0],
+  ["J A Y E L E C T R O N I C A","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/8bf283b9-b1e2-4632-a953-eacd212a543e",0],
+  ["J Dilla","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/cbcbb22c-3a8d-46af-b4ba-09c98f0d7931",0],
+  ["J Mascis","Amherst","US",-72.519,42.367,"Born in Amherst","https://musicbrainz.org/artist/82315599-2215-4c3e-a36f-87be58d06ec0",0],
+  ["J-Live","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/1c15deec-f162-48dd-a759-f79cc64f5382",1],
+  ["J. Cole","Frankfurt am Main","Germany",8.684,50.115,"Born in Frankfurt am Main","https://musicbrainz.org/artist/875203e1-8e58-4b86-8dcb-7190faf411c5",0],
+  ["J. Ivy","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/2f39cc02-3dbb-4529-ab02-51aadbe7e4e1",0],
+  ["J. Rawls","Columbus, OH","US",-82.999,39.961,"Born in Columbus","https://musicbrainz.org/artist/4317ea1a-cf4e-45a0-8d9f-bb9e45b87147",0],
+  ["J.J. Johnson","Indianapolis","US",-86.158,39.768,"Born in Indianapolis","https://musicbrainz.org/artist/33e50556-d4be-421b-a5d1-644bd536ec07",0],
+  ["J.R. Bailey","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/05bda946-628d-49b9-8b35-28f8d8f3111e",0],
+  ["JAŸ-Z","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/f82bcf78-5b69-4622-a5ef-73800768d9ac",1],
+  ["JIMMY EDGAR","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/fa263cb3-205f-4a7f-91e1-94e3df52abe8",0],
+  ["JMSN","Eastpointe","US",-82.956,42.468,"Born in Eastpointe","https://musicbrainz.org/artist/773bc0c0-a4ae-45a9-b71d-356174b67c08",0],
+  ["Jack DeJohnette","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/f2d13d28-6f74-4dd5-b596-8bd0b6f67615",0],
+  ["Jack Johnson","Hawaii","US",-157.999,21.492,"Born in Hauʻula","https://musicbrainz.org/artist/ff6e677f-91dd-4986-a174-8db0474b1799",1],
+  ["Jack Penate","Blackheath","UK",0.008,51.465,"Born in Blackheath","https://musicbrainz.org/artist/9b64cf5d-1f4a-45b5-a84a-5109a88f178f",0],
+  ["Jackie McLean","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/5b6993ef-14af-4374-aa91-d42622b133d1",0],
+  ["Jackie Moore","Jacksonville, FL","US",-81.656,30.332,"Born in Jacksonville","https://musicbrainz.org/artist/b785d1b7-42ed-4b1f-b447-19250c554edd",0],
+  ["Jackie Shane","Nashville","US",-86.784,36.166,"Born in Nashville","https://musicbrainz.org/artist/4a42c82e-7c16-4d1e-8fab-ebc70b294656",0],
+  ["Jackie Wilson","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/f0bf4fa0-028e-452f-82d3-7d4375e105dd",0],
+  ["Jacob Collier","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/1df15ee0-b52b-4315-9cb9-bc5a27a685e9",0],
+  ["Jacques Greene","Montréal","Canada",-73.588,45.509,"Born in Montréal","https://musicbrainz.org/artist/a64a323b-4df9-48b5-a277-4cfc3f30a34f",0],
+  ["Jacques Renault","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/6336c427-13ba-43ec-87b4-a3763903564b",0],
+  ["Jae Mason","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/b508b47b-9ced-48a4-94a5-b7f3ccf7b053",0],
+  ["Jagwar Ma","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/5b933654-f58b-438c-8652-90567e5495a1",0],
+  ["Jaheim","New Brunswick","US",-74.452,40.486,"Born in New Brunswick","https://musicbrainz.org/artist/3a9cf658-0f0b-410e-b07e-8cf7eee53169",0],
+  ["Jai Paul","Harrow","UK",-0.333,51.589,"Born in Rayners Lane","https://musicbrainz.org/artist/312183e0-64ff-48df-a9f4-0804ca23a7d3",1],
+  ["Jake Bugg","Nottingham","UK",-1.151,52.954,"Born in Clifton","https://musicbrainz.org/artist/0d9905e6-add6-4713-94ca-9f686f9b5e9b",1],
+  ["Jaleel Shaw","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/33bba978-5cf5-43e4-a247-ae183779dae1",0],
+  ["Jalen Ngonda","Wheaton","US",-77.055,39.04,"Born in Wheaton","https://musicbrainz.org/artist/869851f6-ad0d-4359-98d3-3ea4ae72d543",0],
+  ["James","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/a2accb58-6099-4cb5-a3c8-f6332f364db5",0],
+  ["James Blake","Enfield","UK",-0.091,51.644,"Born in Enfield","https://musicbrainz.org/artist/8dc08b1f-e393-4f85-a5dd-300f7693a8b8",1],
+  ["James Brown","Barnwell","US",-81.359,33.245,"Born in Barnwell","https://musicbrainz.org/artist/20ff3303-4fe2-4a47-a1b6-291e26aa3438",0],
+  ["James Ingram","Akron","US",-81.519,41.081,"Born in Akron","https://musicbrainz.org/artist/1c9d555e-d20a-46d9-93a3-bf7e0d263ece",0],
+  ["James Moody","Savannah","US",-81.1,32.084,"Born in Savannah","https://musicbrainz.org/artist/cb8c8b87-a52d-4a7e-b168-983ca8e60b14",0],
+  ["James Vincent McMorrow","Dublin","Ireland",-6.249,53.333,"Born in Dublin","https://musicbrainz.org/artist/3b7b1fd3-6952-4aa8-9467-40b105d1039b",0],
+  ["Jamie Lidell","Cambridgeshire","UK",0.016,52.348,"Born in Cambridgeshire","https://musicbrainz.org/artist/0daf1c34-212a-442f-905d-c44f2adcc020",1],
+  ["Jamie McDermott","Scarborough","UK",-0.404,54.28,"Born in Scarborough","https://musicbrainz.org/artist/ba508a64-bb22-4689-8d06-ace0aac52f13",0],
+  ["Jamie T","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/bc883961-64d4-46b3-8b1c-64009854291c",1],
+  ["Jamie T.","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/bc883961-64d4-46b3-8b1c-64009854291c",1],
+  ["Jamie Woon","Kingston upon Thames","UK",-0.27,51.392,"Born in New Malden","https://musicbrainz.org/artist/62564a24-1b7e-4485-88d1-0c2dc0a749b6",1],
+  ["Jamie xx","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/d1515727-4a93-4c0d-88cb-d7a9fce01879",0],
+  ["Jamila Woods","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/a357b4fb-b0ca-4b4e-9b6b-2030bb2ce2d6",0],
+  ["Jamiroquai","Ealing","UK",-0.321,51.52,"Formed in Ealing","https://musicbrainz.org/artist/f4857fb9-e255-4dc6-bd01-e4ca7cc68544",1],
+  ["Janelle Monáe","Kansas City","US",-94.627,39.114,"Born in Kansas City","https://musicbrainz.org/artist/ee190f6b-7d98-43ec-b924-da5f8018eca0",0],
+  ["Janet Kay","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/1612315d-6364-49b4-b5ef-155b0570e24a",0],
+  ["Jape","Dublin","Ireland",-6.249,53.333,"Formed in Dublin","https://musicbrainz.org/artist/6272b7c7-db53-491d-980d-8a97b9064cc9",0],
+  ["Jarrod Lawson","Redwood City","US",-122.236,37.485,"Born in Redwood City","https://musicbrainz.org/artist/8873ac36-d51d-465c-86dc-9acd007d666c",0],
+  ["Jasmine Myra","Leeds","UK",-1.548,53.797,"Born in Leeds","https://musicbrainz.org/artist/5a97aef5-ca14-4711-ac55-5df1c3a28cea",0],
+  ["Jay Electronica","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/8bf283b9-b1e2-4632-a953-eacd212a543e",0],
+  ["Jay-U Experience","Nigeria","Nigeria",7.503,9.44,"Formed in Nigeria","https://musicbrainz.org/artist/7b7f3dd2-3b12-4ed0-bd25-c2eb0c2b907d",1],
+  ["Jay-Z","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/f82bcf78-5b69-4622-a5ef-73800768d9ac",1],
+  ["Jayda G","Canada","Canada",-101.911,60.324,"Born in Canada","https://musicbrainz.org/artist/b6ba12ae-1304-46b3-b96b-9be22dbdab4a",1],
+  ["Jaye P. Morgan","Mancos","US",-108.289,37.345,"Born in Mancos","https://musicbrainz.org/artist/41f1eaba-76d6-4d23-bf0b-c3ab5820a076",0],
+  ["Jazmine Sullivan","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/6f92929a-6381-48ac-b348-83b43b9cf646",0],
+  ["Jazz Jamaica","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/abdde564-07f3-4a67-8b5c-5e297f8386d3",0],
+  ["Jazzanova","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/b5a6ea29-3065-4869-ac66-a44002e55d4d",0],
+  ["Jazzinuf","South Korea","South Korea",128.13,36.385,"Born in South Korea","https://musicbrainz.org/artist/a67c1a00-4c36-4acf-97ec-256f01a69bcd",1],
+  ["Jazzmeia Horn","Dallas","US",-96.807,32.783,"Born in Dallas","https://musicbrainz.org/artist/4d66fdee-8db7-4f84-a98e-fbde2c582db7",0],
+  ["Jazztronik","Kawaguchi","Japan",139.711,35.805,"Born in Kawaguchi","https://musicbrainz.org/artist/56c6ebf8-a19d-4462-913d-049f954608ed",0],
+  ["Jean Knight","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/4a8d9623-4d6c-4b7c-8dc5-5d5319ab8a20",0],
+  ["Jean Toussaint","Saint Thomas","U.S. Virgin Islands",-64.926,18.354,"Born in Saint Thomas","https://musicbrainz.org/artist/d3da4ae7-1632-453b-858f-16f4a23c1e8f",1],
+  ["Jean-Luc Ponty","Avranches","France",-1.357,48.684,"Born in Avranches","https://musicbrainz.org/artist/44cd4e2e-0a6a-4cd1-a2a7-e23d9f33df78",0],
+  ["Jeb Loy Nichols","Lander","US",-108.731,42.833,"Born in Lander","https://musicbrainz.org/artist/1b4c4778-43a4-4983-9439-bb201bf84055",0],
+  ["Jeff Buckley","Anaheim","US",-117.915,33.835,"Born in Anaheim","https://musicbrainz.org/artist/e6e879c0-3d56-4f12-b3c5-3ce459661a8e",0],
+  ["Jeff Lorber Fusion","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/d42ba748-e3a1-4873-8434-39d495b787b7",0],
+  ["Jeff Mills","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/470a4ced-1323-4c91-8fd5-0bb3fb4c932a",0],
+  ["Jeff Parker","Hampton","US",-76.345,37.03,"Born in Hampton","https://musicbrainz.org/artist/4894f8eb-be75-4bd5-a3a3-7c20894439f9",0],
+  ["Jembaa Groove","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/9a6737a8-13f4-4f1d-8ec9-d1f5d597e2f5",0],
+  ["Jenevieve","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/16591c16-b498-4f90-96ef-bd8e3fcc29d5",0],
+  ["Jenny Lewis","Las Vegas","US",-115.137,36.175,"Born in Las Vegas","https://musicbrainz.org/artist/9ad6d1e3-427f-4921-b603-7e9eda94a061",0],
+  ["Jens Lekman","Angered","Sweden",12.098,57.786,"Born in Angered","https://musicbrainz.org/artist/41aa2734-ec86-4197-a074-d44886e7da8d",0],
+  ["Jerry Gonzalez","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/cc704a1c-ccd9-47b6-96f3-ed317c79a493",1],
+  ["Jerry Paper","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/b5d177c8-a3bf-47ab-8e66-aae394b380cc",0],
+  ["Jeru The Damaja","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/6593c2bc-9327-4adf-a8b2-b315e4f5c0bb",1],
+  ["Jess Glynne","Haringey","UK",-0.096,51.583,"Born in Muswell Hill","https://musicbrainz.org/artist/89ccd7c3-b4f8-45a6-a53f-e903eaaf96be",1],
+  ["Jess Roden","Kidderminster","UK",-2.25,52.388,"Born in Kidderminster","https://musicbrainz.org/artist/0b9439af-4520-4c1c-a884-8e7fb8282c77",0],
+  ["Jessica Lauren","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/a6add753-804e-4aee-98e7-36e8174247f8",0],
+  ["Jessica Pratt","Redding","US",-122.392,40.587,"Born in Redding","https://musicbrainz.org/artist/1a331805-47cc-4f30-a123-94d820dbca31",0],
+  ["Jessie Ware","Hammersmith and Fulham","UK",-0.208,51.489,"Born in Hammersmith","https://musicbrainz.org/artist/6ed40778-8d03-4a5c-ad35-93cf814627c9",1],
+  ["Jestofunk","Ravenna","Italy",12.085,44.423,"Formed in Ravenna","https://musicbrainz.org/artist/cacb8596-f62d-4427-9cce-a90f453c3242",1],
+  ["Jhelisa","Jackson, MS","US",-90.185,32.299,"Born in Jackson","https://musicbrainz.org/artist/b50cfe5c-0b07-4543-8a1e-fa1ced0c963a",0],
+  ["Jill Scott","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/b1fb6a18-1626-4011-80fb-eaf83dfebcb6",0],
+  ["Jim Messina","Maywood","US",-118.185,33.987,"Born in Maywood","https://musicbrainz.org/artist/a04d3ca8-78e2-4f71-825c-c5c1e9d8b77b",0],
+  ["Jim Noir","Trafford","UK",-2.378,53.415,"Born in Davyhulme","https://musicbrainz.org/artist/f6db288e-0b52-435b-9927-454694424181",1],
+  ["Jim Spencer","Glasgow","US",-85.912,36.996,"Born in Glasgow","https://musicbrainz.org/artist/88142bc5-8b6a-4ccb-b139-ff54e72727fb",0],
+  ["Jimetta Rose","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/66883d1c-3502-4fa5-86fb-e0f7a8723d42",0],
+  ["Jimi Hendrix","Seattle","US",-122.332,47.606,"Born in Seattle","https://musicbrainz.org/artist/06fb1c8b-566e-4cb2-985b-b467c90781d4",0],
+  ["Jimi Tenor","Lahti","Finland",25.662,60.983,"Born in Lahti","https://musicbrainz.org/artist/41521210-ef91-49cc-9b0b-55ca8f9f053c",0],
+  ["Jimmy Cliff","Saint James","Jamaica",-77.871,18.364,"Born in Adelphi","https://musicbrainz.org/artist/2caa54a7-b08c-41da-b892-3a41abe778be",1],
+  ["Jimmy Cobb","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/d0cbf65a-541b-476a-996c-fe2cd264bbd0",0],
+  ["Jimmy Heath","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/29c8775b-49a7-4c5a-af85-478ff25a56bb",0],
+  ["Jimmy Smith","Norristown","US",-75.34,40.121,"Born in Norristown","https://musicbrainz.org/artist/4f8a0d9b-5777-40da-b29a-e9753d5ae693",0],
+  ["Jimpster","Braintree","UK",0.553,51.878,"Born in Braintree","https://musicbrainz.org/artist/0f5a9adc-fcca-4d04-bf31-d7d1164133f9",0],
+  ["Joan Bibiloni","Manacor","Spain",3.21,39.57,"Born in Manacor","https://musicbrainz.org/artist/d430daff-f500-4037-aa68-fa253b96a7d0",0],
+  ["Joanna Newsom","Nevada City","US",-121.018,39.262,"Born in Nevada City","https://musicbrainz.org/artist/cb69e1f1-bc76-4df5-93c9-cf97dd8a3b5c",0],
+  ["Jocelyn Brown","Kinston","US",-77.582,35.263,"Born in Kinston","https://musicbrainz.org/artist/6a628a50-1c5c-4d29-a13a-79a73eb012d9",0],
+  ["Jockstrap","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/7230b2f8-96da-4242-8d57-2a8c1c3d71e4",0],
+  ["Joe","Columbus, GA","US",-84.988,32.461,"Born in Columbus","https://musicbrainz.org/artist/d6864f27-532d-4912-af81-d710d58b1f01",0],
+  ["Joe Armon-Jones","Oxfordshire","UK",-1.291,51.791,"Born in Oxfordshire","https://musicbrainz.org/artist/7f28f2b1-738b-41da-b168-9704dba00605",1],
+  ["Joe Bataan","New York","US",-74.006,40.714,"Born in East Harlem","https://musicbrainz.org/artist/de7d54d7-0fce-4fb9-84f0-6fee794335d2",1],
+  ["Joe Farrell","Chicago Heights","US",-87.636,41.506,"Born in Chicago Heights","https://musicbrainz.org/artist/c84deb79-f49d-4f78-adcf-25424030d712",0],
+  ["Joe Gallardo","Corpus Christi","US",-97.396,27.801,"Born in Corpus Christi","https://musicbrainz.org/artist/79f8f444-ddf2-4ff8-9e6e-db4a61c29142",0],
+  ["Joe Goddard","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/cfe625e1-a5ce-4c48-a4a4-d781c44fb64f",0],
+  ["Joe Henderson","Lima","US",-84.105,40.743,"Born in Lima","https://musicbrainz.org/artist/bcab8301-c7e5-4689-a4ad-9ee947b4ce37",0],
+  ["Joe Purdy","Arkansas","US",-92.143,34.756,"Born in Arkansas","https://musicbrainz.org/artist/86200eea-a1b0-4209-9f58-f05aacd9da0f",1],
+  ["Joe Talia","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/cfb567f7-df13-4fdf-9559-0a5a7e504f0d",0],
+  ["Joe Webb","UK","UK",-2.116,54.403,"Born in Wales","https://musicbrainz.org/artist/9daffa84-b437-46d0-a656-e15166a99e8c",1],
+  ["Joel Culpepper","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/7c3626b0-5f9d-4415-9a9d-f8770f4d6b0a",0],
+  ["Joel Holmes","Baltimore","US",-76.61,39.29,"From Baltimore","https://www.allaboutjazz.com/news/pianist-joel-holmes-releases-eternal-vision/"],
+  ["Joel Ross","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/6d09039b-3e1f-49ef-b8e3-b8b7267a8578",0],
+  ["Joey Bada$$","New York","US",-74.006,40.714,"Born in Flatbush","https://musicbrainz.org/artist/9757ae7d-44b1-4d63-81ce-b463fe27b9ae",1],
+  ["Joey DeFrancesco","Springfield, PA","US",-75.336,39.928,"Born in Springfield","https://musicbrainz.org/artist/6d3f9ca6-4fc7-42dd-a6da-a440ff90b886",0],
+  ["John Beltran","Lansing","US",-84.555,42.733,"Born in Lansing","https://musicbrainz.org/artist/7c89d2d2-7016-4c5b-bf38-f4b8cf2a370a",0],
+  ["John Carroll Kirby","Los Angeles","US",-118.24,34.05,"Born in Los Angeles","https://www.allmusic.com/artist/john-carroll-kirby-mn0003866309"],
+  ["John Coltrane","Hamlet","US",-79.694,34.885,"Born in Hamlet","https://musicbrainz.org/artist/b625448e-bf4a-41c3-a421-72ad46cdb831",0],
+  ["John Coltrane Quartet","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/a43270af-bc4a-4552-847e-617b11f38d7b",0],
+  ["John Grant","Buchanan","US",-86.361,41.827,"Born in Buchanan","https://musicbrainz.org/artist/27ca9c68-650a-4659-b8ef-013e5698ff55",0],
+  ["John Legend","Springfield, OH","US",-83.809,39.924,"Born in Springfield","https://musicbrainz.org/artist/75a72702-a5ef-4513-bca5-c5b944903546",0],
+  ["John Mayer","Bridgeport","US",-73.189,41.179,"Born in Bridgeport","https://musicbrainz.org/artist/144ef525-85e9-40c3-8335-02c32d0861f3",0],
+  ["John Newman","Settle","UK",-2.277,54.069,"Born in Settle","https://musicbrainz.org/artist/589ef702-7f3a-4a1c-8f2c-4727005cfc0e",0],
+  ["John Psathas","Wellington","New Zealand",174.776,-41.287,"Born in Wellington","https://musicbrainz.org/artist/91fb6ea7-1d79-444b-80df-f119cfe6070a",0],
+  ["John Rocca","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/d963d928-1e9e-465e-8b30-122d18e2daf4",0],
+  ["Johnny \"Guitar\" Watson","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/defba3df-b0f3-4ef1-8e1f-4ef88cc8fc42",0],
+  ["Johnny \"Hammond\" Smith","Louisville","US",-85.759,38.254,"Born in Louisville","https://musicbrainz.org/artist/af8a8ede-2c56-469e-9069-463218595f85",0],
+  ["Johnny Fiasco","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/378781ef-e2d4-4dd4-b639-98530c225abc",0],
+  ["Johnny Pacheco","Santiago de los Caballeros","Dominican Republic",-70.691,19.45,"Born in Santiago de los Caballeros","https://musicbrainz.org/artist/13f53407-3b0f-426b-8ca9-935456362412",0],
+  ["Jomanda","New Jersey","US",-74.465,40.045,"Formed in New Jersey","https://musicbrainz.org/artist/0e1843c5-2e0d-48ed-8909-cd95bb1480dc",1],
+  ["Jon Hopkins","Kingston upon Thames","UK",-0.27,51.392,"Born in Kingston upon Thames","https://musicbrainz.org/artist/0b0c25f4-f31c-46a5-a4fb-ccbf53d663bd",1],
+  ["Jon Sable","Auckland","New Zealand",174.763,-36.849,"Born in Auckland","https://musicbrainz.org/artist/e4ea9f61-16c9-4310-b60a-ca3d1073ee3a",0],
+  ["Jonah Yano","Hiroshima","Japan",132.45,34.4,"Born in Hiroshima","https://musicbrainz.org/artist/86da1981-9d9a-49d5-b2f2-f968132e2a46",0],
+  ["Jonathan Wilson","Forest City","US",-81.865,35.334,"Born in Forest City","https://musicbrainz.org/artist/2f17f9f7-2df1-49d6-ab2b-7bb4ba580746",0],
+  ["Jonny Greenwood","Oxford","UK",-1.256,51.752,"Born in Oxford","https://musicbrainz.org/artist/e9fcfbbf-1743-4f73-8744-ada8da7394ea",0],
+  ["Jonquil","Oxford","UK",-1.256,51.752,"Formed in Oxford","https://musicbrainz.org/artist/69596b1a-865d-4560-8034-0104b394fc89",0],
+  ["Jonti","Johannesburg","South Africa",28.044,-26.202,"Born in Johannesburg","https://musicbrainz.org/artist/8f290d01-05fa-417f-8517-41dacbf46c2c",0],
+  ["Jordan Rakei","New Zealand","New Zealand",172.787,-39.759,"Born in New Zealand","https://musicbrainz.org/artist/812c46e5-3d65-4e80-ada8-269450c5621b",1],
+  ["Jorge López Ruiz","Buenos Aires","Argentina",-58.377,-34.613,"Born in Buenos Aires","https://musicbrainz.org/artist/f13b0f47-3c91-49ec-abc4-1b67f0cd6c9e",0],
+  ["Jorge Santana","Autlán de Navarro","Mexico",-104.366,19.772,"Born in Autlán de Navarro","https://musicbrainz.org/artist/956293fd-7b1f-44e1-a98a-6bf0c61030a3",0],
+  ["Jorja Smith","Walsall","UK",-1.984,52.585,"Born in Walsall","https://musicbrainz.org/artist/d62614aa-ef2c-44cd-8a7b-91292755a1d0",0],
+  ["Jose 'Chepito' Areas","León","Nicaragua",-86.879,12.435,"Born in León","https://musicbrainz.org/artist/33aa21c8-5081-4314-bcd9-89b5cdb827f4",0],
+  ["Jose Gonzalez","Gothenburg","Sweden",11.967,57.707,"Born in Gothenburg","https://musicbrainz.org/artist/cd8c5019-5d75-4d5c-bc28-e1e26a7dd5c8",0],
+  ["Jose Mauro","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/b3a168a7-09e3-4018-8cbe-b247369d5b39",0],
+  ["Josie James","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/81955759-7ce7-433e-971f-9904ec9b4bcb",0],
+  ["José James","Minneapolis","US",-93.264,44.98,"Born in Minneapolis","https://musicbrainz.org/artist/481c8894-c898-4332-8882-db5a90c318e1",0],
+  ["Joy Division","Salford","UK",-2.29,53.488,"Formed in Salford","https://musicbrainz.org/artist/9a58fda3-f4ed-4080-a3a5-f457aac9fcdd",0],
+  ["Joy Orbison","Croydon","UK",-0.075,51.362,"Born in Croydon","https://musicbrainz.org/artist/8542f9a4-bd91-4066-91cf-359d2d9950db",1],
+  ["Joyce Sims","Rochester","US",-77.616,43.155,"Born in Rochester","https://musicbrainz.org/artist/440008e4-ab25-49fb-981f-555b933417f2",0],
+  ["João Bosco","Minas Gerais","Brazil",-44.481,-18.59,"Born in Minas Gerais","https://musicbrainz.org/artist/150ffd99-a98e-486e-8c84-77d77f03747e",1],
+  ["João Bosco & Vinicius","Mato Grosso do Sul","Brazil",-54.55,-20.676,"Formed in Mato Grosso do Sul","https://musicbrainz.org/artist/641b791d-9f21-4e3d-a78f-b1fb57de3161",1],
+  ["João Donato","Rio Branco","Brazil",-67.81,-9.975,"Born in Rio Branco","https://musicbrainz.org/artist/9006dc24-d048-496b-8a82-e52c291db66c",0],
+  ["João Selva","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/90410e0d-fc8b-493b-b067-91c1e815957e",0],
+  ["Juan Atkins","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/57dd6359-f4ef-422a-9566-b8f54a0904fe",0],
+  ["Juana Molina","Buenos Aires","Argentina",-58.377,-34.613,"Born in Buenos Aires","https://musicbrainz.org/artist/eca5dd0e-edc7-4658-85f0-762e263b4acd",0],
+  ["Juancho Vargas","Barranquilla","Colombia",-74.781,10.969,"Born in Barranquilla","https://musicbrainz.org/artist/a2658733-6627-49d6-909d-7a221538ee95",0],
+  ["Judy Garland","Grand Rapids","US",-93.53,47.237,"Born in Grand Rapids","https://musicbrainz.org/artist/b9348d59-b91b-423f-847b-8db155a0653b",0],
+  ["Juicy J","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/c45d161f-83ce-4464-ba41-44202e6916d9",0],
+  ["Julia Jacklin","Australia","Australia",134.05,-24.13,"Born in New South Wales","https://musicbrainz.org/artist/f95d0f4f-d344-4acd-bec8-cc512b40f629",1],
+  ["Julia Mestre","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/e923e54c-4614-486e-930a-bb526aaccbb1",0],
+  ["Julian Casablancas","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/c5ce487b-0462-444e-a184-4de0fef7e028",0],
+  ["Julian Joseph","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/fbacf93e-2df2-487b-abd8-f645fa6c0c27",0],
+  ["Julie Mc Knight","Pottstown","US",-75.65,40.245,"Born in Pottstown","https://musicbrainz.org/artist/8cc3e928-e748-4373-aa14-cd7c2b7e84dd",0],
+  ["Julie McKnight","Pottstown","US",-75.65,40.245,"Born in Pottstown","https://musicbrainz.org/artist/8cc3e928-e748-4373-aa14-cd7c2b7e84dd",0],
+  ["Julien Baker","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/e3bda984-f349-4924-b4b8-f72478bbb3f3",0],
+  ["Juliet Roberts","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/64c09807-3793-49ca-8228-2be8cdcb4f55",0],
+  ["Julio Bashmore","Bristol","UK",-2.597,51.455,"Born in Bristol","https://musicbrainz.org/artist/3eea1efb-a91d-4b71-bad0-272383da6100",0],
+  ["Juls","Hackney","UK",-0.052,51.552,"Born in Hackney","https://musicbrainz.org/artist/06059ff3-720e-4b33-8e34-b98933817fe8",1],
+  ["June Millington","Manila","Philippines",120.982,14.604,"Born in Manila","https://musicbrainz.org/artist/4ccd1a67-e951-4144-855f-d0db146619d8",0],
+  ["Jungle","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/6bbb3983-ce8a-4971-96e0-7cae73268fc4",0],
+  ["Jungle Brothers","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/ce3bc975-a76f-415b-a6cd-1e568c5714dd",0],
+  ["Junior Boys","Hamilton","Canada",-79.85,43.25,"Formed in Hamilton","https://musicbrainz.org/artist/86a064f9-3ed4-4621-b29d-d05442c6b1ae",0],
+  ["Junior Jack","Rutigliano","Italy",17.006,41.01,"Born in Rutigliano","https://musicbrainz.org/artist/e96ab876-83bc-4f5d-98da-91dc8589acbc",0],
+  ["Junior Mendes","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/18903b97-ff3e-4b10-b1b6-f51306e99e66",0],
+  ["Junior Senior","Thisted","Denmark",8.695,56.955,"Formed in Thisted","https://musicbrainz.org/artist/258f34b3-e8c3-4621-937f-ffc5a3dc9918",0],
+  ["Junip","Gothenburg","Sweden",11.967,57.707,"Formed in Gothenburg","https://musicbrainz.org/artist/fb2df245-81b0-4a2b-9d01-e0955ba68be7",0],
+  ["Jurassic 5","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/11c6b106-1c1f-429d-8407-b1ee155d7f72",0],
+  ["Justice","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/860b2707-6153-4e3a-aa57-74d2b42c55b5",0],
+  ["Justin Dillard","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/f11b0b88-adcb-46d1-b2bc-8ba872ee6dc3",0],
+  ["Justin Timberlake","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/596ffa74-3d08-44ef-b113-765d43d12738",0],
+  ["Jéroboam","Paris","France",2.35,48.86,"From Paris","https://www.favoriterec.com/2026/06/jeroboam-jeroboam/"],
+  ["Júníus Meyvant","Vestmannaeyjar","Iceland",-20.273,63.443,"Born in Vestmannaeyjar","https://musicbrainz.org/artist/b0412e30-6200-4972-94b3-efd0c76534ea",0],
+  ["K-Klass","Wrexham","UK",-2.991,53.047,"Formed in Wrexham","https://musicbrainz.org/artist/7462025c-ca8d-4bcd-8920-306369735123",0],
+  ["KAYTRANADA","Port-au-Prince","Haiti",-72.339,18.544,"Born in Port-au-Prince","https://musicbrainz.org/artist/e56aee57-d90e-40cf-a70d-beb70f6f3c69",0],
+  ["KH","Wandsworth","UK",-0.184,51.452,"Born in Putney","https://musicbrainz.org/artist/509aadf8-42ca-4ec0-99bd-3a89c6d18c2c",1],
+  ["KMD","Long Beach, NY","US",-73.658,40.588,"Formed in Long Beach","https://musicbrainz.org/artist/543edda0-d61e-4698-97fa-1f34a1322d20",0],
+  ["Kaicrewsade","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/226715ae-6ad9-424f-9ba8-4c94224e5334",0],
+  ["Kaiit","Papua New Guinea","Papua New Guinea",143.91,-5.695,"Born in Papua New Guinea","https://musicbrainz.org/artist/a6442a98-46aa-4125-88d9-fb4b15d0bdee",1],
+  ["Kaleta","Porto-Novo","Benin",2.604,6.497,"Born in Porto-Novo","https://musicbrainz.org/artist/f169465c-c56f-4fb0-84bc-7bbed4dde738",0],
+  ["Kali Uchis","Alexandria","US",-77.047,38.805,"Born in Alexandria","https://musicbrainz.org/artist/d0c7656d-8169-4f77-9dbe-b8f24e40105d",0],
+  ["Kamasi Washington","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/c7a3e868-c6d8-4512-a5ef-f6cbe42899b0",0],
+  ["Kano","Newham","UK",0.044,51.527,"Born in East Ham","https://musicbrainz.org/artist/2bf3971e-8595-4bd2-aace-8a71c42afb66",1],
+  ["Kanye West","Atlanta","US",-84.39,33.75,"Born in Atlanta, Georgia","https://www.biography.com/musicians/kanye-west"],
+  ["Karen O","Busan","South Korea",129.03,35.102,"Born in Busan","https://musicbrainz.org/artist/14d44067-99c2-4f77-b58b-138f0b6911fa",0],
+  ["Karin Krog","Oslo","Norway",10.746,59.913,"Born in Oslo","https://musicbrainz.org/artist/9e2681ee-4a0a-48cf-88d9-092b4223325d",0],
+  ["Karizma","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/8fa2cbb0-5d65-467a-8976-8d4bd8cbde86",0],
+  ["Karma Kid","Matlock","UK",-1.556,53.138,"Born in Matlock","https://musicbrainz.org/artist/5b5e7200-9e6b-4cf9-8ee7-68c41f487323",0],
+  ["Karriem Riggins","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/f5535b25-11fb-429c-8589-417ded07caf7",0],
+  ["Kasabian","Leicester","UK",-1.132,52.639,"Formed in Leicester","https://musicbrainz.org/artist/69b39eab-6577-46a4-a9f5-817839092033",0],
+  ["Kashif","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/527c329b-3eed-41aa-9d92-5f8d8849e0c3",1],
+  ["Kassin","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/b6228344-5191-4f10-89a8-a3bdc67a08c9",0],
+  ["Kate Boy","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/e29e48eb-03b5-4cb3-9b0a-b445b0252b46",0],
+  ["Katie Kissoon","Port of Spain","Trinidad and Tobago",-61.519,10.667,"Born in Port of Spain","https://musicbrainz.org/artist/b5678d27-f223-4453-bc17-59fa867559aa",0],
+  ["Kavinsky","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/eb6de5f6-98f8-4b5a-bfdc-f87fa4936baa",0],
+  ["Keep Shelly In Athens","Athens","Greece",23.728,37.984,"Formed in Kypseli","https://musicbrainz.org/artist/322855bb-f33b-4208-9205-defe72a20a97",1],
+  ["Kehlani","Oakland","US",-122.271,37.804,"Born in Oakland","https://musicbrainz.org/artist/3260ce89-5eb0-4c6a-89c7-379c0dfc2ab9",0],
+  ["Keith Mansfield","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/2a41f475-11b2-4ed2-9e9c-281e87296567",0],
+  ["Keith Murray","Islip","US",-73.21,40.73,"Born in Islip","https://musicbrainz.org/artist/df6bcd60-5353-49ca-8cbf-0c748b0a16f3",0],
+  ["Kele","Liverpool","UK",-2.978,53.411,"Born in Liverpool","https://musicbrainz.org/artist/20b93f37-ab3c-4ed0-bf70-b61978f00e99",0],
+  ["Kelela","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/045494aa-e913-4e62-bf4e-dcc276e0075a",0],
+  ["Kelis","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/1239d1bc-cc09-43e0-bcd0-374f60346138",1],
+  ["Kellee Patterson","Gary","US",-87.346,41.593,"Born in Gary","https://musicbrainz.org/artist/b4688214-ee49-441d-ae53-b02ca9c6de2c",0],
+  ["Keni Burke","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/e2d38070-361c-43f2-bca3-d08c54222761",0],
+  ["Kenny Larkin","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/ed8e364a-6087-4425-bd58-6b146893c4b4",0],
+  ["Kenny Loggins","Everett","US",-122.202,47.979,"Born in Everett","https://musicbrainz.org/artist/15042d2b-2d4c-4451-a96a-6f547642de13",0],
+  ["Kenton Slash Demon","Copenhagen","Denmark",12.566,55.676,"Formed in Copenhagen","https://musicbrainz.org/artist/984441ab-1c8f-4fe6-9749-5aa12c433d2a",0],
+  ["Kerri Chandler","East Orange","US",-74.205,40.767,"Born in East Orange","https://musicbrainz.org/artist/b2233a1e-2b25-4660-a578-b2e2de990792",0],
+  ["Kev Brown","Landover","US",-76.897,38.934,"Born in Landover","https://musicbrainz.org/artist/912770fe-23e3-4988-b26c-50eb11472526",0],
+  ["Kevin Morby","Lubbock","US",-101.855,33.578,"Born in Lubbock","https://musicbrainz.org/artist/eac962e1-0295-4e69-a266-4dab2adb4f11",0],
+  ["Kevin Saunderson","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/bf259ecd-fe89-4738-82fc-ecdd67de1fcc",1],
+  ["Kevin Yost","Waynesboro","US",-77.578,39.756,"Born in Waynesboro","https://musicbrainz.org/artist/9dff4750-8055-4a7a-9d97-c756cacbb147",0],
+  ["Khruangbin","Burton, Texas","US",-96.6,30.18,"Formed in Burton, Texas","https://www.theransomnote.com/music/interviews/introducing-khruangbin/"],
+  ["Kibrom Birhane","Ethiopia","Ethiopia",39.089,8.033,"Born in Ethiopia","https://musicbrainz.org/artist/0f11cbbc-38ff-452b-a755-88f213fb4c57",1],
+  ["Kiefer","San Diego","US",-117.165,32.716,"Born in San Diego","https://musicbrainz.org/artist/a2252be6-2f4f-40d2-a54d-da93c9dfb649",0],
+  ["Kiko Bun","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/aeb16598-6ddc-40f3-afa4-1ba539cc1b79",0],
+  ["Kim Gordon","Rochester","US",-77.616,43.155,"Born in Rochester","https://musicbrainz.org/artist/19301485-ac9c-4dad-885b-cd8e8c8b4184",0],
+  ["Kindness","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/71828a18-b630-4f50-8f75-51e71d31b807",0],
+  ["King Curtis","Fort Worth","US",-97.321,32.725,"Born in Fort Worth","https://musicbrainz.org/artist/151231cb-fca6-42e0-976a-66b07193d657",0],
+  ["King Floyd","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/e2cee2ab-790e-46c8-b979-2f651f1708bd",0],
+  ["King Kooba","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/82f8da4e-59e5-4bbf-b210-7d1a5644df48",0],
+  ["King Krule","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/c0daae21-ec2a-4dd0-a323-4f53f5945d04",0],
+  ["Kingo Hamada","Tokyo","Japan",139.407,35.658,"Born in Shinjuku","https://musicbrainz.org/artist/a5763091-3ebf-4604-8c01-94ffbd085703",1],
+  ["Kings of Leon","Nashville","US",-86.784,36.166,"Formed in Nashville","https://musicbrainz.org/artist/6ffb8ea9-2370-44d8-b678-e9237bbd347b",0],
+  ["Kinsman Dazz","Cleveland","US",-81.695,41.499,"Formed in Cleveland","https://musicbrainz.org/artist/de0739fc-c37c-4760-a086-136817c19350",0],
+  ["Kisses","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/16020554-65c7-464d-a7ce-b44ab93f161f",0],
+  ["Kit Sebastian","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/d9447e90-e1f0-486f-b3dc-fc8208756370",0],
+  ["Klangkarussell","Salzburg","Austria",13.044,47.799,"Formed in Salzburg","https://musicbrainz.org/artist/dbbd3f1f-1c25-4dd6-b6d0-5a1bc7a3acc1",0],
+  ["Klaxons","Lewisham","UK",-0.011,51.442,"Formed in New Cross","https://musicbrainz.org/artist/63011a8d-0117-4f7e-9991-1ef1f337ff70",1],
+  ["Kleeer","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/a779c2f7-6673-419a-9417-a327b741bf88",0],
+  ["Klingande","Croix","France",3.149,50.678,"Formed in Croix","https://musicbrainz.org/artist/1faebb11-9c72-4a6f-8886-351efcab991e",0],
+  ["Knxwledge","New Jersey","US",-74.465,40.045,"Born in Freehold Township","https://musicbrainz.org/artist/dd884b36-c727-4c74-bb06-ee7827611098",1],
+  ["Koffee Brown","Minneapolis","US",-93.264,44.98,"Formed in Minneapolis","https://musicbrainz.org/artist/90bfadac-a238-455d-93d1-9308f97f4522",0],
+  ["Kofi Ayivor","Sokoto","Nigeria",5.437,13.06,"Born in Sokoto","https://musicbrainz.org/artist/5752da9e-b909-4ab1-aa83-61981d871345",1],
+  ["Koko Taylor","Bartlett","US",-89.874,35.205,"Born in Bartlett","https://musicbrainz.org/artist/9ebffe22-c6e0-49bc-a6c2-f79a97bc38b3",0],
+  ["Kokoroko","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/2650f0e7-3879-4b2c-8908-d025113cbece",0],
+  ["Kool & The Gang","Jersey City","US",-74.078,40.728,"Formed in Jersey City","https://musicbrainz.org/artist/2469950a-f0ca-425a-bfbc-baf55ea3afde",0],
+  ["Kooley High","Raleigh","US",-78.639,35.772,"Formed in Raleigh","https://musicbrainz.org/artist/9d4a4c1b-c790-430a-aa9d-7c189da513a6",0],
+  ["Koop","Uppsala","Sweden",17.639,59.859,"Formed in Uppsala","https://musicbrainz.org/artist/f969f986-97df-4fa0-8cef-ffccd098ff50",0],
+  ["Koreless","Bangor","UK",-4.129,53.227,"Born in Bangor","https://musicbrainz.org/artist/ec0bfe7d-fc42-43c7-a2ea-dbf33a869ba3",0],
+  ["Kosmo Kint","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/0d2ef20f-e22b-4845-9a3f-532cfee1978e",0],
+  ["Kraak & Smaak","Leiden","Netherlands",4.493,52.158,"Formed in Leiden","https://musicbrainz.org/artist/472fcf2f-eaa2-44a2-8e8f-2ecd23cd0fc7",0],
+  ["Kris Menace","Landau","Germany",8.117,49.198,"Born in Landau","https://musicbrainz.org/artist/59ef054f-9671-4c0a-88ed-ea1f29cef88d",0],
+  ["Kristle Murden","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/91fc0e48-d1d3-49e1-ac14-ababf4c7062e",0],
+  ["Kruder & Dorfmeister","Wien","Austria",16.372,48.209,"Formed in Wien","https://musicbrainz.org/artist/6b49dc39-cb6f-465f-980b-bc17a271da34",0],
+  ["Kumail","Mumbai","India",72.883,19.073,"Born in Mumbai","https://musicbrainz.org/artist/c36fb3d5-ce2f-4639-88bc-f17693f79d6e",0],
+  ["Kuna Maze","Lyon","France",4.848,45.749,"Born in Lyon","https://musicbrainz.org/artist/fa4b1c39-430c-4adc-91aa-253ee01b906b",0],
+  ["Kuniyuki","Hokkaido","Japan",142.805,43.37,"Born in Hokkaido","https://musicbrainz.org/artist/843e7c5a-4a43-4763-aa26-6349e615c200",1],
+  ["Kurt Vile","Lansdowne","US",-75.272,39.938,"Born in Lansdowne","https://musicbrainz.org/artist/e07a111e-4e8a-4651-a849-01ac60551ab2",0],
+  ["Kurtis Blow","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/72eafbba-ff08-4257-9594-267d4a6fcdca",1],
+  ["Kurupt","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/9034f787-3e79-44fe-89c1-8a082d556eec",0],
+  ["Kutiman","Israel","Israel",34.848,30.911,"Born in Yerushalayim","https://musicbrainz.org/artist/48e18c9b-371f-42e6-878d-633e25fa01fd",1],
+  ["Kwabs","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/8971c70d-b0c6-4d0d-9ff8-1ed222178c4b",0],
+  ["Kygo","Singapore","Singapore",103.817,1.367,"Born in Singapore","https://musicbrainz.org/artist/ba0e7638-0cd6-4ff4-8987-c3e224d22c23",1],
+  ["Kyoto Jazz Massive","Kyoto","Japan",135.754,35.021,"Formed in Kyoto","https://musicbrainz.org/artist/26824a9b-fb6c-4b77-8cef-bf90177ac22c",0],
+  ["L'Impératrice","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/abc31be8-02b2-4bb1-867d-604d50b7be78",0],
+  ["L.J Reynolds","Saginaw","US",-83.951,43.419,"Born in Saginaw","https://musicbrainz.org/artist/474a357a-2611-44ec-b887-ffe54248505d",0],
+  ["L.T.D.","Greensboro","US",-79.792,36.073,"Formed in Greensboro","https://musicbrainz.org/artist/d099c7ff-d795-4ddf-83b3-2ee23678f7e2",0],
+  ["LCD Soundsystem","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/2aaf7396-6ab8-40f3-9776-a41c42c8e26b",0],
+  ["LEFTO EARLY BIRD","Brussels","Belgium",4.349,50.85,"Born in Brussels","https://musicbrainz.org/artist/43d63947-5221-4d73-b0c3-cb38157c5cab",0],
+  ["LEISURE","Auckland","New Zealand",174.763,-36.849,"Formed in Auckland","https://musicbrainz.org/artist/f67d22da-7fe8-40f8-8495-b903e74fd094",0],
+  ["LF SYSTEM","West Lothian","UK",-3.606,55.895,"Formed in West Lothian","https://musicbrainz.org/artist/12ec8b9f-3cb8-4893-9aa2-ba43313f8e32",1],
+  ["LFO","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/e6d0179f-b899-4563-b6c6-88715aaae0b8",0],
+  ["LION BABE","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/c9dda914-1eb2-4762-8006-208010b89ee3",0],
+  ["LL COOL J","Bay Shore","US",-73.245,40.725,"Born in Bay Shore","https://musicbrainz.org/artist/a4dd0e77-83b8-4e92-89b7-effb0e47fd8c",0],
+  ["LNDFK","Sousse","Tunisia",10.637,35.825,"Born in Sousse","https://musicbrainz.org/artist/b2a12db4-a186-4946-8935-2ed66dc00832",0],
+  ["La BOA","Bogotá","Colombia",-74.082,4.61,"Formed in Bogotá","https://musicbrainz.org/artist/5b378c98-311e-4aa3-83bf-deb667fc5b2e",0],
+  ["La Lupe","Santiago de Cuba","Cuba",-76.212,20.196,"Born in Santiago de Cuba","https://musicbrainz.org/artist/8d5ac199-b3bf-4e1c-8b27-7e8275cd347b",1],
+  ["La Roux","Lambeth","UK",-0.109,51.46,"Formed in Brixton","https://musicbrainz.org/artist/88d1360a-bc2d-47df-90d1-d2de285560aa",1],
+  ["La Toya Jackson","Gary","US",-87.346,41.593,"Born in Gary","https://musicbrainz.org/artist/7a0a724b-6c98-4a7a-9991-2faf659d3f8b",0],
+  ["Lady Blackbird","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/5e779832-3109-419b-b713-9165809ac1cf",0],
+  ["Lady Daisey","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/112a905c-5062-4b62-a039-4a02ce347856",1],
+  ["Lady Wray","Salinas","US",-121.656,36.678,"Born in Salinas","https://musicbrainz.org/artist/ae278e0f-abc8-4c2b-ac72-0a4175e7f36b",0],
+  ["Ladyhawke","Masterton","New Zealand",175.657,-40.96,"Born in Masterton","https://musicbrainz.org/artist/2e547c75-36c1-49d0-984e-b14498c936f0",0],
+  ["Lafayette Afro Rock Band","Roosevelt","US",-73.589,40.679,"Formed in Roosevelt","https://musicbrainz.org/artist/68b22fd5-038c-4b74-8ed0-ee93b13c1d9e",0],
+  ["Lake Street Dive","Boston","US",-71.06,42.358,"Formed in Boston","https://musicbrainz.org/artist/584758b2-306b-4aea-8694-3876943c9968",0],
+  ["Lakecia Benjamin","New York","US",-74.006,40.714,"Born in Washington Heights","https://musicbrainz.org/artist/9cc3954e-6587-4985-9ace-44d2f0baf917",1],
+  ["Lalo Schifrin","Buenos Aires","Argentina",-58.377,-34.613,"Born in Buenos Aires","https://musicbrainz.org/artist/adf017f5-76d6-4d31-b1b9-a0211675e7c2",0],
+  ["Lamb","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/0d4bc6e5-2a3e-4fdf-8bbf-59ad0bc374d7",0],
+  ["Lambchop","Nashville","US",-86.784,36.166,"Formed in Nashville","https://musicbrainz.org/artist/f75150f0-d80d-4c34-903b-6acfb47b63ee",0],
+  ["Lani Hall","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/f7b4213c-d766-47d4-80c7-d6de66380f30",0],
+  ["Lapalux","Essex","UK",0.496,51.771,"Born in Essex","https://musicbrainz.org/artist/0b5f6947-c6f2-43c2-8fed-5a77776728dd",1],
+  ["Laraaji","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/249e0ab9-2690-47f3-8c9a-ef7bb62ee466",0],
+  ["Large Professor","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/39ba13b9-5534-4c2a-9aac-27d72bcaf22e",1],
+  ["Larry Heard","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/4346875a-2bba-4566-8dc1-680c38ba44c6",0],
+  ["Larry June","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/20d49152-11a2-4e55-8251-0d11dc6424fa",0],
+  ["Larry Willis","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/d6315c02-1307-4119-abc6-7de6d3c6ad0a",0],
+  ["Larry Young","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/81971abd-8a02-4d66-a499-8487ba7f20d8",0],
+  ["Late of the Pier","Castle Donington","UK",-1.342,52.843,"Formed in Castle Donington","https://musicbrainz.org/artist/e3e4e534-30cd-4979-bcc5-a75c49802f57",0],
+  ["Latimore","Charleston","US",-84.758,35.287,"Born in Charleston","https://musicbrainz.org/artist/59e33321-b398-4bbc-8923-7a993700fa84",0],
+  ["Lau Ro","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/d6f23ea7-87fa-475d-9083-332bcabf8cf5",0],
+  ["Laura Marling","Eversley","UK",-0.889,51.354,"Born in Eversley","https://musicbrainz.org/artist/cd9713d6-6e5f-4143-9412-4d12b7bd47f2",0],
+  ["Laura Misch","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/17313a0f-75f3-4c72-bcd0-31972147e0f6",0],
+  ["Laura Mvula","Birmingham","UK",-1.9,52.481,"Born in Birmingham","https://musicbrainz.org/artist/37d067eb-495e-4888-ad97-4b5708ffd3a9",0],
+  ["Laura Nyro","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/bb0a1e95-9444-4a05-a1bb-22b8d7ed7844",1],
+  ["Laurent Garnier","Boulogne-Billancourt","France",2.241,48.836,"Born in Boulogne-Billancourt","https://musicbrainz.org/artist/ec477866-bfaa-48e0-affd-1c151ef61b7b",0],
+  ["Lauryn Hill","East Orange","US",-74.205,40.767,"Born in East Orange","https://musicbrainz.org/artist/e8414012-4a1c-4ad4-be5e-fc55294e28cc",0],
+  ["Lava La Rue","Harrow","UK",-0.333,51.589,"Born in Harrow","https://musicbrainz.org/artist/8ee9e6fe-a629-4ff9-a4d5-ecb79b637350",1],
+  ["Lawne","London","UK",-0.13,51.51,"From London","https://www.wahwah45s.com/shop/lawne-attic/"],
+  ["Layo & Bushwacka!","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/b7ba42de-12d3-4767-b7c3-aff86e60830d",0],
+  ["Ledisi","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/617a2fbd-fef9-420f-981c-bda2ca103d38",0],
+  ["Lee Fields","Wilson","US",-77.915,35.721,"Born in Wilson","https://musicbrainz.org/artist/21a6802c-9700-4ab1-be86-ce9d225ace43",0],
+  ["Lee Konitz","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/9136db51-46ba-4208-afd6-7753fb0739aa",0],
+  ["Lee Oskar","Copenhagen","Denmark",12.566,55.676,"Born in Copenhagen","https://musicbrainz.org/artist/e393f079-cc8d-4955-98bd-ccd82cec7524",0],
+  ["Leland Whitty","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/382482ab-3577-4dd2-916b-850c5805b05c",0],
+  ["Lemon Jelly","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/4cbbf0d6-6c78-4e3d-ab25-91b13603cf7c",0],
+  ["Lemonade","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/66a23361-5162-49a9-9e41-1826be7af534",0],
+  ["Len","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/f7f4c28d-2a57-4c44-a74d-112105bbeaeb",0],
+  ["Lena Horne","New York","US",-74.006,40.714,"Born in Bedford–Stuyvesant","https://musicbrainz.org/artist/0031bc7a-1b6f-4620-99db-5202405b0749",1],
+  ["Lenny Fontana","New York (state)","US",-75.324,43.199,"Born in New York","https://musicbrainz.org/artist/25569b3b-9c37-4fe8-94c2-b0be599d386c",1],
+  ["Lenny White","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/296a6a56-033f-42cb-a170-188b532f6c14",0],
+  ["Lenny Williams","Little Rock","US",-92.29,34.746,"Born in Little Rock","https://musicbrainz.org/artist/2a14525d-38f9-4757-b620-cd403d857a52",0],
+  ["Lenzman","Leiden","Netherlands",4.493,52.158,"Born in Leiden","https://musicbrainz.org/artist/a2e84faa-7c5e-44d4-98cb-0fdbac45ba1b",0],
+  ["Leo Acosta","Michoacán","Mexico",-101.936,19.246,"Born in Michoacán","https://musicbrainz.org/artist/cd129b67-9177-4d58-be88-4a9ded32e3b1",1],
+  ["Leon \"Ndugu\" Chancler","Shreveport","US",-93.75,32.525,"Born in Shreveport","https://musicbrainz.org/artist/138fe48e-9ae8-4cca-a712-76a67eef1dac",0],
+  ["Leon Bridges","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/69d9dfd7-19b7-4a75-8a53-9f733fb5d774",0],
+  ["Leon Haywood","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/e5462b45-8837-495b-aad2-6dfc8600b1ef",0],
+  ["Leon Vynehall","Pembury","UK",0.322,51.143,"Born in Pembury","https://musicbrainz.org/artist/b98202d3-4fb4-4e32-9ff3-b9e1987d02cf",0],
+  ["Les McCann","Lexington","US",-84.478,37.989,"Born in Lexington","https://musicbrainz.org/artist/bc16d640-a069-42ec-a8c1-c24fd5c3d206",0],
+  ["Les Sins","Columbia","US",-81.035,34.001,"Born in Columbia","https://musicbrainz.org/artist/11b9a562-1c06-4731-80c9-18c36ad2bfd4",0],
+  ["Level 42","Isle of Wight","UK",-1.316,50.681,"Formed in Isle of Wight","https://musicbrainz.org/artist/d69ee229-2f36-494c-b104-9ae0d8be506b",1],
+  ["Levert","Cleveland","US",-81.695,41.499,"Formed in Cleveland","https://musicbrainz.org/artist/238ad296-7c8e-49e2-afb6-cd2a08553831",0],
+  ["Lew Kirton","Saint Michael","Barbados",-59.605,13.118,"Born in Saint Michael","https://musicbrainz.org/artist/8a2f4fc9-aeb4-48a4-a0cf-3174f86cb32d",1],
+  ["Lexx","Zurich","Switzerland",8.55,47.367,"Born in Zurich","https://musicbrainz.org/artist/5cfbc6c9-3573-465a-a425-d7335f864344",0],
+  ["Lia Ices","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/5f6c77b6-8622-466e-9608-1656138c956c",0],
+  ["Liam Bailey","Nottingham","UK",-1.151,52.954,"Born in Nottingham","https://musicbrainz.org/artist/f0301343-059a-4f68-a0b0-c6c447680c8d",0],
+  ["Liam Finn","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/842e1b63-9a2f-4964-801c-8bb9326585f9",0],
+  ["Lianne La Havas","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/680466d6-f05b-44f6-858d-625d1b5087f6",0],
+  ["Lil B","Berkeley","US",-122.273,37.872,"Born in Berkeley","https://musicbrainz.org/artist/1550f952-c91b-40d7-9b4d-d26a259ee932",0],
+  ["Lil Silva","Bedford","UK",-0.47,52.179,"Born in Bedford","https://musicbrainz.org/artist/f9e52b78-5499-4897-b979-7f430ec5b5cd",1],
+  ["Lil Yachty","Mableton","US",-84.582,33.819,"Born in Mableton","https://musicbrainz.org/artist/a668565b-41b8-44a8-9d5c-8e609dbf69fc",0],
+  ["Lincoln Olivetti","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/764a98b4-a96b-4874-bf84-4a2b9f4194f2",0],
+  ["Linda Clifford","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/2a7d1905-f1a0-4d12-9b42-e870e325fc29",1],
+  ["Linda Lewis","Newham","UK",0.044,51.527,"Born in Newham","https://musicbrainz.org/artist/f3fae145-1e37-4fab-813d-c6f2778da373",1],
+  ["Linda May Han Oh","Malaysia","Malaysia",113.837,2.529,"Born in Malaysia","https://musicbrainz.org/artist/9960b51b-f542-419a-b77f-418432a71f96",1],
+  ["Lindstrøm","Stavanger","Norway",5.733,58.97,"Born in Stavanger","https://musicbrainz.org/artist/d2c1af9e-b83a-4ad6-a3e8-53c993d74730",0],
+  ["Liniker","Araraquara","Brazil",-48.176,-21.794,"Born in Araraquara","https://musicbrainz.org/artist/6c8806e3-9f74-4dd1-9fcb-63352d1ba2a0",0],
+  ["Lionel Richie","Tuskegee","US",-85.691,32.424,"Born in Tuskegee","https://musicbrainz.org/artist/3cb25fb2-5547-4b05-adec-1a5e37830d46",0],
+  ["Lisa Fischer","New York","US",-74.006,40.714,"Born in Fort Greene","https://musicbrainz.org/artist/f887110a-ddd9-4a4e-b9ea-e567523ef6e2",1],
+  ["Little Anthony & The Imperials","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/bcb77c0a-0faa-4f10-bfd5-fd8583f4bfba",1],
+  ["Little Beaver","Forrest City","US",-90.79,35.008,"Born in Forrest City","https://musicbrainz.org/artist/50538ff2-70b3-4c45-90f7-587b056dced4",0],
+  ["Little Boots","Blackpool","UK",-3.005,53.841,"Born in Blackpool","https://musicbrainz.org/artist/edbc42ea-6040-4414-8c4c-9eb7d503f64c",1],
+  ["Little Comets","UK","UK",-2.116,54.403,"Formed in Tyne and Wear","https://musicbrainz.org/artist/b44e041b-e290-4fe2-800f-84d737058a03",1],
+  ["Little Dragon","Gothenburg","Sweden",11.967,57.707,"Formed in Gothenburg","https://musicbrainz.org/artist/c8a9ae11-63bf-409b-8bf3-a96b3712a2ff",0],
+  ["Little Richard","Macon","US",-83.632,32.841,"Born in Macon","https://musicbrainz.org/artist/95c2339b-8277-49a6-9aaf-08d8eeeaa0be",0],
+  ["Little Roy","Kingston","Jamaica",-76.765,17.98,"Born in Witfield Town","https://musicbrainz.org/artist/fb5b2634-708f-4ffb-a08c-6b59a58c9c21",1],
+  ["Little Simz","Islington","UK",-0.098,51.54,"Born in Islington","https://musicbrainz.org/artist/3cdb40fe-a63e-4bb9-b40d-17cda5f50979",1],
+  ["Little Willie John","Arkansas","US",-92.143,34.756,"Born in Cullendale","https://musicbrainz.org/artist/d59ce86d-2cc3-49be-be12-3eb4dde6e1ed",1],
+  ["Liv.e","Dallas","US",-96.807,32.783,"Born in Dallas","https://musicbrainz.org/artist/0bcfef47-91d0-41dd-87fa-cbf3a396ead3",0],
+  ["Liz Hogue","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/659aeb9c-a878-4b53-b7f6-de2a91b9490f",0],
+  ["Lizzo","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/8fb5370b-9568-4b61-9da5-2aa12c9928db",0],
+  ["Local Natives","Los Angeles","US",-118.244,34.052,"Formed in Silver Lake","https://musicbrainz.org/artist/1bbf31dc-dbc0-4a7a-bf3f-48bc665878e1",1],
+  ["Locksmith","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/768a3a01-0f4e-4c8c-ab79-662317f4c841",0],
+  ["Loidis","Emporia","US",-96.182,38.404,"Born in Emporia","https://musicbrainz.org/artist/031052c0-fb2e-46c8-b1f2-41a629a5e2ce",0],
+  ["London Grammar","Nottingham","UK",-1.151,52.954,"Formed in Nottingham","https://musicbrainz.org/artist/4dbe08c1-b40a-43b3-ab89-210000bd8ab2",0],
+  ["London Symphony Orchestra","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/38712b4c-0fd4-4c65-8c7a-45676fecc973",0],
+  ["Lone","Nottingham","UK",-1.151,52.954,"Born in Nottingham","https://musicbrainz.org/artist/cb8fc40c-bde5-4a84-94e4-ee1d4de385be",0],
+  ["LoneLady","Ashton-under-Lyne","UK",-2.099,53.489,"Born in Ashton-under-Lyne","https://musicbrainz.org/artist/d2b5dd20-6172-4bba-a668-8fc2e8113939",0],
+  ["Lonnie Liston Smith","Richmond","US",-77.46,37.554,"Born in Richmond","https://musicbrainz.org/artist/b7eb7b38-7f51-45e9-b583-64303b24eabe",0],
+  ["Loods","Newcastle","Australia",151.78,-32.929,"Born in Newcastle","https://musicbrainz.org/artist/a5e50950-ad9a-4e1b-b70e-29b60dc76ca5",0],
+  ["Loose Joints","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/016cf23b-e65d-4f88-9e98-77fd2936e9de",0],
+  ["Lord Echo","Parkvale","New Zealand",175.55,-41.05,"Mike August grew up in Parkvale, Wairarapa","https://www.wairarapalifestyle.com/people-1/listen-to-lord-echo"],
+  ["Lorine Chia","North-West","Cameroon",10.4,6.346,"Born in North-West","https://musicbrainz.org/artist/dfbafc11-8dc2-4828-bd90-340acbdf4fa2",1],
+  ["Lorraine Johnson","Huntsville","US",-86.586,34.73,"Born in Huntsville","https://musicbrainz.org/artist/e17e8a7d-9074-46da-808f-a8051bf73c86",0],
+  ["Los Amigos Invisibles","Caracas","Venezuela",-66.879,10.488,"Formed in Caracas","https://musicbrainz.org/artist/c694bf65-83e9-47d5-aeb3-bb68f78ef981",0],
+  ["Los Campesinos!","Cardiff","UK",-3.18,51.48,"Formed in Cardiff","https://musicbrainz.org/artist/e1194e66-e4f0-4351-9d26-ac95df530d0c",0],
+  ["Los Hermanos","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/55c93dc8-be34-4975-ab44-5c0bbff4158f",0],
+  ["Lou Donaldson","Badin","US",-80.117,35.406,"Born in Badin","https://musicbrainz.org/artist/db147d97-f5cf-4e80-9e1a-08ddcb1d0bf8",0],
+  ["Lou Johnson","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/2640342c-5380-482e-9292-81b441919232",1],
+  ["Lou Ragland","Cleveland","US",-81.695,41.499,"Born in Cleveland","https://musicbrainz.org/artist/fce9fc3b-fc26-42a2-a9ed-285077ccf203",0],
+  ["Louie Ramirez","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/66c769b2-5e93-4ece-a99a-ee24c8777010",0],
+  ["Louie Vega","New York","US",-74.01,40.71,"Born in the Bronx","https://louievega.com/biography"],
+  ["Louis Armstrong","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/eea8a864-fcda-4602-9569-38ab446decd6",0],
+  ["Louis Hayes","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/1e15c55f-e661-4910-9c0c-49a7b77b4d55",0],
+  ["Louis Matute","Genève","Switzerland",6.146,46.202,"Born in Genève","https://musicbrainz.org/artist/4a463ac8-8069-402e-99f9-935d4402a8a9",0],
+  ["Love Spells","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/51770605-c74f-4048-a660-cf61bd3dce3e",0],
+  ["Lovebirds","Nordrhein-Westfalen","Germany",7.657,51.615,"Born in Nordrhein-Westfalen","https://musicbrainz.org/artist/e72470b6-f6ef-49e1-b4f9-e46ee415ce4e",1],
+  ["Lovescene","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/f25962f7-5ec0-44ed-a89b-c91c51d32cf9",0],
+  ["Low Roar","Reykjavík","Iceland",-21.895,64.135,"Formed in Reykjavík","https://musicbrainz.org/artist/2921ca1d-206e-411a-8d2e-e12494dcfa9a",0],
+  ["Loyle Carner","Lambeth","UK",-0.109,51.46,"Born in Lambeth","https://musicbrainz.org/artist/09589937-20f0-40f8-a473-b22a0bac9ce5",1],
+  ["Lucas Santtana","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/755dd4a3-b3d5-49b3-9d94-142e3a703940",0],
+  ["Lucien Johnson","Wellington","New Zealand",174.776,-41.287,"Born in Wellington","https://musicbrainz.org/artist/7cf8abc7-ce1c-4ec2-b2ab-9183ea781be1",0],
+  ["Lucy Rose","Camberley","UK",-0.743,51.337,"Born in Camberley","https://musicbrainz.org/artist/c79df192-153f-4cc3-b9bf-9c36bc797c73",0],
+  ["Ludwig A.F.","Frankfurt am Main","Germany",8.684,50.115,"Born in Frankfurt am Main","https://musicbrainz.org/artist/782d2fe8-8737-430f-ac82-e4abda3f3b6f",0],
+  ["Luedji Luna","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/e538ba99-5bab-434b-ac8d-dadb24a44faa",0],
+  ["Luis Gasca","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/6adc6104-2b9a-46bd-9c67-f0955ae3e89f",0],
+  ["Luisa Maita","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/cf3c177a-c41c-4935-a32f-c2bfae2c90ef",0],
+  ["Luisito Quintero","Caracas","Venezuela",-66.879,10.488,"Born in Caracas","https://musicbrainz.org/artist/4fa10df5-338c-4cdc-bae7-771b300e6d65",0],
+  ["Luiz Bonfá","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/f926459e-1bd2-42a6-a174-8994ad950591",0],
+  ["Luiz Ewerling","Brazil","Brazil",-49.559,-12.099,"Born in Brazil","https://musicbrainz.org/artist/764c6ffc-ba0e-4756-af1a-d8f2ecabea0f",1],
+  ["Luiza Lian","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/7b904546-c35d-456c-95f3-fc9122594721",0],
+  ["Lulu James","Kilimanjaro","Tanzania",37.651,-4.011,"Born in Kilimanjaro","https://musicbrainz.org/artist/5ca902ba-0831-4af7-8b93-1c90573fbfa4",1],
+  ["Luniz","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/a8863d65-6f1e-43b0-b480-7dd85fd8339e",0],
+  ["Luomo","Oulu","Finland",25.468,65.012,"Born in Oulu","https://musicbrainz.org/artist/d0eb9b16-9fb0-4368-9024-2042a60f2ee2",0],
+  ["Lupe Fiasco","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/cf15719f-51f9-4db8-a15d-5eed9664ce69",0],
+  ["Luther Vandross","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/816d9b5d-eaf9-4a97-b5f7-6e82cd01aafe",1],
+  ["Lutricia McNeal","Oklahoma City","US",-97.516,35.468,"Born in Oklahoma City","https://musicbrainz.org/artist/0092dc2a-38ca-4b01-94dd-5334bba14059",0],
+  ["Lykke Li","Ystad","Sweden",13.82,55.43,"Born in Ystad","https://musicbrainz.org/artist/cc7d4686-ea02-45fd-956e-94c1a322558c",0],
+  ["Låpsley","York","UK",-1.083,53.958,"Born in York","https://musicbrainz.org/artist/a273a221-f41f-477e-8403-4ee094cd5086",0],
+  ["Léon Phal","Épernay","France",3.959,49.04,"Born in Épernay","https://musicbrainz.org/artist/61f428e7-1721-439c-8110-186d1fdff1df",0],
+  ["Lô Borges","Belo Horizonte","Brazil",-43.938,-19.921,"Born in Belo Horizonte","https://musicbrainz.org/artist/5bddb0fa-66f7-47c8-bf00-afecab627d59",0],
+  ["M People","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/f6f69dba-4c49-4f1b-a6bc-678c1154f32d",0],
+  ["M. Ward","Thousand Oaks","US",-118.838,34.171,"Born in Thousand Oaks","https://musicbrainz.org/artist/655b3e5b-09e4-45dd-941c-6fa3fc12521b",0],
+  ["M83","Antibes","France",7.125,43.581,"Formed in Antibes","https://musicbrainz.org/artist/6d7b7cd4-254b-4c25-83f6-dd20f98ceacd",0],
+  ["MC Conrad","Abingdon-on-Thames","UK",-1.283,51.671,"Born in Abingdon-on-Thames","https://musicbrainz.org/artist/278bda0a-9019-4321-b296-d5af329cb6e8",0],
+  ["MC Solaar","Dakar","Senegal",-17.444,14.694,"Born in Dakar","https://musicbrainz.org/artist/bbbd2644-b4cb-4bb5-a442-315310f68a0b",0],
+  ["MED","Oxnard","US",-119.177,34.197,"Born in Oxnard","https://musicbrainz.org/artist/e864aa1b-5dc6-4f76-9425-c5d98e289d3e",0],
+  ["MF DOOM","Hounslow","UK",-0.339,51.473,"Born in Hounslow","https://musicbrainz.org/artist/188711ed-c99b-439c-844a-ca831f63a727",1],
+  ["MF Grimm","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/6a724596-7724-465a-ab0f-1c245762ba49",1],
+  ["MF Robots","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/bb3116e3-c12d-4f06-aa23-68edb8ba7fc1",0],
+  ["MFSB","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/f5e66486-4481-4ebf-b1f9-f87ebabf5897",0],
+  ["MGMT","Middletown","US",-72.651,41.562,"Formed in Middletown","https://musicbrainz.org/artist/c485632c-b784-4ee9-8ea1-c5fb365681fc",0],
+  ["MJ Cole","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/6e5c1366-5891-4e01-bb13-6c8b2c8cdd35",0],
+  ["MK","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/4545675e-4006-4271-8e82-703cae7e1748",0],
+  ["MOMO.","Brazil","Brazil",-49.559,-12.099,"Born in Brazil","https://musicbrainz.org/artist/f613577f-6a48-4da2-8199-fdd0fbbc951f",1],
+  ["MOVEMENT","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/04dc4a54-1126-4a4d-8535-e2c163645471",0],
+  ["MS MR","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/f76691fd-82e6-4eb4-b1bb-1f1745f4c7d1",0],
+  ["MSTRKRFT","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/74134743-106c-47a6-bb8d-5c9efde7818c",0],
+  ["Mac DeMarco","Duncan","Canada",-123.703,48.783,"Born in Duncan","https://musicbrainz.org/artist/f2492c31-54a8-4347-a1fc-f81f72873bbf",0],
+  ["Mac Miller","Pittsburgh","US",-79.996,40.441,"Born in Pittsburgh","https://musicbrainz.org/artist/a0e8a1b1-5f8f-475a-a253-17415c17d0ff",0],
+  ["Macy Gray","Canton","US",-81.379,40.799,"Born in Canton","https://musicbrainz.org/artist/48772747-4cda-4ba8-b470-cfd5a32e05f7",0],
+  ["Mad Professor","Georgetown","Guyana",-58.155,6.804,"Born in Georgetown","https://musicbrainz.org/artist/ea3b97e8-8a76-4ea7-8e6f-3ebf40acaeb8",0],
+  ["Madeline Bell","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/ef27c800-6460-4888-8c57-6c2fa38cdb05",0],
+  ["Madison McFerrin","San Francisco","US",-122.42,37.77,"Born in San Francisco","https://www.kqed.org/arts/13979423/madison-mcferrin-scorpio-album-tyler-the-creator"],
+  ["Madleen Kane","Malmö","Sweden",13.001,55.606,"Born in Malmö","https://musicbrainz.org/artist/3d9d1672-eab5-4723-976c-cb9504895a29",0],
+  ["Madlib","Oxnard","US",-119.177,34.197,"Born in Oxnard","https://musicbrainz.org/artist/ea9078ef-20ca-4506-81ea-2ae5fe3a42e8",0],
+  ["Madvillain","US","US",-97.483,39.538,"Formed in the US","https://musicbrainz.org/artist/4e024037-14b7-4aea-99ad-c6ace63b9620",1],
+  ["Magnet","Bergen","Norway",5.324,60.393,"Born in Bergen","https://musicbrainz.org/artist/78d5500f-7cd2-4cb0-a8e9-36f51d73b9d9",0],
+  ["Mahalia","Leicester","UK",-1.132,52.639,"Born in Leicester","https://musicbrainz.org/artist/5751a689-8b70-4ba0-a9e6-f8a10f4f8531",0],
+  ["Main Source","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/a9af6b83-35a4-469d-8c2b-41f5ca73a8cc",0],
+  ["Maisha","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/09eb1ddf-a67d-4b8d-8e47-1741fc9e31a8",0],
+  ["Majid Jordan","Toronto","Canada",-79.384,43.653,"Formed in Toronto","https://musicbrainz.org/artist/abaa7001-0d80-4e58-be5d-d2d246fd9d87",0],
+  ["Majik","Jersey City","US",-74.078,40.728,"Formed in Jersey City","https://musicbrainz.org/artist/cdc45c08-3329-4c6a-a57a-17b5f2fcd447",0],
+  ["Major Lance","Mississippi","US",-89.719,32.866,"Born in Winterville","https://musicbrainz.org/artist/3f8b614b-cfc5-463e-a3f1-c6efdb26b443",1],
+  ["Major Lazer","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/75be165a-ad83-4d12-bd28-f589a15c479f",0],
+  ["Makaya McCraven","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/59476fae-d0c9-4ebd-b03c-c38b19b30dff",0],
+  ["Mamas Gun","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f2de4222-36b7-4afa-8ff9-dd04531cfc2d",0],
+  ["Man Made Mountain","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/80d81bbf-d4bd-431e-8332-2afb2b895582",0],
+  ["Mandrill","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/697ea2f4-4f79-466a-8c57-29d5455b68bd",1],
+  ["Mandy Smith","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/dfa02816-bf7b-4229-81e7-3e3d7a29537d",0],
+  ["Manfredo Fest","Porto Alegre","Brazil",-51.23,-30.033,"Born in Porto Alegre","https://musicbrainz.org/artist/4fdedd12-81a7-4ae9-a055-fd4eecd745c0",0],
+  ["Mantronix","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/2d09279c-a477-4c45-8df7-fe91dd7a59f8",0],
+  ["Manu Chao","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/7570a0dd-5a67-401b-b19a-261eee01a284",0],
+  ["Manu Dibango","Douala","Cameroon",9.704,4.048,"Born in Douala","https://musicbrainz.org/artist/826b488f-5164-45ca-abc4-ab11b3c321eb",0],
+  ["Manzel","Lexington","US",-84.478,37.989,"Formed in Lexington","https://musicbrainz.org/artist/a373c43a-c29e-4bbf-a3a6-2336660f205e",0],
+  ["Mapei","Providence","US",-71.413,41.824,"Born in Providence","https://musicbrainz.org/artist/fee01328-476c-497a-8707-08d8706c473e",0],
+  ["Marc E. Bassy","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/723a441f-26d5-428c-8669-0f8b7276920f",0],
+  ["Marcelo D2","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/8c1f7395-61b6-43bf-bb62-55d2c669f0e0",0],
+  ["Marcia Hines","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/ae853818-48a8-47ea-a175-65062f978080",0],
+  ["Marco Benevento","Livingston","US",-74.315,40.796,"Born in Livingston","https://musicbrainz.org/artist/2de4e97f-550b-4083-8fc4-83f7fd0385be",0],
+  ["Marcus Intalex","Burnley","UK",-2.233,53.8,"Born in Burnley","https://musicbrainz.org/artist/2dfab9de-02f2-4aaf-b339-065fddcc9208",0],
+  ["Maria Chiara Argirò","Roma","Italy",12.511,41.892,"Born in Roma","https://musicbrainz.org/artist/7773a909-4747-4f78-93e4-2228bbbbe0ef",0],
+  ["Maria De Fatima","Lisboa","Portugal",-9.15,38.725,"Born in Lisboa","https://musicbrainz.org/artist/3831e31a-3b8f-493c-99f6-9e3bb8012d00",0],
+  ["Maria Rita","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/3c12ecf2-91da-4d4a-8462-e4d5d9e273e7",0],
+  ["Mariah Carey","Huntington","US",-73.426,40.868,"Born in Huntington","https://musicbrainz.org/artist/494e8d09-f85b-4543-892f-a5096aed1cd4",0],
+  ["Maribou State","Potten End","UK",-0.53,51.77,"Both members grew up in Potten End","https://www.electronicsound.co.uk/reviews/maribou-state-portraits-counter/"],
+  ["Marina and The Diamonds","Brynmawr","UK",-3.183,51.8,"Born in Brynmawr","https://musicbrainz.org/artist/7f3d82ee-3817-4367-9eec-f33a312247a1",0],
+  ["Marisa Monte","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/f81f19b9-c76e-43ac-8656-bb56071785fb",0],
+  ["Mark Barrott","Sheffield","UK",-1.466,53.383,"Born in Sheffield","https://musicbrainz.org/artist/be8879de-fd45-4202-8245-5889586ee4cf",0],
+  ["Mark Knight","Maidstone","UK",0.517,51.267,"Born in Maidstone","https://musicbrainz.org/artist/b7ec322e-3450-4bd0-ac3c-1e2e9744e32b",0],
+  ["Mark Murphy","Syracuse","US",-76.147,43.048,"Born in Syracuse","https://musicbrainz.org/artist/55a29cd8-0098-47f8-9650-9dcfcb4c8c7a",0],
+  ["Mark Ronson","Westminster","UK",-0.162,51.511,"Born in St John's Wood","https://musicbrainz.org/artist/c3c82bdc-d9e7-4836-9746-c24ead47ca19",1],
+  ["Marlena Shaw","New Rochelle","US",-73.782,40.911,"Born in New Rochelle","https://musicbrainz.org/artist/f94db5b3-9260-4e81-9d35-6806e50c713f",0],
+  ["Marshall Allen","Louisville","US",-85.759,38.254,"Born in Louisville","https://musicbrainz.org/artist/354203a0-fa53-4296-9094-12a232da0503",0],
+  ["Martha Reeves","Alabama","US",-86.718,32.855,"Born in Alabama","https://musicbrainz.org/artist/17bc1a91-bf62-479d-9159-6dcd245b6266",1],
+  ["Martha Wash","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/e34a3db6-ad81-44f1-aa85-fe1b020b5aef",0],
+  ["Marti Caine","Sheffield","UK",-1.466,53.383,"Born in Sheffield","https://musicbrainz.org/artist/fa683920-0fa5-4528-bbf8-6290fb41b330",0],
+  ["Martinho Da Vila","Rio de Janeiro (state)","Brazil",-43.115,-22.405,"Born in Rio de Janeiro","https://musicbrainz.org/artist/88a13d24-7915-4b51-8d95-c8de00ab79ea",1],
+  ["Mary J. Blige","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/db76c5ca-d555-4f09-b1db-baa1b713d875",1],
+  ["Masayoshi Takanaka","Kita","Japan",139.733,35.753,"Born in Kita","https://musicbrainz.org/artist/facf743e-1231-410d-bdf1-9ba11a6a4f3c",0],
+  ["Mase","Jacksonville, FL","US",-81.656,30.332,"Born in Jacksonville","https://musicbrainz.org/artist/76716b81-e361-427e-a931-19373388387d",0],
+  ["Masego","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/bca63b5d-a28c-4937-a8f4-e3f2d95426e1",1],
+  ["Maskavo","Brasília","Brazil",-47.93,-15.78,"Formed in Brasília","https://musicbrainz.org/artist/67fcf0a9-7b53-4af0-813b-74c6ad3b3cd3",0],
+  ["Mass Production","Norfolk","US",-76.285,36.847,"Formed in Norfolk","https://musicbrainz.org/artist/edc9db00-195c-4e87-abab-b27f983d7f49",0],
+  ["Massada","Huizen","Netherlands",5.242,52.299,"Formed in Huizen","https://musicbrainz.org/artist/6ed7af5b-b002-4ed2-8e07-d03d94f85877",0],
+  ["Massive Attack","Bristol","UK",-2.597,51.455,"Formed in Bristol","https://musicbrainz.org/artist/10adbe5e-a2c0-4bf3-8249-2b4cbf6e6ca8",0],
+  ["Masters At Work","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/11293854-fc44-43e2-bb37-c48e5063bb55",0],
+  ["Matelo Ferret","Rouen","France",1.099,49.443,"Born in Rouen","https://musicbrainz.org/artist/23a9664f-22af-467b-99a9-41ad94f016ca",0],
+  ["Matisyahu","West Chester","US",-75.608,39.961,"Born in West Chester","https://musicbrainz.org/artist/e8993e9d-9313-4447-ad23-791459a3790d",0],
+  ["Matt Berninger","Cincinnati","US",-84.514,39.127,"Born in Cincinnati","https://musicbrainz.org/artist/991813f5-27c6-4ff3-88dd-90e750dad545",0],
+  ["Matt Johnson","Bournemouth","UK",-1.879,50.721,"Born in Bournemouth","https://musicbrainz.org/artist/9e2ba9e2-3cb0-44b7-9f20-77565c663133",0],
+  ["Matt and Kim","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/28537bf2-22c5-4840-91fc-fcb98e8c7379",1],
+  ["Matthew Dear","Kingsville","US",-97.856,27.516,"Born in Kingsville","https://musicbrainz.org/artist/3d191c12-be64-4f90-94d8-ac324b2b3544",0],
+  ["Matthew E. White","Virginia Beach","US",-75.978,36.853,"Born in Virginia Beach","https://musicbrainz.org/artist/fd41ee5e-e0f7-4a0b-a5cd-1832aca9f9ad",0],
+  ["Matthew Halsall","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/b191a9d7-9f6b-4fc8-a097-488cf79d0242",0],
+  ["Matthew Herbert","Kent","UK",0.719,51.198,"Born in Kent","https://musicbrainz.org/artist/20587005-7a2a-4b96-8f34-bc643bc4b60a",1],
+  ["Matthew Tavares","Mississauga","Canada",-79.658,43.579,"Born in Mississauga","https://musicbrainz.org/artist/aa2a2463-fa3c-4ad8-8ab1-e27fa2c63436",0],
+  ["Maurice Fulton","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/0a410468-9fea-4668-8e2f-b486330f4097",0],
+  ["Max Jury","Des Moines","US",-93.609,41.6,"Born in Des Moines","https://musicbrainz.org/artist/f018d8e8-5666-4814-9562-4e0bee6a4940",0],
+  ["Maximo Park","Newcastle upon Tyne","UK",-1.614,54.973,"Formed in Newcastle upon Tyne","https://musicbrainz.org/artist/92e634a7-6023-4be8-be15-ebba822f5b34",0],
+  ["Maxwell","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/d252cca8-8214-43e5-b81a-101eb4a1447e",1],
+  ["Mayer Hawthorne","Ann Arbor","US",-83.741,42.278,"Born in Ann Arbor","https://musicbrainz.org/artist/029fbb43-ea37-47a0-8c68-803d69abfa5e",0],
+  ["Mayra Andrade","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/e746ec27-6f34-4442-b897-96fd85f769fe",0],
+  ["Maze","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/1560a7c0-ac1a-47c0-a293-c35d1506063c",0],
+  ["Mazzy Star","Santa Monica","US",-118.491,34.02,"Formed in Santa Monica","https://musicbrainz.org/artist/c48d4327-8122-4286-af66-05e1ee6ac4d8",0],
+  ["McCoy Tyner","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/22fe7b6f-af38-458e-87bd-8971e7a2912e",0],
+  ["McFadden & Whitehead","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/78245bc7-ee69-4fca-b17f-81b2975f4fc6",0],
+  ["Mei Semones","Ann Arbor","US",-83.741,42.278,"Born in Ann Arbor","https://musicbrainz.org/artist/68aaf52d-c2bf-4a2f-9779-8afa07664153",0],
+  ["Mel & Tim","Holly Springs","US",-89.449,34.768,"Formed in Holly Springs","https://musicbrainz.org/artist/142b893e-18df-4b09-8d57-66b3d1691fbd",0],
+  ["Melba Moore","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/3dd35366-4551-4818-bc87-c0fd83f002b1",0],
+  ["Melchior Sultana","Malta","Malta",14.433,35.893,"Born in Malta","https://musicbrainz.org/artist/b5f727a2-aed8-4efb-b946-b5123f4b72fd",1],
+  ["Meli'sa Morgan","New York","US",-74.006,40.714,"Born in Queens","https://musicbrainz.org/artist/ef7cd54b-2570-475c-a8fa-34c18cc51136",1],
+  ["Mella Dee","Doncaster","UK",-1.131,53.523,"Born in Doncaster","https://musicbrainz.org/artist/61d1381f-ac8f-4f79-9142-6be6a03896ef",0],
+  ["Melle Brown","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/514de2b4-2361-4d44-872a-6f5ea1d07a88",0],
+  ["Melody Gardot","New Jersey","US",-74.465,40.045,"Born in New Jersey","https://musicbrainz.org/artist/c47267ed-7482-40bb-a4ea-e1399cc8ce04",1],
+  ["Memory Tapes","New Jersey","US",-74.465,40.045,"Born in New Jersey","https://musicbrainz.org/artist/fbd33a5a-06b5-4b46-98d1-8677f5dc44c6",1],
+  ["Men I Trust","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/25ab7547-a4d2-480b-b028-c7f3497bc858",0],
+  ["Menahan Street Band","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/93da8c8a-bd13-4418-a00e-2861b8518a8d",1],
+  ["Meridian Brothers","Bogotá","Colombia",-74.082,4.61,"Formed in Bogotá","https://musicbrainz.org/artist/ff08b3bb-559e-4635-b3f5-f37a212231e4",0],
+  ["Meshell Ndegeocello","Berlin","Germany",13.411,52.524,"Born in Berlin","https://musicbrainz.org/artist/55a8b485-1cbf-47ee-ae15-d106200fafe8",0],
+  ["Method Man","Hempstead","US",-73.619,40.706,"Born in Hempstead","https://musicbrainz.org/artist/94dbfe2e-ca48-4e08-a5a8-e1e74136c63d",0],
+  ["Metro Area","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/fb1a9668-ccfc-4177-a0b5-494e613893e0",1],
+  ["Metronomy","Totnes","UK",-3.684,50.431,"Formed in Totnes","https://musicbrainz.org/artist/93eb7110-0bc9-4d3f-816b-4b52ef982ec8",0],
+  ["Mezzoforte","Reykjavík","Iceland",-21.895,64.135,"Formed in Reykjavík","https://musicbrainz.org/artist/a395dfdb-791e-4e57-ad3b-99948a162742",0],
+  ["Miami Horror","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/fa92553b-3cd5-4876-a7db-1d9dfcdf9fa9",0],
+  ["Mica Paris","Islington","UK",-0.098,51.54,"Born in Islington","https://musicbrainz.org/artist/8e999f06-978a-4bff-8f18-9832403c1da6",1],
+  ["Michael Franks","San Diego","US",-117.165,32.716,"Born in La Jolla","https://musicbrainz.org/artist/8e9b8133-0592-4699-aec1-2f4dccdc93e5",1],
+  ["Michael Head & The Red Elastic Band","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/fd511376-aeef-4ae9-a48a-ac3201bd537a",0],
+  ["Michael Henderson","Yazoo City","US",-90.406,32.855,"Born in Yazoo City","https://musicbrainz.org/artist/7b3428b3-75a8-4ec7-ac20-b99c619647ce",0],
+  ["Michael Jackson","Gary","US",-87.346,41.593,"Born in Gary","https://musicbrainz.org/artist/f27ec8db-af05-4f36-916e-3d57f91ecf5e",0],
+  ["Michael Kiwanuka","Haringey","UK",-0.096,51.583,"Born in Muswell Hill","https://musicbrainz.org/artist/11f570ff-44d9-4e9c-8812-e6d56103c5c1",1],
+  ["Michael League","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/49e1540c-3f84-4899-a35c-63b39d775df9",0],
+  ["Michael McDonald","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/cacbe57b-02d0-4d21-be86-c8a3a5ea6e1e",0],
+  ["Michael Nyman","Newham","UK",0.044,51.527,"Born in Stratford","https://musicbrainz.org/artist/c3161cf7-cab1-4409-9b1f-876561dd7716",1],
+  ["Michael White","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/69c60861-f0c9-463f-9b8d-fde6336afd8e",0],
+  ["Michael Wycoff","Torrance","US",-118.341,33.836,"Born in Torrance","https://musicbrainz.org/artist/3adb3661-0d5b-4b0b-8ed4-f859d46d5494",0],
+  ["Michael d'Albuquerque","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/6f854ec5-1b95-43b4-aace-69055839ed69",1],
+  ["Michi","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/b653fee3-c1ea-42a8-bb3e-7cddef834511",0],
+  ["Mick Jenkins","Huntsville","US",-86.586,34.73,"Born in Huntsville","https://musicbrainz.org/artist/64c4dfcc-ba2b-4036-ac01-1636ae15ebb8",0],
+  ["Micky Green","Adelaide","Australia",138.599,-34.929,"Born in Adelaide","https://musicbrainz.org/artist/8c437ee8-8ddb-4254-a916-a0f0355fdd80",0],
+  ["Middle Kids","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/2c02eece-9832-4850-9150-b0e269f65d8b",0],
+  ["Midfield General","Kent","UK",0.719,51.198,"Born in Whitstable","https://musicbrainz.org/artist/bdc23193-548f-4130-a9cb-026dd6775c8a",1],
+  ["Midlake","Denton","US",-97.133,33.215,"Formed in Denton","https://musicbrainz.org/artist/da90b5da-349e-4906-a0b4-805f5e46190d",0],
+  ["Midnight Magic","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/9464b44c-6835-428c-9cf3-a0c6f6737423",1],
+  ["Midnight Star","Frankfort","US",-84.873,38.201,"Formed in Frankfort","https://musicbrainz.org/artist/3d30a740-e36b-45b9-a395-a3b3696d1d7c",0],
+  ["Miguel","California","US",-119.591,36.75,"Born in San Pedro","https://musicbrainz.org/artist/285e1285-aecc-478f-a8da-0c8cf69e1217",1],
+  ["Miguel Migs","Santa Cruz","US",-122.031,36.974,"Born in Santa Cruz","https://musicbrainz.org/artist/a13e0f83-1c89-4034-88dc-19313b80e586",0],
+  ["Miike Snow","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/753a1564-aaef-4d39-bc68-4a8d5e328cf7",0],
+  ["Mike Huckaby","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/cce15a87-fa96-459d-9e10-e4fd03acc703",0],
+  ["Mike James Kirkland","Yazoo City","US",-90.406,32.855,"Born in Yazoo City","https://musicbrainz.org/artist/b5ea1a35-6764-4fe4-8cec-fc7f522a5e15",0],
+  ["Mikhael Paskalev","Ålesund","Norway",6.155,62.472,"Born in Ålesund","https://musicbrainz.org/artist/dfaaf791-92da-47a6-9d85-e40354fab527",0],
+  ["Mildlife","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/2b3357cb-cf2d-42f7-ab73-78bf0121fc56",0],
+  ["Milena Casado","Spain","Spain",-3.465,40.091,"Born in Spain","https://musicbrainz.org/artist/59750619-6d0c-4d78-970e-61e346811235",1],
+  ["Miles Davis","Alton","US",-90.184,38.891,"Born in Alton","https://musicbrainz.org/artist/561d854a-6a28-4aa7-8c99-323e6ce46c2a",0],
+  ["Miles Mosley","Los Angeles","US",-118.244,34.052,"Born in Hollywood","https://musicbrainz.org/artist/f80d1f12-d1a4-4aff-8bfe-9b1032e0d91b",1],
+  ["Millie Jackson","Thomson","US",-82.505,33.471,"Born in Thomson","https://musicbrainz.org/artist/50e7cc0b-a74e-44b1-a22f-3cd9361d82dd",0],
+  ["Milo","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/447a6547-f5c5-4b81-a0bb-6ff41084dd77",0],
+  ["Milo Greene","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/43107061-a4fe-4efc-81ba-5515ddd26053",0],
+  ["Milt Jackson","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/2e38e1de-2890-4620-8467-5b0bb4641cb9",0],
+  ["Milton Nascimento","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/1bfa27e3-0376-4206-a772-4586e25a64f5",0],
+  ["Minako Yoshida","Saitama","Japan",139.657,35.908,"Born in Ōmiya-ku","https://musicbrainz.org/artist/4ee954e7-f20b-46e6-8e7a-972395673e2f",1],
+  ["Minas","Winston-Salem","US",-80.244,36.1,"Formed in Winston-Salem","https://musicbrainz.org/artist/5032f453-bdda-4b0e-8686-db0dd57a8f9b",0],
+  ["Mind & Matter","Minneapolis","US",-93.264,44.98,"Formed in Minneapolis","https://musicbrainz.org/artist/91eb7e88-75ba-487c-a27f-8ca5c48edfd6",0],
+  ["Mind Enterprises","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/d864fd61-929b-4d8c-a241-3c2eed1b53bb",0],
+  ["Miraa May","Algeria","Algeria",2.808,27.397,"Born in Algeria","https://musicbrainz.org/artist/b17a1275-74e5-4671-a925-fde2fcb2e145",1],
+  ["Miriam Makeba","Johannesburg","South Africa",28.044,-26.202,"Born in Johannesburg","https://musicbrainz.org/artist/bc5c2918-4aba-4ef6-a245-100563a4487f",0],
+  ["Mk.gee","Somers Point","US",-74.595,39.318,"Born in Somers Point","https://musicbrainz.org/artist/262cf0ce-2af2-4686-a8cc-d6b33e97336d",0],
+  ["Mndsgn","San Diego","US",-117.165,32.716,"Born in San Diego","https://musicbrainz.org/artist/275f0cb3-6390-429d-92aa-3e3d0a12d8d8",0],
+  ["Mo' Horizons","Hannover","Germany",9.733,52.37,"Formed in Hannover","https://musicbrainz.org/artist/81b96954-da0d-4d8f-a7fa-cbc77ae88a34",0],
+  ["Moacir Santos","Pernambuco","Brazil",-37.296,-8.473,"Born in Pernambuco","https://musicbrainz.org/artist/14e97ed2-4fab-4ae6-b914-bc2fb14e7de9",1],
+  ["Mobb Deep","New York","US",-74.006,40.714,"Formed in Queensbridge","https://musicbrainz.org/artist/d75d1f08-bbb8-4eae-9877-399ca9121197",1],
+  ["Moby","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/8970d868-0723-483b-a75b-51088913d3d4",1],
+  ["Mocky","Saskatchewan","Canada",-105.682,54.496,"Born in Saskatchewan","https://musicbrainz.org/artist/c321a13a-1c52-43c0-b60a-3a454cb7f9a2",1],
+  ["Model 500","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/e569aee8-33ff-48e5-b0ed-4ceba1a37714",0],
+  ["Moderat","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/7754905b-8bf7-48e2-935a-03d566fec464",0],
+  ["Modern Sound Corporation","Spain","Spain",-3.465,40.091,"Formed in Spain","https://musicbrainz.org/artist/d7c16939-43b6-4007-9353-378e6b21ef9c",1],
+  ["Modest Mouse","Issaquah","US",-122.033,47.53,"Formed in Issaquah","https://musicbrainz.org/artist/a96ac800-bfcb-412a-8a63-0a98df600700",0],
+  ["Modulo 1000","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/9e526196-18ce-441c-a5af-fdcd25c3235e",0],
+  ["Mogwai","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/d700b3f5-45af-4d02-95ed-57d301bda93e",0],
+  ["Moko","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/2e30dae0-50e3-4a9f-bfa6-a87fb5cfab17",0],
+  ["Mondo Grosso","Shiga","Japan",136.093,35.183,"Born in Shiga","https://musicbrainz.org/artist/cb3e092f-5eae-4bc1-9ffe-bbdc13dcd823",1],
+  ["Mongo Santamaria","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/915f84de-eac2-4e78-99ad-9ab6e2c50af6",0],
+  ["Monie Love","Wandsworth","UK",-0.184,51.452,"Born in Battersea","https://musicbrainz.org/artist/00e8c9fb-546f-481e-b529-6ec23f3b3f72",1],
+  ["Mono/Poly","Bakersfield","US",-119.019,35.373,"Born in Bakersfield","https://musicbrainz.org/artist/c5e7d843-e05a-4738-818d-0884eeb76f60",0],
+  ["Mood II Swing","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/66ec355a-2a17-4504-99c8-722af2b7f87f",0],
+  ["Moodymann","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/17d69e72-9cf2-496f-aa64-ba238de2087e",0],
+  ["Moon Boots","New York","US",-74.006,40.714,"Born in Prospect Heights","https://musicbrainz.org/artist/4b506bb4-5f7b-4e95-a5e1-2dde3f8a9034",1],
+  ["Moonchild","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/ee172506-d3b5-4977-8486-eaa478052997",0],
+  ["MorMor","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/8c92e1b3-727b-49de-b624-28e09c345ff8",0],
+  ["Morcheeba","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/067102ea-9519-4622-9077-57ca4164cfbb",0],
+  ["Moreno Veloso","Salvador","Brazil",-38.491,-12.976,"Born in Salvador","https://musicbrainz.org/artist/b4082b3e-1e45-4544-8d5b-a5fc367648fa",0],
+  ["Mos Def","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/f5c4c27e-5902-4fc0-adfb-7775da3d5363",1],
+  ["Moses Boyd","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/90c07789-6d90-4b86-9780-0a954cc4469c",0],
+  ["Moses Sumney","San Bernardino","US",-117.29,34.108,"Born in San Bernardino","https://musicbrainz.org/artist/89c081d4-2ab2-4d3e-8589-ad77dfc40384",0],
+  ["Mount Kimbie","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/4a3a5fc0-af4b-4990-957b-8d94f7bfe706",0],
+  ["Moussa Doumbia","Mali","Mali",-2.038,18.693,"Born in Mali","https://musicbrainz.org/artist/42b8a64e-9c1d-44e8-a74a-bc278059fd4f",1],
+  ["Mousse T.","Hagen","Germany",7.472,51.361,"Born in Hagen","https://musicbrainz.org/artist/d4c6ae95-497b-42f7-bdec-41cf76d1a39c",0],
+  ["Move D","Heidelberg","Germany",8.691,49.408,"Born in Heidelberg","https://musicbrainz.org/artist/20a3f336-f78c-40c4-bc37-ef53cce4ae53",0],
+  ["Mr Twin Sister","New York (state)","US",-75.324,43.199,"Formed in Long Island","https://musicbrainz.org/artist/04b3a7ac-865b-41be-88bb-a49cb8bb568b",1],
+  ["Mr. G","Derby","UK",-1.477,52.923,"Born in Derby","https://musicbrainz.org/artist/17a0a378-b6a8-4308-8be7-cafe86207809",0],
+  ["Mr. Vegas","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/a1b20750-6757-4bf6-8235-4e1fc45cc46b",1],
+  ["Mtume","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/3e0ad499-0d3b-4445-8224-c63b4ad46317",0],
+  ["Mulatu Astatke","Jimma","Ethiopia",36.834,7.673,"Born in Jimma","https://musicbrainz.org/artist/67f0c7ca-14e8-47a3-be0e-bd2f2ffe25bb",0],
+  ["Mumford & Sons","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/c44e9c22-ef82-4a77-9bcd-af6c958446d6",0],
+  ["Mungo Jerry","Surrey","UK",-0.388,51.261,"Formed in Ashford","https://musicbrainz.org/artist/d99a6247-94ab-4685-87df-572ba6ef44b7",1],
+  ["Muriel Grossmann","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/702e3721-1e1d-4a87-bc44-0944f222f740",0],
+  ["Muscle Shoals Horns","Muscle Shoals","US",-87.668,34.745,"Formed in Muscle Shoals","https://musicbrainz.org/artist/6eebda31-99b8-4575-b54d-11f7e4d62b29",0],
+  ["Musiq Soulchild","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/01872118-3238-4f46-a849-26a0901a0da7",0],
+  ["Mutual Benefit","Ohio","US",-82.672,40.092,"Born in Ohio","https://musicbrainz.org/artist/1577e503-69b4-456e-8c7e-2df36e9c1699",1],
+  ["My Morning Jacket","Louisville","US",-85.759,38.254,"Formed in Louisville","https://musicbrainz.org/artist/ea5883b7-68ce-48b3-b115-61746ea53b8c",0],
+  ["Myd","Lille","France",3.055,50.634,"Born in Lille","https://musicbrainz.org/artist/c61f03df-e3e4-4466-ba08-508383696b83",0],
+  ["Myles Sanko","Accra","Ghana",-0.197,5.556,"Born in Accra","https://musicbrainz.org/artist/f02e9957-f8c6-4395-b9f7-bd11d66e7f40",0],
+  ["Mylo","Broadford","UK",-5.911,57.242,"Born in Broadford","https://musicbrainz.org/artist/a066b730-3809-4b39-a091-2297d40b51db",0],
+  ["Mystery Jets","Richmond upon Thames","UK",-0.298,51.407,"Formed in Twickenham","https://musicbrainz.org/artist/0f8bd5a7-c915-4e00-a035-fe3969e9a9b1",1],
+  ["Mystic Merlin","New York (state)","US",-75.324,43.199,"Formed in New York","https://musicbrainz.org/artist/8228f42c-f4b6-4baa-9d6b-7922693e7438",1],
+  ["Mário Rui Silva","Luanda","Angola",13.234,-8.837,"Born in Luanda","https://musicbrainz.org/artist/b3d9e591-dd69-48fe-be2b-2e221a449d60",0],
+  ["N Joi","Southend-on-Sea","UK",0.732,51.55,"Formed in Southend-on-Sea","https://musicbrainz.org/artist/aed893c3-cac5-4f23-b175-979348bd6fee",1],
+  ["N.E.R.D","Virginia Beach","US",-75.978,36.853,"Formed in Virginia Beach","https://musicbrainz.org/artist/3fb49f5a-fdc0-4789-9c84-22b38b3f3cb5",0],
+  ["N.W.A.","Compton","US",-118.22,33.896,"Formed in Compton","https://musicbrainz.org/artist/3a54bffa-2314-44a2-927b-60144119c780",0],
+  ["Nadav Schneerson","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/ce1cf511-c739-419a-9c8e-73a3c718e9ee",0],
+  ["Nadirah Shakoor","San Antonio","US",-98.494,29.424,"Born in San Antonio","https://musicbrainz.org/artist/117cee31-c69e-4666-892c-616326a04ccb",0],
+  ["Nai Palm","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/2faee3c1-74f7-4778-903f-c24b1293860d",0],
+  ["Nala Sinephro","Brussels","Belgium",4.349,50.85,"Born in Brussels","https://musicbrainz.org/artist/46a4b150-be30-44b3-a337-e06a72657d33",0],
+  ["Nana Love","Ghana","Ghana",-1.037,7.718,"Born in Ghana","https://musicbrainz.org/artist/a794ff31-565c-4d08-b0bb-8a34a5307f73",1],
+  ["Nao","Nottingham","UK",-1.151,52.954,"Born in Nottingham","https://musicbrainz.org/artist/56209fc4-b2d0-48ae-af0d-13ea0f96c6de",0],
+  ["Nara Leão","Vitória","Brazil",-40.338,-20.319,"Born in Vitória","https://musicbrainz.org/artist/3a13549a-9578-4547-9308-4167816c51df",0],
+  ["Narada Michael Walden","Kalamazoo","US",-85.587,42.292,"Born in Kalamazoo","https://musicbrainz.org/artist/41e9a77b-aa0e-4b86-a223-dc903f41b0bd",0],
+  ["Nardeydey","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/266d1143-391b-40df-b8df-eba33e10392b",0],
+  ["Nas","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/cfbc0924-0035-4d6c-8197-f024653af823",1],
+  ["Natalie Cole","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/eb45032c-80da-469c-be20-1d09f08ef37f",0],
+  ["Nate Dogg","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/405528df-2632-4730-80fc-83e775a97651",0],
+  ["Nate Smith","Chesapeake","US",-76.275,36.819,"Born in Chesapeake","https://musicbrainz.org/artist/eed37141-af0b-45b1-ab26-f018f3962b67",0],
+  ["Nathan Davis","Kansas City","US",-94.627,39.114,"Born in Kansas City","https://musicbrainz.org/artist/56ffba91-807f-44cb-a2f0-49e9eab73167",0],
+  ["Nathan Fake","Necton","UK",0.775,52.65,"Born in Necton","https://musicbrainz.org/artist/a77f6f2f-19a2-4648-9018-3ad3aa4c1b9b",0],
+  ["Nathaniel Cross","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/413f8833-d990-43fb-9149-0c4ef118e9bb",0],
+  ["Natiruts","Distrito Federal","Brazil",-47.79,-15.767,"Formed in Distrito Federal","https://musicbrainz.org/artist/917e448b-fbed-4062-b563-67566a3b3bb1",1],
+  ["Naughty By Nature","East Orange","US",-74.205,40.767,"Formed in East Orange","https://musicbrainz.org/artist/3bdcd49d-212e-4f4f-877a-eac1e4a2bddc",0],
+  ["Needs","Frankfurt am Main","Germany",8.684,50.115,"Formed in Frankfurt am Main","https://musicbrainz.org/artist/88bbf887-382d-46b1-b41f-7223d14e0cba",0],
+  ["Neil Diamond","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/a42d3fd5-55de-4206-86c3-4fbb5404018f",1],
+  ["Neil Young","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/75167b8b-44e4-407b-9d35-effe87b223cf",0],
+  ["Nelson Sargento","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/731041cd-4cd0-4245-aafb-2b3fb9f9fdb9",0],
+  ["Neon Indian","Denton","US",-97.133,33.215,"Formed in Denton","https://musicbrainz.org/artist/e8238c02-1cf0-4a51-bfd0-cee93904d351",0],
+  ["Nerina Pallot","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/da12455f-733b-46b4-ad6b-aa575914fc6b",0],
+  ["Netsky","Edegem","Belgium",4.445,51.157,"Born in Edegem","https://musicbrainz.org/artist/587fd8ec-2e9d-4ce6-8bc5-97d0a9334883",0],
+  ["New Order","Salford","UK",-2.29,53.488,"Formed in Salford","https://musicbrainz.org/artist/f1106b17-dcbb-45f6-b938-199ccfab50cc",0],
+  ["New Sector Movements","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/c64621e2-5a73-43f8-9495-42938041fcfb",0],
+  ["New York City","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/d43dee96-c96d-4f4a-8a23-33bcb35fb6b8",0],
+  ["New Young Pony Club","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/61cd6f2a-cdde-4f34-aacd-b992badcacba",0],
+  ["Nia Archives","Bradford","UK",-1.752,53.794,"Born in Bradford","https://musicbrainz.org/artist/09d6b57e-9cd9-4a74-b7cb-842b8443a1cd",0],
+  ["Nice & Smooth","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/e0af5e8b-403c-4059-bd83-5ae037b391b7",1],
+  ["Nick Cave & The Bad Seeds","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/172e1f1a-504d-4488-b053-6344ba63e6d0",0],
+  ["Nick Marks","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/16d8c70e-b55d-48f6-9b4c-31e3c8005c80",0],
+  ["Nick Mulvey","Cambridge","UK",0.117,52.2,"Born in Cambridge","https://musicbrainz.org/artist/ee910c7a-56df-4df3-bef8-aa94a3adef8b",0],
+  ["Nico Gomez","Amsterdam","Netherlands",4.89,52.374,"Born in Amsterdam","https://musicbrainz.org/artist/408c8c27-b12a-4482-8386-d01028a8bcca",0],
+  ["Nico Lahs","Bari","Italy",16.87,41.121,"Born in Bari","https://musicbrainz.org/artist/afde2274-aad2-4466-b32d-ca8fae7f6593",0],
+  ["Nico Segal","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/b687ad6e-7fbf-43aa-95d8-12ec139c853a",0],
+  ["Nicolas Jaar","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/06e99a1b-4020-4380-ab27-1a3e0c5e557c",0],
+  ["Nicole Willis","New York (state)","US",-75.324,43.199,"Born in New York","https://musicbrainz.org/artist/3d90c8e4-6ae5-47f8-955b-d38dd0e20311",1],
+  ["Nicolette Larson","Helena","US",-112.036,46.593,"Born in Helena","https://musicbrainz.org/artist/a45071c0-1805-4ec6-83c4-e3f62e2916b1",0],
+  ["Nigel Hall","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/68175fb2-dca1-4875-ac48-f7c4c152ab9e",0],
+  ["Nigel Kennedy","Brighton and Hove","UK",-0.106,50.842,"Born in Brighton and Hove","https://musicbrainz.org/artist/2171e02c-e6c5-4109-85b7-ce4f13576a36",1],
+  ["Nightmares On Wax","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/b8c5cc4f-239f-4e02-b46f-b040b77c2030",0],
+  ["Nile Rodgers","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/c6d571dd-c0ae-4ac8-9500-780b1b9b25e5",0],
+  ["Nilüfer Yanya","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/4173ee0d-e003-496a-98eb-a2eaa90cb3f7",0],
+  ["Nina Simone","Tryon","US",-82.239,35.208,"Born in Tryon","https://musicbrainz.org/artist/2944824d-4c26-476f-a981-be849081942f",0],
+  ["Noel Gallagher's High Flying Birds","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/d5f54887-117b-42a1-9aee-8780b84ebaba",0],
+  ["Nohelani Cypriano","Honolulu","US",-157.858,21.307,"Born in Honolulu","https://musicbrainz.org/artist/772ad693-6823-4694-9a9f-a16c97600ffa",0],
+  ["Noname","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/1395c84b-2e84-4f25-9962-f1c0d5aa31ed",0],
+  ["Norah Jones","New York","US",-74.006,40.714,"Born in Bedford–Stuyvesant","https://musicbrainz.org/artist/985c709c-7771-4de3-9024-7bda29ebe3f9",1],
+  ["Norma Jean Wright","Elyria","US",-82.108,41.368,"Born in Elyria","https://musicbrainz.org/artist/385a7d0d-fd90-4e30-ab30-93904227ae0c",0],
+  ["Norman Connors","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/ffc0b74d-10c3-4706-b793-e4d822021ab5",0],
+  ["Nouvelle Vague","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/b017a7ae-e5ee-4675-bb13-c83346134971",0],
+  ["Novos Baianos","Salvador","Brazil",-38.491,-12.976,"Formed in Salvador","https://musicbrainz.org/artist/7b543eba-995a-4c30-a37e-f8cac424f167",0],
+  ["Nu Colours","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/16ed2a51-5bc7-4101-bdaf-5508b61466c7",0],
+  ["Nubiyan Twist","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/4fdddb48-b8a0-470d-9db4-e5fc77230d59",0],
+  ["Nuyorican Soul","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/e5b5b78b-811b-4bfb-a463-116e5f4c3114",0],
+  ["NxWorries","Los Angeles","US",-118.24,34.05,"Formed in Los Angeles","https://sites.bu.edu/wtbu/2025/09/28/review-nxworries-house-of-blues-9-24/"],
+  ["O Terno","Brazil","Brazil",-49.559,-12.099,"Formed in Brazil","https://musicbrainz.org/artist/92bf83e0-d79e-4390-871a-8f108bb50f82",1],
+  ["O.V. Wright","Tennessee","US",-86.341,35.751,"Born in Lenow","https://musicbrainz.org/artist/ac486e0f-9d86-4dec-8f4f-0f06e4d51946",1],
+  ["OK Go","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/e132d370-2a59-4437-8610-756df28a5a02",0],
+  ["Oasis","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/39ab1aed-75e0-4140-bd47-540276886b60",0],
+  ["Obie Trice","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/c0f98b1d-1133-46d6-ab05-723a95cb5453",0],
+  ["Obongjayar","Calabar","Nigeria",8.327,4.959,"Born in Calabar","https://musicbrainz.org/artist/9fef8897-8e04-455c-9ac4-cb4c0f855dc5",0],
+  ["Odair Jose","Goiás","Brazil",-49.579,-15.863,"Born in Goiás","https://musicbrainz.org/artist/c9f10840-34cf-40a5-9196-7b52df2efba1",1],
+  ["Oddisee","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/aaae09b3-70d9-4a65-bb3f-57e85dfe9b83",0],
+  ["Odyssey","New York","US",-74.01,40.71,"Formed in New York","https://www.allmusic.com/artist/mn0000399437"],
+  ["Of Monsters and Men","Keflavík","Iceland",-22.562,64.005,"Formed in Keflavík","https://musicbrainz.org/artist/9e103f85-7af7-41d7-b83b-49ba8f0c5abf",0],
+  ["Oh Wonder","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/aa2c5e55-57f5-42a7-a0e4-4a02cd9399b1",0],
+  ["Oliver Nelson","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/4704f86b-33b0-458a-9460-8f9b52869d74",0],
+  ["Olli Ahvenlahti","Helsinki","Finland",24.935,60.169,"Born in Helsinki","https://musicbrainz.org/artist/eb51b56a-0d68-4a6e-9a9c-abd07599a80a",0],
+  ["Omar","Wandsworth","UK",-0.184,51.452,"Born in Balham","https://musicbrainz.org/artist/8c41073b-4229-4eda-b45d-34513ed61304",1],
+  ["Omar S","Detroit","US",-83.05,42.33,"Alex Omar Smith, born in Detroit","https://infinitestatemachine.com/2007/08/06/a-conversation-with-omar-s/"],
+  ["One Way","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/2003b17e-7237-4135-a9c7-0dd9da71ac8f",0],
+  ["Onra","Trier","Germany",6.639,49.756,"Born in Trier","https://musicbrainz.org/artist/e6a76b1d-2cbb-4587-9c09-6b7333638a0a",0],
+  ["Oracle Sisters","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/e2fd6f1b-db4b-4422-bc25-625c66b25a78",0],
+  ["Orange Juice","Bearsden","UK",-4.333,55.915,"Formed in Bearsden","https://musicbrainz.org/artist/e598d30e-4ce1-402e-94a7-6f44779da6b7",0],
+  ["Orbital","Sevenoaks","UK",0.189,51.273,"Formed in Sevenoaks","https://musicbrainz.org/artist/f3e2a7d9-c6bb-4848-95e5-04c0a1e2f511",0],
+  ["Orchestra Baobab","Dakar","Senegal",-17.444,14.694,"Formed in Dakar","https://musicbrainz.org/artist/30331c85-26d4-4daa-9f66-3075cac4c20b",0],
+  ["Orgone","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/8a7a7d2c-f9c9-475b-be6d-daceaeba8f32",0],
+  ["Orlando Julius","Ekiti","Nigeria",5.359,7.671,"Born in Ekiti","https://musicbrainz.org/artist/d221571f-966a-41ac-83b2-261b6fda2253",1],
+  ["Ornella Vanoni","Milano","Italy",9.19,45.464,"Born in Milano","https://musicbrainz.org/artist/003f3a74-7595-4da7-b46b-19a8f8e9a1b5",0],
+  ["Ornette Coleman","Fort Worth","US",-97.321,32.725,"Born in Fort Worth","https://musicbrainz.org/artist/169c0d1b-fcb8-4a43-9097-829aa7b39205",0],
+  ["Os Brazoes","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/0c47014d-db1d-4582-8d99-5a91b85f2649",0],
+  ["Os Mutantes","São Paulo","Brazil",-46.636,-23.547,"Formed in São Paulo","https://musicbrainz.org/artist/a3212186-5da5-4e84-a935-6952b3e14921",0],
+  ["Oscar Jerome","Norwich","UK",1.3,52.63,"Grew up in Norwich","https://www.oscarjerome.com/about"],
+  ["Oscar Peterson","Montréal","Canada",-73.588,45.509,"Born in Montréal","https://musicbrainz.org/artist/ed801bdd-f057-41c0-94fb-76cb5676cd59",0],
+  ["Osunlade","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/ee001f96-7671-42a4-89bf-281e12121066",0],
+  ["Otis Redding","Dawson","US",-84.448,31.774,"Born in Dawson","https://musicbrainz.org/artist/82b1f5fd-cd31-41a9-b5d4-7e33f0eb9751",0],
+  ["Ou Est Le Swimming Pool","Camden","UK",-0.15,51.549,"Formed in Camden","https://musicbrainz.org/artist/7ed81856-9396-480e-8fe0-4ba609c6e3b7",1],
+  ["Outkast","East Point","US",-84.439,33.679,"Formed in East Point","https://musicbrainz.org/artist/73fdb566-a9b1-494c-9f32-51768ec9fd27",0],
+  ["Overmono","Monmouth","UK",-2.714,51.813,"Formed in Overmonnow","https://musicbrainz.org/artist/b841d0f2-0a2a-4cb2-a2d8-9895b7f90bfa",1],
+  ["PALO!","Miami","US",-80.194,25.774,"Formed in Miami","https://musicbrainz.org/artist/ca02027f-920d-4a9a-91c1-11d25b647055",0],
+  ["Palma Violets","Lambeth","UK",-0.109,51.46,"Formed in Lambeth","https://musicbrainz.org/artist/fe756f55-e4ef-4eb0-a750-fb0ec1d872c5",1],
+  ["Paloma San Basilio","Madrid","Spain",-3.703,40.416,"Born in Madrid","https://musicbrainz.org/artist/4497e200-6f1d-4e30-88e1-2566ef34085c",0],
+  ["Pan Amsterdam","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/37c600e8-4c66-47dd-a81c-a064b7e7ea2f",0],
+  ["Panama","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/8927ba6e-3d7c-4bcf-b484-89cbdfb6ee8d",0],
+  ["Paolo Nutini","Paisley","UK",-4.433,55.832,"Born in Paisley","https://musicbrainz.org/artist/24ea074c-59cc-41c5-a5de-f68c2952965f",0],
+  ["Para One","Orléans","France",1.904,47.903,"Born in Orléans","https://musicbrainz.org/artist/421c468e-a4bf-4597-b1a0-77092ffb1f0a",0],
+  ["Paradis","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/7ac725c0-099e-485a-82d7-a56e583b6a2f",0],
+  ["Parcels","Byron Bay","Australia",153.613,-28.65,"Formed in Byron Bay","https://musicbrainz.org/artist/5318e774-f5b6-4ee0-82cb-4dcf398c3ff8",0],
+  ["Parlet","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/b30e29a4-be9c-4eaa-a91f-fa075b8b46a0",0],
+  ["Parliament","Plainfield","US",-74.407,40.634,"Formed in Plainfield","https://musicbrainz.org/artist/d1947987-9614-49ae-bd36-8000e6b6f7d0",0],
+  ["Parov Stelar","Linz","Austria",14.286,48.306,"Born in Linz","https://musicbrainz.org/artist/fe1a873d-2000-4789-a895-4187fe756203",0],
+  ["Parquet Courts","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/e01755e3-58ab-4a5b-a9e9-a0a3bd3dff4c",1],
+  ["Passion Pit","Cambridge","US",-71.106,42.375,"Formed in Cambridge","https://musicbrainz.org/artist/daeec599-bf5d-4428-994a-e76ba5f86e2f",0],
+  ["Patawawa","Matlock","UK",-1.556,53.138,"Formed in Matlock","https://musicbrainz.org/artist/e1b09a56-1335-4f30-9a14-d241b17be72a",0],
+  ["Patience Dabany","Brazzaville","Congo",15.332,-4.069,"Born in Brazzaville","https://musicbrainz.org/artist/2836910a-958c-49c3-8d57-ac51bbb383a4",1],
+  ["Patrick Cowley","Buffalo","US",-78.878,42.886,"Born in Buffalo","https://musicbrainz.org/artist/32e68aa4-72cf-4421-95dc-6d46b55702dc",0],
+  ["Patrick Watson","Lancaster","US",-118.137,34.698,"Born in Lancaster","https://musicbrainz.org/artist/592da4c4-9618-4a1a-a944-e60c05c39037",0],
+  ["Patsy Gallant","Campbellton","Canada",-66.673,48.008,"Born in Campbellton","https://musicbrainz.org/artist/ba27017b-19ad-4f33-b7bf-8c9677593d33",0],
+  ["Patterson Twins","Magee","US",-89.734,31.874,"Formed in Magee","https://musicbrainz.org/artist/7c3765e1-f23a-4529-8e0c-217ab3deb1be",0],
+  ["Patti LaBelle","Harrisburg","US",-76.884,40.274,"Born in Harrisburg","https://musicbrainz.org/artist/f319ec6a-9290-449b-baef-4244809c487a",0],
+  ["Paul Johnson","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/07065c90-1519-4bd9-8259-9872f3c9a776",0],
+  ["Paul Simon","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/05517043-ff78-4988-9c22-88c68588ebb9",0],
+  ["Paula Lima","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/a30afb69-42aa-4242-b1e0-41c71de5a2b0",0],
+  ["Paulinho Da Costa","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/fb224c08-ae22-4062-8891-e58ca2d59c9f",0],
+  ["Paulo Flores","Luanda","Angola",13.317,-8.959,"Born in Luanda","https://musicbrainz.org/artist/27e464ba-5b3f-4764-9519-c1bb0962c776",1],
+  ["Paulo Moura","São José do Rio Preto","Brazil",-49.379,-20.82,"Born in São José do Rio Preto","https://musicbrainz.org/artist/73756fb8-c195-4d3c-89b9-f9c5b5af9639",0],
+  ["Pavement","Stockton","US",-121.291,37.958,"Formed in Stockton","https://musicbrainz.org/artist/36bfa85f-737b-41db-a8fc-b8825850ffc3",0],
+  ["Peabo Bryson","Greenville, SC","US",-82.394,34.853,"Born in Greenville","https://musicbrainz.org/artist/b8170690-3a95-42e4-adef-afc9576ed90c",0],
+  ["Peace","Worcester","UK",-2.22,52.189,"Formed in Worcester","https://musicbrainz.org/artist/1c54c526-682b-44e8-933a-fe8c2993402b",0],
+  ["Peaches & Herb","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/8423b7a8-4e6a-4c78-aa51-5e39764af467",0],
+  ["Pedrito Martinez","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/5c976a22-2939-4c88-b593-f22080e7f50b",0],
+  ["Peggy Gou","Incheon","South Korea",126.705,37.456,"Born in Incheon","https://musicbrainz.org/artist/4c41d78d-9dd5-430d-81ea-286052158293",0],
+  ["Penelope Isles","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/4128f87a-cc9f-48b7-bb21-9c0804d362bf",0],
+  ["People's Choice","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/0b605bac-f77d-425d-927a-f7930a9fa40b",0],
+  ["Percy Sledge","Leighton","US",-87.529,34.701,"Born in Leighton","https://musicbrainz.org/artist/c2f37fdf-5e8f-4d9c-9a03-219a8239cf5f",0],
+  ["Perfume Genius","Des Moines","US",-93.609,41.6,"Born in Des Moines","https://musicbrainz.org/artist/c4ff10e0-ae5a-467d-a409-6e0b4bf241eb",0],
+  ["Perrí","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/25496737-edc0-4a6b-833c-a75bf1956e8f",0],
+  ["Pet Shop Boys","Kensington and Chelsea","UK",-0.18,51.492,"Formed in Chelsea","https://musicbrainz.org/artist/be540c02-7898-4b79-9acc-c8122c7d9e83",1],
+  ["Pete Rock","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/39a973f2-0785-4ef6-90d9-551378864f89",1],
+  ["Pete Rock & C.L. Smooth","Mount Vernon","US",-73.837,40.913,"Formed in Mount Vernon","https://musicbrainz.org/artist/cff77480-7ba4-4206-b1a8-e1b98b38f07c",0],
+  ["Peter Bjorn and John","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/32a83250-7e26-422d-b9ac-f4564343e9ce",0],
+  ["Peter Brown","Blue Island","US",-87.68,41.657,"Born in Blue Island","https://musicbrainz.org/artist/4c2cafdf-4261-4b3d-9858-5d1319dad6d7",0],
+  ["Peter, Bjorn and John","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/32a83250-7e26-422d-b9ac-f4564343e9ce",0],
+  ["Peven Everett","Illinois","US",-89.199,39.946,"Born in Illinois","https://musicbrainz.org/artist/7b42e4cf-650b-4fe0-bc7d-c95e31247729",1],
+  ["Pharrell Williams","Virginia Beach","US",-75.978,36.853,"Born in Virginia Beach","https://musicbrainz.org/artist/149f91ef-1287-46da-9a8e-87fee02f1471",0],
+  ["Phi-Psonics","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/76ec3245-f42b-4be0-8045-a523252dfb24",0],
+  ["Phil France","Elland","UK",-1.839,53.685,"Born in Elland","https://musicbrainz.org/artist/5bde4bc6-b938-4626-996a-05c86870990c",0],
+  ["Phil Upchurch","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/d13a070d-32e3-4abd-8ed8-fefc88c30485",0],
+  ["Phoenix","Versailles","France",2.134,48.804,"Formed in Versailles","https://musicbrainz.org/artist/8d455809-96b3-4bb6-8829-ea4beb580d35",0],
+  ["Phonte","Greensboro","US",-79.792,36.073,"Born in Greensboro","https://musicbrainz.org/artist/136986bb-6e39-4e79-9945-cf9aa37a4a0b",0],
+  ["Phony Ppl","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/0daad2e7-9b0e-4aea-abc5-d1b21c3c12bd",1],
+  ["Photek","Hertfordshire","UK",-0.265,51.811,"Born in City of St Albans","https://musicbrainz.org/artist/2095b935-2007-4ae0-a48a-ef4d6fc3aac0",1],
+  ["Pieces Of A Dream","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/e958e595-aa9e-4181-9665-fd50b1780975",0],
+  ["Pierre Vassiliu","Villecresnes","France",2.539,48.72,"Born in Villecresnes","https://musicbrainz.org/artist/f092dea8-d3d0-43d8-aa44-c11f1ec7c785",0],
+  ["Pink Siifu","Birmingham","US",-86.802,33.521,"Born in Birmingham","https://musicbrainz.org/artist/e0eca4fb-9977-43e6-a61a-405f905a34aa",0],
+  ["Pino D'Angiò","Pompei","Italy",14.497,40.746,"Born in Pompei","https://musicbrainz.org/artist/a105dcb4-5f37-4960-b352-dd0b0964de50",0],
+  ["Pixies","Boston","US",-71.06,42.358,"Formed in Boston","https://musicbrainz.org/artist/b6b2bb8d-54a9-491f-9607-7b546023b433",0],
+  ["Placid Angles","Lansing","US",-84.555,42.733,"Born in Lansing","https://musicbrainz.org/artist/f8ff521f-e8c7-4043-8b16-6010c71d38cd",0],
+  ["Plaid","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/7e54d133-2525-4bc0-ae94-65584145a386",0],
+  ["Planningtorock","Bolton","UK",-2.429,53.589,"Born in Bolton","https://musicbrainz.org/artist/1ab8e978-9e8e-42e3-83cf-67149ecdd419",1],
+  ["Pleasure","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/fc340078-7883-49bd-ad06-8b03512b25ed",0],
+  ["Pnau","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/b04df404-eefa-4ae4-9f3e-ba220d9dce16",0],
+  ["Pockets","Baltimore","US",-76.612,39.29,"Formed in Baltimore","https://musicbrainz.org/artist/0f0eb7ca-8c29-4e04-ba3b-ac6ec8a51823",0],
+  ["Pomrad","Antwerp","Belgium",4.4,51.221,"Born in Antwerp","https://musicbrainz.org/artist/c1e2522c-9683-4992-8b12-374cf89fc5b9",0],
+  ["Poncho Sanchez","Laredo","US",-99.507,27.506,"Born in Laredo","https://musicbrainz.org/artist/62da2ead-f055-4ad0-b939-3274bb2c54b2",0],
+  ["Pond","Perth","Australia",115.861,-31.952,"Formed in Perth","https://musicbrainz.org/artist/69ac44f7-c80d-47b4-9bc8-fcc758d209e6",0],
+  ["Poolside","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/dbfbd2a1-3f61-40b9-9558-21a96e32f721",0],
+  ["Porter Robinson","Chapel Hill","US",-79.056,35.913,"Born in Chapel Hill","https://musicbrainz.org/artist/4ae36ade-1798-48c4-b06b-cc68b7d3d83f",0],
+  ["Portishead","Bristol","UK",-2.597,51.455,"Formed in Bristol","https://musicbrainz.org/artist/8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",0],
+  ["Portugal. The Man","Wasilla","US",-149.441,61.581,"Formed in Wasilla","https://musicbrainz.org/artist/3599a39e-4e10-4cb5-90d4-c8a015ebc73b",0],
+  ["Positive K","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/c12d8aaa-219b-4f1f-8469-97f7ad7cb39e",1],
+  ["Postiljonen","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/32467888-3954-4f17-b2c5-9c4fc9677596",0],
+  ["Primal Scream","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/55704c38-224f-4b75-b29f-d43653f8bc9a",0],
+  ["Prince","Minneapolis","US",-93.27,44.98,"Born in Minneapolis, Minnesota","https://becoming.prince.com/story"],
+  ["Princess Erika","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/d1e10a39-ae86-4b07-992f-62eb2ba632ea",0],
+  ["Princess Nokia","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/4b93ee9e-e39d-4036-9527-551b2236f5af",0],
+  ["Priya Ragu","Switzerland","Switzerland",7.464,46.719,"Born in Switzerland","https://musicbrainz.org/artist/bca031c4-4a3d-4e6a-bc7a-68f9562fa5c1",1],
+  ["Public Enemy","New York (state)","US",-75.324,43.199,"Formed in Nassau County","https://musicbrainz.org/artist/bf2e15d0-4b77-469e-bfb4-f8414415baca",1],
+  ["Pulp","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/76b2e842-5e85-4c97-ab62-d5bc315595b5",0],
+  ["Purity Ring","Edmonton","Canada",-113.469,53.55,"Formed in Edmonton","https://musicbrainz.org/artist/fdb53441-e5e6-4657-9aad-8dab672e1cdc",0],
+  ["Purple Disco Machine","Dresden","Germany",13.738,51.051,"Born in Dresden","https://musicbrainz.org/artist/dc71939a-416f-4804-b031-5749287943f9",0],
+  ["Q-Tip","New York","US",-74.006,40.714,"Born in St. Albans","https://musicbrainz.org/artist/b3c94036-6166-41d2-91a2-dc3a0b5fa188",1],
+  ["Quadron","Copenhagen","Denmark",12.566,55.676,"Formed in Copenhagen","https://musicbrainz.org/artist/80088c76-727d-4cbd-88d5-acf176de7502",0],
+  ["Quantic","Bewdley","UK",-2.318,52.376,"Born in Bewdley","https://musicbrainz.org/artist/f1560407-8826-4ec9-b78f-e0c3fa3ea4f5",0],
+  ["R. Kelly","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/c2d25856-a09a-4d15-b404-77dd19c19e63",0],
+  ["R.A.P. Ferreira","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/38c740a4-f3bf-4c40-ad0c-5b73c8f24a12",0],
+  ["R.E.M.","Athens, GA","US",-83.378,33.961,"Formed in Athens","https://musicbrainz.org/artist/ea4dfa26-f633-4da6-a52a-f49ea4897b58",0],
+  ["RAIZA BIZA","Rwanda","Rwanda",30.104,-1.897,"Born in Ville de Kigali","https://musicbrainz.org/artist/68ad8b77-5451-4877-b73f-c5b4e44d96f0",1],
+  ["RAMP","Cincinnati","US",-84.514,39.127,"Formed in Cincinnati","https://musicbrainz.org/artist/0faefc2b-eab0-43ea-a118-07de01e2517b",0],
+  ["RAS","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/2bbbe796-c488-4d99-bf5f-b821de92bf4a",0],
+  ["REMI","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/96f4296a-fd55-4192-a4cc-e4aee5ab357c",0],
+  ["RJD2","Eugene","US",-123.087,44.052,"Born in Eugene","https://musicbrainz.org/artist/1a120ec5-35b3-4f3e-aa49-7201550d9feb",0],
+  ["ROSALÍA","Sant Cugat del Vallès","Spain",2.086,41.471,"Born in Sant Cugat del Vallès","https://musicbrainz.org/artist/25f3abd9-63b5-471a-bd25-feb9672dfa11",0],
+  ["Radical Face","Jacksonville, FL","US",-81.656,30.332,"Born in Jacksonville","https://musicbrainz.org/artist/6c25514f-1f14-4106-a142-be95ba11f117",0],
+  ["Ramsey Lewis","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/fe19b809-e86c-4736-882a-53b72e23171b",0],
+  ["Randy Brown","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/b0985e36-9e33-42bb-ad33-24f112490455",0],
+  ["Randy Crawford","Macon","US",-83.632,32.841,"Born in Macon","https://musicbrainz.org/artist/614e392a-0d63-48a2-bbd5-03265c407bd1",0],
+  ["Raphael Saadiq","Oakland","US",-122.271,37.804,"Born in Oakland","https://musicbrainz.org/artist/a2eb319d-a45e-43c3-bb14-d0ffb577222c",0],
+  ["Rapsody","Wilson","US",-77.915,35.721,"Born in Wilson","https://musicbrainz.org/artist/d6302903-1f62-420a-8d8b-c54941ac754e",0],
+  ["Rasa","Ithaca","US",-76.497,42.441,"Formed in Ithaca","https://musicbrainz.org/artist/6ead3d97-bb4f-428c-a046-b4287a374a21",0],
+  ["Raul De Souza","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/2b4e7db9-f9f8-4b6e-be16-55f1641edd6b",0],
+  ["Raul Midón","New Mexico","US",-106.024,34.5,"Born in Embudo","https://musicbrainz.org/artist/9971d692-1496-40ed-829f-837013ed2f40",1],
+  ["Raveena","Massachusetts","US",-71.999,42.374,"Born in Massachusetts","https://musicbrainz.org/artist/85eb147f-012f-4584-9fa7-c8c384354db1",1],
+  ["Ravyn Lenae","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/94c64122-dbd4-4927-b2fa-f204b0b4b0c2",0],
+  ["Ray Barretto","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/169153fd-ba80-401a-8ccd-2825efaf9155",1],
+  ["Ray Charles","Albany, GA","US",-84.156,31.578,"Born in Albany","https://musicbrainz.org/artist/2ce02909-598b-44ef-a456-151ba0a3bd70",0],
+  ["Ray LaMontagne","Nashua","US",-71.468,42.765,"Born in Nashua","https://musicbrainz.org/artist/b5c4ffa2-82e1-4b72-b7f3-c60afb74b860",0],
+  ["Razorlight","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f2cb0435-d643-4fab-9587-fdb0279330a7",0],
+  ["ReKaB","Bridport","UK",-2.758,50.734,"Born in Bridport","https://musicbrainz.org/artist/8861d9bc-d5f6-469d-97b5-18e256a5bd01",0],
+  ["Readymade","Nancy","France",6.185,48.684,"Born in Nancy","https://musicbrainz.org/artist/002c6137-d274-4c06-bb70-6ba61c0e9faa",0],
+  ["Real Estate","Ridgewood","US",-74.117,40.979,"Formed in Ridgewood","https://musicbrainz.org/artist/2ff0dfc6-0542-4bbc-a44a-60605c074ba6",0],
+  ["Real Lies","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/a7149e42-5da9-4190-bbf0-046c38726531",0],
+  ["Rebecca Vasmant","Paris","France",2.35,48.86,"Born in Paris","https://jazzjournal.co.uk/2025/05/02/reviewed-rebecca-vasmant-emily-saunders-robert-lee/"],
+  ["Recloose","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/51d2e0dc-6e8b-4833-a05c-c505a3161051",0],
+  ["Red Axes","Tel Aviv","Israel",34.781,32.081,"Formed in Tel Aviv","https://musicbrainz.org/artist/a9734106-210d-4c29-b2cb-aed0cb049733",0],
+  ["Red Hot Chili Peppers","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/8bfac288-ccc5-448d-9573-c33ea2aa5c30",0],
+  ["Redinho","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/c213a6be-4194-440d-a13c-dba56d317921",0],
+  ["Reggie Watts","Stuttgart","Germany",9.177,48.782,"Born in Stuttgart","https://musicbrainz.org/artist/cf6a0510-b08c-4452-b28e-979fb57ff035",0],
+  ["Regina Spektor","Moscow","Russia",37.618,55.752,"Born in Moscow","https://musicbrainz.org/artist/fbb375f9-48bb-4635-824e-4120273b3ba7",0],
+  ["Rejjie Snow","Dublin","Ireland",-6.249,53.333,"Born in Dublin","https://musicbrainz.org/artist/585a4449-2a50-4fc9-910d-e76b46c22718",0],
+  ["Rena Scott","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/e52c2c77-8f57-4351-a2cd-6fde795f45f5",0],
+  ["Rene & Angela","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/0ede392f-1c70-454b-9aea-d62bec4c5b6e",0],
+  ["René Costy","Hammersmith and Fulham","UK",-0.208,51.489,"Born in Hammersmith","https://musicbrainz.org/artist/063850de-2df9-4574-8723-3f482450b01b",1],
+  ["Resavoir","Chicago","US",-87.63,41.88,"Will Miller’s collective formed in Chicago in 2018","https://www.allmusic.com/artist/resavoir-mn0003838822"],
+  ["Retromigration","Germany","Germany",9.678,50.962,"Born in Germany","https://musicbrainz.org/artist/f1ee919c-23e2-438a-885f-f661409a3f0d",1],
+  ["Rheinzand","Ghent","Belgium",3.717,51.05,"Formed in Ghent","https://musicbrainz.org/artist/53abc7b7-7059-4cfa-b824-47e200d285a1",0],
+  ["Rhye","Copenhagen","Denmark",12.568,55.676,"Formed in Copenhagen in 2010","https://www.grammy.com/news/rhye-perform-live-from-987-fms-penthouse/",0],
+  ["Ricardo Dias Gomes","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/914aca2f-e358-464d-8ced-8f3affe98fd0",0],
+  ["Richard \"Groove\" Holmes","Camden","US",-75.12,39.926,"Born in Camden","https://musicbrainz.org/artist/726cfe69-c905-4161-a10c-accb13d9ec26",0],
+  ["Richard Ashcroft","Wigan","UK",-2.606,53.532,"Born in Higher End","https://musicbrainz.org/artist/2d1d8985-47bc-4244-8cc3-577584e411f6",1],
+  ["Richard Dorfmeister","Wien","Austria",16.372,48.209,"Born in Wien","https://musicbrainz.org/artist/809a85c1-66e0-40f2-ad68-80169b7e23e5",0],
+  ["Richard Spaven","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/1f3eb078-899d-4ec5-9c91-dd7337db5bf2",0],
+  ["Rick Wade","Buchanan","US",-86.361,41.827,"Born in Buchanan","https://musicbrainz.org/artist/0011f816-f0a8-4603-b82d-6f021d214672",0],
+  ["Rihanna","Saint Michael","Barbados",-59.605,13.118,"Born in Saint Michael","https://musicbrainz.org/artist/73e5e69d-3554-40d8-8516-00cb38737a1c",1],
+  ["Rimera","Dudley","UK",-2.083,52.5,"Born in Dudley","https://musicbrainz.org/artist/5e9a7645-8764-4107-a88f-e6ccd048f892",0],
+  ["Riot Jazz Brass Band","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/089f7be4-d8cb-4221-af67-d46865c444fa",0],
+  ["Ripple","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/ffa1f971-31d1-4191-84e7-2642affed079",0],
+  ["Riton","Newcastle upon Tyne","UK",-1.614,54.973,"Born in Newcastle upon Tyne","https://musicbrainz.org/artist/9b085502-2c93-446f-ab1b-858e281471ff",0],
+  ["Rob","Accra","Ghana",-0.197,5.556,"Born in Accra","https://musicbrainz.org/artist/82537a62-9500-452d-af55-e6032a94134d",0],
+  ["Robbie Dupree","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/4981fd19-16b6-4393-ae72-3f6e427ed677",1],
+  ["Robbie Williams","Stoke-on-Trent","UK",-2.167,53.003,"Born in Stoke-on-Trent","https://musicbrainz.org/artist/db4624cf-0e44-481e-a9dc-2142b833ec2f",1],
+  ["Robert Aaron","Montréal","Canada",-73.588,45.509,"Born in Montréal","https://musicbrainz.org/artist/7bda9967-fa40-4fa3-90c4-cd9f827841df",0],
+  ["Robert Glasper","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/6e8f82ea-9e6d-4fdd-9b32-32feef13186b",0],
+  ["Robert Owens","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/0698b547-b992-4edf-a244-18eed7cdba98",0],
+  ["Roberta Flack","Black Mountain","US",-82.321,35.618,"Born in Black Mountain","https://musicbrainz.org/artist/5298bbcb-7330-49bf-a780-2d757f10a20a",0],
+  ["Roberto Fonseca","La Habana","Cuba",-82.383,23.133,"Born in La Habana","https://musicbrainz.org/artist/32d13003-9ee5-495b-a875-a9e6448dec00",0],
+  ["Roberto Roena","Mayagüez","Puerto Rico",-67.14,18.201,"Born in Mayagüez","https://musicbrainz.org/artist/baf3ec10-b10a-46fa-bffc-550ea1220b14",0],
+  ["Roberto Roena Y Su Apollo Sound","Puerto Rico","Puerto Rico",-66.481,18.235,"Formed in Puerto Rico","https://musicbrainz.org/artist/2ce04889-6a9e-4b78-af5b-e081e2b8ee3d",1],
+  ["Roberto Verástegui","Monterrey","Mexico",-100.317,25.684,"Born in Monterrey","https://musicbrainz.org/artist/84076383-4a52-4390-abe5-5ddba326ff0c",0],
+  ["Robin Beck","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/6a203c4a-1066-4d76-832f-9fe529a1741e",1],
+  ["Robson Jorge","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/6e1533aa-af4d-4e2f-b8c4-3d9c470b26a8",0],
+  ["Robyn","Stockholm","Sweden",18.069,59.329,"Born in Stockholm","https://musicbrainz.org/artist/5a8e07d5-d932-4484-a7f7-e700793a9c94",0],
+  ["Roc Marciano","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/9b14ef6d-119b-47b8-9d06-fc72901451e2",0],
+  ["Rochelle Jordan","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/0e0d5912-4026-47ef-be1c-c876c7108dd2",0],
+  ["Rodney Franklin","Berkeley","US",-122.273,37.872,"Born in Berkeley","https://musicbrainz.org/artist/142cc4f5-396e-45f5-b142-97a375351aa1",0],
+  ["Rodney Jones","New Haven","US",-72.928,41.308,"Born in New Haven","https://musicbrainz.org/artist/95242ba1-5e3a-4ffe-add7-da0c98fdd8d5",0],
+  ["Rodolphe Lauretta","Amiens","France",2.3,49.9,"Born in Amiens","https://musicbrainz.org/artist/e2c5ef52-8319-44e3-ba8d-c035acc884b9",0],
+  ["Rodrigo y Gabriela","Ciudad de México","Mexico",-99.128,19.428,"Formed in Ciudad de México","https://musicbrainz.org/artist/a8ed28e3-5c08-4448-b889-867483e251f5",0],
+  ["Rodríguez","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/8898cd01-b0c5-41bd-9699-0845fc73efc1",0],
+  ["Rogê","Rio de Janeiro","Brazil",-43.17,-22.91,"Born and raised in Rio de Janeiro","https://www.mynspr.org/news/2025-02-21/roge-brings-the-sound-of-brazil-to-chico"],
+  ["Roland Brival","Fort-de-France","Martinique",-61.074,14.604,"Born in Fort-de-France","https://musicbrainz.org/artist/6bff26ef-b115-458f-bb2d-cdf2e4ae0d5a",0],
+  ["Rolling Blackouts Coastal Fever","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/65e668e9-9cd1-4809-b7e7-26439732e1eb",0],
+  ["Romanthony","New Jersey","US",-74.465,40.045,"Born in New Jersey","https://musicbrainz.org/artist/c2be8eb6-c2e6-4051-898a-7d111e1e5784",1],
+  ["Romare","London","UK",-0.13,51.51,"Archie Fairhurst was born in London","https://www.creativetourist.com/event/romare/"],
+  ["Ron","Dorno","Italy",8.951,45.154,"Born in Dorno","https://musicbrainz.org/artist/46f7df13-990a-4e0e-9683-0cbf89ba7a4a",0],
+  ["Ronn Matlock","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/67918cea-2cac-44a2-8f0d-9409f3de73a8",0],
+  ["Roosevelt","Viersen","Germany",6.394,51.254,"Born in Viersen","https://musicbrainz.org/artist/84825fb6-c98c-4b43-a184-c7f70619f355",0],
+  ["Roots Manuva","Lambeth","UK",-0.109,51.46,"Born in Stockwell","https://musicbrainz.org/artist/4f6dd51e-bfd7-4153-ace7-9316d1757a57",1],
+  ["Rosalia De Souza","Nilópolis","Brazil",-43.414,-22.808,"Born in Nilópolis","https://musicbrainz.org/artist/6c51e42b-3e64-4bbc-9c9d-c9d452d2870d",0],
+  ["Rosanna & Zélia","Itaúna","Brazil",-44.576,-20.075,"Formed in Itaúna","https://musicbrainz.org/artist/0e481dcb-1267-477b-8378-814243d32bc1",0],
+  ["Rosie Frater-Taylor","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/6ad70875-196f-42c8-aef2-d1e1ff4caa91",0],
+  ["Rosie Lowe","Devon","UK",-3.858,50.801,"Born in Devon","https://musicbrainz.org/artist/d15734b2-cd00-4eab-b3bf-1b59ab1bedd6",1],
+  ["Rotary Connection","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/3b7698a3-7ab2-4481-8425-f5ab45f91a75",0],
+  ["Roy Ayers Ubiquity","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/d1501f92-f523-4e95-a787-432875c8d6dc",0],
+  ["Roy Davis Jr.","California","US",-119.591,36.75,"Born in Van Nuys","https://musicbrainz.org/artist/a58a5d1f-9467-4df4-a157-eabb24d6bf28",1],
+  ["Roy Hargrove","Waco","US",-97.147,31.549,"Born in Waco","https://musicbrainz.org/artist/8cdf780e-b909-4d25-9060-e552e95b3414",0],
+  ["Roy Haynes","Boston","US",-71.06,42.358,"Born in Boston","https://musicbrainz.org/artist/2c090b57-5e9d-49c5-9b71-6f0a331cc1ca",0],
+  ["Rozi Plain","Winchester","UK",-1.319,51.065,"Born in Winchester","https://musicbrainz.org/artist/df5f0881-aa43-4bf3-8593-4cbb9893b455",0],
+  ["Rubel","Rio de Janeiro (state)","Brazil",-43.115,-22.405,"Born in Rio de Janeiro","https://musicbrainz.org/artist/c8e13148-c14a-4d07-95ef-f53d31e49e10",1],
+  ["Ruby Rushton","London","UK",-0.13,51.51,"Formed in London","https://www.allmusic.com/artist/ruby-rushton-mn0003410390"],
+  ["Rubén Blades","Ciudad de Panamá","Panama",-79.52,8.994,"Born in Ciudad de Panamá","https://musicbrainz.org/artist/f050673a-dfb3-4200-b057-bf78213de36c",0],
+  ["Rudimental","Hackney","UK",-0.052,51.552,"Formed in Hackney","https://musicbrainz.org/artist/b09ced80-aa65-43c1-9aa7-58b1e982eada",1],
+  ["Ruff Stuff","Italy","Italy",11.077,44.733,"Born in Italy","https://musicbrainz.org/artist/65b692f7-9eb9-4f29-a18c-e0c69e75c4e4",1],
+  ["Rufus","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/ec6b11b5-d6a6-4c77-af55-8076a160cc94",0],
+  ["Russo Passapusso","Feira de Santana","Brazil",-38.967,-12.267,"Born in Feira de Santana","https://musicbrainz.org/artist/99533d8f-d395-40e7-8720-4e8e836545f3",0],
+  ["Ryan Adams","Jacksonville, NC","US",-77.43,34.754,"Born in Jacksonville","https://musicbrainz.org/artist/c80f38a6-9980-485d-997c-5c1a9cbd0d64",0],
+  ["Ryan Porter","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/36eb2d2f-d83b-45f0-9573-65ad05c6136a",0],
+  ["Ryo Kawasaki","Tokyo","Japan",139.407,35.658,"Born in Tokyo","https://musicbrainz.org/artist/549eb410-56c5-45ff-b3de-a1f4144ef740",1],
+  ["Ryuichi Sakamoto","Nakano","Japan",139.669,35.705,"Born in Nakano","https://musicbrainz.org/artist/a7f7df4a-77d8-4f12-8acd-5c60c93f4de8",0],
+  ["Röyksopp","Tromsø","Norway",18.955,69.649,"Formed in Tromsø","https://musicbrainz.org/artist/1c70a3fc-fa3c-4be1-8b55-c3192db8a884",0],
+  ["SAULT","UK","UK",-2.116,54.403,"Collective formed in England in 2019","https://www.allmusic.com/artist/mn0003875986"],
+  ["SBTRKT","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/7f2aa196-cfd4-4a3d-ace3-28b7b6a79af7",0],
+  ["SG Lewis","Reading","UK",-0.971,51.456,"Born in Reading","https://musicbrainz.org/artist/ab413f29-71af-4f7f-8ca8-5ece68beeaf3",0],
+  ["SHY FX","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/ee459bd7-9768-4cc2-9452-a09700c4aeaa",0],
+  ["SOFI TUKKER","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/4ac723f4-8be8-4a0d-a3ae-d5dda20f0a9a",0],
+  ["SOIL & “PIMP” SESSIONS","Tokyo","Japan",139.407,35.658,"Formed in Tokyo","https://musicbrainz.org/artist/b8e2848f-f5e1-448d-94cf-990c2983c05c",1],
+  ["STR4TA","London","UK",-0.13,51.51,"Project began with an improvised session in London","https://str4ta.bandcamp.com/album/when-you-call-me"],
+  ["SWV","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/fffc6a35-ae65-48be-bcc0-9d604e05665e",0],
+  ["SZA","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/272989c8-5535-492d-a25c-9f58803e027f",0],
+  ["Saba","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/057d211a-fba8-42d7-ad14-41f41d6f762f",0],
+  ["Sababa 5","Tel Aviv","Israel",34.781,32.081,"Formed in Tel Aviv","https://musicbrainz.org/artist/f24158d2-5095-4ecd-89e9-9e34fadd8e0a",0],
+  ["Sabrina Claudio","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/944ac30d-4bb0-4321-9267-4c484385281b",0],
+  ["Sabrina Malheiros","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/0f84f6c5-9fda-4a36-8e75-acba8d6dd1ea",0],
+  ["Sade","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/67930b3e-e00b-469f-8c74-fd69f20522ec",0],
+  ["Sage Francis","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/c8fc1732-d191-4a29-a33a-410f98eff13b",0],
+  ["Saint Etienne","Croydon","UK",-0.075,51.362,"Formed in Croydon","https://musicbrainz.org/artist/3997d4a6-c2bd-4191-8406-eb07f0abb5d2",1],
+  ["Saint Motel","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/5c2593bc-1621-4c4d-821b-b7bb6ff213b5",0],
+  ["Saison","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/79629453-66a3-405c-bfd8-2293da9e6652",0],
+  ["Salaam Remi","New York","US",-74.006,40.714,"Born in Queens","https://musicbrainz.org/artist/9b5cec21-c18d-498c-afbd-67db0e80e8e9",1],
+  ["Salif Keita","Koulikoro","Mali",-7.543,13.751,"Born in Koulikoro","https://musicbrainz.org/artist/b29a24ff-2c55-437e-867b-1456c9f3f73e",1],
+  ["Salomé de Bahia","Brazil","Brazil",-49.559,-12.099,"Born in Brazil","https://musicbrainz.org/artist/449c7223-7ab1-4b33-aba5-6da9dac3497c",1],
+  ["Sam & Dave","Miami","US",-80.194,25.774,"Formed in Miami","https://musicbrainz.org/artist/f1d7f1fd-8883-47e9-ad2b-e9ec9ff61aac",0],
+  ["Sam Cooke","Clarksdale","US",-90.571,34.2,"Born in Clarksdale","https://musicbrainz.org/artist/6c8fd0be-d961-454c-aee0-4366a6dbc993",0],
+  ["Sam Smith","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/5a85c140-dcf9-4dd2-b2c8-aff0471549f3",0],
+  ["Samara Cyn","Murfreesboro","US",-86.39,35.846,"Born in Murfreesboro","https://musicbrainz.org/artist/a2b61c03-4264-4772-bbaf-ee2416272f9a",0],
+  ["Sambalanço Trio","São Paulo","Brazil",-46.636,-23.547,"Formed in São Paulo","https://musicbrainz.org/artist/15884f14-ea46-4a13-ab7b-167eb20fa218",0],
+  ["Sampa the Great","Zambia","Zambia",26.395,-14.661,"Born in Zambia","https://musicbrainz.org/artist/9d79c790-9897-464e-aef0-db5bd3290f00",1],
+  ["Sampha","Merton","UK",-0.181,51.409,"Born in Morden","https://musicbrainz.org/artist/130c2184-14f2-4180-a216-04b5a333be57",1],
+  ["Sampology","Brisbane","Australia",153.03,-27.47,"From Brisbane","https://www.sampology.com/"],
+  ["Samuel T. Herring","North Carolina","US",-78.866,35.615,"Born in Carteret County","https://musicbrainz.org/artist/9d5e9b8b-6cad-409b-9582-3415e8c7d907",1],
+  ["Sango","Bremerton","US",-122.633,47.567,"Born in Bremerton","https://musicbrainz.org/artist/150aacdf-a15f-46b8-8a99-25cde68e90de",0],
+  ["Santana","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/9a3bf45c-347d-4630-894d-7cf3e8e0b632",0],
+  ["Santigold","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/97b20fe3-0924-4a5f-9955-d0b5c5f9587f",0],
+  ["Saul Williams","Newburgh","US",-74.01,41.503,"Born in Newburgh","https://musicbrainz.org/artist/756cf672-d4ae-4470-a3af-a43d776a211d",0],
+  ["Saun & Starr","New York","US",-74.006,40.714,"Formed in Harlem","https://musicbrainz.org/artist/be781240-09be-4a64-ae1d-aedbb9351213",1],
+  ["Savoir Flair","Dallas","US",-96.807,32.783,"Formed in Dallas","https://musicbrainz.org/artist/7aa042ba-c59b-4124-8097-ec8545f27b64",0],
+  ["Say She She","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/64dad611-8ada-4696-ac5f-ecb8bf73d51b",1],
+  ["ScHoolboy Q","Wiesbaden","Germany",8.244,50.086,"Born in Wiesbaden","https://musicbrainz.org/artist/bce6d667-cde8-485e-b078-c0a05adea36d",0],
+  ["Schmoov!","Nottingham","UK",-1.151,52.954,"Formed in Nottingham","https://musicbrainz.org/artist/c9c909ac-7a66-4af5-a346-70a723d7bbbb",0],
+  ["Scrimshire","Rugby","UK",-1.264,52.371,"Born in Rugby","https://musicbrainz.org/artist/7e6712aa-1b9e-4dda-87dd-b325d403d301",0],
+  ["Scritti Politti","Leeds","UK",-1.478,53.811,"Formed in Leeds","https://musicbrainz.org/artist/a2588b38-6532-4186-b0c8-9aff306d56f5",1],
+  ["Sea Power","Reading","UK",-0.971,51.456,"Formed in Reading","https://musicbrainz.org/artist/8830afec-83b3-4213-aad0-f6377f1d73ac",0],
+  ["Sean Khan","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/eb946636-371a-41b1-ab7f-99b3cf8081a3",0],
+  ["Seawind","Hawaii","US",-157.999,21.492,"Formed in Hawaii","https://musicbrainz.org/artist/0ce0868b-2d87-4d20-8c4d-503dd1e00392",1],
+  ["Seba Kaapstad","Cape Town","South Africa",18.423,-33.926,"Formed in Cape Town","https://musicbrainz.org/artist/d8dcd6a3-d3d4-4bf4-8c17-c56629676106",0],
+  ["Sebastiao Tapajós","Pará","Brazil",-52.649,-4.443,"Born in Pará","https://musicbrainz.org/artist/a242b576-db6e-4de7-98aa-a8ce957b5bec",1],
+  ["Seinabo Sey","Stockholm","Sweden",18.069,59.329,"Born in Stockholm","https://musicbrainz.org/artist/61946666-398b-4ba2-9a3d-e9a6b4d3077f",0],
+  ["Serge Gainsbourg","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/b21ef19b-c6aa-4775-90d3-3cc3e067ce6d",0],
+  ["Serge Ponsar","Toulon","France",5.928,43.124,"Born in Toulon","https://musicbrainz.org/artist/ff6f76ea-d061-4fe0-a782-1d8673b2f4dc",0],
+  ["Serginho Meriti","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/b56968df-c3dc-46fe-aa29-e2bb69ac550a",0],
+  ["Sergio Mendes","Niterói","Brazil",-43.104,-22.883,"Born in Niterói","https://musicbrainz.org/artist/6bf591c4-b050-478e-9d9f-167394d66c90",0],
+  ["Sergio Mendes & Brasil '66","Los Angeles","US",-118.24,34.05,"Brasil ’66 took shape in Los Angeles","https://www.latimes.com/lifestyle/image/story/2021-08-13/how-sergio-mendes-reimagined-the-sound-of-brazil-in-los-angeles"],
+  ["Sessa","São Paulo","Brazil",-46.63,-23.55,"Sérgio Sayeg was born in São Paulo","https://www.allmusic.com/artist/sessa-mn0003842872"],
+  ["Session Victim","Lüneburg","Germany",10.41,53.25,"Both members grew up in Lüneburg","https://inn8.net/key-notes-interview-with-session-victim/"],
+  ["Seun Kuti","Lagos","Nigeria",3.395,6.454,"Born in Lagos","https://musicbrainz.org/artist/02e5d1fe-db84-450d-b58f-b4f5a34a7a35",0],
+  ["Shabazz Palaces","Seattle","US",-122.332,47.606,"Formed in Seattle","https://musicbrainz.org/artist/6462c4f6-6f69-4636-a835-02eebe81c90f",0],
+  ["Shade Sheist","Inglewood","US",-118.353,33.962,"Born in Inglewood","https://musicbrainz.org/artist/3c5eed42-c846-4c57-82d0-47b9ba9ccd14",0],
+  ["Shakatak","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f6372053-44f7-4353-9c76-979116a9822d",0],
+  ["Shalamar","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/8e57b7d5-4548-4e2b-b32d-af4b4a51cb80",0],
+  ["Shamir","Las Vegas","US",-115.137,36.175,"Born in Las Vegas","https://musicbrainz.org/artist/44265511-306b-438d-940a-8fb07fba2d88",0],
+  ["Shannon","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/6d6faafd-2e49-4ec1-bedc-71c6f46f0dfd",0],
+  ["Sharon Brown","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/b3a439d8-f9f4-4174-9401-06be855e8dbe",1],
+  ["Sharon Jones & The Dap-Kings","New York","US",-74.01,40.71,"Formed in Brooklyn, New York","https://www.allmusic.com/artist/p546429"],
+  ["Sharon Redd","Norfolk","US",-76.285,36.847,"Born in Norfolk","https://musicbrainz.org/artist/642489a8-a6b2-4bc9-8b41-6bf9613812ae",0],
+  ["Shaun Escoffery","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/e757253a-85cc-4892-a2e4-c88c3948b670",0],
+  ["Shawn Christopher","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/6d647939-c699-49db-9a23-e44701e112be",0],
+  ["Shay Lia","Djibouti","Djibouti",42.499,11.976,"Born in Djibouti","https://musicbrainz.org/artist/330763e8-24fb-42cd-b879-83ce6452a451",1],
+  ["Shazz","Dunkerque","France",2.377,51.034,"Born in Dunkerque","https://musicbrainz.org/artist/35fbde6c-62a9-4687-b19d-8cdc2d29b29e",0],
+  ["She & Him","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/fb821608-35fd-4a45-a4b2-1a0537cee111",0],
+  ["Sherrick","Sacramento","US",-121.494,38.582,"Born in Sacramento","https://musicbrainz.org/artist/d5e2d025-8ab0-496b-81c8-20365fe11104",0],
+  ["Shigeto","Ann Arbor","US",-83.741,42.278,"Born in Ann Arbor","https://musicbrainz.org/artist/9006da5a-73cc-4b98-9395-78570b827fb1",0],
+  ["Shinichiro Yokota","Ōta","Japan",139.716,35.561,"Born in Ōta","https://musicbrainz.org/artist/d0a2a787-1722-47b0-a7ad-33fc00241fbc",0],
+  ["Shirley Ellis","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/68aafb3e-cfc2-4549-8dd5-e1d8753dd697",1],
+  ["Shirley Scott","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/f80398eb-64c2-4abb-8572-cd8ab96f6522",0],
+  ["Shit Robot","Dublin","Ireland",-6.249,53.333,"Born in Dublin","https://musicbrainz.org/artist/c3754232-e672-4055-afec-2f3f9633f864",0],
+  ["Shlohmo","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/21a0e450-ae4d-473a-add4-744542ab9bf5",0],
+  ["Shuggie Otis","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/ff9542ca-7859-4db2-8796-c1e3c39b9c0a",0],
+  ["Shur-I-Kan","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/3e03c8a1-2173-45f4-90eb-8ebceedeb6fc",0],
+  ["Shuya Okino","Uji","Japan",135.803,34.89,"Born in Uji","https://musicbrainz.org/artist/e903ba3c-8d06-4256-9c80-f264ae3431a7",0],
+  ["Shye Ben Tzur","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/0c30bbeb-6748-4f2c-92ab-5e00af779b89",0],
+  ["SiR","Inglewood","US",-118.353,33.962,"Born in Inglewood","https://musicbrainz.org/artist/776dbbce-25aa-411e-b344-ac9067d39f17",0],
+  ["Sia","Adelaide","Australia",138.599,-34.929,"Born in Adelaide","https://musicbrainz.org/artist/2f548675-008d-4332-876c-108b0c7ab9c5",0],
+  ["Sidiku Buari","Accra","Ghana",-0.197,5.556,"Born in Accra","https://musicbrainz.org/artist/47b1bb47-deda-4bfd-b9f1-22a41887265a",0],
+  ["Sidney Bechet","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/bf1b23ea-9b76-42cf-a5f6-4a691e81af5e",0],
+  ["Sigur Ros","Reykjavík","Iceland",-21.895,64.135,"Formed in Reykjavík","https://musicbrainz.org/artist/f6f2326f-6b25-4170-b89d-e235b25508e8",0],
+  ["Silk Rhodes","Baltimore","US",-76.612,39.29,"Formed in Baltimore","https://musicbrainz.org/artist/96eb1aa8-b108-458e-ad45-413bfda3d3be",0],
+  ["Silver Convention","München","Germany",11.575,48.137,"Formed in München","https://musicbrainz.org/artist/e5dd4cdf-8588-4f10-b06e-77e1d2472b60",0],
+  ["Simian","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/c4ef06c6-b6f6-48d2-ab5a-f33c30bd3275",0],
+  ["Simian Mobile Disco","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/69ec6867-bda0-404b-bac4-338df8d73723",0],
+  ["Sinéad Harnett","Hat Yai","Thailand",100.477,7.008,"Born in Hat Yai","https://musicbrainz.org/artist/61da3e0b-9f96-4f46-b8b6-50aed52f6845",0],
+  ["Sio","Johannesburg","South Africa",28.044,-26.202,"Born in Ennerdale","https://musicbrainz.org/artist/99e62dd2-3616-4733-b9a6-8e4d3eaecee4",1],
+  ["Sipho Gumede","Durban","South Africa",31.029,-29.858,"Born in Durban","https://musicbrainz.org/artist/54062aba-54e4-433e-a0b4-870d91120c03",0],
+  ["Sir Joe Quarterman & Free Soul","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/b42a3c4b-add6-4fb1-8a7b-dcc564e118d1",0],
+  ["Skinshape","Swanage","UK",-1.957,50.608,"Born in Swanage","https://musicbrainz.org/artist/848e0d89-4696-4c7b-a74c-a8e45292df6c",0],
+  ["Skream","Bromley","UK",0.046,51.365,"Born in West Wickham","https://musicbrainz.org/artist/fb5ee67e-e31a-40cf-8b06-5f1a0f53529a",1],
+  ["Skyy","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/b2f67427-807b-4ff5-9fc0-51364b8faec3",0],
+  ["Slave","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/29da6ed6-2501-40bf-83e9-9f22d872dd5a",0],
+  ["Sleigh Bells","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/95f7536d-b2f7-4087-8668-a663ec201f5a",1],
+  ["Slim Gaillard","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/48b82408-3db2-4a96-bd97-129fbdeddfc4",0],
+  ["Slow Club","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/36eae729-eb71-4ab0-82f8-9bef3255d881",0],
+  ["Slowdive","Reading","UK",-0.971,51.456,"Formed in Reading","https://musicbrainz.org/artist/a16371b9-7d36-497a-a9d4-42b0a0440c5e",0],
+  ["Slum Village","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/c0c1183e-6940-48ca-8f96-98250fcb3ef1",0],
+  ["Sly & The Family Stone","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/b7ec4c54-1f93-4bf2-957f-7b9921ab84ea",0],
+  ["Sly5thAve","Austin","US",-97.743,30.267,"Born in Austin","https://musicbrainz.org/artist/616e66e8-ee2f-4123-866e-2d170fdaff94",0],
+  ["Smino","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/96800e05-9924-4321-859a-76e0d4750f2f",0],
+  ["Smith Westerns","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/1541f1ff-e249-4c85-84d9-6125bb3fe4b9",0],
+  ["Snail Mail","Baltimore","US",-76.612,39.29,"Born in Baltimore","https://musicbrainz.org/artist/86cd4d38-857c-42bd-a5da-9acedcab1e01",0],
+  ["Snakadaktal","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/fa199e49-1bbd-4017-af05-0b5024b0cbac",0],
+  ["Snakehips","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/7bb5fb65-f82c-44e2-80e2-e0e49cd6ffd5",0],
+  ["Sneaker Pimps","Hartlepool","UK",-1.21,54.685,"Formed in Hartlepool","https://musicbrainz.org/artist/696d8523-39a0-44e2-9add-afaa183a2f46",0],
+  ["Snoop Dogg","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/f90e8b26-9e52-4669-a5c9-e28529c47894",0],
+  ["Snow Patrol","Dundee","UK",-2.975,56.469,"Formed in Dundee","https://musicbrainz.org/artist/a66999a7-ae5c-460e-ba94-1a01143ae847",0],
+  ["Soccer Mommy","Zurich","Switzerland",8.55,47.367,"Born in Zurich","https://musicbrainz.org/artist/84803b1d-dcb3-490d-9af5-debbba64a011",0],
+  ["Sofia Kourtesis","Lima","Peru",-77.028,-12.043,"Born in Lima","https://musicbrainz.org/artist/2f8d2007-7666-45af-89d4-dec4921dce04",0],
+  ["Soko","Bordeaux","France",-0.581,44.841,"Born in Bordeaux","https://musicbrainz.org/artist/02e3d15f-4f86-41b7-b4c2-9ba2ec98af83",0],
+  ["Solange","Houston","US",-95.363,29.763,"Born in Houston","https://musicbrainz.org/artist/410e7fd3-b865-4fa0-bb18-1b7fd53382ca",0],
+  ["Solomon Burke","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/d5c79890-36c5-4f1b-bed3-4468eee093f3",0],
+  ["Solomun","Travnik","Bosnia and Herzegovina",17.666,44.226,"Born in Travnik","https://musicbrainz.org/artist/dff718ca-db66-4ce5-98b3-9585935b3dd1",0],
+  ["Som Imaginario","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/0592e949-3028-4c7a-8360-3f721aac9927",0],
+  ["Sonny Clark","Herminie","US",-79.718,40.263,"Born in Herminie","https://musicbrainz.org/artist/58368691-5b44-45d8-b617-47a7633f5e30",0],
+  ["Sonny J","Liverpool","UK",-2.978,53.411,"Born in Liverpool","https://musicbrainz.org/artist/a66d3050-a3f1-4517-8680-04223d97ef79",0],
+  ["Sonny Rollins","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/3b47247e-5b57-49b6-a0ed-bad80243802a",1],
+  ["Sonora Ponceña","Ponce","Puerto Rico",-66.624,18.01,"Formed in Ponce","https://musicbrainz.org/artist/c7c9ce08-020e-40a6-a213-e6eddf7855c8",0],
+  ["Sons Of Kemet","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/fee950a2-e68c-4e76-b1ae-ff6efdf68b11",0],
+  ["Soothsayers","UK","UK",-2.116,54.403,"Formed in the UK","https://musicbrainz.org/artist/f0d140db-fab3-4b8d-be1c-54606472d3e9",1],
+  ["Soul II Soul","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/9350241a-d698-4489-92bf-41794f383ff3",0],
+  ["Sounds Of Blackness","Minnesota","US",-93.364,46.059,"Formed in Minneapolis–Saint Paul","https://musicbrainz.org/artist/4f9d560b-f378-4bdb-9676-8b7aa7744821",1],
+  ["Space Ghost","Ukiah","US",-123.21,39.15,"Sudi Wachspress, from Ukiah","https://sfbgarchive.48hills.org/sfbgarchive/2013/02/12/rise-space-ghost/"],
+  ["Spanky Wilson","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/c37fc640-a046-47ad-8e78-22804c18ba76",0],
+  ["Speakers Corner Quartet","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/21c74564-e788-4a27-8894-e0f730a63635",0],
+  ["Speech Debelle","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/808391d8-ef0e-481a-b4d8-59312365e669",0],
+  ["Spicelab","Frankfurt am Main","Germany",8.684,50.115,"Born in Frankfurt am Main","https://musicbrainz.org/artist/c13ee751-a89a-4c3e-bce6-256e76e57262",0],
+  ["Spiller","Venezia","Italy",12.333,45.437,"Born in Venezia","https://musicbrainz.org/artist/2bbc4f2b-2f59-46a9-8ed1-e66717ef8fde",0],
+  ["Spirit Of Sundaze Ensemble","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/4a09dc14-5b4a-4d9f-963a-bddec4921c47",0],
+  ["Spiritualized","Rugby","UK",-1.264,52.371,"Formed in Rugby","https://musicbrainz.org/artist/65041e06-83d2-4987-ae52-c17a915fc82a",0],
+  ["Splashh","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/5e319cb2-12f3-49c0-8e6a-271eae2aac5d",0],
+  ["Spooky","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/d4a057f8-a6c4-4362-a008-3c2917298c2a",0],
+  ["Spoon","Austin","US",-97.743,30.267,"Formed in Austin","https://musicbrainz.org/artist/84eac621-1c5a-49a1-9500-555099c6e184",0],
+  ["St Germain","Saint-Germain-en-Laye","France",2.09,48.896,"Born in Saint-Germain-en-Laye","https://musicbrainz.org/artist/9a04dc8c-82f1-457a-a25a-3ff19e1b471e",0],
+  ["St. Vincent","Tulsa","US",-95.993,36.154,"Born in Tulsa","https://musicbrainz.org/artist/5334edc0-5faf-4ca5-b1df-000de3e1f752",0],
+  ["Stanley Clarke","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/5ab6ca23-9e17-43f2-ad92-869d28bdbf11",0],
+  ["Stanley Turrentine","Pittsburgh","US",-79.996,40.441,"Born in Pittsburgh","https://musicbrainz.org/artist/51e0df97-1fe2-401c-ba92-9f854b7831c3",0],
+  ["Star Slinger","Nottinghamshire","UK",-0.983,53.119,"Born in Nottinghamshire","https://musicbrainz.org/artist/4bf72a7b-0675-4d48-a4a0-03de57d1d6be",1],
+  ["Starpoint","Crownsville","US",-76.601,39.028,"Formed in Crownsville","https://musicbrainz.org/artist/89453d7b-e871-4658-9f57-c33f3cf11eab",0],
+  ["Stealing Sheep","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/eeda7b03-06f0-421a-96b8-4a1578adbacf",0],
+  ["Steffi","Netherlands","Netherlands",5.611,52.422,"Born in the Netherlands","https://musicbrainz.org/artist/9d292624-12f0-46b0-a46d-58ab912d11d8",1],
+  ["Stephane Wrembel","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/6abf9f43-ef25-45e0-b486-62f21d0f5786",0],
+  ["Stephanie Mills","New York","US",-74.006,40.714,"Born in Queens","https://musicbrainz.org/artist/3ee6b1e9-5844-4029-be18-cd7e34e9e969",1],
+  ["Stephen Fretwell","Scunthorpe","UK",-0.654,53.579,"Born in Scunthorpe","https://musicbrainz.org/artist/e5087985-b478-4c21-ba1f-c8048c78fb49",0],
+  ["Stereolab","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f1df0431-9250-4ec8-95d8-f19ce7cf7fb6",0],
+  ["Stereophonics","Rhondda Cynon Taf","UK",-3.41,51.617,"Formed in Cwmaman","https://musicbrainz.org/artist/0bfba3d3-6a04-4779-bb0a-df07df5b0558",1],
+  ["Stetsasonic","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/2d84d1c0-f6fe-4af0-848c-fffdc1e080dc",1],
+  ["Steve \"Silk\" Hurley","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/050a75ac-c855-408f-8570-805aee9df416",0],
+  ["Steve Arrington","Dayton","US",-84.192,39.759,"Born in Dayton","https://musicbrainz.org/artist/0df4ba7d-f65d-48ee-a6db-e9c0821d04f4",0],
+  ["Steve Lacy","Compton","US",-118.22,33.896,"Born in Compton","https://musicbrainz.org/artist/b29020d6-5dbf-4c99-b16f-c009f8a712ff",0],
+  ["Steve Mason","Edinburgh","UK",-3.196,55.952,"Born in Edinburgh","https://musicbrainz.org/artist/8784d2c2-7cfe-430a-96d9-fa77a59b3bf6",0],
+  ["Steve Miller Band","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/e57f0cac-4f56-473c-8d7e-d93f753fd586",0],
+  ["Steve Turre","Omaha","US",-95.94,41.256,"Born in Omaha","https://musicbrainz.org/artist/1751f9e8-e0b5-4d3c-99b6-d93e0e1f4895",0],
+  ["Stornoway","Oxford","UK",-1.256,51.752,"Formed in Oxford","https://musicbrainz.org/artist/04073f0b-a1e5-4cef-9b36-c1978e5d7d23",0],
+  ["Sub Sub","Cheshire East","UK",-2.214,53.24,"Formed in Handforth","https://musicbrainz.org/artist/1a29b6f0-7016-4b56-863c-84b55541edbe",1],
+  ["Submotion Orchestra","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/5a59b740-deb2-4bd4-8abb-5a46b9c3aa6f",0],
+  ["Sudan Archives","Cincinnati","US",-84.514,39.127,"Born in Cincinnati","https://musicbrainz.org/artist/6ce5eca0-4ad6-49e0-a5ab-e11482d85324",0],
+  ["Sugardaddy","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/cc5fa197-7e0e-40cc-a397-b15809c40561",0],
+  ["Sugarhill Gang","Englewood","US",-73.973,40.893,"Formed in Englewood","https://musicbrainz.org/artist/336f2e14-b064-45c8-8b2a-01663a0bee64",0],
+  ["Sullivan Fortner","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/23ce0f88-b868-42e4-8550-c2285808d24b",0],
+  ["Summer Camp","UK","UK",-2.116,54.403,"Formed in England","https://musicbrainz.org/artist/3f446338-cb5f-4c4c-9ea4-1b12794cf48f",1],
+  ["Sun","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/2b248194-bd5e-4e57-be62-d9f482571809",0],
+  ["Sunlightsquare","Milano","Italy",9.19,45.464,"Formed in Milano","https://musicbrainz.org/artist/b95edec1-c2f0-4bfd-8dc3-f9c1d692f08e",0],
+  ["Sunni Colón","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/18dbe3ed-1517-4cdb-a56e-e67154138199",0],
+  ["Super Furry Animals","Cardiff","UK",-3.18,51.48,"Formed in Cardiff","https://musicbrainz.org/artist/c5f5dc27-3059-49c0-ae45-5009a01bb9ec",0],
+  ["Supreme Cuts","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/83c07dc3-ddb6-4d67-bdc1-2119c1f6b915",0],
+  ["Surprise Chef","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/be809d9a-5841-4733-ad12-979ad6047a22",0],
+  ["Suzanne Vega","Santa Monica","US",-118.491,34.02,"Born in Santa Monica","https://musicbrainz.org/artist/cf119120-7df5-47d7-9dec-49f8837a4e40",0],
+  ["Sven Wunder","Stockholm","Sweden",18.07,59.33,"Grew up in the Stockholm suburbs","https://www.wunc.org/wunc-music/2025-10-08/sven-wunder-daybreak-the-ritz-freddie-gibbs"],
+  ["Swim Surreal","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/2bc7160c-a9c7-4f75-8125-ed42338811c1",0],
+  ["Swing Out Sister","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/d12b5853-71eb-41d9-8d18-a4259477848a",0],
+  ["Sworn Virgins","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/c95c1c94-7924-442c-a34b-b58d5ba97070",0],
+  ["Syd","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/7d3d6c65-e053-4657-8705-0ca61bc012ad",0],
+  ["Sylvan Esso","Durham","US",-78.899,35.994,"Formed in Durham","https://musicbrainz.org/artist/c4593b34-2a94-4e44-ae10-4a0f4c0b4da8",0],
+  ["Sylvester","California","US",-119.591,36.75,"Born in Watts, Los Angeles","https://musicbrainz.org/artist/4d3b710b-a5f0-4772-97db-f09e47fbc6d8",1],
+  ["Sylvia Striplin","New York","US",-74.006,40.714,"Born in Harlem","https://musicbrainz.org/artist/44098836-acb2-477f-91e7-bee2de7cfa4f",1],
+  ["Sylvie","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/ee57afb2-1c4f-4389-8b87-5b628c959430",0],
+  ["Syreeta","Pittsburgh","US",-79.996,40.441,"Born in Pittsburgh","https://musicbrainz.org/artist/5cfeec75-f6e2-439c-946d-5317334cdc6c",0],
+  ["Sébastien Tellier","Le Plessis-Bouchard","France",2.233,49.0,"Born in Le Plessis-Bouchard","https://musicbrainz.org/artist/ac69016f-42cc-4322-b70e-101458b769aa",0],
+  ["Sérgio Mendes","Niterói","Brazil",-43.104,-22.883,"Born in Niterói","https://musicbrainz.org/artist/6bf591c4-b050-478e-9d9f-167394d66c90",0],
+  ["T-Connection","Nassau","Bahamas",-77.343,25.058,"Formed in Nassau","https://musicbrainz.org/artist/e509b240-7d64-43ec-8d0e-c09090393c82",0],
+  ["T. P. Orchestre Poly-Rythmo","Benin","Benin",2.352,10.325,"Formed in Benin","https://musicbrainz.org/artist/6e2e4f60-1a79-41fc-892e-47d61edf4569",1],
+  ["T2","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/caaca135-142b-4dc4-b35a-6aaacf6392ea",0],
+  ["TAMTAM","Tokyo","Japan",139.407,35.658,"Formed in Tokyo","https://musicbrainz.org/artist/795c75da-6dd6-4a1b-a9cb-b1ec899ae02c",1],
+  ["TEED","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/bd075a82-b196-4752-a1bb-3d87be3236a0",0],
+  ["TNGHT","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/1fdf897c-54c5-4721-9e59-a0ad8b5e006e",0],
+  ["TOKiMONSTA","Torrance","US",-118.341,33.836,"Born in Torrance","https://musicbrainz.org/artist/96f6ec97-998c-4991-b836-7b71feb3ca6f",0],
+  ["TOPS","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/2491939e-b112-4afd-8563-c1ab1ea27e1c",0],
+  ["TOTO","California","US",-119.591,36.75,"Formed in Van Nuys","https://musicbrainz.org/artist/aab5c954-cabe-432e-899e-1c4f99757327",1],
+  ["TOWA TEI","Yokohama","Japan",139.65,35.433,"Born in Yokohama","https://musicbrainz.org/artist/440cb8ef-cee3-4711-8408-b1bd6e93f390",0],
+  ["TOY","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/5f24e909-404b-4953-92c0-0c76ad6cd6c5",0],
+  ["TSHA","Fareham","UK",-1.179,50.852,"Born in Fareham","https://musicbrainz.org/artist/0e3ca88b-910e-4daa-97db-68f3722edd5f",0],
+  ["TV On The Radio","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/eb872766-98f6-453d-883f-2ae908a18315",1],
+  ["Taana Gardner","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/2e213623-7c7c-45c6-9bc5-d555f73f7bca",0],
+  ["Taeko Onuki","Tokyo","Japan",139.407,35.658,"Born in Suginami","https://musicbrainz.org/artist/8370abe0-dbe1-48f4-99d5-6646ff2d8264",1],
+  ["Takuya Nakamura","Japan","Japan",138.442,36.142,"Born in Japan","https://musicbrainz.org/artist/da8a52b3-3432-4f82-aaf9-4e892ea7c847",1],
+  ["Talib Kweli","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/bb3cbea2-5ad4-4917-bc84-8a1975d40315",1],
+  ["Talk Talk","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/a74f43e4-50c4-4b19-a2ce-c05ce9bccb03",0],
+  ["Talking Heads","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/a94a7155-c79d-4409-9fcf-220cb0e4dc3a",0],
+  ["Tall Black Guy","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/cd5d99cf-1910-46e8-a7d1-b76c6c0f3c9c",0],
+  ["Tamba Trio","Rio de Janeiro","Brazil",-43.182,-22.906,"Formed in Rio de Janeiro","https://musicbrainz.org/artist/fcfd3f89-c757-4fc6-8209-9ee19e4112a7",0],
+  ["Tame Impala","Sydney","Australia",151.207,-33.868,"Born in Sydney","https://musicbrainz.org/artist/63aa26c3-d59b-4da4-84ac-716b54f1ef4d",0],
+  ["Tanika Charles","Toronto","Canada",-79.384,43.653,"Born in Toronto","https://musicbrainz.org/artist/fe27a4d0-a7ff-4784-94e9-02d8363175af",0],
+  ["Tank and The Bangas","New Orleans","US",-90.075,29.955,"Formed in New Orleans","https://musicbrainz.org/artist/8fc9137a-742f-42bd-988f-1794673c28ea",0],
+  ["Tapioca","Brussels","Belgium",4.349,50.85,"Formed in Brussels","https://musicbrainz.org/artist/c6134044-f1d7-4064-8980-c95039e13b12",0],
+  ["Tara Clerkin Trio","Bristol","UK",-2.597,51.455,"Formed in Bristol","https://musicbrainz.org/artist/b0e0db41-c292-40a1-b5d9-71f587bdabc4",0],
+  ["Tatsuhisa Yamamoto","Hōfu","Japan",131.567,34.05,"Born in Hōfu","https://musicbrainz.org/artist/83223808-34bd-4bda-99ff-fe58e9e13e6c",0],
+  ["Tavares","Providence","US",-71.413,41.824,"Formed in Providence","https://musicbrainz.org/artist/08b2c88f-6c13-419b-a4f5-182cc3738e49",0],
+  ["Taylor McFerrin","San Francisco","US",-122.419,37.775,"Born in San Francisco","https://musicbrainz.org/artist/7abc2c7b-f47f-4d94-b75f-8cb4ca926899",0],
+  ["Tears For Fears","Bath","UK",-2.362,51.375,"Formed in Bath","https://musicbrainz.org/artist/7c7f9c94-dee8-4903-892b-6cf44652e2de",0],
+  ["Technotronic","Belgium","Belgium",4.8,50.785,"Formed in Aalst","https://musicbrainz.org/artist/62173ce5-37ef-41b1-86cd-45401a8955fc",1],
+  ["Teddy Pendergrass","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/293029f7-ac9e-4a8b-bb50-67935b373c47",0],
+  ["Tedeschi Trucks Band","Jacksonville, FL","US",-81.656,30.332,"Formed in Jacksonville","https://musicbrainz.org/artist/e33e1ccf-a3b9-4449-a66a-0091e8f55a60",0],
+  ["Teedra Moses","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/ddb56ce5-c44d-4658-91a5-fa896be79ce9",0],
+  ["Teena Marie","Santa Monica","US",-118.491,34.02,"Born in Santa Monica","https://musicbrainz.org/artist/98cb2d05-0b47-4bc6-b345-792eecbe8449",0],
+  ["Teleman","Reading","UK",-0.971,51.456,"Formed in Reading","https://musicbrainz.org/artist/e6726542-4458-48de-b1c7-bafc7ab5a350",0],
+  ["Telepopmusik","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/265f242e-cf4e-4fbe-a3fe-43112387172f",0],
+  ["Temples","Kettering","UK",-0.726,52.398,"Formed in Kettering","https://musicbrainz.org/artist/1916fc94-bf9c-4ba2-90b0-22ebb5444d57",0],
+  ["Temporary Blessings","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/ffd2d16b-7a69-4124-aa76-b7a03525a1a7",0],
+  ["Ten City","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/807f320d-bacc-432f-a383-2101ba78e6b7",0],
+  ["Ten Walls","Vilnius","Lithuania",25.28,54.689,"Born in Vilnius","https://musicbrainz.org/artist/c167313f-1922-485a-960e-72614ea93006",0],
+  ["Tennis","Denver","US",-104.985,39.739,"Formed in Denver","https://musicbrainz.org/artist/a8982cb0-7886-4e60-9f6a-3b71baa370e6",0],
+  ["Tenorio Jr.","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/7fec53cd-aa47-4368-9e86-e5bf895ffbf5",0],
+  ["Tensnake","Hamburg","Germany",9.993,53.551,"Born in Hamburg","https://musicbrainz.org/artist/1310615d-0222-4e59-876d-e7d263f7e1ea",0],
+  ["Terrace Martin","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/47d06156-05af-420e-8835-be50353a5d52",0],
+  ["Terri Walker","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/0b285612-e40d-4f86-aa50-14cdee980e53",1],
+  ["Terry Callier","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/44fd61e1-119c-479e-8301-8ac5c77148bf",0],
+  ["Tete Mbambisa","East London","South Africa",27.912,-33.015,"Born in East London","https://musicbrainz.org/artist/aa7806ae-5d65-4e13-8a53-c26f1ab29e4b",0],
+  ["The 2 Bears","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/61c156ae-25ab-4df5-923b-087208d0a92d",0],
+  ["The Alchemist","California","US",-119.591,36.75,"Born in Beverly Hills","https://musicbrainz.org/artist/03f3deb7-0419-4bf9-a1e7-511946385717",1],
+  ["The All Seeing I","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/25d4b79f-0359-4ec5-81d4-b600dd34adda",0],
+  ["The Allergies","Bristol","UK",-2.597,51.455,"Formed in Bristol","https://musicbrainz.org/artist/7f9c97b9-03d6-4f31-9cfe-59f5b8c5b42d",0],
+  ["The Antlers","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/ff0d20a7-a69e-4207-a18f-ca808759499d",1],
+  ["The Avalanches","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/a6623d39-2d8e-4f70-8242-0a9553b91e50",0],
+  ["The B. B. & Q. Band","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/bccb9298-9df6-452e-9d95-6b9ace543a95",0],
+  ["The Ballistic Brothers","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/83e5d4c7-0e5e-4084-8ca0-f8f93d7469ce",0],
+  ["The Bar-Kays","Memphis","US",-90.049,35.15,"Formed in Memphis","https://musicbrainz.org/artist/919ac2b3-aa04-4732-93f8-742ebb7a03f2",0],
+  ["The Barr Brothers","Montréal","Canada",-73.588,45.509,"Formed in Montréal","https://musicbrainz.org/artist/e8c28ca7-c14d-4dff-86d6-06bfac138422",0],
+  ["The Beach Boys","Hawthorne","US",-118.353,33.916,"Formed in Hawthorne","https://musicbrainz.org/artist/ebfc1398-8d96-47e3-82c3-f782abcdb13d",0],
+  ["The Bees","Ventnor","UK",-1.207,50.594,"Formed in Ventnor","https://musicbrainz.org/artist/276cfa71-caa8-4bf4-b522-39a8086e7c6b",0],
+  ["The Beginning Of The End","Nassau","Bahamas",-77.343,25.058,"Formed in Nassau","https://musicbrainz.org/artist/875885b7-9619-423f-b039-2046361d5c18",0],
+  ["The Beta Band","St Andrews","UK",-2.799,56.339,"Formed in St Andrews","https://musicbrainz.org/artist/0d82f0cd-107a-403f-a726-ac7287cbea65",0],
+  ["The Black Keys","Akron","US",-81.519,41.081,"Formed in Akron","https://musicbrainz.org/artist/d15721d8-56b4-453d-b506-fc915b14cba2",0],
+  ["The Blackbyrds","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/9e5aee7c-2dc8-48ab-b6f9-b050dc51e6fc",0],
+  ["The Blue Nile","Glasgow","UK",-4.258,55.865,"Formed in Glasgow","https://musicbrainz.org/artist/13453b40-1d9c-4281-b73f-b7c1b45c7ebd",0],
+  ["The Boys Choir Of Harlem","New York","US",-74.006,40.714,"Formed in Manhattan","https://musicbrainz.org/artist/188d3eaa-26c4-4899-ae25-6138668518a6",1],
+  ["The Brand New Heavies","Ealing","UK",-0.321,51.52,"Formed in Ealing","https://musicbrainz.org/artist/9b8d6e2c-2b4e-4924-82ae-226b4e701f6b",1],
+  ["The Brothers Johnson","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/cfb830a4-66ca-4d81-a099-033883b39ad8",0],
+  ["The Cardigans","Jönköping","Sweden",14.156,57.781,"Formed in Jönköping","https://musicbrainz.org/artist/3e55d51d-687f-4a9d-af96-2fabccf802e5",0],
+  ["The Charlatans","UK","UK",-2.116,54.403,"Formed in West Midlands","https://musicbrainz.org/artist/8434409e-baa9-4e12-b4aa-566a91c7d7cf",1],
+  ["The Chemical Brothers","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/1946a82a-f927-40c2-8235-38d64f50d043",0],
+  ["The Chi-Lites","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/daf21090-1c0f-46e6-bd76-9cd4d6ef7128",0],
+  ["The Cinematic Orchestra","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/7c158ea8-c0aa-410e-bdc1-20bba9759577",0],
+  ["The Circling Sun","Auckland","New Zealand",174.76,-36.85,"Jazz collective from Tāmaki Makaurau (Auckland)","https://www.banishedmusic.com/artist-page/the-circling-sun"],
+  ["The Clark Sisters","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/2cd7735b-7efa-4b41-9d06-a04f97f18976",0],
+  ["The Congos","Kingston","Jamaica",-76.765,17.98,"Formed in Kingston","https://musicbrainz.org/artist/6a810a7e-0163-41c5-b198-2edcbb4a33bb",1],
+  ["The Contours","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/c0f792c7-8334-46f4-822f-1c80abfc0d0d",0],
+  ["The Cool-Notes","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/99f57eab-ffe0-45b5-b0b1-5af040896d14",0],
+  ["The Cribs","Wakefield","UK",-1.391,53.646,"Formed in Wakefield","https://musicbrainz.org/artist/a3a92047-be1c-4f3e-8960-c4f8570984df",1],
+  ["The Crusaders","Houston","US",-95.363,29.763,"Formed in Houston","https://musicbrainz.org/artist/fcb79f1a-d3a9-41fe-9cd7-d16537907337",0],
+  ["The Cure","Crawley","UK",-0.183,51.113,"Formed in Crawley","https://musicbrainz.org/artist/69ee3720-a7cb-4402-b48d-a02c366f2bcf",0],
+  ["The Dave Brubeck Quartet","San Francisco","US",-122.419,37.775,"Formed in San Francisco","https://musicbrainz.org/artist/7bf711e9-4e69-4e08-b6e8-c0cb5805f1e7",0],
+  ["The Decemberists","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/97b1142f-c71e-4971-8736-4a8ceaf6b4c3",0],
+  ["The Delfonics","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/cfe0dee4-4409-46e3-bbf2-edac88971132",0],
+  ["The Dells","Harvey","US",-87.647,41.61,"Formed in Harvey","https://musicbrainz.org/artist/f6794ca6-cbd2-4e3d-a860-85a5ce8c6dbe",0],
+  ["The Detroit Experiment","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/dde895f1-45e6-40e5-bd38-133c66f84a9d",0],
+  ["The Dixie Cups","New Orleans","US",-90.075,29.955,"Formed in New Orleans","https://musicbrainz.org/artist/91fc56fe-ac9a-4d35-8cdc-34eb72fa59bb",0],
+  ["The Don","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/c4d73c9f-9fb0-48aa-be8d-32c7c2cc2456",0],
+  ["The Doobie Brothers","San Jose","US",-121.895,37.339,"Formed in San Jose","https://musicbrainz.org/artist/588dea29-eea3-456b-a815-3ee04f75c8e7",0],
+  ["The Dramatics","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/ab950ad1-3e41-411a-8a84-b0b5f90a62c0",0],
+  ["The Drums","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/c3ecef5d-84f3-4942-8c24-0a626343c3f4",1],
+  ["The Dynamic Superiors","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/b2ac9745-e872-4abe-8e8e-f14c30f32c58",0],
+  ["The Elgins","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/bde4694e-827b-4eb3-9e75-954613fd1445",0],
+  ["The Emotions","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/6ff13427-08ff-4da2-bee8-892e1fa22d3c",0],
+  ["The Esquires","Milwaukee","US",-87.906,43.039,"Formed in Milwaukee","https://musicbrainz.org/artist/5ab1b730-4bd4-4e7d-ab0e-fe75b2816c0b",0],
+  ["The Feeling","Horsham","UK",-0.328,51.063,"Formed in Horsham","https://musicbrainz.org/artist/848262ad-408e-469a-a7bb-13ef82622b7f",0],
+  ["The Fifth Avenue Band","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/2fd93c51-8548-4cfe-9421-648a4d7cd46c",0],
+  ["The Flaming Lips","Oklahoma City","US",-97.516,35.468,"Formed in Oklahoma City","https://musicbrainz.org/artist/1f43d76f-8edf-44f6-aaf1-b65f05ad9402",0],
+  ["The Flamingos","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/467c7eeb-3741-48b4-9bfb-7d6d0b2b0f83",0],
+  ["The Flat Five","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/68aa576c-8d41-4dea-86f0-cbe57244567a",0],
+  ["The Future Sound Of London","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/a1d77dd4-8728-4a47-bdfa-9663d791139c",0],
+  ["The Futureheads","Sunderland","UK",-1.382,54.905,"Formed in Sunderland","https://musicbrainz.org/artist/0cf9d983-aecf-4d57-9e94-fde2beac014f",0],
+  ["The Gap Band","Tulsa","US",-95.993,36.154,"Formed in Tulsa","https://musicbrainz.org/artist/00aab979-da36-4efd-9086-e409cda07f9c",0],
+  ["The Go! Team","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/8a396a9c-2e4f-47e2-a587-c26e93a0953f",0],
+  ["The Good Men","Haarlem","Netherlands",4.637,52.381,"Formed in Haarlem","https://musicbrainz.org/artist/7dc36fa0-31c7-4c1d-b399-3db415c8cf73",0],
+  ["The Heavy","Bath","UK",-2.362,51.375,"Formed in Bath","https://musicbrainz.org/artist/ea99eec5-bd72-4b4f-86e4-54c5a34f7e10",0],
+  ["The Horrors","Southend-on-Sea","UK",0.732,51.55,"Formed in Southend-on-Sea","https://musicbrainz.org/artist/00467da8-2a92-498f-8b10-a80889bcded7",1],
+  ["The Impressions","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/8af64037-6d26-4d24-afd8-7e085abb01b1",0],
+  ["The Internet","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/45804465-4271-4e6a-b881-ce668ef09530",0],
+  ["The Intruders","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/97399931-15b7-400d-acbc-c11a3c4671b7",0],
+  ["The Jacksons","Gary","US",-87.346,41.593,"Formed in Gary","https://musicbrainz.org/artist/e5257dc5-1edd-4fca-b7e6-1158e00522c8",0],
+  ["The Jesus And Mary Chain","East Kilbride","UK",-4.177,55.764,"Formed in East Kilbride","https://musicbrainz.org/artist/e938a15c-b17e-4e7a-9f68-ff0d536cab44",0],
+  ["The Jimmy Castor Bunch","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/60a6cae9-9fd2-4ec8-b890-2751f991c54b",0],
+  ["The Killers","Las Vegas","US",-115.137,36.175,"Formed in Las Vegas","https://musicbrainz.org/artist/95e1ead9-4d31-4808-a7ac-32c3614c116b",0],
+  ["The Knife","Stockholm","Sweden",18.069,59.329,"Formed in Stockholm","https://musicbrainz.org/artist/bf710b71-48e5-4e15-9bd6-96debb2e4e98",0],
+  ["The Kooks","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/f82f3a3e-29c2-42ca-b589-bc5dc210fa9e",0],
+  ["The Last Shadow Puppets","Sheffield","UK",-1.466,53.383,"Formed in Sheffield","https://musicbrainz.org/artist/8a3e1c4f-59a8-457a-826c-fe961419a8ae",0],
+  ["The Lemon Twigs","New York (state)","US",-75.324,43.199,"Formed in Long Island","https://musicbrainz.org/artist/f32d94e8-8d55-4ee2-9077-53d1c024a03b",1],
+  ["The Libertines","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/82b304c0-7da4-45d3-896a-0767c7ae1141",0],
+  ["The Maccabees","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/83b86967-6b1a-4ca8-9cf0-c7cfe047ef3f",0],
+  ["The Manhattans","Jersey City","US",-74.078,40.728,"Formed in Jersey City","https://musicbrainz.org/artist/8dce8a2d-8ed5-4672-b25e-bfe198b02b82",0],
+  ["The Martinez Brothers","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/c9c65c94-27b4-4eca-82f0-80055ac4f8a7",0],
+  ["The Meters","New Orleans","US",-90.075,29.955,"Formed in New Orleans","https://musicbrainz.org/artist/851827d6-ae31-4093-a166-1420cac610a4",0],
+  ["The Miracles","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/6a4c2d34-7f7f-4f87-b17f-b5540aa840db",0],
+  ["The Moldy Peaches","Mount Kisco","US",-73.727,41.204,"Formed in Mount Kisco","https://musicbrainz.org/artist/6830e150-6233-4255-ab97-6e2e38759637",0],
+  ["The Morning Benders","Berkeley","US",-122.273,37.872,"Formed in Berkeley","https://musicbrainz.org/artist/0e6b3a2c-6a42-4b43-a4f6-c6625c5855de",0],
+  ["The Naked And Famous","Auckland","New Zealand",174.763,-36.849,"Formed in Auckland","https://musicbrainz.org/artist/216a7b44-3846-494c-93f5-f2d4d9b95b36",0],
+  ["The National","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/664c3e0e-42d8-48c1-b209-1efca19c0325",1],
+  ["The New Birth","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/b517cce9-fa01-4c0f-bc70-457838594346",0],
+  ["The New Mastersounds","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/fce925cd-ed10-4518-8713-6f20d146e4fb",0],
+  ["The New York Community Choir","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/7cc55d2c-5561-45b4-b6dc-c6fec405cac6",0],
+  ["The Notorious B.I.G.","New York","US",-74.006,40.714,"Born in Clinton Hill","https://musicbrainz.org/artist/d5d97b2b-b83b-4976-814a-056d9076c8c3",1],
+  ["The Orb","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/42c14c80-bd17-47e4-9bb2-a35897638c4d",0],
+  ["The Orielles","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/75c1c4ee-8b0f-450a-bd50-cda91fdf0a6a",0],
+  ["The Originals","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/e4ff8b11-dbe9-446d-8e9e-40813a8c4985",0],
+  ["The Pharcyde","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/d7134426-a937-43bf-bc54-f10ad8102ed9",0],
+  ["The Pigeon Detectives","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/2e04a82f-9118-43b1-a918-bf84f122f7fc",0],
+  ["The Pointer Sisters","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/81bac815-97c5-4723-8f0b-4d8edfad1010",0],
+  ["The Postal Service","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/299278d3-25dd-4f30-bae4-5b571c28034d",0],
+  ["The Preatures","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/57559d96-c662-4a92-8a80-68d3ec4de003",0],
+  ["The Prodigy","Braintree","UK",0.553,51.878,"Formed in Braintree","https://musicbrainz.org/artist/4a4ee089-93b1-4470-af9a-6ff575d32704",0],
+  ["The Quantic Soul Orchestra","UK","UK",-2.116,54.403,"Formed in England","https://musicbrainz.org/artist/4b2c889c-b4ef-45df-b4f0-59bb1b6e2a41",1],
+  ["The Radio Dept.","Lund","Sweden",13.193,55.706,"Formed in Lund","https://musicbrainz.org/artist/e664d1cd-23ab-48d5-b8fa-e98485daa5be",0],
+  ["The Rajasthan Express","Rajasthan","India",73.856,26.747,"Formed in Rajasthan","https://musicbrainz.org/artist/af833a03-5bbc-4457-b2ee-25abd2de0cfe",1],
+  ["The Rance Allen Group","Michigan","US",-84.948,43.434,"Formed in Michigan","https://musicbrainz.org/artist/67e82ed6-bbde-4c80-9bc0-c7683a174bfc",1],
+  ["The Rapture","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/3697647f-1839-479e-98a1-9ad39004d923",0],
+  ["The Rascals","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/219ce30a-0f3a-468c-9a13-55ee358ac0f0",0],
+  ["The Real Thing","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/71668e88-208d-410f-ac5f-7a54ebee26cf",0],
+  ["The Rebirth","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/fefa690a-a4be-4b7b-b2e0-6e55fc8da399",0],
+  ["The Reflex","Avignon","France",4.809,43.948,"Born in Avignon","https://musicbrainz.org/artist/77f76a58-612f-4cfe-a01d-dffb8e4cc948",0],
+  ["The Rifles","Waltham Forest","UK",-0.013,51.595,"Formed in Chingford","https://musicbrainz.org/artist/03cfb17e-9d4a-462c-88ee-1fa348bc3a0d",1],
+  ["The Ronettes","New York","US",-74.006,40.714,"Formed in Washington Heights","https://musicbrainz.org/artist/393e5448-896f-43e9-b80b-4ee58e1e71a4",1],
+  ["The Roots","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/80b3cf5e-18fe-4c59-98c7-e5bb87210710",0],
+  ["The Rumble Strips","Tavistock","UK",-4.144,50.549,"Formed in Tavistock","https://musicbrainz.org/artist/0ca53fff-3b07-49eb-bcb9-bbe84f1ec768",0],
+  ["The S.O.S Band","Atlanta","US",-84.388,33.749,"Formed in Atlanta","https://musicbrainz.org/artist/39515237-2d70-436a-800c-fcbac974bec4",0],
+  ["The Salsoul Orchestra","New York (state)","US",-75.324,43.199,"Formed in New York","https://musicbrainz.org/artist/ad580d3e-3e21-414f-b131-ecdb379d1c1e",1],
+  ["The Shins","Albuquerque","US",-106.651,35.084,"Formed in Albuquerque","https://musicbrainz.org/artist/6c8b9855-ba8b-48f9-ac1d-42167f7f7b18",0],
+  ["The Shortwave Set","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/fd9c10fd-dc64-4fef-be42-fcc80ef1ff32",0],
+  ["The Skatalites","Kingston","Jamaica",-76.765,17.98,"Formed in Kingston","https://musicbrainz.org/artist/87ac7e25-f278-47a0-b109-5eb131dc96b6",1],
+  ["The Smiths","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/40f5d9e4-2de7-4f2d-ad41-e31a9a9fea27",0],
+  ["The Souljazz Orchestra","Ottawa","Canada",-75.698,45.411,"Formed in Ottawa","https://musicbrainz.org/artist/453dab0c-aa5f-4091-bf58-64dead0d06b8",0],
+  ["The Specials","Coventry","UK",-1.532,52.407,"Formed in Coventry","https://musicbrainz.org/artist/07eb40a2-2914-439c-a01d-15a685b84ddf",1],
+  ["The Spencer Davis Group","Birmingham","UK",-1.9,52.481,"Formed in Birmingham","https://musicbrainz.org/artist/178fdfdf-e02e-4608-9b51-e53471e28a58",0],
+  ["The Staple Singers","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/3d49e36a-cc9e-411e-93c6-d1646ba5bd3a",0],
+  ["The Stepkids","Bridgeport","US",-73.189,41.179,"Formed in Bridgeport","https://musicbrainz.org/artist/6ce23118-84b7-42d4-85c8-513d3289c210",0],
+  ["The Stone Roses","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/b5fa29f1-6c22-4321-a488-b5f363b06b06",0],
+  ["The Streets","Barnet","UK",-0.205,51.611,"Born in Barnet","https://musicbrainz.org/artist/6f607087-9c46-4bb2-a884-e4efc764554c",1],
+  ["The Strokes","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/f181961b-20f7-459e-89de-920ef03c7ed0",0],
+  ["The Style Council","Woking","UK",-0.559,51.319,"Formed in Woking","https://musicbrainz.org/artist/34e56f20-ddda-48c9-a4bb-6bb12df57de0",0],
+  ["The Stylistics","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/b3edafa8-0a78-40b9-9404-c6fc1920d2be",0],
+  ["The Subways","Welwyn Garden City","UK",-0.207,51.802,"Formed in Welwyn Garden City","https://musicbrainz.org/artist/20e264d7-b4d5-4e49-8931-a9c67ff07f04",0],
+  ["The Sunburst Band","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/b23dbee5-8086-4920-bb87-487a17923d27",0],
+  ["The Sunshine Underground","Telford","UK",-2.449,52.677,"Formed in Telford","https://musicbrainz.org/artist/a7582431-779a-4434-a3ac-f7b5b4ea01fe",0],
+  ["The Supremes","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/c1aa2ec9-53e7-4d90-8d36-bac75832e986",0],
+  ["The Sure Fire Soul Ensemble","San Diego","US",-117.165,32.716,"Formed in San Diego","https://musicbrainz.org/artist/b085ad5c-a13a-434b-9168-a46faf54902c",0],
+  ["The Sylvers","Memphis","US",-90.049,35.15,"Formed in Memphis","https://musicbrainz.org/artist/70d1c02b-7349-4555-a9fc-9e85e4eaca49",0],
+  ["The Tallest Man On Earth","Leksand","Sweden",15.0,60.73,"Born in Leksand","https://musicbrainz.org/artist/7e35659f-f3bb-4c28-bcf5-47bd5cfa2bca",0],
+  ["The Teenagers","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/8fc89a2c-d01a-41ae-a6fc-d7e7300d8ee5",0],
+  ["The Temper Trap","Melbourne","Australia",144.963,-37.814,"Formed in Melbourne","https://musicbrainz.org/artist/bb6eaced-69dd-4636-829f-9f987acc4fc3",0],
+  ["The Temptations","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/d8df96ae-8fcf-4997-b3e6-e5d1aaf0f69e",0],
+  ["The Trammps","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/8799413d-7df8-4eb9-8542-af8cea6b0feb",0],
+  ["The UMC's","New York","US",-74.006,40.714,"Formed in Staten Island","https://musicbrainz.org/artist/af9d639e-7cc6-48cb-b08a-8d7749530202",1],
+  ["The Undisputed Truth","Detroit","US",-83.046,42.331,"Formed in Detroit","https://musicbrainz.org/artist/5e676b63-5c50-4c86-88d8-54243bba76d9",0],
+  ["The Vaccines","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/aa76ec08-45ab-4724-9411-d80b0e59ac59",0],
+  ["The Velvet Underground","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/94b0fb9d-a066-4823-b2ec-af1d324bcfcf",0],
+  ["The Verve","Wigan","UK",-2.637,53.543,"Formed in Wigan","https://musicbrainz.org/artist/d4d17620-fd97-4574-92a8-a2cb7e72ce42",0],
+  ["The View","Dundee","UK",-2.975,56.469,"Formed in Dundee","https://musicbrainz.org/artist/4dcffc18-b573-4850-833c-d08e2b7e93b3",0],
+  ["The Walkmen","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/b7834ebd-64ae-46c3-a930-2d3a52ee743a",0],
+  ["The War On Drugs","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/87b9b3b8-ab93-426c-a200-4012d667a626",0],
+  ["The Weeknd","Toronto","Canada",-79.384,43.653,"Born in Scarborough","https://musicbrainz.org/artist/c8b03190-306c-4120-bb0b-6f2ebfc06ea9",1],
+  ["The Whatnauts","Baltimore","US",-76.612,39.29,"Formed in Baltimore","https://musicbrainz.org/artist/86c0f463-b054-4b10-a204-cdcc6538c7f5",0],
+  ["The Whispers","California","US",-119.591,36.75,"Formed in Watts, Los Angeles","https://musicbrainz.org/artist/2e7afe0c-ec52-4c1d-9413-5d40f77922c7",1],
+  ["The Whitest Boy Alive","Berlin","Germany",13.411,52.524,"Formed in Berlin","https://musicbrainz.org/artist/f83781c8-64f9-4657-85bd-51f74d195cfd",0],
+  ["The Who","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/9fdaa16b-a6c4-4831-b87c-bc9ca8ce7eaa",0],
+  ["The Winstons","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/ae718339-fcd0-412e-9b33-b8d5cc94a030",0],
+  ["The Wombats","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/e105c272-b5d7-4135-82ef-d60bded54345",0],
+  ["The Young Rascals","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/219ce30a-0f3a-468c-9a13-55ee358ac0f0",0],
+  ["The Zutons","Liverpool","UK",-2.978,53.411,"Formed in Liverpool","https://musicbrainz.org/artist/6290b769-173d-49d1-990e-660a4e333877",0],
+  ["The xx","Wandsworth","UK",-0.184,51.452,"Formed in Wandsworth","https://musicbrainz.org/artist/c5c2ea1c-4bde-4f4d-bd0b-47b200bf99d6",1],
+  ["Thee Marloes","Surabaya","Indonesia",112.751,-7.249,"Formed in Surabaya","https://musicbrainz.org/artist/84543b66-bb03-4a68-8378-e3d62fabb120",0],
+  ["Thelonious Monk","Rocky Mount","US",-77.79,35.938,"Born in Rocky Mount","https://musicbrainz.org/artist/8e8c7417-c905-46b1-b42a-5260b4274ed4",0],
+  ["Theo Croker","Leesburg, FL","US",-81.878,28.811,"Born in Leesburg","https://musicbrainz.org/artist/2c7bc024-3d96-4051-b0ec-b65229df1419",0],
+  ["Thievery Corporation","Washington, DC","US",-77.04,38.91,"Formed in Washington, D.C.","https://musicbrainz.org/artist/a505bb48-ad65-4af4-ae47-29149715bff9",0],
+  ["Thom Yorke","Wellingborough","UK",-0.695,52.303,"Born in Wellingborough","https://musicbrainz.org/artist/8ed2e0b3-aa4c-4e13-bec3-dc7393ed4d6b",0],
+  ["Thornetta Davis","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/97a5e34a-0745-4f69-94d3-4f78b29b5ab5",0],
+  ["Thumpasaurus","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/a2f41b90-7541-4254-9303-fd227da66fcc",0],
+  ["Thundercat","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/044fd265-79dd-43eb-afc4-8b20becf7e17",0],
+  ["Thylacine","Angers","France",-0.552,47.472,"Born in Angers","https://musicbrainz.org/artist/e095407c-4103-4c66-b616-0dab1db05106",0],
+  ["Tiefschwarz","Stuttgart","Germany",9.177,48.782,"Formed in Stuttgart","https://musicbrainz.org/artist/6b21d6fd-4cec-479e-a1d4-a71b0f7ed6d4",0],
+  ["Tierra Whack","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/ae952d46-0f36-414c-90d4-f202ea2d4a71",0],
+  ["Tiggs Da Author","Tanzania","Tanzania",34.959,-6.052,"Born in Tanzania","https://musicbrainz.org/artist/6ec2f527-c853-414c-b9f8-4acf4be4b235",1],
+  ["Tim Bernardes","São Paulo (state)","Brazil",-48.521,-22.227,"Born in São Paulo","https://musicbrainz.org/artist/2afe142b-93af-49f8-a23f-373c02de1ae0",1],
+  ["Timeless Legend","Columbus, OH","US",-82.999,39.961,"Formed in Columbus","https://musicbrainz.org/artist/a37005bf-fb9f-4631-878c-ff4c53dca744",0],
+  ["Timmy Thomas","Evansville","US",-87.556,37.975,"Born in Evansville","https://musicbrainz.org/artist/7e092d19-6726-4b9a-a879-157065833481",0],
+  ["Timo Lassy","Helsinki","Finland",24.935,60.169,"Born in Helsinki","https://musicbrainz.org/artist/65541f32-262c-4a6a-a887-d192d6630ff3",0],
+  ["Tina Brooks","Fayetteville","US",-78.878,35.053,"Born in Fayetteville","https://musicbrainz.org/artist/aa0bb932-b375-4250-b563-1ab3c9bf72fd",0],
+  ["Tinie Tempah","Greenwich","UK",0.047,51.463,"Born in Plumstead","https://musicbrainz.org/artist/3cce3d37-d44f-46a2-b1e3-cd7247d5015c",1],
+  ["Tino Contreras","Chihuahua","Mexico",-106.089,28.635,"Born in Chihuahua","https://musicbrainz.org/artist/f0c7b354-e27e-40ec-afae-e2ea67459273",0],
+  ["Tiny Habits","Boston","US",-71.06,42.358,"Formed in Boston","https://musicbrainz.org/artist/6f38418e-4695-4e20-a792-431929e95ee5",0],
+  ["Tobias Jesso Jr.","Vancouver","Canada",-123.119,49.25,"Born in Vancouver","https://musicbrainz.org/artist/7ad6a9ce-6970-42e8-bd6a-094500c3914d",0],
+  ["Toco","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/cab1a16f-a193-42ee-a5a5-a5037bfe03b8",0],
+  ["Todd Rundgren","Pennsylvania","US",-77.609,40.86,"Born in Upper Darby Township","https://musicbrainz.org/artist/1a9a8ca0-ea8e-4e9e-96aa-288155bb2c5d",1],
+  ["Todd Terje","Buskerud","Norway",9.046,60.425,"Born in Buskerud","https://musicbrainz.org/artist/a0cded3a-4ca3-4ddb-8e46-ed9037f30aea",1],
+  ["Todd Terry","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/625e3105-172c-4425-ac57-069887fd401e",1],
+  ["Toddla T","Sheffield","UK",-1.466,53.383,"Born in Sheffield","https://musicbrainz.org/artist/88181b07-1c34-4de8-be29-3a77780d8209",0],
+  ["Tom Brock","Austin","US",-97.743,30.267,"Born in Austin","https://musicbrainz.org/artist/d536b99b-6cf7-49c5-b79c-fdee2da7c0ad",0],
+  ["Tom Browne","New York","US",-74.006,40.714,"Born in Queens","https://musicbrainz.org/artist/2b2596a1-089b-47ee-9aad-0587da08383a",1],
+  ["Tom Harrell","Urbana","US",-88.207,40.111,"Born in Urbana","https://musicbrainz.org/artist/8943189a-0f1e-486c-b639-8df4a5b5fd62",0],
+  ["Tom Misch","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/fc3e8983-1f51-4c80-b2b5-146bf2162dc2",0],
+  ["Tom Moulton","Schenectady","US",-73.94,42.814,"Born in Schenectady","https://musicbrainz.org/artist/27ed65e4-2166-4aa7-b26c-decc4a0c92f6",0],
+  ["Tom Petty","Gainesville","US",-82.325,29.652,"Born in Gainesville","https://musicbrainz.org/artist/5ca3f318-d028-4151-ac73-78e2b2d6cdcc",0],
+  ["Tom Tom Club","Nassau","Bahamas",-77.343,25.058,"Formed in Nassau","https://musicbrainz.org/artist/3dc66525-d359-406d-9cdf-cdd3a7de289c",0],
+  ["Tom Trago","Amsterdam","Netherlands",4.89,52.374,"Born in Amsterdam","https://musicbrainz.org/artist/c583a7cd-77b4-43bb-936a-8258daf0dadd",0],
+  ["Tomato Flower","Baltimore","US",-76.612,39.29,"Formed in Baltimore","https://musicbrainz.org/artist/d90314a4-666b-47a5-8f28-fa3067eb2097",0],
+  ["Tommy Mandel","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/8d800a58-9676-42d9-bef7-a76bd55cd85f",0],
+  ["Tomorrow's People","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/2199ec49-3c76-4af8-88a6-70c66fc2f8a2",0],
+  ["Toni Braxton","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/3c8a8696-e176-4c46-a2d3-48b6b1525c7f",0],
+  ["Toninho Horta","Belo Horizonte","Brazil",-43.938,-19.921,"Born in Belo Horizonte","https://musicbrainz.org/artist/06ae0d83-fb18-4384-926f-60fe63d8260a",0],
+  ["Tony Allen","Lagos","Nigeria",3.395,6.454,"Born in Lagos","https://musicbrainz.org/artist/ea524cc6-191a-4c05-ab88-3bb5c0880ca5",0],
+  ["Tony Bizarro","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/315364f3-25f3-44b5-888e-65c168bef0d8",0],
+  ["Tony Kofi","Nottingham","UK",-1.151,52.954,"Born in Nottingham","https://musicbrainz.org/artist/adfbaedb-38b0-4900-bb0f-40d7294b81f7",0],
+  ["Tony! Toni! Toné!","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/511562a6-c381-44df-9bc4-27be779716b8",0],
+  ["Toots & The Maytals","Kingston","Jamaica",-76.765,17.98,"Formed in Kingston","https://musicbrainz.org/artist/29730ee3-e1c7-4e28-9ccd-3a0e6b0e8103",1],
+  ["Toquinho","São Paulo","Brazil",-46.636,-23.547,"Born in São Paulo","https://musicbrainz.org/artist/390ff98c-0614-4927-8b94-db7b40a92bbe",0],
+  ["Toro y Moi","Columbia","US",-81.035,34.001,"Born in Columbia","https://musicbrainz.org/artist/3a6d6481-142d-423f-91d4-55bbfff318ed",0],
+  ["Tortured Soul","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/ef365192-77c5-498b-8a53-3986bb7aeaf8",1],
+  ["Tosca","Wien","Austria",16.372,48.209,"Formed in Wien","https://musicbrainz.org/artist/3231d12a-c42d-4977-b2a4-a6e4d87978e1",0],
+  ["Total Science","Oxford","UK",-1.256,51.752,"Formed in Blackbird Leys","https://musicbrainz.org/artist/344c7977-1c4b-4010-a0f7-27d9506301ec",1],
+  ["Tower Of Power","Oakland","US",-122.271,37.804,"Formed in Oakland","https://musicbrainz.org/artist/6c4d81f8-8a34-4cda-9a4b-538c539b50f4",0],
+  ["Toyboy & Robin","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/f2e128a8-c187-4806-817b-87b152f0d28b",0],
+  ["Traffic","Birmingham","UK",-1.9,52.481,"Formed in Birmingham","https://musicbrainz.org/artist/9fadfba9-ecae-4383-a4d8-47b043cea19a",0],
+  ["Trio Mocoto","São Paulo (state)","Brazil",-48.521,-22.227,"Formed in São Paulo","https://musicbrainz.org/artist/3a558793-98d2-4b42-aff6-a22ab89bd6f3",1],
+  ["Triste Janero","Dallas","US",-96.807,32.783,"Formed in Dallas","https://musicbrainz.org/artist/90bc1978-ab44-483c-8bca-ca61cbadf1a9",0],
+  ["Trus'me","Salford","UK",-2.29,53.488,"Born in Salford","https://musicbrainz.org/artist/89bcbde9-f0f7-494d-b73e-19b916ca319f",0],
+  ["Truth Hurts","St. Louis","US",-90.198,38.627,"Born in St. Louis","https://musicbrainz.org/artist/c42d7b98-e57f-4ff2-86f2-bc77b51d3c1e",0],
+  ["Tulipa Ruiz","Santos","Brazil",-46.334,-23.961,"Born in Santos","https://musicbrainz.org/artist/883cbd06-7ed2-4c5f-a5c0-8ea7792b4655",0],
+  ["Turin Brakes","Wandsworth","UK",-0.184,51.452,"Formed in Balham","https://musicbrainz.org/artist/2ecbd923-9daf-4f18-9250-e482ccec4c28",1],
+  ["Twin Shadow","Dominican Republic","Dominican Republic",-70.654,19.104,"Born in Dominican Republic","https://musicbrainz.org/artist/8d831383-b22b-4237-8059-12bee111e4b6",1],
+  ["Twin Sister","New York (state)","US",-75.324,43.199,"Formed in Long Island","https://musicbrainz.org/artist/04b3a7ac-865b-41be-88bb-a49cb8bb568b",1],
+  ["Twinkie Clark","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/252966b9-7afc-4c38-aee6-93e4ae009dfb",0],
+  ["Two Another","Sydney","Australia",151.207,-33.868,"Formed in Sydney","https://musicbrainz.org/artist/1e796e64-4cb4-4b61-b8fd-a6880f689b10",0],
+  ["Two Man Sound","Brussels","Belgium",4.349,50.85,"Formed in Brussels","https://musicbrainz.org/artist/9a9c2d2d-c84d-40d2-bfdb-42431e8db6dc",0],
+  ["Ty","Lambeth","UK",-0.109,51.46,"Born in Brixton","https://musicbrainz.org/artist/59d27db5-1f79-44e5-98a9-7d7aefdffd6a",1],
+  ["Ty Dolla $ign","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/7bd66c18-cb33-49aa-9279-140acedbdb49",0],
+  ["Tyler, The Creator","Hawthorne","US",-118.353,33.916,"Born in Hawthorne","https://musicbrainz.org/artist/f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",0],
+  ["Tyrone Davis","Greenville, MS","US",-91.06,33.409,"Born in Greenville","https://musicbrainz.org/artist/c48ab37a-e9ee-491c-b370-e4cb8061ebb7",0],
+  ["Tyrone Evans","Jamaica","Jamaica",-77.319,18.137,"Born in Jamaica","https://musicbrainz.org/artist/338c8478-01a8-4851-a65a-3f42ae14f2dc",1],
+  ["Tyshawn Sorey","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/25bb66e5-5010-44de-ac1f-7c431e124eeb",0],
+  ["Télépopmusik","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/265f242e-cf4e-4fbe-a3fe-43112387172f",0],
+  ["U2","Dublin","Ireland",-6.249,53.333,"Formed in Dublin","https://musicbrainz.org/artist/a3cb23fc-acd3-4ce0-8f36-1e5aa6a18432",0],
+  ["UN-CUT","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/2d600497-fc6b-4ec1-9c8c-c7d36cc2b6d0",0],
+  ["UNKLE","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/6648391e-7890-4f6c-b939-976f215195d3",0],
+  ["USHER","Dallas","US",-96.807,32.783,"Born in Dallas","https://musicbrainz.org/artist/3414d446-735a-443c-931f-10634f57e5b9",0],
+  ["Ugly Duckling","Long Beach, CA","US",-118.189,33.767,"Formed in Long Beach","https://musicbrainz.org/artist/abe0ffbc-58c9-4688-a4c5-096411802660",0],
+  ["Ultramagnetic MC's","New York","US",-74.006,40.714,"Formed in The Bronx","https://musicbrainz.org/artist/911fc89f-aea6-463a-9622-b7d8ede07af5",1],
+  ["Ultraísta","UK","UK",-2.116,54.403,"Formed in the UK","https://musicbrainz.org/artist/fe4a653a-dc81-4422-b3f0-60ecb9107eeb",1],
+  ["Uncle Louie","US","US",-97.483,39.538,"Formed in the US","https://musicbrainz.org/artist/fdbacb7b-0b9c-42f7-ab77-613c178a9164",1],
+  ["United Future Organization","Tokyo","Japan",139.407,35.658,"Formed in Shibuya","https://musicbrainz.org/artist/dda1dc9e-42e9-4c35-bed5-b5846d71de9f",1],
+  ["Universal Togetherness Band","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/6fbea87f-47cb-4056-be64-22b26b4e21d3",0],
+  ["Unknown Mortal Orchestra","Auckland","New Zealand",174.763,-36.849,"Formed in Auckland","https://musicbrainz.org/artist/e2305342-0bde-4a2c-aed0-4b88694834de",0],
+  ["Unlimited Touch","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/8849456e-97d8-4105-8ff4-3309d868786d",0],
+  ["Us3","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/b370defd-86cc-42f3-85b4-7c2a8305c04a",0],
+  ["V.C.R","Memphis","US",-90.049,35.15,"Born in Memphis","https://musicbrainz.org/artist/fc1c6fab-cb59-4a02-879f-69be388a964e",0],
+  ["VIC MENSA","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/e031ec18-f8eb-46c1-b03c-e5c71399cb16",0],
+  ["Val Young","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/724d3dbf-d75d-4528-870f-332641c3e1ac",0],
+  ["Valerie Capers","New York","US",-74.006,40.714,"Born in New York","https://musicbrainz.org/artist/1dab6004-9348-4956-b644-5fae5589b86a",0],
+  ["Valerie June","Jackson, TN","US",-88.814,35.614,"Born in Jackson","https://musicbrainz.org/artist/b76c1bf7-f33b-460c-bfc3-f140d023fc94",0],
+  ["Vampire Weekend","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/af37c51c-0790-4a29-b995-456f98a6b8c9",0],
+  ["Vance Joy","Melbourne","Australia",144.963,-37.814,"Born in Melbourne","https://musicbrainz.org/artist/df36f6db-5987-46ed-9d02-0cf36ed4e060",0],
+  ["Vanessa Da Mata","Mato Grosso","Brazil",-55.923,-13.393,"Born in Mato Grosso","https://musicbrainz.org/artist/f3580347-b84a-47d8-b86e-cad642322a47",1],
+  ["Venna","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/c529a57c-bc28-48f2-bad2-cdacae48c4af",0],
+  ["Vernon Burch","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/da5b5b5b-ae36-4cc1-a6c3-ffb4b0b9b23f",0],
+  ["Vick Lavender","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/9ae2b2cb-8c94-4d88-be05-b0492637e2a5",0],
+  ["Vijay Iyer","Albany, NY","US",-73.756,42.653,"Born in Albany","https://musicbrainz.org/artist/ba2ff5ad-b5a4-499b-aac1-b31fd093112b",0],
+  ["Vikter Duplaix","Philadelphia","US",-75.164,39.952,"Born in Philadelphia","https://musicbrainz.org/artist/59e8c378-08ae-4406-9213-2bc5f918557a",0],
+  ["Villagers","Dún Laoghaire","Ireland",-6.136,53.294,"Formed in Dún Laoghaire","https://musicbrainz.org/artist/22f6ed4d-c1ce-4f7b-8e69-a5761a9de9aa",0],
+  ["Vince Staples","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/78e854b8-9713-4ff2-9218-6b3784893bff",0],
+  ["Vinicius Cantuaria","Manaus","Brazil",-60.025,-3.102,"Born in Manaus","https://musicbrainz.org/artist/4b237afb-f308-4a90-8eed-eed5f7f0e900",0],
+  ["Vinícius de Moraes","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/1c01cf84-07c7-408a-b5a8-7dae0b1312fc",0],
+  ["Visage","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/74f5365e-d77c-4a33-9715-7d5f049c9fbb",0],
+  ["Vitalic","Dijon","France",5.014,47.313,"Born in Dijon","https://musicbrainz.org/artist/1f064e2d-aa55-4631-8f62-e2c14bbe1f4e",0],
+  ["Voilaaa","Versailles","France",2.134,48.804,"Born in Versailles","https://musicbrainz.org/artist/34badc4c-97cd-434a-8aba-5d7ce8b883d8",0],
+  ["Volcano Choir","Wisconsin","US",-89.583,44.371,"Formed in Wisconsin","https://musicbrainz.org/artist/7d57bab8-3c1f-4c91-8dd2-dd51c89155a2",1],
+  ["Von Freeman","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/be025726-954d-4712-b7fb-c4aa6d206188",0],
+  ["Von Spar","Köln","Germany",6.95,50.933,"Formed in Köln","https://musicbrainz.org/artist/65bca8eb-2c49-43b6-83fb-7d06b25d62a0",0],
+  ["Voyage","Paris","France",2.349,48.853,"Formed in Paris","https://musicbrainz.org/artist/6bf918da-7c90-4b96-9661-0f30bc4f15c8",0],
+  ["Vulfpeck","Ann Arbor","US",-83.741,42.278,"Formed in Ann Arbor","https://musicbrainz.org/artist/7d0e8067-10b9-4069-95dc-1110a0fbb877",0],
+  ["Vusi Mahlasela","Pretoria","South Africa",28.188,-25.745,"Born in Pretoria","https://musicbrainz.org/artist/bba868d4-974d-4b3b-a09f-ceef888da5b8",0],
+  ["Wafia","Netherlands","Netherlands",5.611,52.422,"Born in the Netherlands","https://musicbrainz.org/artist/0218d460-570d-4227-b295-89735e37b959",1],
+  ["Walter Jackson","Pensacola","US",-87.217,30.421,"Born in Pensacola","https://musicbrainz.org/artist/f1e23fa9-87f0-44ed-a46d-c91f72a9bbd8",0],
+  ["Wanda Walden","Pompano Beach","US",-80.125,26.238,"Born in Pompano Beach","https://musicbrainz.org/artist/8e2f2290-8b9b-43ca-b7b2-4675d3ffb43a",0],
+  ["Wando","Minas Gerais","Brazil",-44.481,-18.59,"Born in Minas Gerais","https://musicbrainz.org/artist/0f004db6-79d6-43b5-a536-0d4305000eb2",1],
+  ["War","Long Beach, CA","US",-118.189,33.767,"Formed in Long Beach","https://musicbrainz.org/artist/3e6bbdb8-66c8-439c-a3d9-87391ce88740",0],
+  ["Warpaint","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/cf82a38f-9413-4333-bacb-ca5b6db95794",0],
+  ["Warren G","Long Beach, CA","US",-118.189,33.767,"Born in Long Beach","https://musicbrainz.org/artist/85d7666c-d3ce-4e2c-8b1b-f20db7cdae4f",0],
+  ["Washed Out","Perry","US",-83.732,32.458,"Born in Perry","https://musicbrainz.org/artist/74a30f2a-dae6-4e99-8a75-cb0f93b31aa6",0],
+  ["Waxahatchee","Birmingham","US",-86.802,33.521,"Born in Birmingham","https://musicbrainz.org/artist/42321e24-42b6-4f08-b0d9-8325ee887a20",0],
+  ["Way Dynamic","Ballarat","Australia",143.85,-37.566,"Formed in Ballarat","https://musicbrainz.org/artist/31602dc5-ad39-438c-992a-32fc0afbe9aa",0],
+  ["Wayne Wonder","Buff Bay","Jamaica",-76.661,18.233,"Born in Buff Bay","https://musicbrainz.org/artist/fa5ecc27-10f6-41eb-90ac-9498a2bf6b43",0],
+  ["Wayward","London","UK",-0.13,51.51,"Both members grew up in north London","https://waywardmusic.bandcamp.com/album/waiting-for-the-world"],
+  ["We Are Scientists","Berkeley","US",-122.273,37.872,"Formed in Berkeley","https://musicbrainz.org/artist/9386b36e-87f3-4716-a219-79a07a4e29cc",0],
+  ["Weather Report","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/0f9997bd-e079-429e-8ccd-9378c9b0c746",0],
+  ["Wee","Columbus, OH","US",-82.999,39.961,"Formed in Columbus","https://musicbrainz.org/artist/585145f5-ed45-4316-a531-88d84280ea29",0],
+  ["Ween","New Hope","US",-74.951,40.364,"Formed in New Hope","https://musicbrainz.org/artist/c0eee88b-47f2-4cd2-ac48-a045e902a432",0],
+  ["Weldon Irvine","Hampton","US",-76.345,37.03,"Born in Hampton","https://musicbrainz.org/artist/92a0f97c-311e-4ca9-8bb3-247b3d96d41b",0],
+  ["Wendell Harrison","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/deb21e4d-633c-4ad1-9d04-e382123ed5f5",0],
+  ["Westside Cowboy","Manchester","UK",-2.237,53.481,"Formed in Manchester","https://musicbrainz.org/artist/243e9a4d-f824-4ec2-8967-09907f954c56",0],
+  ["Wham!","Bushey","UK",-0.36,51.643,"Formed in Bushey","https://musicbrainz.org/artist/d570bb31-b9ca-45a4-a2d9-11b186d9c159",0],
+  ["White Denim","Austin","US",-97.743,30.267,"Formed in Austin","https://musicbrainz.org/artist/42e49814-6058-431c-80e2-a3aab424060d",0],
+  ["White Lies","Ealing","UK",-0.321,51.52,"Formed in Ealing","https://musicbrainz.org/artist/5bdb38bd-5c5b-4d0f-8901-8bbe1d7062d8",1],
+  ["Whitney","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/2e3a5b97-aec7-4b11-bb56-77ad52b99b86",0],
+  ["Whitney Houston","Newark","US",-74.172,40.736,"Born in Newark","https://musicbrainz.org/artist/0307edfc-437c-4b48-8700-80680e66a228",0],
+  ["Whodini","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/1cc9fbfc-6221-409f-ac5a-b9373b1f192f",1],
+  ["Wild Beasts","Kendal","UK",-2.748,54.327,"Formed in Kendal","https://musicbrainz.org/artist/46a31d29-e073-44c8-b4de-54b31f37d0de",0],
+  ["Wild Child","Austin","US",-97.743,30.267,"Formed in Austin","https://musicbrainz.org/artist/65fad55d-b0a7-4364-b947-77d9148cfe64",0],
+  ["Wild Fire","Houston","US",-95.363,29.763,"Formed in Houston","https://musicbrainz.org/artist/ed1badf3-c7ef-4351-b2ff-476c6d2dd0ce",0],
+  ["Wild Nothing","Blacksburg","US",-80.414,37.23,"Born in Blacksburg","https://musicbrainz.org/artist/a181595e-5b84-4439-a5f4-f548ddfb64df",0],
+  ["Will Downing","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/29945238-4232-4755-8feb-a8d3bd242e00",1],
+  ["Will Long","Jackson, MS","US",-90.185,32.299,"Born in Jackson","https://musicbrainz.org/artist/68cf3322-3d58-44b1-a844-fcec6a4acb52",0],
+  ["William DeVaughn","Washington, DC","US",-77.04,38.91,"Born in Washington, D.C.","https://musicbrainz.org/artist/e547ca1c-f9fb-46fb-aee7-9a300622b513",0],
+  ["William Onyeabor","Nigeria","Nigeria",7.503,9.44,"Born in Nigeria","https://musicbrainz.org/artist/53dd0229-8a42-4bd7-8ffb-29bdec25e9c6",1],
+  ["Willie Bobo","New York","US",-74.006,40.714,"Born in Manhattan","https://musicbrainz.org/artist/dadec058-023e-498a-b1c7-776d03cc88ce",1],
+  ["Willie Colón","New York","US",-74.006,40.714,"Born in The Bronx","https://musicbrainz.org/artist/f1edfbed-9315-4550-859c-599cc3fdee57",1],
+  ["Willie Hutch","Los Angeles","US",-118.244,34.052,"Born in Los Angeles","https://musicbrainz.org/artist/870b79e0-10b7-4e19-b11f-65607cffad9a",0],
+  ["Willie Nelson","Texas","US",-99.9,31,"Born in Abbott","https://musicbrainz.org/artist/668fd73c-bf54-4310-a139-305517f05311",1],
+  ["Willy Mason","White Plains","US",-73.763,41.034,"Born in White Plains","https://musicbrainz.org/artist/d5c9ee75-5711-469f-b671-669dcde5c9bf",0],
+  ["Wilma Archer","Newcastle upon Tyne","UK",-1.614,54.973,"Born in Newcastle upon Tyne","https://musicbrainz.org/artist/461dbdf1-bfc7-4e6e-a165-2b2d678ceb8a",0],
+  ["Wilson Pickett","Prattville","US",-86.46,32.464,"Born in Prattville","https://musicbrainz.org/artist/fc6214b3-6d82-4803-be74-01ece1723e42",0],
+  ["Wilson Simonal","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/2ec73913-df20-484f-b638-cd63a5122b9f",0],
+  ["Woods","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/42a1253e-0efc-45e8-b627-ff802fb9e9ee",1],
+  ["Work Money Death","Leeds","UK",-1.55,53.8,"Formed in Leeds","https://www.allmusic.com/artist/work-money-death-mn0004000404"],
+  ["Wynton Marsalis","New Orleans","US",-90.075,29.955,"Born in New Orleans","https://musicbrainz.org/artist/0d74dcc7-5684-4695-830f-a9846aad8ba9",0],
+  ["XXXY","Manchester","UK",-2.237,53.481,"Born in Manchester","https://musicbrainz.org/artist/b762264b-6ab0-4374-8344-9f4f1d34ff68",0],
+  ["Xavier Rudd","Victoria","Australia",144.75,-37.008,"Born in Victoria","https://musicbrainz.org/artist/6689a626-4de7-41d5-9ec3-5a289472a9e2",1],
+  ["YACHT","Portland","US",-122.676,45.523,"Formed in Portland","https://musicbrainz.org/artist/f6a0a03f-3b2f-4d3a-b4b4-34ca4ce7f3cb",0],
+  ["Yael Naim","Paris","France",2.349,48.853,"Born in Paris","https://musicbrainz.org/artist/def226b0-7990-4b38-ab1a-7740461844dc",0],
+  ["Yakul","Brighton","UK",-0.14,50.828,"Formed in Brighton","https://musicbrainz.org/artist/ddfdaa24-91a7-42b1-96e8-b65d6a1bcc59",0],
+  ["Yard Act","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/c69af97b-4d3b-4f72-9746-829b6b9d5f88",0],
+  ["Yaya Bey","New York","US",-74.01,40.71,"Raised in Queens","https://daily.bandcamp.com/features/yaya-bey-remember-your-north-star-interview"],
+  ["Yazmin Lacey","London","UK",-0.13,51.51,"Raised in east London","https://www.theguardian.com/music/2023/mar/05/yazmin-lacey-voice-notes-review-songs-to-love-and-savour"],
+  ["Yeah Yeah Yeahs","New York","US",-74.006,40.714,"Formed in New York","https://musicbrainz.org/artist/584c04d2-4acc-491b-8a0a-e63133f4bfc4",0],
+  ["Yeasayer","New York","US",-74.006,40.714,"Formed in Brooklyn","https://musicbrainz.org/artist/3feba7fa-3837-424a-b4f1-0077d217f569",1],
+  ["Yellowjackets","Los Angeles","US",-118.244,34.052,"Formed in Los Angeles","https://musicbrainz.org/artist/1243d99e-8f5a-4f7e-810c-5a1d20f41065",0],
+  ["Yellowman","Kingston","Jamaica",-76.765,17.98,"Born in Kingston","https://musicbrainz.org/artist/870ec051-e50e-4bf9-b704-6098fe0e0297",1],
+  ["Yoni Mayraz","Israel","Israel",34.848,30.911,"Born in Israel","https://musicbrainz.org/artist/6907712b-4b1e-42ba-9f28-fcef6616be59",1],
+  ["Young Disciples","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/b05252be-c15b-4f8d-9798-72b06a5b32a9",0],
+  ["Young Fathers","Edinburgh","UK",-3.196,55.952,"Formed in Edinburgh","https://musicbrainz.org/artist/24aa5c20-a275-468a-93a9-b3d96b344b6c",0],
+  ["Young Galaxy","Vancouver","Canada",-123.119,49.25,"Formed in Vancouver","https://musicbrainz.org/artist/c8fbc3a9-304a-49cc-b59a-adfc22047747",0],
+  ["Young Gun Silver Fox","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/2e111d6d-fce9-46ff-b33a-7eed7300f9d4",0],
+  ["Young MC","Merton","UK",-0.181,51.409,"Born in Wimbledon","https://musicbrainz.org/artist/693097c4-17ec-4bb8-9b7c-74a5a2a85723",1],
+  ["Young-Holt Unlimited","Chicago","US",-87.65,41.85,"Formed in Chicago","https://musicbrainz.org/artist/20da153b-cb7c-487d-a4fe-0bd5c9b4b003",0],
+  ["Youth Group","Sydney","Australia",151.207,-33.868,"Formed in Newtown","https://musicbrainz.org/artist/13b6c63a-7db5-4b71-b8ad-922c4b30ee68",1],
+  ["Youth Lagoon","San Diego","US",-117.165,32.716,"Born in San Diego","https://musicbrainz.org/artist/4a18722d-5a98-41c8-9e86-814afbffc704",0],
+  ["Yuck","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/9929a375-ccf4-4b8c-9b13-0026393fcb84",0],
+  ["Yuka Mizuhara","Texas","US",-99.9,31,"Born in Texas","https://musicbrainz.org/artist/25672405-c904-4142-a65f-806fab2895d9",1],
+  ["Yukihiro Takahashi","Tokyo","Japan",139.407,35.658,"Born in Meguro","https://musicbrainz.org/artist/e1410ddc-9745-4b5d-814d-77eb0cdfa6ad",1],
+  ["Yukimi","Gothenburg","Sweden",11.967,57.707,"Born in Gothenburg","https://musicbrainz.org/artist/e6deafd2-163c-46f3-b290-3c3c1944cffb",0],
+  ["Yuna","Alor Setar","Malaysia",100.36,6.121,"Born in Alor Setar","https://musicbrainz.org/artist/c58c7817-420d-4268-bccf-f3d90565e2e6",0],
+  ["Yusef Lateef","Chattanooga","US",-85.31,35.046,"Born in Chattanooga","https://musicbrainz.org/artist/2968722f-03d8-4e2f-88bc-f9975f147503",0],
+  ["Yussef Dayes","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/fdbffd97-c991-433c-9137-cafee3ded97a",0],
+  ["Yves Tumor","Miami","US",-80.194,25.774,"Born in Miami","https://musicbrainz.org/artist/b675f327-4738-4af4-bb83-1adb0003f2d3",0],
+  ["Yvonne Gage","Chicago","US",-87.65,41.85,"Born in Chicago","https://musicbrainz.org/artist/134d3aac-76f7-4652-993e-932d01256d49",0],
+  ["Zacchae'us Paul","Atlanta","US",-84.388,33.749,"Born in Atlanta","https://musicbrainz.org/artist/bac87bcc-b5c6-4f21-947e-591a6f17330a",0],
+  ["Zapp","Dayton","US",-84.192,39.759,"Formed in Dayton","https://musicbrainz.org/artist/e89e79d4-04c1-4bc3-9be1-a15899c93d8f",0],
+  ["Zara McFarlane","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/331387cc-404f-45c1-88a9-a22bf5ef2678",0],
+  ["Zeca Do Trombone","Rio de Janeiro","Brazil",-43.182,-22.906,"Born in Rio de Janeiro","https://musicbrainz.org/artist/42368aa5-4589-4c5f-95ab-d2be627dea40",0],
+  ["Zeitgeist Freedom Energy Exchange","Melbourne","Australia",144.96,-37.81,"Band formed in Naarm (Melbourne)","https://www.dirtydiscoradio.com/exploring-the-infectious-energy-and-fusion-of-jazz-house-and-afrobeat-with-zfex-an-exclusive-interview-with-dirty-disco/"],
+  ["Zhané","Philadelphia","US",-75.164,39.952,"Formed in Philadelphia","https://musicbrainz.org/artist/51b59633-b9cc-48b8-b7db-72a06452069a",0],
+  ["Zo!","Detroit","US",-83.046,42.331,"Born in Detroit","https://musicbrainz.org/artist/c3e2953b-844b-492a-a211-6c873ddef21a",0],
+  ["Zuco 103","Amsterdam","Netherlands",4.89,52.374,"Formed in Amsterdam","https://musicbrainz.org/artist/0a139cda-a6e0-4fbe-9aac-fc2534bd44f2",0],
+  ["Zé Ramalho","Brejo do Cruz","Brazil",-37.498,-6.349,"Born in Brejo do Cruz","https://musicbrainz.org/artist/5e2c3b33-b734-41ba-ac71-2148338840f6",0],
+  ["aja monet","New York","US",-74.006,40.714,"Born in Brooklyn","https://musicbrainz.org/artist/c1d14ed4-9a04-43e1-bc7b-f16471768f42",1],
+  ["alt-J","Leeds","UK",-1.548,53.797,"Formed in Leeds","https://musicbrainz.org/artist/fc7bbf00-fbaa-4736-986b-b3ac0266ca9b",0],
+  ["boy pablo","Bergen","Norway",5.324,60.393,"Formed in Bergen","https://musicbrainz.org/artist/512171a4-d41a-4df6-838d-de0a47aea068",0],
+  ["corto.alto","Glasgow","UK",-4.258,55.865,"Born in Glasgow","https://musicbrainz.org/artist/5726d85f-b8eb-49d0-8ee5-8359c087206c",0],
+  ["dip in the pool","Japan","Japan",138.442,36.142,"Formed in Japan","https://musicbrainz.org/artist/4db4fd7f-eef2-413f-9a06-2b6b5f096c47",1],
+  ["i.f.A","Stockton","US",-121.291,37.958,"Formed in Stockton","https://musicbrainz.org/artist/30a62521-6546-462a-ab5f-ee5836927222",0],
+  ["iLEVEL","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/14f444b1-aac0-4cbb-accd-bc4f95b5e4d8",0],
+  ["iNi Kamoze","Port Maria","Jamaica",-76.889,18.369,"Born in Port Maria","https://musicbrainz.org/artist/ce29fa89-8aed-4f7b-8b3e-a34d0c9ed0c6",0],
+  ["iamamiwhoami","Sweden","Sweden",19.017,65.859,"Formed in Sweden","https://musicbrainz.org/artist/9aaa99df-9383-47df-92af-8bb5e5595815",1],
+  ["kwes.","Lewisham","UK",-0.011,51.442,"Born in Lewisham","https://musicbrainz.org/artist/ee5051cb-e2dd-4d23-b421-03ea3b692b12",1],
+  ["letherette","Wolverhampton","UK",-2.123,52.586,"Formed in Wolverhampton","https://musicbrainz.org/artist/cd949939-d9f5-439f-b0aa-be08aa96c20f",0],
+  ["of Montreal","Athens, GA","US",-83.378,33.961,"Formed in Athens","https://musicbrainz.org/artist/8475297d-fb78-4630-8d74-9b87b6bb7cc8",0],
+  ["p-rallel","London","UK",-0.126,51.508,"Born in London","https://musicbrainz.org/artist/3209eb28-ef65-4920-9f23-4000451994a4",0],
+  ["seed.","London","UK",-0.126,51.508,"Formed in London","https://musicbrainz.org/artist/89ae56bc-5e9c-4375-a865-2a3e2452532a",0],
+  ["the Garifuna Collective","Hopkins","Belize",-88.284,16.863,"Formed in Hopkins","https://musicbrainz.org/artist/748fefbb-93a8-456e-b087-d94690f6d68c",0],
+  ["xxyyxx","Orlando","US",-81.379,28.538,"Born in Orlando","https://musicbrainz.org/artist/0fd82861-8184-4b6e-a6b1-f2093e2b3163",0],
+  ["박혜진 Park Hye Jin","Seoul","South Korea",126.978,37.566,"Born in Seoul","https://musicbrainz.org/artist/cc26d3e4-7c22-45da-8d70-111e2b7f517b",0]
+];
+var wikiAdditionalSessions = [
+  ["01pxvC4QWx4mwArpt4cYYL","Nashville","US",-86.784,36.166,"Album sessions at Blackbird Studio","https://musicbrainz.org/release/f96d71e7-38e4-44ed-bcb5-3515d3cdcbe4"],
+  ["02DIjdAluBxFOWKMitqsVS","New York","US",-74.006,40.714,"Album sessions at Gigantic Studios","https://musicbrainz.org/release/2cfca236-2cd3-4803-af4b-1a1957acec63"],
+  ["02DIjdAluBxFOWKMitqsVS","Philadelphia","US",-75.164,39.952,"Album sessions at Brutalis Studios","https://musicbrainz.org/release/2cfca236-2cd3-4803-af4b-1a1957acec63"],
+  ["07e27U0ugWBoFFN7r33WOq","Banff","Canada",-115.57,51.176,"Album sessions at Banff Centre for Arts and Creativity","https://musicbrainz.org/release/f15a3154-4fe4-4ea3-9656-8d07a96adb5e"],
+  ["07e27U0ugWBoFFN7r33WOq","New York","US",-74.006,40.714,"Album sessions at EastSide Sound","https://musicbrainz.org/release/f15a3154-4fe4-4ea3-9656-8d07a96adb5e"],
+  ["0CJHyugq95CyGnDcau66cU","Riverside","US",-117.396,33.953,"Album sessions at Penrose Recorders","https://musicbrainz.org/release/63bef2dd-2d55-4b45-a1e7-e3175ad9b9b8"],
+  ["0FeCO85RKW8fDRytwXof2x","Miami","US",-80.194,25.774,"Album sessions at Criteria Studios","https://musicbrainz.org/release/269c2700-ce27-4c4f-858f-2f785e683d7c"],
+  ["0FeCO85RKW8fDRytwXof2x","Sausalito","US",-122.485,37.859,"Album sessions at The Record Plant","https://musicbrainz.org/release/269c2700-ce27-4c4f-858f-2f785e683d7c"],
+  ["0Hz4ohoEeG2d8I2wCXoMDn","Helsinki","Finland",24.935,60.169,"Album sessions at E‐Studio","https://musicbrainz.org/release/cb796fb0-bbd9-422b-b3ea-d53c65ee0b30"],
+  ["0LJAXriIQDLhgqh0rC8wob","Milano","Italy",9.19,45.464,"Album sessions at Blue Spirit","https://musicbrainz.org/release/4686ecbb-d697-481d-ae44-201f4cd9d02c"],
+  ["0OmXNiWR8VZCsx2GfwpvCO","Los Angeles","US",-118.244,34.052,"Album sessions at Sound Factory","https://musicbrainz.org/release/2b6e0983-b4dd-4104-96fc-592328a49f11"],
+  ["0PyGmZCJ65xZBhXqCGYWlC","Nassau","Bahamas",-77.343,25.058,"Album sessions at Sanctuary Studios","https://musicbrainz.org/release/8b82ce96-8356-458b-bd1d-12ae7c06b40b"],
+  ["0QX4u1gl2VZ6HKShy7BWEn","London","UK",-0.126,51.508,"Album sessions at Audio International Studios","https://musicbrainz.org/release/a0078753-69cc-4977-886e-7dacb9a06517"],
+  ["0QZlFmRyBq2z2w7q8pyBjP","Auckland","New Zealand",174.763,-36.849,"Album sessions at Audio Foundation","https://musicbrainz.org/release/42192006-1651-4c7c-bb9a-35729be4ae98"],
+  ["0WKYRFtH6KKbaNWjsxqm70","Burbank","US",-118.309,34.181,"Album sessions at The Enterprise","https://musicbrainz.org/release/d7a96c61-531f-4d2f-9873-4acaf3ba4ce0"],
+  ["0WKYRFtH6KKbaNWjsxqm70","Los Angeles","US",-118.244,34.052,"Album sessions at The Complex Studios","https://musicbrainz.org/release/d7a96c61-531f-4d2f-9873-4acaf3ba4ce0"],
+  ["0X7rCA8YKz31S3uzJ2qsF9","Englewood Cliffs","US",-73.952,40.885,"Album sessions at Van Gelder Studio","https://musicbrainz.org/release/fbb8a5f5-2ec9-4dcf-beba-21dc3055d542"],
+  ["0X7rCA8YKz31S3uzJ2qsF9","Hackensack","US",-74.043,40.886,"Album sessions at Van Gelder Studio","https://musicbrainz.org/release/178cc04b-91e5-4326-9ab9-76dd28fc8477"],
+  ["0ZtcGbGQKpd7CEDJKFrxzD","Hurley","US",-74.061,41.925,"Album sessions at Dreamland Recording Studios","https://musicbrainz.org/release/5744f6a9-48e0-4609-a00c-0533728a7d06"],
+  ["0ZtcGbGQKpd7CEDJKFrxzD","Philadelphia","US",-75.164,39.952,"Album sessions at Miner Street Recordings","https://musicbrainz.org/release/5744f6a9-48e0-4609-a00c-0533728a7d06"],
+  ["0ZtcGbGQKpd7CEDJKFrxzD","Topanga","US",-118.602,34.094,"Album sessions at Five Star Studios","https://musicbrainz.org/release/5744f6a9-48e0-4609-a00c-0533728a7d06"],
+  ["0bowAkaslztpbvldB7uA7e","London","UK",-0.126,51.508,"Album sessions at The Rocket","https://musicbrainz.org/release/fd7a17b4-329f-3a9f-aeae-2a1b77685fba"],
+  ["0bqZnsPz4klg5TuWGcKb34","Burbank","US",-118.309,34.181,"Album sessions at Kendun Recorders","https://musicbrainz.org/release/30ee8028-dcbf-4c5d-8773-079aa153d6ff"],
+  ["0cs671lxX2eoDzr2KMuo3N","Boston","US",-71.06,42.358,"Album sessions at Downtown Recorders","https://musicbrainz.org/release/a994edd4-0c87-4367-9454-6ad5d6672df5"],
+  ["0f8aTAJ49LTQStXC6BB2uw","Asheville","US",-82.554,35.601,"Album sessions at Echo Mountain Recording","https://musicbrainz.org/release/8b8d96fc-52e2-43ef-a0b7-9ba33fcbae49"],
+  ["0f8aTAJ49LTQStXC6BB2uw","Los Angeles","US",-118.244,34.052,"Album sessions at Valentine Recording Studios","https://musicbrainz.org/release/8b8d96fc-52e2-43ef-a0b7-9ba33fcbae49"],
+  ["0f8aTAJ49LTQStXC6BB2uw","Riverside","US",-117.396,33.953,"Album sessions at Penrose Recorders","https://musicbrainz.org/release/8b8d96fc-52e2-43ef-a0b7-9ba33fcbae49"],
+  ["0h6mKGna2bdNu2rLq5yfPx","Paris","France",2.349,48.853,"Album sessions at Studio Mesrine","https://musicbrainz.org/release/03a3cc81-d96b-461a-b9b1-ff5a881dc92b"],
+  ["0io2mPhUnzrs9FuPm3E6b4","Sausalito","US",-122.485,37.859,"Album sessions at The Record Plant","https://musicbrainz.org/release/c9fcebbb-2700-4402-ba72-e9f75a55bc0b"],
+  ["0yWqae8jIBwjp7ptGJvVDQ","Seattle","US",-122.332,47.606,"Album sessions at Two Sticks Audio","https://musicbrainz.org/release/fc77dffa-1c4e-3be0-8c61-62b27336be0c"],
+  ["0yWqae8jIBwjp7ptGJvVDQ","Stamford","US",-73.539,41.053,"Album sessions at Carriage House Studios","https://musicbrainz.org/release/fc77dffa-1c4e-3be0-8c61-62b27336be0c"],
+  ["13V3nwDlSia4OEHTnTxT5m","New York","US",-74.006,40.714,"Album sessions at Sigma Sound Studios","https://musicbrainz.org/release/41d7e114-d58d-4b48-be18-f5e09f894775"],
+  ["13V3nwDlSia4OEHTnTxT5m","Philadelphia","US",-75.164,39.952,"Album sessions at Sigma Sound Studios","https://musicbrainz.org/release/41d7e114-d58d-4b48-be18-f5e09f894775"],
+  ["152Gwa0Gd1eqrGBffMs2HZ","New York","US",-74.006,40.714,"Album sessions at A&R Recording Studio","https://musicbrainz.org/release/28ab0770-0d8c-4f11-aa02-3e6ccf06ac6f"],
+  ["17hdos7cv1vAvcfoTU4Pym","Wrexham","UK",-2.991,53.047,"Album sessions at The Windings","https://musicbrainz.org/release/64a9f58f-f368-4da5-9b30-382e06820375"],
+  ["182xvGZJJQDgYJ6CH2NIOa","Port Jervis","US",-74.693,41.375,"Album sessions at One Way Studios","https://musicbrainz.org/release/4794d2e4-698e-4ad4-9107-50ba68ed68eb"],
+  ["18GKzOdnC7i30f7PraM5Ui","New York","US",-74.006,40.714,"Album sessions at DFA Studios","https://musicbrainz.org/release/7461ca27-65e8-4106-a75e-de068dc3a619"],
+  ["18GKzOdnC7i30f7PraM5Ui","North Brookfield","US",-72.083,42.267,"Album sessions at Long View Farm Studios","https://musicbrainz.org/release/7461ca27-65e8-4106-a75e-de068dc3a619"],
+  ["1AdYZ6X00nXmO613Y7GJOl","Novato","US",-122.57,38.107,"Album sessions at Rolling Thunder","https://musicbrainz.org/release/f0359d59-315e-45e6-bf7b-170754bac198"],
+  ["1AdYZ6X00nXmO613Y7GJOl","San Diego","US",-117.165,32.716,"Album sessions at Signature Sound","https://musicbrainz.org/release/f0359d59-315e-45e6-bf7b-170754bac198"],
+  ["1EALzILzmIPtRIvYyo6Lwm","Seattle","US",-122.332,47.606,"Album sessions at Avast!","https://musicbrainz.org/release/4474775a-7461-4d9e-9f67-9251b3b9b6bd"],
+  ["1ELF9fCfvli49hNX10pH2Y","London","UK",-0.126,51.508,"Album sessions at Olympic Sound Studios","https://musicbrainz.org/release/819d50f5-0ebf-4ee2-a105-c46005661d08"],
+  ["1EvKBtW2AE4vh6gkL0cw11","Napoli","Italy",14.268,40.852,"Album sessions at The 8 Studio","https://musicbrainz.org/release/19660197-c10d-4c1e-ac0a-e2ee2bbb1a61"],
+  ["1FvDJ9KGxcqwv1utyPL3JZ","Manchester","UK",-2.237,53.481,"Album sessions at Pluto Studios","https://musicbrainz.org/release/9c39610c-8851-3337-be22-576b3ca44dac"],
+  ["1FvDJ9KGxcqwv1utyPL3JZ","Stockport","UK",-2.158,53.41,"Album sessions at Strawberry Studios","https://musicbrainz.org/release/9c39610c-8851-3337-be22-576b3ca44dac"],
+  ["1GRFLIs1vknjNHp3QeioP9","Los Angeles","US",-118.244,34.052,"Album sessions at 64 Sound","https://musicbrainz.org/release/a70d413a-982f-4664-be30-04a08b873aa7"],
+  ["1QzCnfF0AxZ3veY9tOw0h7","Los Angeles","US",-118.244,34.052,"Album sessions at The Village","https://musicbrainz.org/release/53e5ab07-98fb-4578-91fa-ba8f3ef01b0a"],
+  ["1QzCnfF0AxZ3veY9tOw0h7","New York","US",-74.006,40.714,"Album sessions at Mediasound Studios","https://musicbrainz.org/release/53e5ab07-98fb-4578-91fa-ba8f3ef01b0a"],
+  ["1YFKp87xRlDItsizxcARjx","Los Angeles","US",-118.244,34.052,"Album sessions at The Record Plant Mobile Studio","https://musicbrainz.org/release/85f89ddb-487a-4124-8de8-a36861d3496f"],
+  ["1YFKp87xRlDItsizxcARjx","New York","US",-74.006,40.714,"Album sessions at The Record Plant Mobile Studio","https://musicbrainz.org/release/4164a368-6c40-4ed5-bbf7-537405e81950"],
+  ["1pKYYY0dkg23sQQXi0Q5zN","Paris","France",2.349,48.853,"Album sessions at Daft House","https://musicbrainz.org/release/647d7016-2683-42c6-b027-83114a7c3eec"],
+  ["1sWcf2Evvy3XCNpuDn4N7L","Burbank","US",-118.309,34.181,"Album sessions at Kendun Recorders","https://musicbrainz.org/release/06dbccfa-7f31-4f37-b361-954fa2536dbe"],
+  ["1siRw9E67ouBWsORObDuhZ","Nashville","US",-86.784,36.166,"Album sessions at Easy Eye Sound Studios","https://musicbrainz.org/release/4831cce8-44df-4730-9494-6aa79dd865a0"],
+  ["206uJfrl2UY3EdfejAATQk","London","UK",-0.126,51.508,"Album sessions at Matt’s House","https://musicbrainz.org/release/9fae9064-44e9-4d84-a52b-2400e1f3107b"],
+  ["206uJfrl2UY3EdfejAATQk","Pasadena","US",-118.144,34.148,"Album sessions at The Garage","https://musicbrainz.org/release/9fae9064-44e9-4d84-a52b-2400e1f3107b"],
+  ["20SwBWSZrUiir9D7xQO5Le","London","UK",-0.126,51.508,"Album sessions at On-U Sound Studios","https://musicbrainz.org/release/be1d0c08-1bb5-4c99-acab-bc5a2bbfc8b2"],
+  ["20uBdCmVtlUuYsvxysoito","London","UK",-0.126,51.508,"Album sessions at Eastcote Studios","https://musicbrainz.org/release/c78f959a-df38-428a-be81-dccf08c6f7d9"],
+  ["287POkGgnCfYXMFqz1zqmt","Bridgeport","US",-73.189,41.179,"Album sessions at Tarquin Studios","https://musicbrainz.org/release/154e29a7-b989-482a-b168-5e35ec675926"],
+  ["2FMvTIIIVIS70zsLWOSwOT","Austin","US",-97.743,30.267,"Album sessions at Public Hi‐Fi","https://musicbrainz.org/release/78724879-2a0f-47fe-ae41-63e0ee495102"],
+  ["2HwPbhzKbOT0Tfa5QAXSER","London","UK",-0.126,51.508,"Album sessions at Pink Bird Recording Co.","https://musicbrainz.org/release/055e9a23-6bf1-4a42-b558-11aa2e0ed850"],
+  ["2J7xJcaxx8IuhAheIjDzdz","New York","US",-74.006,40.714,"Album sessions at Sound Mixers","https://musicbrainz.org/release/00746452-275b-4bcd-8bd9-3f91a004c456"],
+  ["2J7xJcaxx8IuhAheIjDzdz","Philadelphia","US",-75.164,39.952,"Album sessions at Sigma Sound Studios","https://musicbrainz.org/release/00746452-275b-4bcd-8bd9-3f91a004c456"],
+  ["2J8Wc1tjG7Ko83dnEndO97","Rio de Janeiro","Brazil",-43.182,-22.906,"Album sessions at Estúdio Basslab","https://musicbrainz.org/release/c5daae36-eca4-4409-916a-62df3727d74c"],
+  ["2JgBVzKUpiMSxPb4H9tbQV","Los Angeles","US",-118.244,34.052,"Album sessions at Sound Factory","https://musicbrainz.org/release/912532fa-6677-4870-b7f5-10c877684114"],
+  ["2JpZ3Q9KCXZWuoz5PnsHPI","Burbank","US",-118.309,34.181,"Album sessions at Kendun Recorders","https://musicbrainz.org/release/0b653e79-c3a1-40d0-8645-88244fee682c"],
+  ["2JpZ3Q9KCXZWuoz5PnsHPI","Los Angeles","US",-118.244,34.052,"Album sessions at Artisan Sound Recorders","https://musicbrainz.org/release/0b653e79-c3a1-40d0-8645-88244fee682c"],
+  ["2JpZ3Q9KCXZWuoz5PnsHPI","San Francisco","US",-122.419,37.775,"Album sessions at The Automatt","https://musicbrainz.org/release/0b653e79-c3a1-40d0-8645-88244fee682c"],
+  ["2KaA0Tgl3RmQLzcvLEtzLH","Berkeley","US",-122.273,37.872,"Album sessions at Fantasy Studios","https://musicbrainz.org/release/09ca4945-3cb2-4382-9cf9-63675859855c"],
+  ["2KaA0Tgl3RmQLzcvLEtzLH","Los Angeles","US",-118.244,34.052,"Album sessions at 20th Century Fox Music Stage 1","https://musicbrainz.org/release/a2aba450-32be-473d-86e2-7084b24ee017"],
+  ["2KaA0Tgl3RmQLzcvLEtzLH","Santa Barbara","US",-119.698,34.421,"Album sessions at Padaro Studios","https://musicbrainz.org/release/a2aba450-32be-473d-86e2-7084b24ee017"],
+  ["2MZpnGSXiJamWiwsXpBLHW","Atlanta","US",-84.388,33.749,"Album sessions at Maze Studios","https://musicbrainz.org/release/fef24c03-b1cd-4c7f-8e54-a6b103c55c88"],
+  ["2MZpnGSXiJamWiwsXpBLHW","New York","US",-74.006,40.714,"Album sessions at SMT Studios","https://musicbrainz.org/release/fef24c03-b1cd-4c7f-8e54-a6b103c55c88"],
+  ["2OtKvk9zsA9hbRJKMiyy3b","Le Val","France",6.073,43.439,"Album sessions at Studio Miraval","https://musicbrainz.org/release/b12cee09-57f4-4909-a36c-c85fdf285887"],
+  ["2OtKvk9zsA9hbRJKMiyy3b","Nassau","Bahamas",-77.343,25.058,"Album sessions at Compass Point Studios","https://musicbrainz.org/release/b12cee09-57f4-4909-a36c-c85fdf285887"],
+  ["2OtKvk9zsA9hbRJKMiyy3b","Saint-Denis","France",2.354,48.936,"Album sessions at Studio Marcadet","https://musicbrainz.org/release/b12cee09-57f4-4909-a36c-c85fdf285887"],
+  ["2Q9MJsxLWl5grhg4KKuLfD","Orleans","US",-69.99,41.79,"Album sessions at Sonic Trout","https://musicbrainz.org/release/551084f9-4101-44b6-a337-9a827fdab8e1"],
+  ["2Q9MJsxLWl5grhg4KKuLfD","Portland","US",-122.676,45.523,"Album sessions at Jackpot!","https://musicbrainz.org/release/551084f9-4101-44b6-a337-9a827fdab8e1"],
+  ["2Qyd6O0zzGrA8Ml2IClSW9","Los Angeles","US",-118.244,34.052,"Album sessions at Dying Songs","https://musicbrainz.org/release/e0340e83-26fe-378f-b526-e9bce43835c0"],
+  ["2Qyd6O0zzGrA8Ml2IClSW9","Seattle","US",-122.332,47.606,"Album sessions at Computerworld","https://musicbrainz.org/release/e0340e83-26fe-378f-b526-e9bce43835c0"],
+  ["2RH61BqMEeRjfND7MQBWHU","Nederland","US",-105.511,39.961,"Album sessions at Caribou Ranch Recording Studio","https://musicbrainz.org/release/de5f62e8-081d-471b-b39b-b6a0587f90a7"],
+  ["2U5V7dbr60oeZQIgW4LIRM","New York","US",-74.006,40.714,"Album sessions at A&R Recording Studio","https://musicbrainz.org/release/62cf2ca2-087f-4701-892e-de974e91ae3c"],
+  ["2ck5LysJdg1BbMqaLzr0XT","Bristol","UK",-2.597,51.455,"Album sessions at H&H Studio","https://musicbrainz.org/release/9817c6a6-d6a3-443d-ae0a-0693b9ffee95"],
+  ["2ck5LysJdg1BbMqaLzr0XT","Medellín","Colombia",-75.572,6.245,"Album sessions at J&J Studios","https://musicbrainz.org/release/9817c6a6-d6a3-443d-ae0a-0693b9ffee95"],
+  ["2ck5LysJdg1BbMqaLzr0XT","Monmouth","UK",-2.714,51.813,"Album sessions at Rockfield Studios","https://musicbrainz.org/release/9817c6a6-d6a3-443d-ae0a-0693b9ffee95"],
+  ["2fudmJTXqbjgUexFRJ1yBQ","London","UK",-0.126,51.508,"Album sessions at RAK Studios","https://musicbrainz.org/release/f1e4bd6a-948a-4351-856e-f6ce9249eb47"],
+  ["2gKZXeCTkQjblUQgnKF7Ow","Burbank","US",-118.309,34.181,"Album sessions at Slow Death Studios","https://musicbrainz.org/release/4283db24-4ab4-4f24-91c6-57e7ac343ea2"],
+  ["2inSaXfDWLkOfwYPZItoBw","Bristol","UK",-2.597,51.455,"Album sessions at Toybox Studios","https://musicbrainz.org/release/dfbbc3cb-6416-4fc2-8c37-85694e9f6fa9"],
+  ["2jw9uRjSU1yGjMv3YMhbho","Nashville","US",-86.784,36.166,"Album sessions at Grand Victor Sound","https://musicbrainz.org/release/2bfb3869-0667-48a6-a4c6-ef94b526b07c"],
+  ["2lwwrWVKdf3LR9lbbhnr6R","Memphis","US",-90.049,35.15,"Album sessions at Easley McCain Recording","https://musicbrainz.org/release/10a503f6-265a-4850-93bd-78b18fc6e6b8"],
+  ["2ndWbjiiNBEOrlfToKlABE","Seattle","US",-122.332,47.606,"Album sessions at Avast!","https://musicbrainz.org/release/ec629ee8-a99f-4ac1-8bfd-042e2f3dd0c9"],
+  ["2pBPPiEQ6fUn795yebbvot","London","UK",-0.126,51.508,"Album sessions at Whitfield Street Studios","https://musicbrainz.org/release/52fdc1aa-066d-4ee5-ae78-927f6e7f86f9"],
+  ["2qUmQvqFLcmFEWuu5cHQzm","London","UK",-0.126,51.508,"Album sessions at Pink Bird Recording Co.","https://musicbrainz.org/release/ce2090d8-f4bb-4329-ad4a-7cc128f6a384"],
+  ["2uBl5alDmg9UTSx1xs6qMK","London","UK",-0.126,51.508,"Album sessions at Eastcote Studios","https://musicbrainz.org/release/39291ea7-c0fa-43fd-989d-ee50b660649a"],
+  ["2uBl5alDmg9UTSx1xs6qMK","Nashville","US",-86.784,36.166,"Album sessions at Little Big Sound","https://musicbrainz.org/release/39291ea7-c0fa-43fd-989d-ee50b660649a"],
+  ["2vOcaHWCGCLUsYuryM9iC4","Cavalaire-sur-Mer","France",6.53,43.173,"Album sessions at Jardin des Abeilles","https://musicbrainz.org/release/39deca84-8a11-41fa-af0f-31f09f3e87d1"],
+  ["2vOcaHWCGCLUsYuryM9iC4","Perth","Australia",115.861,-31.952,"Album sessions at Jetlag Studio","https://musicbrainz.org/release/39deca84-8a11-41fa-af0f-31f09f3e87d1"],
+  ["2x8evxqUlF0eRabbW2JBJd","Liverpool","UK",-2.978,53.411,"Album sessions at The Motor Museum","https://musicbrainz.org/release/35c53173-8764-4dc4-9fc1-998def2062b7"],
+  ["2x8evxqUlF0eRabbW2JBJd","London","UK",-0.126,51.508,"Album sessions at Eastcote Studios","https://musicbrainz.org/release/c65a5eae-665e-429c-be0f-a4ca2af87c38"],
+  ["2zjs7VtYszHqh3gHcSHGJP","New York","US",-74.006,40.714,"Album sessions at A&R Recording Studio","https://musicbrainz.org/release/09291e5c-656a-4c0e-857a-7138307d8ae1"],
+  ["30ZrzK67a7FoDiBfDSlU1x","Torrance","US",-118.341,33.836,"Album sessions at Quantum Studios","https://musicbrainz.org/release/d78adf70-3534-4d6c-b100-6349113941e9"],
+  ["33SpBVdgDldkvMaBB2Q9bW","Los Angeles","US",-118.244,34.052,"Album sessions at ABC Recording Studios","https://musicbrainz.org/release/b9b4325d-9906-4aca-a790-abb202a95c69"],
+  ["3KgByVmDzMkOXwtbqbqjBn","Burbank","US",-118.309,34.181,"Album sessions at Alpha Studios","https://musicbrainz.org/release/21b6e463-ea55-4cc7-9be6-fe20615f29b2"],
+  ["3L9AJiopX4LYUjst6nXm3f","Los Angeles","US",-118.244,34.052,"Album sessions at The Village","https://musicbrainz.org/release/f9b2220f-6d03-4397-a8d7-bb63c0424c65"],
+  ["3L9AJiopX4LYUjst6nXm3f","Nederland","US",-105.511,39.961,"Album sessions at Caribou Ranch Recording Studio","https://musicbrainz.org/release/f9b2220f-6d03-4397-a8d7-bb63c0424c65"],
+  ["3NiAoRQmSLVmNQRy192Oxg","London","UK",-0.126,51.508,"Album sessions at Platoon 7 Studios","https://musicbrainz.org/release/ff14b2ba-a856-4241-bed7-02b28f13a6ae"],
+  ["3Oko2TgOzXPLlE2dbbsNKV","London","UK",-0.126,51.508,"Album sessions at Promised Land Music Studios","https://musicbrainz.org/release/6398cc20-5e20-4d67-aa42-61e30fa12dbe"],
+  ["3Oko2TgOzXPLlE2dbbsNKV","Los Angeles","US",-118.244,34.052,"Album sessions at Heavy Duty Studios","https://musicbrainz.org/release/6398cc20-5e20-4d67-aa42-61e30fa12dbe"],
+  ["3Oko2TgOzXPLlE2dbbsNKV","New York","US",-74.006,40.714,"Album sessions at The Mews","https://musicbrainz.org/release/6398cc20-5e20-4d67-aa42-61e30fa12dbe"],
+  ["3QwpseYtXPeqfTrx6KlVqZ","Box","UK",-2.246,51.415,"Album sessions at Real World Studios","https://musicbrainz.org/release/f051a708-9748-4570-af73-bbd00f21a0b3"],
+  ["3QwpseYtXPeqfTrx6KlVqZ","Manchester","UK",-2.237,53.481,"Album sessions at Blueprint Studios","https://musicbrainz.org/release/f051a708-9748-4570-af73-bbd00f21a0b3"],
+  ["3R97rNX7JnmshCWBwOSFet","Berkeley","US",-122.273,37.872,"Album sessions at Fantasy Studios","https://musicbrainz.org/release/db9ecb67-4541-47ef-9054-78a8b64188bd"],
+  ["3SZkKG3m7N8yD47NYcUHzW","Portland","US",-122.676,45.523,"Album sessions at Flora Recording & Playback","https://musicbrainz.org/release/e49186f8-625a-45b3-8f86-7851b8a91790"],
+  ["3UTD8DQ1liGCFd9lE0gQDR","Los Angeles","US",-118.244,34.052,"Album sessions at Lone Palm Studio","https://musicbrainz.org/release/6b2f9bd6-3eae-47ac-bc4c-edb87a601841"],
+  ["3UTD8DQ1liGCFd9lE0gQDR","Nashville","US",-86.784,36.166,"Album sessions at Haptown Studio","https://musicbrainz.org/release/6b2f9bd6-3eae-47ac-bc4c-edb87a601841"],
+  ["3UTD8DQ1liGCFd9lE0gQDR","San Francisco","US",-122.419,37.775,"Album sessions at Decibelle Recording Studios","https://musicbrainz.org/release/6b2f9bd6-3eae-47ac-bc4c-edb87a601841"],
+  ["3WISqO5EtteMYlfpmJhqHg","Los Angeles","US",-118.244,34.052,"Album sessions at Pulse Recording","https://musicbrainz.org/release/c06c34e8-15b5-4728-abfc-c7a4bca2c956"],
+  ["3WISqO5EtteMYlfpmJhqHg","New York","US",-74.006,40.714,"Album sessions at Down Town Music","https://musicbrainz.org/release/c06c34e8-15b5-4728-abfc-c7a4bca2c956"],
+  ["3WISqO5EtteMYlfpmJhqHg","North Miami","US",-80.187,25.89,"Album sessions at Circle House Studios","https://musicbrainz.org/release/c06c34e8-15b5-4728-abfc-c7a4bca2c956"],
+  ["3WISqO5EtteMYlfpmJhqHg","Sydney","Australia",151.207,-33.868,"Album sessions at Linear Studios","https://musicbrainz.org/release/c06c34e8-15b5-4728-abfc-c7a4bca2c956"],
+  ["3ZlOQ4Dny30pa1yPJa4CYj","Los Angeles","US",-118.244,34.052,"Album sessions at Sonora Recorders","https://musicbrainz.org/release/3ef5395d-632d-4fce-ad5c-3142891c7dd1"],
+  ["3ZlOQ4Dny30pa1yPJa4CYj","Santa Monica","US",-118.491,34.02,"Album sessions at The Green Building","https://musicbrainz.org/release/3ef5395d-632d-4fce-ad5c-3142891c7dd1"],
+  ["3ZlOQ4Dny30pa1yPJa4CYj","Stockholm","Sweden",18.069,59.329,"Album sessions at Decibel Studios","https://musicbrainz.org/release/3ef5395d-632d-4fce-ad5c-3142891c7dd1"],
+  ["3cEmHXnOZ25VECvzWTBjVg","Villemomble","France",2.5,48.883,"Album sessions at Studio Calm","https://musicbrainz.org/release/bda719b4-7ddd-46d8-99e9-2031e1d5a1e3"],
+  ["3dCxmgKE8P86Eo4pW1PMij","Haarlem","Netherlands",4.637,52.381,"Album sessions at Artone Studio","https://musicbrainz.org/release/b137b466-b8bb-4be0-8837-7a88afbc1f10"],
+  ["3ePMoeLQkFObpJsHOpEZIB","London","UK",-0.126,51.508,"Album sessions at Dangerfield's flat","https://musicbrainz.org/release/e76892b5-20bb-40c3-80c4-d0a4e85ec098"],
+  ["3iJ0vO8FXLHPO9p99j4ngG","New York","US",-74.006,40.714,"Album sessions at Advantage Sound","https://musicbrainz.org/release/16991753-f0be-4bfc-bed0-f9b76b8f3c8f"],
+  ["3uFMU2CCw2llpMP60Qro64","New York","US",-74.006,40.714,"Album sessions at CBS Studios","https://musicbrainz.org/release/306b300b-4da7-4826-8cb1-c0d3c755f98a"],
+  ["45D0ixQWzXQOoU1S9aSnKk","Asheville","US",-82.554,35.601,"Album sessions at Echo Mountain Recording","https://musicbrainz.org/release/c38765cc-bafe-48ff-9a78-26f6d816a46b"],
+  ["45D0ixQWzXQOoU1S9aSnKk","Austin","US",-97.743,30.267,"Album sessions at Public Hi‐Fi","https://musicbrainz.org/release/c38765cc-bafe-48ff-9a78-26f6d816a46b"],
+  ["45D0ixQWzXQOoU1S9aSnKk","Hoboken","US",-74.032,40.744,"Album sessions at Water Music Recorders","https://musicbrainz.org/release/c38765cc-bafe-48ff-9a78-26f6d816a46b"],
+  ["45D0ixQWzXQOoU1S9aSnKk","Kernersville","US",-80.074,36.12,"Album sessions at Fidelitorium Recordings","https://musicbrainz.org/release/c38765cc-bafe-48ff-9a78-26f6d816a46b"],
+  ["45D0ixQWzXQOoU1S9aSnKk","Philadelphia","US",-75.164,39.952,"Album sessions at Uniform Recording","https://musicbrainz.org/release/c38765cc-bafe-48ff-9a78-26f6d816a46b"],
+  ["48RIjlRNnPdK9DaDzndRPj","New York","US",-74.006,40.714,"Album sessions at Sear Sound","https://musicbrainz.org/release/b7edf1ca-c331-4e13-b30d-306d8f57ebea"],
+  ["4BNhasx75KbS10jHq3VZTz","Burbank","US",-118.309,34.181,"Album sessions at The Burbank Studios","https://musicbrainz.org/release/0610cfdc-f25f-41d0-9f15-9e12745fe8e6"],
+  ["4BNhasx75KbS10jHq3VZTz","Los Angeles","US",-118.244,34.052,"Album sessions at Hollywood Sound Recorders","https://musicbrainz.org/release/0610cfdc-f25f-41d0-9f15-9e12745fe8e6"],
+  ["4BNhasx75KbS10jHq3VZTz","Nederland","US",-105.511,39.961,"Album sessions at Caribou Ranch Recording Studio","https://musicbrainz.org/release/0610cfdc-f25f-41d0-9f15-9e12745fe8e6"],
+  ["4FQytrC7QjGy8mecYCnsuy","Eastbourne","UK",0.284,50.769,"Album sessions at Echo Zoo Studios","https://musicbrainz.org/release/574f177e-df52-4246-b8bf-fbfd359ea050"],
+  ["4KLSZuQzbIPPb9kMe4EUVX","München","Germany",11.575,48.137,"Album sessions at Musicland Studios","https://musicbrainz.org/release/1647c9d6-03b7-4da9-b01c-47967f06a7f2"],
+  ["4MHB6aVYOgd3j4qtRPTbsh","Santa Monica","US",-118.491,34.02,"Album sessions at 4th Street Recording","https://musicbrainz.org/release/5fcf1e80-b68a-425e-be94-965a9502e6ce"],
+  ["4U1wKr6cp0b5bhiOMV2gwg","Memphis","US",-90.049,35.15,"Album sessions at Royal Studios","https://musicbrainz.org/release/6f4eae8d-77d7-4f4c-987c-52d166801a70"],
+  ["4aVuWgvD0X63hcOCnZtNFA","Los Angeles","US",-118.244,34.052,"Album sessions at Studio 55","https://musicbrainz.org/release/6ccc5464-5a47-4761-ae3d-c26527dd225b"],
+  ["4c9WmjVlQMr0s1IjbYO52Z","London","UK",-0.126,51.508,"Album sessions at Assault & Battery 2","https://musicbrainz.org/release/74306072-7a65-42fc-a542-bf1867283157"],
+  ["4tD3N8DxePEhUz1Bb4IL3V","Los Angeles","US",-118.244,34.052,"Album sessions at LA Bronz","https://musicbrainz.org/release/c50a20e9-e416-449f-b9e0-90ad52b2b639"],
+  ["4tD3N8DxePEhUz1Bb4IL3V","New York","US",-74.006,40.714,"Album sessions at Rusty Bronson's Pleasure Cave","https://musicbrainz.org/release/c50a20e9-e416-449f-b9e0-90ad52b2b639"],
+  ["4tD3N8DxePEhUz1Bb4IL3V","San Diego","US",-117.165,32.716,"Album sessions at White House Recorders","https://musicbrainz.org/release/c50a20e9-e416-449f-b9e0-90ad52b2b639"],
+  ["4tD3N8DxePEhUz1Bb4IL3V","Tornillo","US",-106.088,31.445,"Album sessions at Sonic Ranch","https://musicbrainz.org/release/c50a20e9-e416-449f-b9e0-90ad52b2b639"],
+  ["4xHul0lZ8qC7nNDgBjsJSM","Wien","Austria",16.372,48.209,"Album sessions at G-Stone Studio 2","https://musicbrainz.org/release/d6a214cc-efa7-4e24-83bc-b7b17d01dccc"],
+  ["4xQ4HXPvJpzrMO14HfBDr3","Burbank","US",-118.309,34.181,"Album sessions at The Burbank Studios","https://musicbrainz.org/release/21e37bcf-64e4-4000-b6c5-963dcda7972a"],
+  ["4xQ4HXPvJpzrMO14HfBDr3","Los Angeles","US",-118.244,34.052,"Album sessions at Hollywood Sound Recorders","https://musicbrainz.org/release/21e37bcf-64e4-4000-b6c5-963dcda7972a"],
+  ["4xvXAIpwt6xQGm8MItce1J","Seattle","US",-122.332,47.606,"Album sessions at Yellow Shed Studios","https://musicbrainz.org/release/6eb4f9be-e77b-4a1b-b064-b2200e51f464"],
+  ["4zX5TgLtHZRhfkAigwZT2b","Llandrindod Wells","UK",-3.379,52.242,"Album sessions at Giant Wafer Studios","https://musicbrainz.org/release/64fd4345-07de-4e97-ac75-f4580688cdb5"],
+  ["4zX5TgLtHZRhfkAigwZT2b","Manchester","UK",-2.237,53.481,"Album sessions at 80 Hertz Studios","https://musicbrainz.org/release/64fd4345-07de-4e97-ac75-f4580688cdb5"],
+  ["52wyDD45W6JV2QBuamyi5H","Burbank","US",-118.309,34.181,"Album sessions at Kendun Recorders","https://musicbrainz.org/release/223b941e-1b54-44c1-8cd1-a3c3ae400e82"],
+  ["53PkA8aXiwH4ppa0V0iO7o","London","UK",-0.126,51.508,"Album sessions at The Church Studios","https://musicbrainz.org/release/6b072dd5-c6fd-4140-a915-aaedf2c85115"],
+  ["53PkA8aXiwH4ppa0V0iO7o","New York","US",-74.006,40.714,"Album sessions at DFA Studios","https://musicbrainz.org/release/6b072dd5-c6fd-4140-a915-aaedf2c85115"],
+  ["53PkA8aXiwH4ppa0V0iO7o","Portland","US",-122.676,45.523,"Album sessions at B-Side Studios","https://musicbrainz.org/release/6b072dd5-c6fd-4140-a915-aaedf2c85115"],
+  ["53z0nEZgRnavzH7QbSrO2a","Memphis","US",-90.049,35.15,"Album sessions at Ardent Studios","https://musicbrainz.org/release/c6b9604f-dec1-442f-82f6-77cbd9c8b212"],
+  ["570DHWpvQXHgzJalrLWG6R","Englewood Cliffs","US",-73.952,40.885,"Album sessions at Van Gelder Studio","https://musicbrainz.org/release/51b69d30-e0a8-4420-8602-cc32c8b98694"],
+  ["5I9tZ7jDhIM44mOj0U38tb","Liverpool","UK",-2.978,53.411,"Album sessions at The Motor Museum","https://musicbrainz.org/release/02acd067-587d-47e5-a8aa-bd7c9782d8bb"],
+  ["5I9tZ7jDhIM44mOj0U38tb","Sheffield","UK",-1.466,53.383,"Album sessions at 2fly Studios","https://musicbrainz.org/release/02acd067-587d-47e5-a8aa-bd7c9782d8bb"],
+  ["5KBU7oxkNJ0hDGby9A1plU","Burbank","US",-118.309,34.181,"Album sessions at Glenwood Place Studios","https://musicbrainz.org/release/feb704e3-ee68-48c7-89dd-f4760d98b58c"],
+  ["5KBU7oxkNJ0hDGby9A1plU","Los Angeles","US",-118.244,34.052,"Album sessions at Sonora Recorders","https://musicbrainz.org/release/feb704e3-ee68-48c7-89dd-f4760d98b58c"],
+  ["5NysgqaUkrJysHlpUS8zvE","Hurley","US",-74.061,41.925,"Album sessions at Dreamland Recording Studios","https://musicbrainz.org/release/f26a97e8-460e-44cd-9866-d64952509546"],
+  ["5NysgqaUkrJysHlpUS8zvE","Seattle","US",-122.332,47.606,"Album sessions at Reciprocal Recordings","https://musicbrainz.org/release/f26a97e8-460e-44cd-9866-d64952509546"],
+  ["5NysgqaUkrJysHlpUS8zvE","Woodinville","US",-122.163,47.754,"Album sessions at Bear Creek Studios","https://musicbrainz.org/release/f26a97e8-460e-44cd-9866-d64952509546"],
+  ["5O8IbmlRKLvNNk5NRRwMFl","Pawtucket","US",-71.383,41.879,"Album sessions at Machines With Magnets","https://musicbrainz.org/release/c8f9075f-65b3-4a9b-b0df-2b4f2f210d79"],
+  ["5ORM5WQ9PmXAXbA1TezzcP","Los Angeles","US",-118.244,34.052,"Album sessions at Le Gonks West","https://musicbrainz.org/release/a81b4139-4606-43c0-96c3-af7e8120f0a8"],
+  ["5ORM5WQ9PmXAXbA1TezzcP","Philadelphia","US",-75.164,39.952,"Album sessions at Sigma Sound Studios","https://musicbrainz.org/release/a81b4139-4606-43c0-96c3-af7e8120f0a8"],
+  ["5OcunBpmeye3xYjpCKPxs3","London","UK",-0.126,51.508,"Album sessions at Total Refreshment Centre","https://musicbrainz.org/release/77419006-0e25-4920-b859-939f03b6fb1d"],
+  ["5QduYE98H3GM1KWCVyxxqz","Chicago","US",-87.65,41.85,"Album sessions at Ter-Mar Recording Studios","https://musicbrainz.org/release/94256694-6174-40a2-910d-f79d3b3bf149"],
+  ["5TTRvmYwjbeDPB1FzbUfk5","London","UK",-0.126,51.508,"Album sessions at Soup Studios","https://musicbrainz.org/release/d99d721b-b446-40cb-8944-dbc183b5cfd7"],
+  ["5U97bUL9K2NfpUk2vrkJyd","Toronto","Canada",-79.384,43.653,"Album sessions at The Woodshed Studio","https://musicbrainz.org/release/f2a1bdff-6f63-4b1c-a8b4-3231ef741938"],
+  ["5YUoidMogd9JTkomrKsL2n","Glendale","US",-118.255,34.142,"Album sessions at Bomb Shelter","https://musicbrainz.org/release/a63ffa0d-d6f0-4941-9659-8e199ca14a60"],
+  ["5YUoidMogd9JTkomrKsL2n","Los Angeles","US",-118.244,34.052,"Album sessions at Bionic","https://musicbrainz.org/release/a63ffa0d-d6f0-4941-9659-8e199ca14a60"],
+  ["5clXTCt9oU6WTo83zfTFzI","London","UK",-0.126,51.508,"Album sessions at Air Studios","https://musicbrainz.org/release/500313f6-9816-40a2-be35-527621835169"],
+  ["5cwN1htZyoWqZCc33f3RfE","Burbank","US",-118.309,34.181,"Album sessions at Glenwood Place Studios","https://musicbrainz.org/release/e8f8ead8-7abb-42f2-8974-19c6b16cf4bf"],
+  ["5fAATrkZtVO1hyphfNpRRd","Los Angeles","US",-118.244,34.052,"Album sessions at Hollywood Sound Recorders","https://musicbrainz.org/release/622dc81f-11cd-40c6-ad70-da98fe224032"],
+  ["5fcRTHNjXL8n1El83ZI467","Oxford","US",-89.519,34.367,"Album sessions at Cats Purring Dude Ranch","https://musicbrainz.org/release/7dee57e4-8e2e-47b9-a8bb-c35187a18581"],
+  ["5g7Qylrck8rh2lUgEWPQVS","Melbourne","Australia",144.963,-37.814,"Album sessions at Soundworks Music Studio","https://musicbrainz.org/release/85b84977-fc01-448e-b3f2-39625df0cb2b"],
+  ["5g7Qylrck8rh2lUgEWPQVS","Sydney","Australia",151.207,-33.868,"Album sessions at Linear Studios","https://musicbrainz.org/release/85b84977-fc01-448e-b3f2-39625df0cb2b"],
+  ["5jcEF54JEAlhlDH9b5H0d6","New York","US",-74.006,40.714,"Album sessions at Park South Studios","https://musicbrainz.org/release/5baa57bb-5625-4380-beed-1efec48715ee"],
+  ["5jd6XPyXSY4jQVG3SlXP1b","Los Angeles","US",-118.244,34.052,"Album sessions at Effie Street Studios","https://musicbrainz.org/release/56469ec6-b4ec-41b9-b19b-fc7369356807"],
+  ["5t3TuR1NFYFYfqs71VqOPV","Chicago","US",-87.65,41.85,"Album sessions at Palisade Studios","https://musicbrainz.org/release/f820499a-251c-4563-b520-7347be8217c1"],
+  ["5zSwmohdHeH2xmrWDFZUZZ","Los Angeles","US",-118.244,34.052,"Album sessions at Wonderland Studios","https://musicbrainz.org/release/92db1e00-3ca1-386b-8fd1-6c78e7bb928d"],
+  ["60TB2Ifv7CCjjyROXXnChC","New York","US",-74.006,40.714,"Album sessions at Mediasound Studios","https://musicbrainz.org/release/5cdb03e2-1abf-4030-b18e-1824a31a25c0"],
+  ["67NljhR78dVZyfl4dzjGMv","Berkeley","US",-122.273,37.872,"Album sessions at Fantasy Studios","https://musicbrainz.org/release/bdb5703b-1115-4fcd-8cd9-12130ff9facd"],
+  ["6CvqVh9ki7L6J7Mn7qQknW","Virginia Beach","US",-75.978,36.853,"Album sessions at Windmark Recording","https://musicbrainz.org/release/e1b8c1c5-5fc5-43ca-95b9-bb7152fce99e"],
+  ["6GgLKIOvFt1xvfSIXrIyEN","New York","US",-74.006,40.714,"Album sessions at Sound Ideas Studios","https://musicbrainz.org/release/994ecdba-7e42-45a9-b475-438a64fc3040"],
+  ["6HL3cmt8NOO6r9aAN877PH","Santa Monica","US",-118.491,34.02,"Album sessions at Hannibal Studios","https://musicbrainz.org/release/7dfd5c40-ee28-4fda-8369-fe3748f75930"],
+  ["6Mw3PjUwEDt2WGF5GtvkMN","Los Angeles","US",-118.244,34.052,"Album sessions at The Village","https://musicbrainz.org/release/43d8a725-b2d6-4191-9a85-c9cf9bdc7f04"],
+  ["6Mw3PjUwEDt2WGF5GtvkMN","New York","US",-74.006,40.714,"Album sessions at A&R Recording Studio","https://musicbrainz.org/release/9ccd4bfb-e5f3-4305-9c34-079b5672ba07"],
+  ["6RNUqUThhl7ozH5yz5D4ei","Paris","France",2.349,48.853,"Album sessions at Shelter Studio Paris","https://musicbrainz.org/release/ec0d832f-063b-4bca-95b6-1055ae3272bd"],
+  ["6RNUqUThhl7ozH5yz5D4ei","Stockholm","Sweden",18.069,59.329,"Album sessions at Apmamman Studios","https://musicbrainz.org/release/ec0d832f-063b-4bca-95b6-1055ae3272bd"],
+  ["6RnfjXnNuKK6zca1d9W0Ir","Los Angeles","US",-118.244,34.052,"Album sessions at Seedy Underbelly","https://musicbrainz.org/release/e315a8a4-3ac4-4c68-af95-844a1d3d01c0"],
+  ["6RnfjXnNuKK6zca1d9W0Ir","North Brookfield","US",-72.083,42.267,"Album sessions at Long View Farm Studios","https://musicbrainz.org/release/e315a8a4-3ac4-4c68-af95-844a1d3d01c0"],
+  ["6RnfjXnNuKK6zca1d9W0Ir","Tornillo","US",-106.088,31.445,"Album sessions at Sonic Ranch","https://musicbrainz.org/release/e315a8a4-3ac4-4c68-af95-844a1d3d01c0"],
+  ["6VdtTwF9ZW5m9Lct4ep02s","New York","US",-74.006,40.714,"Album sessions at A&R Recording Studio","https://musicbrainz.org/release/fd6d46ce-a3c1-4f60-853a-f5625a5e6f8a"],
+  ["6b3KUNSmJL1qIfi1hF1G6Y","London","UK",-0.126,51.508,"Album sessions at Mutant Studios","https://musicbrainz.org/release/05701ab9-0875-4d50-b974-739880b3263d"],
+  ["6b3KUNSmJL1qIfi1hF1G6Y","Los Angeles","US",-118.244,34.052,"Album sessions at Heavy Duty Studios","https://musicbrainz.org/release/05701ab9-0875-4d50-b974-739880b3263d"],
+  ["6eDzi8tqEMF9KnghkNlKzp","Costa Mesa","US",-117.919,33.641,"Album sessions at The Distillery","https://musicbrainz.org/release/43964314-a5b2-419a-98cb-78815f4f73c5"],
+  ["6eNWuVAKK4FT15tA3UEuA4","Istanbul","Türkiye",28.95,41.014,"Album sessions at Babajim Studios","https://musicbrainz.org/release/bdbef1cd-cece-4dd8-affa-2dae96ad1609"],
+  ["6eNWuVAKK4FT15tA3UEuA4","Madrid","Spain",-3.703,40.416,"Album sessions at MG Studios Madrid","https://musicbrainz.org/release/bdbef1cd-cece-4dd8-affa-2dae96ad1609"],
+  ["6eNWuVAKK4FT15tA3UEuA4","Paris","France",2.349,48.853,"Album sessions at Studio Akirira","https://musicbrainz.org/release/bdbef1cd-cece-4dd8-affa-2dae96ad1609"],
+  ["6eNWuVAKK4FT15tA3UEuA4","Torrelodones","Spain",-3.927,40.577,"Album sessions at Arcadia Music","https://musicbrainz.org/release/bdbef1cd-cece-4dd8-affa-2dae96ad1609"],
+  ["6euvbXrjPdLs3Vsz60uPfH","Detroit","US",-83.046,42.331,"Album sessions at Planet Bounce Studios","https://musicbrainz.org/release/e724ac03-5729-416e-a807-4316ec18d090"],
+  ["6euvbXrjPdLs3Vsz60uPfH","Silver Spring","US",-77.026,38.991,"Album sessions at East Wing Studios","https://musicbrainz.org/release/e724ac03-5729-416e-a807-4316ec18d090"],
+  ["6f6MyXs3XnhXit96b3RuXH","Teaneck","US",-74.016,40.898,"Album sessions at A&R Sound","https://musicbrainz.org/release/652c7631-dc26-4f3c-9573-58fd500da010"],
+  ["6hBmL5yVbXDHSWX6GbuogP","Chicago","US",-87.65,41.85,"Album sessions at The Loft","https://musicbrainz.org/release/766ae166-be58-4fba-ab39-499c8353a63b"],
+  ["6lc5JOnCJsD0YhYxms7DNw","Detroit","US",-83.046,42.331,"Album sessions at United Sound Systems Recording Studios","https://musicbrainz.org/release/34c1beef-cea0-4be0-89dc-8f10d66afa06"],
+  ["6lc5JOnCJsD0YhYxms7DNw","Toronto","Canada",-79.384,43.653,"Album sessions at Manta Sound","https://musicbrainz.org/release/34c1beef-cea0-4be0-89dc-8f10d66afa06"],
+  ["6oeABvJGU7Oztzd3CiSv0l","Exeter","UK",-3.527,50.724,"Album sessions at Sound Gallery Studios","https://musicbrainz.org/release/25da871f-ca88-4076-92d4-fe4161c361ba"],
+  ["6oeABvJGU7Oztzd3CiSv0l","Hilton","UK",-0.112,52.279,"Album sessions at Zigzag Music Productions","https://musicbrainz.org/release/25da871f-ca88-4076-92d4-fe4161c361ba"],
+  ["6oeABvJGU7Oztzd3CiSv0l","Sutton Courtenay","UK",-1.277,51.641,"Album sessions at Courtyard Studios","https://musicbrainz.org/release/25da871f-ca88-4076-92d4-fe4161c361ba"],
+  ["6oeABvJGU7Oztzd3CiSv0l","Weston-super-Mare","UK",-2.977,51.346,"Album sessions at The White House","https://musicbrainz.org/release/25da871f-ca88-4076-92d4-fe4161c361ba"],
+  ["6onTDmt4HO7DcskUA8ajtj","New York","US",-74.006,40.714,"Album sessions at Sear Sound","https://musicbrainz.org/release/e4bede64-ca5a-4b88-90e0-229639625387"],
+  ["6pyqx57qiN5ywvD91hUvfh","Miami Beach","US",-80.13,25.791,"Album sessions at South Beach Studios","https://musicbrainz.org/release/07c7d680-5937-4c61-b7e3-55b1be5be47d"],
+  ["6pyqx57qiN5ywvD91hUvfh","Paris","France",2.349,48.853,"Album sessions at Motorbass Studio","https://musicbrainz.org/release/07c7d680-5937-4c61-b7e3-55b1be5be47d"],
+  ["76QLGx0NleOYqkDtL7HKIA","Los Angeles","US",-118.244,34.052,"Album sessions at Cosmic Zoo","https://musicbrainz.org/release/f2b87901-961a-4243-9fec-6f16226a0018"],
+  ["77ZP0niBLLZ57rT7b18xfK","Los Angeles","US",-118.244,34.052,"Album sessions at King Sound Studios","https://musicbrainz.org/release/c5b052bd-3836-356a-90d1-f0294cca46a1"],
+  ["79kFBHpWvciOIrZDX7OgkZ","Belo Horizonte","Brazil",-43.938,-19.921,"Album sessions at Estúdio Ilha Do Corvo","https://musicbrainz.org/release/70ca317c-078a-4025-ab92-b5c36c9665cf"],
+  ["79kFBHpWvciOIrZDX7OgkZ","Ōiso","Japan",139.316,35.316,"Album sessions at Salo Studio","https://musicbrainz.org/release/70ca317c-078a-4025-ab92-b5c36c9665cf"],
+  ["7BuzJmV2h6eBbSDdRaDY7C","München","Germany",11.575,48.137,"Album sessions at Telstar Studio","https://musicbrainz.org/release/4e35251c-7bdf-48bf-a7bc-933512615630"],
+  ["7BuzJmV2h6eBbSDdRaDY7C","Sheffield","UK",-1.466,53.383,"Album sessions at 2fly Studios","https://musicbrainz.org/release/4e35251c-7bdf-48bf-a7bc-933512615630"],
+  ["7FA1ppdbeJfRW7OnXQByNX","West Greenwich","US",-71.66,41.637,"Album sessions at Lakewest Recording","https://musicbrainz.org/release/54457ea8-4bb4-47a0-8650-af4bdbc2a670"],
+  ["7KfYLvSzNAy7iJEisQS0Ma","Austin","US",-97.743,30.267,"Album sessions at Ohm Recording Facility","https://musicbrainz.org/release/586eba58-b819-4372-9532-5d3695100437"],
+  ["7Kwa03KjnP6UtKJLQorNmM","Burbank","US",-118.309,34.181,"Album sessions at Kendun Recorders","https://musicbrainz.org/release/18736d04-fc16-48bb-9261-fb2447aa6d0d"],
+  ["7MAfM4rCppwGo2ylWlYsyL","London","UK",-0.126,51.508,"Album sessions at Fish Factory Studio","https://musicbrainz.org/release/d2bd69fb-8c27-43e1-8492-ac3e091c6347"],
+  ["7cjgvHGvWQu14gyK5QoOWA","Seattle","US",-122.332,47.606,"Album sessions at Avast!","https://musicbrainz.org/release/d56a0aa5-2504-4913-bee7-2202eee644c6"],
+  ["7cjgvHGvWQu14gyK5QoOWA","Woodinville","US",-122.163,47.754,"Album sessions at Bear Creek Studios","https://musicbrainz.org/release/d56a0aa5-2504-4913-bee7-2202eee644c6"],
+  ["7l4kR42G12B5AahzN3DL5E","New York","US",-74.006,40.714,"Album sessions at Mediasound Studios","https://musicbrainz.org/release/67a20ea2-d2ce-42fc-8a83-3f7db564c5bf"],
+  ["7rbCL7W893Zonbfnevku5s","Berlin","Germany",13.411,52.524,"Album sessions at Michelberger Hotel","https://musicbrainz.org/release/d4e57d35-d8f8-4302-bca4-534b6227e284"],
+  ["7rbCL7W893Zonbfnevku5s","Hurley","US",-74.061,41.925,"Album sessions at Dreamland Recording Studios","https://musicbrainz.org/release/d4e57d35-d8f8-4302-bca4-534b6227e284"],
+  ["7rbCL7W893Zonbfnevku5s","Rhinebeck","US",-73.913,41.927,"Album sessions at Clubhouse Studios","https://musicbrainz.org/release/d4e57d35-d8f8-4302-bca4-534b6227e284"],
+  ["7wdaIuBPDDlz1K3YsN20Go","Leeds","UK",-1.548,53.797,"Album sessions at Greenmount Studios","https://musicbrainz.org/release/2776c937-2aab-442b-a6e6-24da60a8032b"],
+  ["7wdaIuBPDDlz1K3YsN20Go","London","UK",-0.126,51.508,"Album sessions at Ruby's bedroom","https://musicbrainz.org/release/2776c937-2aab-442b-a6e6-24da60a8032b"]
+];
+
+/* A north-up orthographic globe. All coordinates, including hit testing,
+   are measured in CSS pixels. Only the backing stores use device pixels. */
+function wikiSphere(canvas, pins, selectedKey, choose) {
+  const ctx=canvas.getContext('2d'), surface=document.createElement('canvas'), g=surface.getContext('2d');
+  const PI=Math.PI, TAU=2*PI, D=PI/180;
+  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+  const wrap=x=>x-TAU*Math.floor((x+PI)/TAU);
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const events=new AbortController(), listen=(el,k,fn)=>el.addEventListener(k,fn,{signal:events.signal});
+  const oldStyle=[canvas.style.touchAction,canvas.style.cursor], oldTab=canvas.getAttribute('tabindex');
+  canvas.style.touchAction='none'; canvas.style.cursor='grab';
+  if (oldTab===null) canvas.tabIndex=0;
+  const vec=(lon,lat)=>{
+    const c=Math.cos(lat*D);
+    return [c*Math.sin(lon*D),Math.sin(lat*D),c*Math.cos(lon*D)];
+  };
+  // Convert once, never during a drag. The area normal gives the winding
+  // for a ring whose unseen half crosses the antipode.
+  function ring(points) {
+    const a=new Float64Array(points.length*3);
+    let x=0,y=0,z=0,nx=0,ny=0,nz=0;
+    points.forEach(([lng,phi],j)=>{
+      const v=vec(lng,phi);a.set(v,j*3);x+=v[0];y+=v[1];z+=v[2];
+    });
+    for(let i=0,j=a.length-3;i<a.length;j=i,i+=3){
+      nx+=a[j+1]*a[i+2]-a[j+2]*a[i+1];
+      ny+=a[j+2]*a[i]-a[j]*a[i+2];
+      nz+=a[j]*a[i+1]-a[j+1]*a[i];
+    }
+    return {a,wind:Math.sign(-(nx*x+ny*y+nz*z))};
+  }
+  const land=wikiLand.filter(p=>p.length>=3).map(ring);
+  const grid=[[],[],[]];
+  function line(angle,parallel){
+    const path=[];
+    for(let i=-90;i<=90;i++) path.push(parallel?vec(i*2,angle):vec(angle,i));
+    grid[angle===0&&parallel?2:angle%30?0:1].push(path);
+  }
+  for(let v=-180;v<180;v+=15) line(v,false);
+  for(let v=-75;v<=75;v+=15) line(v,true);
+  let items,selection,lon=0,lat=0,co,so,ca,sa,w,h,r,cx,cy,ratio;
+  let hit=[],hover=null,drag=null,flight=null,velocity=null,raf=0,dirty=true,gone=false;
+  function prepare(list,key) {
+    selection=key;
+    items=list.filter(p=>Number.isFinite(p.lon)&&Number.isFinite(p.lat)).map(p=>({...p,v:vec(p.lon,p.lat)}));
+    items.sort((a,b)=>Number(b.key===key)-Number(a.key===key)||(b.count||0)-(a.count||0));
+    hover=null;
+  }
+  prepare(pins,selectedKey);
+  const first=items.find(p=>p.key===selection);
+  lon=(first?first.lon:-14)*D;lat=(first?first.lat:23)*D;
+  function project(v) {
+    const z=v[0]*so+v[2]*co;
+    return [cx+r*(v[0]*co-v[2]*so),cy+r*(sa*z-ca*v[1]),ca*z+sa*v[1]];
+  }
+  // Walk only the near faces. An equator crossing is an intersection with
+  // z=0, not an arbitrary line drawn across the ocean between visible points.
+  function coast(path,{a,wind}) {
+    let start=-1,cut=false;
+    for(let j=0;j<a.length;j+=3) {
+      if(ca*(a[j]*so+a[j+2]*co)+sa*a[j+1]>=0){start=j;break;}
+    }
+    if(start<0)return;
+    let px,py,pz,exit=0,area=0;
+    for(let j=0;j<=a.length;j+=3){
+      const i=(j+start)%a.length, z0=a[i]*so+a[i+2]*co;
+      const x=a[i]*co-a[i+2]*so,y=sa*z0-ca*a[i+1],z=ca*z0+sa*a[i+1];
+      if(!j) path.moveTo(x,y);
+      else {
+        if((z>=0)!==(pz>=0)){
+          cut=true;
+          const f=pz/(pz-z), angle=Math.atan2(py+f*(y-py),px+f*(x-px));
+          const ax=Math.cos(angle),ay=Math.sin(angle);
+          if(z<0){
+            path.lineTo(ax,ay);area+=px*ay-py*ax;exit=angle;
+          } else {
+            const turn=wrap(angle-exit);
+            path.arc(0,0,1,exit,exit+turn,turn<0);
+            area+=turn;px=ax;py=ay;
+          }
+        }
+        if(z>=0){path.lineTo(x,y);area+=px*y-py*x;}
+      }
+      px=x;py=y;pz=z;
+    }
+    path.closePath();
+    if(cut && wind*area<-.001){
+      path.moveTo(1,0);path.arc(0,0,1,0,wind*TAU,wind<0);path.closePath();
+    }
+  }
+  function radial(x,y,s,t,stops){
+    const p=g.createRadialGradient(x,y,s,0,0,t);
+    for(const [at,col] of stops)p.addColorStop(at,col);
+    return p;
+  }
+  function disc(c,x,y,size,fill){
+    c.beginPath();c.arc(x,y,size,0,TAU);c.fillStyle=fill;c.fill();
+  }
+  function outline(radius,colour,width) {
+    g.beginPath();g.arc(0,0,radius,0,TAU);g.strokeStyle=colour;g.lineWidth=width/r;g.stroke();
+  }
+  let randSeed=17417;
+  function random(){randSeed=randSeed*16807%2147483647;return randSeed/2147483647;}
+  const stars=Array.from({length:260},()=>[random(),random(),.2+.72*random(),.12+.55*random()]);
+  const grain=document.createElement('canvas');grain.width=grain.height=128;
+  const ink=grain.getContext('2d');
+  for(let j=0;j<3100;j++){
+    ink.fillStyle=random()>.5?'#f7eaca18':'#172e2118';
+    ink.fillRect(Math.floor(128*random()),Math.floor(128*random()),1,1);
+  }
+  const texture=g.createPattern(grain,'repeat');
+  // Finer graticules for country and city scales. Limit the new lines to
+  // the viewport's spherical cap rather than subdividing the entire earth.
+  function detailGrid(step,alpha){
+    const radius=Math.asin(Math.min(1,Math.hypot(cx,cy)/r));
+    const span=Math.abs(lat)+radius>=PI/2?PI:Math.asin(Math.sin(radius)/Math.cos(lat));
+    const west=Math.floor((wrap(lon)-span)/D),east=Math.ceil((wrap(lon)+span)/D);
+    const south=Math.max(-90,Math.floor((lat-radius)/D)),north=Math.min(90,Math.ceil((lat+radius)/D));
+    function trace(angle,start,end,parallel){
+      if(angle%step===0&&angle%(step===1?5:15)!==0){
+        let pen=false;
+        for(let i=start;i<=end;i++){
+          const [x,y,z]=project(parallel?vec(i,angle):vec(angle,i));
+          if(z<0){pen=false;continue;}
+          if(pen)g.lineTo(x,y);else g.moveTo(x,y);
+          pen=true;
+        }
+      }
+    }
+    g.save();g.setTransform(ratio,0,0,ratio,0,0);g.beginPath();
+    for(let i=west;i<=east;i++)trace(i,south,north,false);
+    for(let j=south;j<=north;j++)trace(j,west,east,true);
+    g.globalAlpha=alpha;g.strokeStyle='#172f3a';g.lineWidth=1;g.stroke();
+    g.strokeStyle='#eff2d5';g.lineWidth=.6;g.stroke();
+    g.restore();
+  }
+  function globe() {
+    g.setTransform(ratio,0,0,ratio,0,0);
+    g.clearRect(0,0,w,h);
+    for(const [x,y,size,alpha] of stars){
+      if((x*w-cx)**2+(y*h-cy)**2<r*r)continue;
+      g.globalAlpha=alpha;disc(g,x*w,y*h,size,'#d8e8df');
+    }
+    g.globalAlpha=1;
+    g.translate(cx,cy); g.scale(r,r);
+    disc(g,0,0,1.135,radial(0,0,.995,1.135,[[0,'#86e3d256'],[.25,'#5db9b524'],[1,'#17617200']]));
+    outline(1.055,'#a6bfad40',.7);
+    g.beginPath();
+    for(let i=0;i<144;i++){
+      const t=i*TAU/144, x=Math.cos(t),y=Math.sin(t),out=1.055+(i%12===0?.027:i%3===0?.016:.008);
+      g.moveTo(x*1.055,y*1.055);g.lineTo(x*out,y*out);
+    }
+    g.strokeStyle='#c6d1ba66';g.lineWidth=.75/r;g.stroke();
+    g.save();
+    g.beginPath();g.arc(0,0,1,0,TAU);g.clip();
+    disc(g,0,0,1,radial(-.28,-.32,0,1.3,[[0,'#286073'],[.49,'#134455'],[.84,'#0c2937'],[1,'#061b2b']]));
+    const path=new Path2D();
+    for(const polygon of land)coast(path,polygon);
+    g.lineJoin='round';g.strokeStyle='#80d1c026';g.lineWidth=4/r;g.stroke(path);
+    g.strokeStyle='#aee2c94d';g.lineWidth=1.8/r;g.stroke(path);
+    g.fillStyle=radial(-.26,-.37,0,1.37,[[0,'#e7dec0'],[.48,'#c5c69b'],[.8,'#93a789'],[1,'#648776']]);
+    g.fill(path);
+    g.strokeStyle='#f8ebc4b0';g.lineWidth=.55/r;g.stroke(path);
+    g.save();
+    g.clip(path);g.scale(.86/r,.86/r);
+    g.fillStyle=texture;g.fillRect(-r*1.2,-r*1.2,2.4*r,2.4*r);g.restore();
+    for(let i=0;i<grid.length;i++){
+      g.beginPath();
+      for(const points of grid[i]){
+        let pen=false;
+        for(const v of points){
+          const z=v[0]*so+v[2]*co;
+          if(ca*z+sa*v[1]<0){pen=false;continue;}
+          const x=v[0]*co-v[2]*so,y=sa*z-ca*v[1];
+          if(!pen)g.moveTo(x,y);else g.lineTo(x,y);pen=true;
+        }
+      }
+      g.lineWidth=(i===2?.9:.55)/r;g.strokeStyle=['#d1e6cd25','#e7f3d241','#fff1ce80'][i];g.stroke();
+    }
+    if(scale>2.5)detailGrid(5,.21*Math.min(1,scale-2.5));
+    if(scale>8)detailGrid(1,.14*Math.min(1,(scale-8)/4));
+    // At the limb the ocean and the land share the same atmosphere.
+    disc(g,0,0,1,radial(-.13,-.16,.25,1.03,[[0,'#00192000'],[.6,'#00122013'],[.88,'#0013224a'],[1,'#00121e94']]));
+    disc(g,0,0,1,radial(0,0,.86,1,[[0,'#a3e4e300'],[.83,'#84dde129'],[1,'#ade9ec88']]));
+    g.restore();outline(1,'#b6e2dbbc',.9);
+  }
+  let scale=1;
+  function drawPins(){
+    hit=[];
+    for(const p of items){
+      const [x,y,z]=project(p.v);
+      if(z<.006||x<1||x>w-1||y<1||y>h-1)continue;
+      const active=p.key===selection,size=active?7:clamp(2.5+Math.log2(1+(p.count||0))*.34,3,5.7);
+      // Larger collections declutter by projected distance. Zooming reveals
+      // smaller towns. The selected point is always painted first.
+      if(!active&&scale<6&&hit.some(a=>(a.x-x)**2+(a.y-y)**2<(w<410?18:14)**2))continue;
+      let u=x,v=y;
+      // In dense regions fan out the dots, retaining a leader to each origin.
+      for(let i=1;i<72;i++){
+        if(u>size&&u<w-size&&v>size&&v<h-size&&!hit.some(a=>(a.u-u)**2+(a.v-v)**2<(a.size+size+4)**2))break;
+        const t=i*2.4,d=6*Math.sqrt(i);
+        u=x+d*Math.cos(t);v=y+d*Math.sin(t);
+      }
+      if(!active&&hit.some(a=>(a.u-u)**2+(a.v-v)**2<(a.size+size+3)**2))continue;
+      hit.push({p,x,y,u,v,z,size,active});
+    }
+    ctx.beginPath();
+    for(const a of hit)if(a.u!==a.x){ctx.moveTo(a.x,a.y);ctx.lineTo(a.u,a.v);}
+    ctx.strokeStyle='#102625aa';ctx.lineWidth=1;ctx.stroke();
+    for(let i=hit.length-1;i>=0;i--){
+      const {u,v,p,size,active}=hit[i], over=p.key===hover;
+      if(active||over){
+        const glow=ctx.createRadialGradient(u,v,0,u,v,24);
+        glow.addColorStop(0,'#ff9638cc');glow.addColorStop(1,'#ff8a1d00');
+        disc(ctx,u,v,24,glow);
+        ctx.beginPath();ctx.arc(u,v,size+4,0,TAU);
+        ctx.strokeStyle='#fff3c9';ctx.lineWidth=1.2;ctx.stroke();
+      }
+      disc(ctx,u,v,size+1.6,'#122021');
+      disc(ctx,u,v,size,active||over?'#ff872f':p.personal?'#ffd07d':'#fffbea');
+      if(active)disc(ctx,u,v,2.2,'#fff5d4');
+    }
+    let labels=[];
+    const limit=w<420?3:6;
+    const mobile=w<420;
+    // Keep labels fixed under the pointer. Only reveal a new one for an
+    // otherwise unlabelled pin, without displacing existing click targets.
+    const hot=hit.find(a=>a.p.key===hover);
+    for(const a of hot?hit.concat(hot):hit){
+      const special=a.active||a===hot&&a.tried;
+      a.tried=true;
+      if(a.label||(!special&&labels.length>=limit))continue;
+      if(!special&&a.z<.28)continue;
+      const fs=(mobile?11:12)+(special?1:0);
+      ctx.font='600 '+fs+'px -apple-system, BlinkMacSystemFont, sans-serif';
+      const txt=a.p.name,tw=Math.min(w-18,Math.ceil(ctx.measureText(txt).width))+14,th=fs+10;
+      let best=null;
+      search: for(const space of special?[0,12,24,36,48,60,72,84,96]:[0]) for(const [dx,dy] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,-1],[1,1],[-1,1]]){
+        const gap=a.size+(special?8:4)+space;
+        const left=clamp(a.u+dx*(gap+tw/2)-tw/2,1,w-tw-1),top=a.v+dy*(gap+th/2)-th/2;
+        if(left<1||top<1||left+tw>w-1||top+th>h-1)continue;
+        if(labels.some(b=>b.left<left+tw+3&&b.right>left-3&&b.bottom>top-3&&b.top<top+th+3))continue;
+        let cost=0;
+        for(const b of hit){
+          const pad=b.size+2;
+          if(b.u>left-pad&&b.u<left+tw+pad&&b.v>top-pad&&b.v<top+th+pad)cost+=b.active?100:1;
+        }
+        if(!cost){best={left,top,right:left+tw,bottom:top+th,space};break search;}
+      }
+      if(!best)continue;
+      labels.push(best);a.label=best;
+      const {left,top}=best;
+      if(best.space){
+        const dx=left+tw/2-a.u,dy=top+th/2-a.v,d=Math.hypot(dx,dy);
+        ctx.beginPath();ctx.moveTo(a.u+dx*12/d,a.v+dy*12/d);
+        ctx.lineTo(left+tw/2,top+th/2);ctx.lineWidth=1;
+        ctx.strokeStyle='#69381cc0';ctx.stroke();
+      }
+      ctx.beginPath();ctx.roundRect(left,top,tw,th,5);
+      ctx.fillStyle=special?'#ffb061':'#0e1c21e6';ctx.fill();
+      ctx.fillStyle=special?'#271b10':'#fffae6';ctx.textBaseline='middle';
+      ctx.fillText(txt,left+7,top+th/2+.5,tw-14);
+    }
+  }
+  function schedule(){
+    if(!gone&&!raf)raf=requestAnimationFrame(frame);
+  }
+  function frame(now){
+    raf=0;
+    if(!r||gone)return;
+    if(flight){
+      const f=flight,t=motion.matches?1:clamp((now-f.time)/f.ms,0,1),k=t*t*(3-2*t);
+      lon=f.lon+k*f.dx;lat=f.lat+k*f.dy;dirty=true;
+      if(t>=1)flight=null;
+    } else if(velocity){
+      const a=velocity,dt=clamp(now-a.time,0,36);
+      a.time=now;lon+=a.dx*dt;lat=clamp(lat+a.dy*dt,-PI/2,PI/2);
+      const damp=Math.exp(-dt/115);a.dx*=damp;a.dy*=damp;
+      if(motion.matches||Math.hypot(a.dx,a.dy)*r<.015)velocity=null;
+      dirty=true;
+    }
+    if(dirty){
+      so=Math.sin(lon);co=Math.cos(lon);sa=Math.sin(lat);ca=Math.cos(lat);
+      globe();dirty=false;
+    }
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,w,h);ctx.drawImage(surface,0,0,w,h);drawPins();
+    if(flight||velocity)schedule();
+  }
+  function resize(){
+    const box=canvas.getBoundingClientRect();
+    w=box.width;h=box.height;cx=w/2;cy=h/2;r=Math.min(w,h)*.445*scale;
+    if(!r)return;
+    ratio=clamp(window.devicePixelRatio||1,1,2.5);
+    canvas.width=surface.width=Math.round(w*ratio);
+    canvas.height=surface.height=Math.round(h*ratio);
+    dirty=true;schedule();
+  }
+  function focus(key){
+    const p=items.find(a=>a.key===key);
+    if(!p||gone)return;
+    if(fingers.size||trackpad)stopGesture();
+    if(selection!==key)prepare(items,key);
+    velocity=null;
+    const dx=wrap(p.lon*D-lon),dy=p.lat*D-lat;
+    flight={dx,dy,lon,lat,time:performance.now(),ms:240+Math.min(290,Math.hypot(dx,dy)*110)};
+    schedule();
+  }
+  function target(x,y,touch){
+    let match=null,dist=touch?18:10;
+    for(const a of hit){
+      const b=a.label;
+      if(b&&x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)return a.p.key;
+      const d=Math.hypot(x-a.u,y-a.v);
+      if(d<dist){match=a.p.key;dist=d;}
+    }
+    return match;
+  }
+  function at(e){
+    const b=canvas.getBoundingClientRect();
+    return target(e.clientX-b.left,e.clientY-b.top,e.pointerType==='touch');
+  }
+  function select(key){
+    if(key!=null){focus(key);choose(key);}
+  }
+  const fingers=new Map();
+  let pinch=null,lastTap=null,trackpad=null,tapZoom=-Infinity;
+  function stopGesture(){
+    for(const id of fingers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+    drag=pinch=trackpad=lastTap=velocity=null;
+    fingers.clear();canvas.style.cursor='grab';
+  }
+  function setZoom(n){
+    if(gone||!Number.isFinite(n))return;
+    stopGesture();
+    changeScale(n);
+  }
+  function zoom(factor){setZoom(scale*factor);}
+  function changeScale(n){
+    scale=clamp(n,1,24);
+    r=Math.min(w,h)*.445*scale;
+    velocity=null;dirty=true;schedule();
+  }
+  // Recover the geographic point under the cursor, then solve the same
+  // projection at the new scale so it stays under the fingers.
+  function anchor(x,y){
+    const b=canvas.getBoundingClientRect();
+    const u=(x-b.left-cx)/r,v=(y-b.top-cy)/r;
+    if(!r||u*u+v*v>=1)return null;
+    const z=Math.sqrt(1-u*u-v*v),c=Math.cos(lat),s=Math.sin(lat);
+    const az=Math.atan2(u,c*z+s*v);
+    return {x,y,phi:Math.asin(clamp(s*z-c*v,-1,1)),lng:lon+az,far:Math.abs(az)>PI/2};
+  }
+  function magnify(n,a){
+    flight=velocity=hover=null;
+    changeScale(n);
+    if(!a||!r)return;
+    const b=canvas.getBoundingClientRect();
+    const u=(a.x-b.left-cx)/r,v=(a.y-b.top-cy)/r,c=Math.cos(a.phi);
+    if(u*u+v*v>=1||Math.abs(u)>=c)return;
+    const az=Math.asin(u/c),theta=a.far?PI-az:az;
+    const angle=Math.atan2(Math.sin(a.phi),c*Math.cos(theta));
+    const beta=Math.asin(v/Math.sqrt(1-u*u));
+    const newLat=wrap(angle+beta);
+    if(Math.abs(newLat)<=PI/2){lat=newLat;lon=wrap(a.lng-theta);}
+  }
+  function distance(a,b){return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));}
+  listen(canvas,'pointerdown',e=>{
+    if(e.button!==0||fingers.size>=2||!r)return;
+    flight=velocity=hover=null;
+    const point={x:e.clientX,y:e.clientY};
+    fingers.set(e.pointerId,point);
+    // Synthetic pointer events have no native capture target.
+    try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+    if(fingers.size===2){
+      const [a,b]=fingers.values();
+      pinch={base:scale,dist:distance(a,b),anchor:anchor((a.x+b.x)/2,(a.y+b.y)/2)};
+      drag=lastTap=null;
+    }else{
+      drag={id:e.pointerId,...point,time:e.timeStamp,moved:false};
+    }
+    canvas.style.cursor='grabbing';
+  });
+  listen(canvas,'pointermove',e=>{
+    if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch){
+      if(fingers.size===2)magnify(pinch.base*distance(...fingers.values())/pinch.dist,pinch.anchor);
+      return;
+    }
+    if(!drag){
+      const key=at(e);canvas.style.cursor=key==null?'grab':'pointer';
+      if(hover!==key){hover=key;schedule();}
+      return;
+    }
+    if(drag.id!==e.pointerId)return;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(x,y)<4)return;
+    lastTap=null;
+    const dt=Math.max(12,e.timeStamp-drag.time);
+    const dx=-x/(r*Math.max(.4,Math.cos(lat))),dy=y/r;
+    lon+=dx;lat=clamp(lat+dy,-PI/2,PI/2);
+    Object.assign(drag,{dx:clamp(dx/dt,-.006,.006),dy:clamp(dy/dt,-.006,.006),x:e.clientX,y:e.clientY,time:e.timeStamp,moved:true});
+    dirty=true;schedule();
+  });
+  function finish(e){
+    if(!fingers.delete(e.pointerId))return;
+    if(pinch){
+      // Keep the last finger inert until lifted. A pinch must not coast,
+      // select a marker or turn into a one-finger pan during release.
+      if(!fingers.size){pinch=null;canvas.style.cursor='grab';}
+      return;
+    }
+    if(!drag||e.pointerId!==drag.id)return;
+    const a=drag;drag=null;canvas.style.cursor='grab';
+    if(e.type==='pointerup'){
+      if(!a.moved){
+        const tap={x:e.clientX,y:e.clientY,time:e.timeStamp};
+        if(lastTap&&tap.time-lastTap.time<335&&distance(tap,lastTap)<10){
+          lastTap=null;tapZoom=performance.now();
+          magnify(scale*2,anchor(tap.x,tap.y));
+        }else{
+          lastTap=tap;select(at(e));
+        }
+      }else if(!motion.matches&&e.timeStamp-a.time<65)velocity={dx:a.dx,dy:a.dy,time:performance.now()};
+    }
+    schedule();
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,name,finish);
+  listen(canvas,'pointerleave',()=>{if(hover!=null){hover=null;schedule();}});
+  listen(canvas,'dblclick',e=>{
+    if(fingers.size||performance.now()-tapZoom<350)return;
+    e.preventDefault();lastTap=null;
+    magnify(scale*2,anchor(e.clientX,e.clientY));
+  });
+  canvas.addEventListener('wheel',e=>{
+    if(!e.ctrlKey&&!e.metaKey)return;
+    e.preventDefault();
+    if(fingers.size||trackpad)return;
+    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1);
+    magnify(scale*Math.exp(clamp(-delta*.009,-.55,.55)),anchor(e.clientX,e.clientY));
+  },{signal:events.signal,passive:false});
+  // Safari on macOS reports trackpad pinches as GestureEvents.
+  listen(canvas,'gesturestart',e=>{
+    e.preventDefault();
+    if(!fingers.size)trackpad={base:scale,anchor:anchor(e.clientX,e.clientY)};
+  });
+  listen(canvas,'gesturechange',e=>{
+    e.preventDefault();
+    if(trackpad&&!fingers.size&&e.scale>0)magnify(trackpad.base*e.scale,trackpad.anchor);
+  });
+  listen(canvas,'gestureend',e=>{e.preventDefault();trackpad=null;});
+  listen(canvas,'keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    switch(e.key){
+      case 'ArrowRight':lon+=.18/scale;break;
+      case 'ArrowLeft':lon-=.18/scale;break;
+      case 'ArrowUp':lat=Math.min(PI/2,lat+.18/scale);break;
+      case 'ArrowDown':lat=Math.max(-PI/2,lat-.18/scale);break;
+      case '+':case '=':e.preventDefault();zoom(1.5);return;
+      case '-':e.preventDefault();zoom(1/1.5);return;
+      case 'Enter':{
+        e.preventDefault();
+        const a=hit.slice().sort((a,b)=>b.z-a.z)[0];
+        if(a)select(a.p.key);return;
+      }
+      default:return;
+    }
+    e.preventDefault();flight=velocity=null;dirty=true;schedule();
+  });
+  const observer=new ResizeObserver(resize);
+  observer.observe(canvas);listen(window,'resize',resize);resize();
+  return {focus,zoom,setZoom,getZoom:()=>scale,
+    set(list,key){
+      const changed=selection!==key;prepare(list,key);
+      if(changed){flight=velocity=null;focus(key);}
+      schedule();
+    },
+    destroy(){
+      gone=true;observer.disconnect();events.abort();cancelAnimationFrame(raf);
+      stopGesture();
+      [canvas.style.touchAction,canvas.style.cursor]=oldStyle;
+      if(oldTab===null)canvas.removeAttribute('tabindex');
+      surface.width=surface.height=0;
+    }
+  };
+}
+
+/* END MUSIC WIKI */
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
 })();

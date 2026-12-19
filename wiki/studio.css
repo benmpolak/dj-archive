@@ -1,0 +1,190 @@
+/* Set studio occupies a full record page or a narrow side panel. */
+.wk-studio .ws-shell {
+  container: set-work / inline-size;
+  color:#f3f2ed;
+  font:400 14px/1.4 var(--rf-sans);
+  --ws-bg:#141413;
+  --ws-gold:var(--wk-accent,#ebc988);
+  --ws-line:var(--wk-line,#353532);
+  --ws-mute:var(--wk-muted,#aaa9a1);
+  --ws-box:var(--wk-panel,#1c1c1a);
+}
+.ws-shell :is(input,select,button) { font-family:inherit; color:inherit; box-sizing:border-box }
+.ws-shell :is(input,select) {
+  appearance:auto; color-scheme:dark; outline:none; background:#151514;
+  border:1px solid #48473f; border-radius:7px; font-size:14px;
+  padding:9px 10px; min-width:0; min-height:40px; width:100%;
+}
+.ws-shell :is(button,input,select,a):focus-visible { outline:2px solid var(--ws-gold); outline-offset:2px }
+.ws-shell .ws-btn {
+  font:550 13px/1.2 var(--rf-sans); border:1px solid #454540; border-radius:7px; padding:8px 12px;
+  color:#ecece9; background:#232321; white-space:nowrap; cursor:pointer; min-height:35px;
+}
+.ws-shell .ws-btn:hover:not(:disabled) { background:#363530; border-color:#686761 }
+.ws-shell .ws-btn:disabled { opacity:.42; cursor:default }
+.ws-shell .ws-btn:is([data-ws=build],[data-ws=transfer]) { background:var(--ws-gold); color:#171714; border-color:transparent }
+.ws-shell .ws-btn:is([data-ws=build],[data-ws=transfer]):hover:not(:disabled) { background:#f4d9a1 }
+.ws-shell :is(h2,h3) { margin:0; color:inherit; text-transform:none; letter-spacing:-.035em; line-height:1.15 }
+.ws-shell h2 { font-size:clamp(27px,3cqi,36px); font-weight:620 }
+.ws-shell h3 { font-size:21px; font-weight:590 }
+.ws-shell .ws-head, .ws-shell .ws-namebar, .ws-shell .ws-orderhead, .ws-shell .ws-history>div {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin:0 0 16px;
+}
+.ws-shell .ws-buttons, .ws-shell .ws-title, .ws-shell .ws-source, .ws-shell .ws-summary, .ws-shell .ws-legend {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+.ws-shell .ws-title { column-gap:18px; flex:1 1 250px }
+.ws-shell .ws-title span, .ws-shell .ws-legend, .ws-shell .ws-summary, .ws-shell .ws-history, .ws-shell .ws-hint,
+.ws-shell .ws-orderhead small { color:var(--ws-mute); font-size:12.5px; line-height:1.5 }
+.ws-shell .ws-namebar { border-block:1px solid var(--ws-line); padding:13px 0; margin:0 }
+.ws-shell .ws-namebar input { flex:1 1 200px; max-width:520px; background:none; font-size:18px; font-weight:550 }
+.ws-shell .ws-source { margin-top:10px }
+.ws-shell .ws-source button { text-overflow:ellipsis; overflow:hidden; max-width:100%; color:var(--ws-gold) }
+.ws-shell .ws-history { margin:9px 0 }
+.ws-shell .ws-history summary { cursor:pointer; width:fit-content; padding:4px }
+.ws-shell .ws-history>div { border-bottom:1px solid var(--ws-line); padding:8px; margin:0 }
+.ws-shell .ws-history span { font-weight:600; color:#f3f2ed; overflow-wrap:anywhere }
+.ws-shell .ws-history small { display:block; font-weight:400; color:var(--ws-mute); font-size:12px }
+.ws-shell .ws-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(354px,1fr); align-items:start; gap:30px; margin-top:20px }
+.ws-shell .ws-grid>* { min-width:0 }
+.ws-shell .ws-intro { background:linear-gradient(110deg,#2a2821,#1a1916); padding:clamp(18px,4cqi,46px); border-radius:12px; margin-bottom:16px }
+.ws-shell .ws-intro h3 { max-width:460px; font-size:clamp(26px,3.6cqi,40px); margin:14px 0 18px }
+.ws-shell .ws-intro p { max-width:44ch; margin:10px 0 0; font-size:15px; color:#d6d4ca; line-height:1.55 }
+.ws-shell .ws-intro p:last-child { color:var(--ws-mute); font-size:13px }
+.ws-shell .ws-summary { gap:9px 14px; margin:0 0 12px; min-height:35px }
+.ws-shell .ws-summary strong { font-size:18px; color:#eee; letter-spacing:-.02em; line-height:1 }
+.ws-shell .ws-summary button { margin-left:auto }
+.ws-shell .ws-legend { border-radius:10px 10px 0 0; background:var(--ws-box); padding:12px 14px 8px; gap:14px }
+.ws-shell .ws-legend i { display:inline-block; width:14px; height:3px; background:var(--ws-gold); vertical-align:middle; margin-right:4px }
+.ws-shell .ws-legend span+span i { height:9px; width:9px; background:#71716b }
+.ws-shell .ws-legend small { margin-left:auto; font-size:11.5px }
+.ws-shell .ws-scroll { overflow-x:auto; scrollbar-width:thin; background:var(--ws-box); border-radius:0 0 10px 10px; margin-bottom:16px }
+.ws-shell .ws-graph { display:flex; position:relative; padding-bottom:4px }
+.ws-shell .ws-graph svg { position:absolute; top:24px; left:0; width:100%; height:88px; color:var(--ws-gold); pointer-events:none }
+.ws-shell .ws-graph button {
+  position:relative; flex:1 1 0; min-width:0; border-radius:5px; border:0; background:none; height:136px;
+  display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+  padding:5px 0; font:500 12px var(--rf-num); color:var(--ws-mute);
+}
+.ws-shell .ws-graph button[aria-pressed=true] { background:#ebc98817; box-shadow:inset 0 -2px 0 var(--ws-gold); color:#fff }
+.ws-shell .ws-graph button:hover:not(:disabled) { background:#ffffff0c }
+.ws-shell .ws-graph button:focus-visible { outline-offset:-2px }
+.ws-shell .ws-graph button b { color:var(--ws-gold); font-weight:500 }
+.ws-shell .ws-graph button i { position:absolute; width:8px; height:8px; border-radius:50%; background:var(--ws-gold); border:1px solid var(--ws-gold) }
+.ws-shell .ws-graph button i.ws-est { background:var(--ws-bg) }
+.ws-shell .ws-plan { display:grid; grid-template-columns:1fr 73px 1.15fr auto; align-items:end; gap:8px }
+.ws-shell label { min-width:0; display:grid; gap:5px; font-weight:500; color:#bdbcb5; font-size:12px }
+.ws-shell label :is(input,select) { color:#f3f2ed }
+.ws-shell .ws-plan button { min-height:40px }
+.ws-shell .ws-hint { margin:8px 0 15px }
+.ws-shell .ws-orderhead { margin:24px 0 8px }
+.ws-shell .ws-orderhead button { font-weight:500; color:var(--ws-gold); white-space:normal; text-align:left }
+.ws-shell .ws-list { margin:0; padding:0; list-style:none; border-top:1px solid var(--ws-line) }
+.ws-shell .ws-track {
+  display:grid; grid-template-columns:34px 38px minmax(0,1fr) 62px auto; gap:8px; align-items:center;
+  border-bottom:1px solid var(--ws-line); padding:10px 7px; min-height:62px; cursor:grab;
+}
+.ws-shell .ws-track.ws-current { background:#ebc9880e; box-shadow:inset 2px 0 var(--ws-gold) }
+.ws-shell .ws-track.ws-drop { box-shadow:inset 0 2px var(--ws-gold) }
+.ws-shell .ws-metric { text-align:right; font:500 14px var(--rf-num) }
+.ws-shell .ws-metric b { font-weight:500 }
+.ws-shell .ws-metric small { display:block; font-size:11.5px; margin-top:2px; color:var(--ws-mute) }
+.ws-shell .ws-row-tools { display:flex; align-items:center; gap:2px }
+.ws-shell .ws-row-tools .ws-btn, .ws-shell .ws-track>.ws-btn {
+  background:none; padding:0; width:31px; border:0; font-size:17px; color:#c6c6bd; text-align:center;
+}
+.ws-shell .ws-track>.ws-btn { font:500 13px var(--rf-num) }
+.ws-shell .ws-track .ws-btn[aria-pressed=true], .ws-shell .ws-jump, .ws-shell .ws-name .ws-jump,
+.ws-shell .ws-title .ws-warn, .ws-shell .ws-warn { color:var(--ws-gold) }
+.ws-shell .ws-aside { position:sticky; top:0; padding:18px; border-radius:12px; background:var(--ws-box) }
+.ws-shell .ws-name { min-width:0; font-weight:580; line-height:1.4; overflow-wrap:anywhere }
+.ws-shell .ws-name>span, .ws-shell .ws-name>small { display:block; color:#bebdb6; font-weight:400; font-size:13px }
+.ws-shell .ws-name small { color:var(--ws-mute); font-size:12px; margin-top:3px }
+.ws-shell .ws-name :is(a,button) { font-size:inherit; font-weight:inherit; color:inherit; overflow-wrap:anywhere; white-space:normal; text-align:left }
+.ws-shell .ws-featured, .ws-shell .ws-choice { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center }
+.ws-shell .ws-featured .ws-name { font-size:17px; line-height:1.3 }
+.ws-shell .ws-featured .wk-kicker { margin-bottom:6px }
+.ws-shell .ws-meta { display:flex; align-items:center; gap:14px; margin:10px 0; min-height:30px }
+.ws-shell .ws-meta>* { min-width:0; font-size:12px; color:#c8c6be; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ws-shell .ws-meta>:first-child, .ws-shell .ws-meta>:last-child { flex:none }
+.ws-shell .ws-meta>:last-child { margin-left:auto }
+.ws-shell .ws-delta { padding:4px 0 10px; color:var(--ws-gold); font-size:13px }
+.ws-shell .ws-tabs { display:flex; padding:4px; background:#121211; border-radius:9px; gap:3px }
+.ws-shell .ws-tabs button { flex:1; padding:6px 4px; background:none; border:0; color:#d3d2ca }
+.ws-shell .ws-tabs button[aria-pressed=true] { color:#fff; background:#393934 }
+.ws-shell .ws-choice { padding:14px 0; border-bottom:1px solid var(--ws-line); align-items:start; row-gap:4px }
+.ws-shell .ws-choice:last-child { border-bottom:0; padding-bottom:0 }
+.ws-shell .ws-offer { display:flex; gap:6px; align-items:center }
+.ws-shell .ws-offer .ws-btn { padding:7px 10px }
+.ws-shell .ws-choice [data-ws=audition] { grid-column:2/-1; width:fit-content; min-height:28px; text-align:left; font-size:12px; color:#dddad1; background:none; border:0; padding:5px 0; text-decoration:underline; text-underline-offset:3px }
+.ws-shell .ws-choice [data-ws=audition]:hover { color:#fff; background:none }
+@container set-work (max-width:1020px) {
+  .ws-shell .ws-grid { gap:18px }
+  .ws-shell .ws-choice { gap:8px }
+  .ws-shell .ws-aside { padding:14px }
+}
+@container set-work (max-width:875px) {
+  .ws-shell .ws-grid { grid-template-columns:minmax(0,1fr); gap:14px }
+  .ws-shell .ws-aside { position:static }
+  .ws-shell .ws-main { display:contents }
+  .ws-shell .ws-orderhead, .ws-shell .ws-list { order:2 }
+  .ws-shell .ws-orderhead { margin:6px 0 0 }
+  .ws-shell .ws-scroll { margin-top:-14px; margin-bottom:0 }
+  .ws-shell .ws-summary,.ws-shell .ws-intro { margin-bottom:0 }
+  .ws-shell .ws-main>.ws-hint { margin:0 }
+  .ws-shell .ws-candidates { max-height:310px; overflow-y:auto; scrollbar-width:thin }
+  .ws-shell .ws-namebar input { max-width:none }
+  .ws-shell .ws-head { gap:8px }
+  .ws-shell .ws-head,.ws-shell .ws-namebar { margin:0 0 8px }
+}
+@container set-work (max-width:530px) {
+  .ws-shell .ws-plan { grid-template-columns:minmax(0,1.5fr) minmax(92px,1fr) }
+  .ws-shell .ws-track { grid-template-columns:32px 38px minmax(0,1fr) 52px; padding:10px 4px; gap:7px }
+  .ws-shell .ws-row-tools { grid-column:2/-1; justify-content:flex-end; gap:5px }
+  .ws-shell .ws-buttons { gap:6px }
+  .ws-shell .ws-buttons button { flex:auto; padding:9px 8px; font-size:12px; min-height:39px }
+  .ws-shell .ws-row-tools .ws-btn { width:36px; height:38px }
+  .ws-shell .ws-search input,.ws-shell .ws-plan :is(input,select) { font-size:16px }
+  .ws-shell .ws-legend { padding:10px; gap:10px }
+  .ws-shell .ws-legend small { font-size:11px }
+  .ws-shell .ws-choice { gap:6px 10px }
+  .ws-shell .ws-offer { flex-direction:column }
+  .ws-shell .ws-summary { gap:7px }
+  .ws-shell .ws-meta { gap:7px }
+  .ws-shell .ws-intro p { font-size:14px }
+  .ws-shell .ws-namebar .ws-buttons { width:100% }
+}
+@container set-work (max-width:335px) {
+  .ws-shell .ws-aside { padding:10px }
+  .ws-shell .ws-tabs button { font-size:12px }
+  .ws-shell .ws-track { grid-template-columns:30px minmax(0,1fr) 48px }
+  .ws-shell .ws-track .wk-cover { display:none }
+  .ws-shell .ws-offer .ws-btn { font-size:12px; padding:6px }
+  .ws-shell .ws-orderhead { gap:4px }
+  .ws-shell .ws-featured { gap:8px }
+  .ws-shell .ws-row-tools { grid-column:1/-1 }
+}
+.ws-shell .ws-reason { margin:3px 0; grid-column:1/-1; font-size:13px; color:#d2d0c8; line-height:1.5; padding:7px 10px; border-left:2px solid var(--ws-gold); background:#ebc98808 }
+.ws-shell .ws-reason b { font-weight:550; color:var(--ws-gold); margin-right:4px }
+.ws-shell .ws-plan select {
+  appearance:none; padding-right:22px;
+  background:#151514 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23ccc' stroke-width='1.5' d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 8px center;
+}
+.ws-shell [data-ws=order] { display:none }
+@container set-work (max-width:875px) {
+  .ws-shell [data-ws=order] { display:inline-block }
+  .ws-shell .ws-summary button:last-child { margin-left:0 }
+  .ws-shell .ws-aside,.ws-shell .ws-orderhead { scroll-margin-top:14px }
+}
+.ws-shell .ws-anchor { display:flex; align-items:center; gap:16px; padding:16px; margin-bottom:16px; background:var(--ws-box); border-radius:10px }
+.ws-shell .ws-anchor .ws-name { font-size:18px }
+.ws-shell .ws-anchor .wk-kicker { margin-bottom:4px }
+.ws-shell .ws-sleeves { position:relative; display:flex; align-items:center; margin:0 0 24px 4px }
+.ws-shell .ws-sleeves .wk-cover { transform:rotate(-7deg); box-shadow:0 3px 12px #0007; max-width:21cqi; max-height:21cqi }
+.ws-shell .ws-sleeves .wk-cover+.wk-cover { margin-left:-7px; transform:rotate(-2deg) }
+.ws-shell .ws-sleeves .wk-cover:nth-child(3) { transform:rotate(3deg) }
+.ws-shell .ws-sleeves .wk-cover:nth-child(4) { transform:rotate(8deg) }
+@container set-work (min-width:876px) {
+  .ws-shell .ws-aside { top:78px; max-height:max(340px,calc(100dvh - 206px - var(--rf-player-h,0px))); overflow-y:auto; scrollbar-width:thin }
+  .ws-shell .ws-list { padding-bottom:44px }
+}

@@ -1,0 +1,22 @@
+.we-head{justify-content:space-between;margin:0 0 24px}
+.we-head p{font-size:15px;margin:0}
+.we-head select{width:auto;max-width:min(340px,100%);font-size:16px}
+.we-case{display:grid;grid-template-columns:minmax(0,26%) minmax(0,1fr) minmax(0,26%);gap:clamp(20px,3.4vw,46px);padding:clamp(18px,3vw,42px);border:1px solid var(--wk-line);background:linear-gradient(115deg,#201f1a,#1c1c18 62%,#1e1c19);border-radius:14px}
+.we-deck .wk-cover{display:grid;width:100%!important;height:auto!important;margin:10px 0 14px;box-shadow:0 10px 20px #0004}
+.we-deck h3,.we-more h3{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px}
+.we-deck .we-row{margin-top:16px}
+.we-deck small,.we-copy span,.we-copy p.we-why{font-size:13px;color:var(--wk-muted)}
+.we-copy{align-self:center}
+.we-copy h2{font-size:clamp(28px,3vw,44px);margin-top:22px}
+.we-copy p{font-size:clamp(16px,1.36vw,20px);margin:14px 0 22px;line-height:1.56}
+.we-copy p.we-why{margin-bottom:0}
+.we-foot{margin:16px 0 0;gap:20px}
+.we-foot button{font:inherit;background:none;border:none;padding:4px 0;cursor:pointer}
+.we-copy [data-we=star]{margin-left:auto}
+.we-more{margin-top:32px}
+.we-more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:2px 20px}
+.we-more button{display:flex;align-items:center;gap:4px;text-align:left;background:none;font:inherit;font-weight:560;color:inherit;border:none;border-bottom:1px solid var(--wk-line);padding:12px 8px;cursor:pointer}
+.we-more span:not(.wk-cover){padding-left:10px}
+.we-more small{display:block;color:var(--wk-muted);font-size:13px;font-weight:400}
+.we-more button[aria-pressed=true],.we-more button:hover{color:var(--wk-accent);background:#22221d}
+@media(max-width:780px){.we-case{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}.we-copy{grid-column:1/-1;grid-row:2}.we-deck h3{font-size:16px}.we-deck .wk-kicker{font-size:10px;letter-spacing:.06em}.we-deck .we-row{margin-top:8px}.we-copy h2{margin:16px 0 8px}.we-copy p{margin:8px 0 16px}.we-head{margin-bottom:14px}.we-head select{width:100%}.we-deck{font-size:14px}}
