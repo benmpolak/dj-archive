@@ -575,28 +575,86 @@
   };
 
   function installShelfControls(root){
-    root.querySelectorAll('.gh-shelf').forEach(function(shelf){
+    root.querySelectorAll('.gh-shelf').forEach(function(shelf,i){
       var bin=shelf.querySelector('.gh-bin');if(!bin)return;
-      var prev=document.createElement('button'),next=document.createElement('button');
-      prev.className='gh-shelf-arrow prev';next.className='gh-shelf-arrow next';
-      prev.type=next.type='button';prev.textContent='‹';next.textContent='›';
-      prev.setAttribute('aria-label','Previous records');next.setAttribute('aria-label','More records');
-      shelf.appendChild(prev);shelf.appendChild(next);
+      var head=document.createElement('div'),tools=document.createElement('div');
+      head.className='gh-shelf-head';tools.className='gh-shelf-tools';
+      var title=shelf.querySelector('.gh-shelf-title');
+      head.appendChild(shelf.querySelector('.gh-rifle-result-head')||title);
+      head.appendChild(tools);shelf.insertBefore(head,bin);
+      bin.id='gh-bin-'+i;
+      title.id='gh-shelf-title-'+i;
+      shelf.setAttribute('role','group');shelf.setAttribute('aria-labelledby',title.id);
+      tools.innerHTML='<span class="gh-range"></span><button type="button" class="gh-expand" aria-expanded="false">Show all</button>'
+        +'<button type="button" class="gh-shelf-arrow prev" aria-label="Previous records">‹</button>'
+        +'<button type="button" class="gh-shelf-arrow next" aria-label="More records">›</button>';
+      var range=tools.firstChild,toggle=tools.querySelector('.gh-expand');
+      var prev=tools.querySelector('.prev'),next=tools.querySelector('.next');
+      tools.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-controls',bin.id)});
+      var expanded=false,position=0;
       function update(){
-        var scrollable=bin.scrollWidth>bin.clientWidth+4;
-        prev.hidden=next.hidden=!scrollable;
-        prev.disabled=!scrollable||bin.scrollLeft<=4;
-        next.disabled=!scrollable||bin.scrollLeft+bin.clientWidth>=bin.scrollWidth-4;
+        if(!bin.clientWidth)return;
+        var total=bin.childElementCount,scrollable=total>1&&bin.scrollWidth>bin.clientWidth+4;
+        if(tools.hidden!==(!expanded&&!scrollable))tools.hidden=!expanded&&!scrollable;
+        if(expanded||!scrollable)return;
+        var step=bin.children[1].offsetLeft-bin.firstElementChild.offsetLeft;
+        if(step<=0)return;
+        var left=Math.max(0,Math.min(bin.scrollLeft,bin.scrollWidth-bin.clientWidth));
+        var first=Math.round(left/step)+1;
+        var last=Math.min(total,Math.round((left+bin.clientWidth)/step));
+        var label=first+(last>first?'–'+last:'')+' of '+total;
+        if(range.textContent!==label)range.textContent=label;
+        prev.disabled=bin.scrollLeft<=4;
+        next.disabled=bin.scrollLeft+bin.clientWidth>=bin.scrollWidth-4;
       }
       function move(dir){
-        var card=bin.querySelector('.gh-card');
-        var step=card?card.getBoundingClientRect().width+(parseFloat(getComputedStyle(bin).columnGap)||0):bin.clientWidth;
-        var count=Math.max(1,Math.floor(bin.clientWidth/step));
-        bin.scrollTo({left:(Math.round(bin.scrollLeft/step)+dir*count)*step,behavior:'smooth'});
+        var step=bin.children[1].offsetLeft-bin.firstElementChild.offsetLeft;
+        var count=Math.max(1,Math.floor((bin.clientWidth+step-bin.firstElementChild.offsetWidth)/step));
+        bin.scrollTo({left:(Math.round(bin.scrollLeft/step)+dir*count)*step,
+          behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       }
+      function expand(on){
+        if(on)position=bin.scrollLeft;
+        expanded=on;
+        shelf.classList.toggle('gh-expanded',on);
+        toggle.setAttribute('aria-expanded',String(on));
+        toggle.textContent=on?'One row':'Show all';
+        if(!on)bin.scrollTo({left:position,behavior:'instant'});
+        update();
+      }
+      toggle.onclick=function(){
+        var returnToHead=expanded&&shelf.getBoundingClientRect().top<0;
+        expand(!expanded);
+        if(returnToHead)shelf.scrollIntoView({block:'start',behavior:'instant'});
+      };
       prev.onclick=function(){move(-1)};next.onclick=function(){move(1)};
       bin.addEventListener('scroll',update,{passive:true});
-      window.addEventListener('resize',update);
+      /* One tab stop per shelf. Arrow keys move among its records. */
+      function tabStop(current){
+        bin.querySelectorAll('.gh-card[tabindex="0"]').forEach(function(c){if(c!==current)c.tabIndex=-1});
+        if(current)current.tabIndex=0;
+      }
+      tabStop(bin.firstElementChild);
+      bin.addEventListener('focusin',function(e){if(e.target.matches('.gh-card'))tabStop(e.target)});
+      bin.addEventListener('keydown',function(e){
+        if(e.altKey||e.metaKey||e.ctrlKey||!e.target.matches('.gh-card'))return;
+        var card=e.target,other;
+        if(e.key==='ArrowLeft')other=card.previousElementSibling;
+        else if(e.key==='ArrowRight')other=card.nextElementSibling;
+        else if(expanded&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+          var cols=getComputedStyle(bin).gridTemplateColumns.split(' ').length;
+          var index=Array.prototype.indexOf.call(bin.children,card);
+          other=bin.children[index+(e.key==='ArrowUp'?-cols:cols)];
+        }
+        else if(e.key==='Home')other=bin.firstElementChild;
+        else if(e.key==='End')other=bin.lastElementChild;
+        else return;
+        e.preventDefault();
+        if(other)other.focus();
+      });
+      bin.addEventListener('gh-filter',function(){tabStop(bin.firstElementChild);position=0;expand(false)});
+      if(window.ResizeObserver)new ResizeObserver(update).observe(bin);
+      else window.addEventListener('resize',update);
       requestAnimationFrame(update);
     });
   }
@@ -675,7 +733,7 @@
       matches.forEach(function(card){bin.appendChild(card.cloneNode(true))});
       results.querySelector('.gh-rifle-pick').disabled=!matches.length;
       rifle.querySelector('.gh-rifle-summary-note').textContent=[state.genre||'Any genre',state.vibe||'Any mood'].join(' · ');
-      requestAnimationFrame(function(){window.dispatchEvent(new Event('resize'))});
+      bin.dispatchEvent(new Event('gh-filter'));
     }
     results.querySelector('.gh-rifle-clear').onclick=function(){
       state.genre=state.vibe='';
@@ -759,25 +817,26 @@
     viewer.innerHTML=
       '<div class="gh-detail-backdrop"></div>'
       +'<div class="gh-detail-panel" role="dialog" aria-modal="true" aria-labelledby="gh-detail-album">'
-      +'<button class="gh-detail-close" type="button" aria-label="Close">×</button>'
+      +'<div class="gh-detail-tools"><div class="gh-detail-kicker" aria-live="polite"></div>'
       +'<button class="gh-detail-nav prev" type="button" aria-label="Previous record">‹</button>'
       +'<button class="gh-detail-nav next" type="button" aria-label="Next record">›</button>'
+      +'<button class="gh-detail-close" type="button" aria-label="Close">×</button></div>'
       +'<div class="gh-detail-art"></div>'
       +'<div class="gh-detail-copy">'
-      +'<div class="gh-detail-kicker">From Ben&rsquo;s shelves</div>'
-      +'<div class="gh-detail-artist"></div>'
+      +(window.RF?'<button type="button" class="gh-detail-artist" title="Open artist page"></button>':'<div class="gh-detail-artist"></div>')
       +'<div class="gh-detail-album" id="gh-detail-album"></div>'
       +'<div class="gh-detail-meta"></div>'
       +'<div class="gh-detail-tags"></div>'
       +'<div class="gh-detail-actions"></div><div class="gh-detail-notes" hidden></div><div class="mh-artist-gigs" hidden></div>'
       +'</div></div>';
     document.body.appendChild(viewer);
-    var lastFocus=null,currentCards=[],currentIndex=0,touchX=0;
+    var currentCards=[],currentIndex=0,touchX=0,touchY=0;
     function close(){
       viewer.classList.remove('open');
       viewer.setAttribute('aria-hidden','true');
       document.body.classList.remove('gh-detail-open');
-      if(lastFocus)lastFocus.focus();
+      var card=currentCards[currentIndex];
+      if(card&&card.isConnected)card.focus();
     }
     function action(label,cls,fn,href){
       var el=document.createElement(href?'a':'button');
@@ -788,6 +847,7 @@
       return el;
     }
     function show(card){
+      viewer.querySelector('.gh-detail-panel').scrollTop=0;
       var art=card.querySelector('.gh-card-art');
       viewer.querySelector('.gh-detail-art').style.backgroundImage=art.style.backgroundImage;
       viewer.querySelector('.gh-detail-artist').textContent=card.dataset.artist||'';
@@ -817,7 +877,6 @@
       viewer.querySelector('.gh-detail-nav.next').disabled=currentIndex===currentCards.length-1;
     }
     function open(card){
-      lastFocus=card;
       currentCards=[].slice.call(card.closest('.gh-bin').querySelectorAll('.gh-card'));
       currentIndex=currentCards.indexOf(card);
       show(card);
@@ -845,16 +904,23 @@
     viewer.querySelector('.gh-detail-nav.prev').onclick=function(){step(-1)};
     viewer.querySelector('.gh-detail-nav.next').onclick=function(){step(1)};
     viewer.querySelector('.gh-detail-backdrop').onclick=close;
-    viewer.querySelector('.gh-detail-panel').addEventListener('touchstart',function(e){touchX=e.changedTouches[0].clientX},{passive:true});
+    viewer.querySelector('.gh-detail-panel').addEventListener('touchstart',function(e){touchX=e.changedTouches[0].clientX;touchY=e.changedTouches[0].clientY},{passive:true});
     viewer.querySelector('.gh-detail-panel').addEventListener('touchend',function(e){
       var dx=e.changedTouches[0].clientX-touchX;
-      if(Math.abs(dx)>55)step(dx<0?1:-1);
+      if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-touchY))step(dx<0?1:-1);
     },{passive:true});
     document.addEventListener('keydown',function(e){
       if(!viewer.classList.contains('open'))return;
+      if(e.altKey||e.metaKey||e.ctrlKey)return;
       if(e.key==='Escape')close();
-      else if(e.key==='ArrowLeft')step(-1);
-      else if(e.key==='ArrowRight')step(1);
+      else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+      else if(e.key==='Tab'){
+        var actions=viewer.querySelectorAll('button:not(:disabled),a[href]');
+        var first=actions[0],last=actions[actions.length-1];
+        if(!viewer.contains(document.activeElement)){e.preventDefault();first.focus()}
+        else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+      }
     });
   }
 

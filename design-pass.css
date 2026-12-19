@@ -401,3 +401,39 @@ body:not(.guest-focus) .collection-context .cc-actions,body:not(.guest-focus) .c
 body:not(.guest-focus) .collection-context .cc-inner button,body:not(.guest-focus) .collection-context .time-chip{padding:5px 10px!important;font-size:0.74em!important;min-height:0!important;line-height:1.2}
 body:not(.guest-focus) .collection-context .cc-footer{margin-left:auto!important;font-size:0.72em}
 }
+
+/* Discover shelves: keep navigation in the heading so it cannot cover filter actions. */
+body.guest-focus .gh-shelf{scroll-margin-top:72px}
+body.guest-focus .gh-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:8px}
+body.guest-focus .gh-shelf-head .gh-shelf-title{padding:0;min-height:0;margin:0}
+body.guest-focus .gh-shelf-head .gh-rifle-result-head{flex:1;align-items:center;margin:0}
+body.guest-focus .gh-shelf-tools{display:flex;align-items:center;gap:10px;flex:none}
+body.guest-focus .gh-shelf-tools[hidden],body.guest-focus .gh-expanded .gh-shelf-tools :is(.gh-range,.gh-shelf-arrow){display:none}
+body.guest-focus .gh-range{font:12px var(--rf-num,monospace);color:var(--dim)}
+body.guest-focus .gh-expand{background:none;border:0;cursor:pointer;color:var(--text);font:600 12px var(--rf-sans,sans-serif);padding:10px 4px;white-space:nowrap}
+body.guest-focus .gh-expand:hover{text-decoration:underline;text-underline-offset:3px}
+body.guest-focus .gh-shelf-tools .gh-shelf-arrow{position:static;display:grid;place-items:center;transform:none}
+body.guest-focus .gh-expanded .gh-shelf-head{position:sticky;top:52px;z-index:5;background:var(--bg);padding:6px 0}
+body.guest-focus .gh-expanded .gh-card{scroll-margin-top:130px}
+body.guest-focus .gh-expanded .gh-bin{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));scroll-snap-type:none;overflow:visible}
+body.guest-focus .gh-expanded .gh-card{width:100%}
+body.guest-focus .gh-card:focus-visible .gh-card-art{outline:2px solid #fff;outline-offset:-2px}
+@media(min-width:769px) and (max-width:900px){body.guest-focus .gh-expanded .gh-shelf-head{top:62px}}
+@media(max-width:768px){
+  body.guest-focus .gh-expanded .gh-shelf-head{top:56px}
+  body.guest-focus .gh-expanded .gh-card{scroll-margin-top:200px}
+  body.guest-focus .gh-shelf-head{flex-wrap:wrap}
+  body.guest-focus .gh-shelf-tools{width:100%}
+  body.guest-focus .gh-range{margin-right:auto}
+  body.guest-focus .gh-expanded .gh-bin{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.guest-focus .gh-rifle-result-head{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){body.guest-focus .gh-bin{scroll-behavior:auto}}
+
+/* Keep record controls within reach when the sleeve notes scroll. */
+body.guest-focus button.gh-detail-artist{background:none;border:0;text-align:left;cursor:pointer;font-family:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+body.guest-focus button.gh-detail-artist:hover{text-decoration-style:solid}
+body.guest-focus .gh-detail-panel{padding-top:0 !important;row-gap:0;overscroll-behavior:contain}
+body.guest-focus .gh-detail-tools{position:sticky;top:0;z-index:3;grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 0;background:inherit}
+body.guest-focus .gh-detail-tools .gh-detail-kicker{margin:0 auto 0 0;line-height:1.4;letter-spacing:.1em}
+body.guest-focus .gh-detail-tools button{position:static;flex:none;display:grid;place-items:center;height:34px;width:34px;margin:0;float:none}

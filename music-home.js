@@ -619,10 +619,10 @@
       nav
         .querySelector('[href="?view=records"]')
         .setAttribute("aria-current", "page");
+      // _ghExplore resets both scroll positions. A second, animated scroll
+      // can keep moving the old Discover viewport after the list is visible.
       if (window._ghExplore) window._ghExplore();
-      document
-        .querySelector(".main-area")
-        .scrollIntoView({ behavior: "smooth" });
+      else window.scrollTo(0, 0);
     };
     nav.querySelector('[href="?view=records"]').onclick = (e) => {
       e.preventDefault();

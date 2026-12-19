@@ -577,7 +577,9 @@
     if (inList) {
       var name = t.closest('.rf-name'), link = t.closest('.artist-link'), alb = t.closest('.rf-alb'), yr = t.closest('.rf-yr'), f = t.closest('.rf-f'), add = t.closest('.rf-add');
       var tr = t.closest('tr'), d = tr && filtered[+tr.dataset.i];
-      $$('#tbody tr.rf-came').forEach(function (r) { r.classList.remove('rf-came'); }); if (tr) cameFromRow = tr.dataset.i;
+      $$('#tbody tr.rf-came').forEach(function (r) { r.classList.remove('rf-came'); }); if (tr && d && (name || link || alb || yr || t.closest('td.col-pc'))) {
+        cameFromRow = { track: d, y: tr.getBoundingClientRect().top, x: $('#table-wrap').scrollLeft };
+      }
       if (add && d) { e.preventDefault(); e.stopPropagation(); addToSet(d); return; }
       if (name || link) {
         /* one click opens the artist's page and leaves the list and the search box alone; Alt-click filters the list only. */
@@ -595,26 +597,46 @@
     var ga = t.closest('.gh-detail-artist');
     if (ga && ga.textContent) { var nmv = names(ga.textContent)[0]; var cl = $('.gh-detail.open .gh-detail-close'); if (cl) cl.click(); go('artist', nmv); }
   }, true);
-  var snap = null, keepList = false, caseOf = {};
-  function snapList() {
-    var tw2 = $('#table-wrap'), ms2 = $('#mobile-search');
-    snap = { search: $('#search').value, fs: F.search, ms: ms2 ? ms2.value : '', pages: typeof page !== 'undefined' ? page : 0, top: tw2 ? tw2.scrollTop : 0, y: scrollY, sel: sel };
-    keepList = false;
-  }
+  var keepList = false, caseOf = {};
+  // A hash change rebuilds the first page. Return to the actual track, even
+  // after jumping thousands of rows with the scrubber, without loading them all.
   function restoreList() {
-    var s0 = snap; snap = null; if (!s0 || keepList) { keepList = false; return; }
-    if (F.search === s0.fs) return;
-    $('#search').value = s0.search; var ms2 = $('#mobile-search'); if (ms2) ms2.value = s0.ms;
-    F.search = s0.fs; applyFilters();
-    for (var k = 0; k < s0.pages; k++) loadMore();
-    var tw2 = $('#table-wrap');
-    requestAnimationFrame(function () { if (tw2) tw2.scrollTop = s0.top; scrollTo(0, s0.y); if (s0.sel != null) select(s0.sel); });
+    var origin = cameFromRow, keep = keepList;
+    keepList = false;
+    if (!origin || keep) { cameFromRow = null; return; }
+    requestAnimationFrame(function () {
+      if (cameFromRow !== origin || current) return;
+      cameFromRow = null;
+      if (!body.classList.contains('rf')) return;
+      var i = filtered.indexOf(origin.track);
+      if (i < 0) return;
+      jumpToIndex(i, true);
+      var tr = $('#tbody tr[data-i="' + i + '"]');
+      if (!tr) return;
+      tr.classList.add('rf-came');
+      var sc = listScroller(), tw = $('#table-wrap');
+      if (tw) tw.scrollLeft = origin.x;
+      var minY = sc === tw ? tw.getBoundingClientRect().top + headH() : ($('.rf-msearch') || {}).offsetHeight || 0;
+      var y = Math.max(minY, Math.min(origin.y, innerHeight - tr.offsetHeight));
+      sc.scrollTop += tr.getBoundingClientRect().top - y;
+    });
   }
   function recordId(t) { return (t.al || '') + '|' + (yr(t) || ''); }
 
   /* keyboard: / and Cmd/Ctrl-K search, arrows select, Enter plays, A adds */
-  function searchInput() { return phone() ? ($('#mobile-search') || $('#search')) : $('#search'); }
+  function searchInput() {
+    if (body.classList.contains('guest-focus') && !room.classList.contains('open')) {
+      var tab = $('.music-nav a[href="?view=records"]');
+      if (tab) tab.click();
+      syncScope(); // Make the field focusable within the same tap on iOS.
+    }
+    if (phone() && room.classList.contains('open')) {
+      setTrail(false); barFind(true); return $('.rf-barfind-i', room);
+    }
+    return phone() ? ($('#mobile-search') || $('#search')) : $('#search');
+  }
   window.addEventListener('keydown', function (e) {
+    if (e.isComposing || (e.target.closest && e.target.closest('dialog[open]'))) return;
     if (e.key === 'Escape') {
       var dlr = $('#dlr-overlay.open'); if (dlr && typeof closeDealer === 'function') { e.preventDefault(); e.stopImmediatePropagation(); closeDealer(); return; }
       var sdo = $('#stats-dash-overlay.visible'); if (sdo && typeof closeStatsDash === 'function') { e.preventDefault(); e.stopImmediatePropagation(); closeStatsDash(); return; }
@@ -642,6 +664,12 @@
       e.preventDefault(); e.stopImmediatePropagation(); $('[data-player-exit]',sleeveWallCache.shell).click(); return;
     }
     if (keysEl && keysEl.classList.contains('on') && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); keysEl.classList.remove('on'); return; }
+    if (e.key === 'Escape' && e.target.dataset && e.target.dataset.rfSg && e.target.getAttribute('aria-expanded') === 'true') return;
+    if (e.key === 'Escape' && room.classList.contains('open') && (room.classList.contains('rf-finding') || room.classList.contains('rf-trail-open'))) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      var button = room.classList.contains('rf-finding') ? '.rf-findbtn' : '.rf-trailbtn';
+      barFind(false); setTrail(false); $(button, room).focus(); return;
+    }
     if (e.key === 'Escape' && room.classList.contains('open')) { e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); if (namedBin(current)) shopReturn(); else shut(); return; }
     if (current && current.t === 'wall' && e.target.closest && e.target.closest('.rf-sleeve-wall')) return;
     if (namedBin(current) && /^Arrow/.test(e.key)) return;
@@ -651,14 +679,18 @@
       if (e.key === 'Escape' && (e.target.id === 'search' || e.target.id === 'mobile-search') && e.target.value) { e.preventDefault(); e.stopImmediatePropagation(); e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); }
       return;
     }
-    if (!body.classList.contains('rf') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target.closest && e.target.closest('button,a,[role=button],summary,dialog,.dlr-overlay,.stats-dash-overlay')) return;
-    if (e.key === '/') { var s2 = searchInput(); if (s2) { e.preventDefault(); s2.focus(); s2.select(); } return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '/' && !$('.gh-detail.open,.dlr-overlay.open,.stats-dash-overlay.visible,dialog[open]')) {
+      var s2 = searchInput(); if (s2) { e.preventDefault(); s2.focus(); s2.select(); } return;
+    }
+    if (!body.classList.contains('rf')) return;
+    if (e.target.closest && e.target.closest('button,a,[role=button],summary,dialog,.dlr-overlay,.stats-dash-overlay,th.sortable')) return;
     if ((e.key === 'f' || e.key === 'F') && room.classList.contains('open') && !phone()) { e.preventDefault(); toggleFull(); return; }
-    if (room.classList.contains('open') && !wide()) return;
     if (e.key === '?') { e.preventDefault(); e.stopImmediatePropagation(); keysCard(); return; }
+    if (room.classList.contains('open') && (!wide() || fullRoom)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
       e.preventDefault(); e.stopImmediatePropagation();
+      if (!filtered.length) return;
       var n = sel == null ? 0 : Math.max(0, Math.min(filtered.length - 1, sel + (e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1)));
       select(n, true); return;
     }
@@ -711,7 +743,7 @@
   }
   if (window.showSimilar) { var oSS = window.showSimilar; window.showSimilar = function (n) { caseOf[String(n || '').toLowerCase()] = n; return oSS.apply(this, arguments); }; }
   var srch0 = $('#search'); if (srch0) srch0.addEventListener('input', function () { if (srch0.value) caseOf[srch0.value.toLowerCase()] = srch0.value; });
-  if (window.applyFilters) { var oAF = window.applyFilters; window.applyFilters = function () { var sig0 = filtSig(), r = oAF.apply(this, arguments); paintFilters(); if (filtSig() !== sig0 || lastSig !== sig0) { var twT = $('#table-wrap'); if (twT && !snap) twT.scrollTop = 0; } lastSig = filtSig(); return r; }; }
+  if (window.applyFilters) { var oAF = window.applyFilters; window.applyFilters = function () { var sig0 = filtSig(), r = oAF.apply(this, arguments); paintFilters(); if (filtSig() !== sig0 || lastSig !== sig0) { var twT = $('#table-wrap'); if (twT) twT.scrollTop = 0; } lastSig = filtSig(); return r; }; }
   var lastSig = '';
   function filtSig() { try { return JSON.stringify([F.search, F.mood, F.quick, F.timeDays, [].concat(Array.from(F.crates), Array.from(F.vibes), Array.from(F.decades), Array.from(F.genres), Array.from(F.tags), Array.from(F.eras), Array.from(F.subgenres)), typeof sorted_key !== 'undefined' ? sorted_key + sdir : '', ($('.bpm-zone.active') || {}).textContent || '']); } catch (e) { return ''; } }
   /* Credits in the list: a search for someone credited on records brings those records' tracks in too. */
@@ -797,7 +829,9 @@
   (function () {
     var tw = $('#table-wrap'), last = 0;
     function onScroll(y) {
-      if (!phone() || body.classList.contains('rf-room-open')) return;
+      // Hash restoration briefly scrolls the list to zero. Folding the toolbar
+      // during that transient scroll moves the target by a row and a half.
+      if (!phone() || body.classList.contains('rf-room-open') || cameFromRow) return;
       if (y < 30) body.classList.remove('rf-compact');
       else if (y > last + 12) body.classList.add('rf-compact');
       else if (y < last - 24) body.classList.remove('rf-compact');
@@ -841,6 +875,37 @@
     var brand = $('.music-brand', nav);
     if (brand && brand.nextSibling) nav.insertBefore(sw, brand.nextSibling); else nav.insertBefore(sw, nav.firstChild);
     sw.appendChild(search);
+    var launch = doc.createElement('button');
+    launch.className = 'rf-launch-search'; launch.type = 'button';
+    launch.title = 'Search the full archive (/)'; launch.setAttribute('aria-label', 'Search the full archive');
+    launch.innerHTML = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="m12 12 5.5 5.5"/></svg><span>Search the archive</span><kbd>/</kbd>';
+    launch.onclick = function () { var field = searchInput(); if (field) { field.focus(); field.select(); } };
+    nav.insertBefore(launch, sw);
+    var sidePanel = $('.sidebar'), mobileToggle = $('#mobile-toggle');
+    if (sidePanel && mobileToggle) {
+      sidePanel.id = sidePanel.id || 'archive-sidebar';
+      var filters = doc.createElement('button');
+      filters.type = 'button'; filters.className = 'rf-side-toggle';
+      filters.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M6 2v12"/></svg>Filters';
+      nav.insertBefore(filters, sw);
+      [filters, mobileToggle].forEach(function (el) { el.setAttribute('aria-controls', sidePanel.id); });
+      function markFilters() {
+        var shown = !body.classList.contains('rf-side-hidden');
+        filters.setAttribute('aria-expanded', String(shown));
+        filters.title = shown ? 'Hide filters to give the list more room' : 'Show filters';
+        mobileToggle.setAttribute('aria-expanded', String(sidePanel.classList.contains('open')));
+      }
+      filters.onclick = function () { body.classList.toggle('rf-side-hidden'); markFilters(); };
+      new MutationObserver(markFilters).observe(sidePanel, { attributes:true, attributeFilter:['class'] });
+      markFilters();
+      mobileToggle.setAttribute('role','button');
+      [mobileToggle].concat($$('#table-wrap th.sortable')).forEach(function (el) {
+        el.tabIndex = 0;
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); el.click(); }
+        });
+      });
+    }
     search.setAttribute('placeholder', 'Search artist, track or album');
     sw.insertAdjacentHTML('beforeend', '<kbd>/</kbd>');
     var about = $('.about-link'); if (about) { about.classList.add('rf-about'); about.textContent = 'About'; nav.appendChild(about); }
@@ -874,7 +939,19 @@
   $$('.main-area > div').forEach(function (d) { if (/^Try today:/.test(d.textContent)) tryEl = d; });
   if (tryEl && statsBar) { tryEl.classList.add('rf-try'); statsBar.appendChild(tryEl); }
   function fitStats() { if (!statsBar) return; statsBar.classList.remove('rf-wrap'); if (statsBar.scrollWidth > statsBar.clientWidth + 2) statsBar.classList.add('rf-wrap'); }
-  if (statsBar) { new ResizeObserver(fitStats).observe(statsBar); new MutationObserver(fitStats).observe(statsBar, { childList: true, subtree: true, characterData: true }); }
+  if (statsBar) {
+    // Wrapping changes the bar's own height. Measure after the resize pass and
+    // ignore height-only notifications to avoid repeatedly shifting the list.
+    var statsFrame = 0, statsWidth = -1;
+    function scheduleStats() {
+      if (!statsFrame) statsFrame = requestAnimationFrame(function () { statsFrame = 0; fitStats(); });
+    }
+    new ResizeObserver(function (entries) {
+      var width = entries[0].contentRect.width;
+      if (width !== statsWidth) { statsWidth = width; scheduleStats(); }
+    }).observe(statsBar);
+    new MutationObserver(scheduleStats).observe(statsBar, { childList: true, subtree: true, characterData: true });
+  }
   /* sidebar order: BPM zones and Vinyl only directly under Browse */
   var side = $('.sidebar');
   if (side) {
@@ -918,24 +995,33 @@
   /* ---------- the data room ---------- */
   var room = doc.createElement('aside');
   room.className = 'rf-room'; room.setAttribute('aria-hidden', 'true'); room.setAttribute('aria-label', 'Collection page');
-  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><button type="button" class="rf-nav rf-trailbtn" data-nav="trail" aria-label="Where you have been" title="Where you have been"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><b></b></button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-findbtn" data-nav="find" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="rf-barfind" hidden><input type="search" class="rf-barfind-i" placeholder="Search artists, records, players" aria-label="Search" autocomplete="off"></div><button type="button" class="rf-nav rf-fullbtn" data-nav="full" aria-label="Full screen" title="Full screen (f)"></button><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-x" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
+  room.innerHTML = '<div class="rf-room-bar"><button type="button" class="rf-nav rf-home" data-nav="home" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.home + '<span>Back to the list</span></button><button type="button" class="rf-nav" data-nav="back" aria-label="Back" title="Back">‹</button><button type="button" class="rf-nav" data-nav="fwd" aria-label="Forward" title="Forward">›</button><button type="button" class="rf-nav rf-trailbtn" data-nav="trail" aria-label="Where you have been" title="Where you have been"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><b></b></button><nav class="rf-crumbs" aria-label="Trail"></nav><button type="button" class="rf-nav rf-findbtn" data-nav="find" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="rf-barfind" hidden><input type="search" class="rf-barfind-i" placeholder="Artist, track, record or credit" aria-label="Search" autocomplete="off"></div><button type="button" class="rf-nav rf-fullbtn" data-nav="full" aria-label="Full screen" title="Full screen (f)"></button><button type="button" class="rf-nav rf-linkbtn" data-nav="link" aria-label="Copy a link to this page" title="Copy a link to this page">' + SVG.link + '</button><button type="button" class="rf-x" aria-label="Back to the list" title="Back to the list (Esc)">' + SVG.x + '</button></div><div class="rf-room-body" tabindex="-1"></div>';
   body.appendChild(room);
   var roomBody = $('.rf-room-body', room), crumbs = $('.rf-crumbs', room);
+  function setTrail(on) {
+    room.classList.toggle('rf-trail-open', on);
+    $('.rf-trailbtn', room).setAttribute('aria-expanded', String(on));
+    if (on) { var active = $('.rf-c.is-on', crumbs); if (active) active.scrollIntoView({ block: 'nearest' }); }
+  }
   function barFind(on) {
     var bf = $('.rf-barfind', room), i = bf && $('input', bf); if (!bf) return;
     bf.hidden = !on; room.classList.toggle('rf-finding', !!on);
-    if (on) { i.value = ''; setTimeout(function () { i.focus(); }, 30); }
+    $('.rf-findbtn', room).setAttribute('aria-expanded', String(!!on));
+    if (on) { i.value = ''; i.focus(); }
   }
   var stack = [], pos = -1, current = null, pushed = 0, closing = false, view = 'records', sortBy = '', showAll = false;
-  function open() { room.classList.add('open'); room.setAttribute('aria-hidden', 'false'); body.classList.add('rf-room-open'); body.classList.toggle('rf-split', wide()); paintFull(); paintBar(); }
-  window.addEventListener('resize', function () { body.classList.toggle('rf-split', wide()); paintBar(); });
+  function open() { room.classList.add('open'); room.setAttribute('aria-hidden', 'false'); body.classList.add('rf-room-open'); paintFull(); paintBar(); }
+  window.addEventListener('resize', paintBar);
   var setFromRoom = false;
   var BASE_TITLE = document.title;
-  var cameFromRow = null;
+  var cameFromRow = null, afterListReturn = null;
   function afterClose() {
     document.title = BASE_TITLE;
     restoreList();
-    if (cameFromRow != null) setTimeout(function () { var r = $('#tbody tr[data-i="' + cameFromRow + '"]'); if (r) r.classList.add('rf-came'); }, 60);
+    if (afterListReturn) {
+      var fn = afterListReturn; afterListReturn = null;
+      requestAnimationFrame(function () { if (!current) fn(); });
+    }
     if (phone() && setFromRoom && sb && sb.classList.contains('visible') && !sb.classList.contains('minimised') && typeof toggleSetMinimise === 'function') toggleSetMinimise();
     setFromRoom = false;
   }
@@ -943,7 +1029,7 @@
   function shut(keepUrl) {
     if(longTakeView) longTakeView.stop();
     if (!room.classList.contains('open')) return;
-    room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open');
+    room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split');
     current = null; barFind(false);
     if (snEl && snEl.classList.contains('on')) closeSleeve(true);
     if (pushed > 0) { closing = true; pendingClose = true; var n = pushed; pushed = 0; history.go(-n); setTimeout(function () { if (pendingClose) { pendingClose = false; afterClose(); } }, 400); }
@@ -975,8 +1061,16 @@
   window.addEventListener('popstate', function (ev) {
     rememberBin();
     var s = ev.state && ev.state.rf;
-    if (!s && !closing) { var dm = String(location.hash || '').match(/[#&]room=([a-z]+):([^&]+)/); if (dm) s = { pos: 0, e: entry(dm[1], decodeURIComponent(dm[2])) }; }
-    if (closing) { closing = false; fixUrl(null); return; }
+    if (!s && !closing) {
+      var dm = String(location.hash || '').match(/[#&]room=([a-z]+):([^&]+)/);
+      if (dm) { try { s = { pos: 0, e: entry(dm[1], decodeURIComponent(dm[2])) }; } catch (err) {} }
+    }
+    if (closing) {
+      closing = false;
+      // A filter, search or jump chosen on the page must survive history.go.
+      if (keepList && typeof window.pushState === 'function') window.pushState();
+      fixUrl(null); return;
+    }
     if (s && s.e) {
       if (!stack[s.pos] || !same(stack[s.pos], s.e)) { stack = stack.slice(0, s.pos); stack[s.pos] = s.e; }
       pushed = Math.max(0, pushed + (s.pos - pos)); pos = s.pos; current = stack[pos];
@@ -984,7 +1078,7 @@
     } else if (room.classList.contains('open')) {
       if (typeof digDeckOpen === 'function' && digDeckOpen()) closeDigDeck(false);
       closeSleeve(true); displayedFloor = null;
-      room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open'); current = null; pushed = 0; fixUrl(); afterClose(); }
+      room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split'); current = null; pushed = 0; fixUrl(); afterClose(); }
   });
   room.addEventListener('click', function (e) {
     var t = e.target;
@@ -992,8 +1086,8 @@
     if (nav) {
       var k = nav.dataset.nav;
       if (k === 'link') { shareLink(); return; }
-      if (k === 'find') { room.classList.remove('rf-trail-open'); barFind($('.rf-barfind', room).hidden); return; }
-      if (k === 'trail') { barFind(false); room.classList.toggle('rf-trail-open'); return; }
+      if (k === 'find') { setTrail(false); barFind($('.rf-barfind', room).hidden); return; }
+      if (k === 'trail') { barFind(false); setTrail(!room.classList.contains('rf-trail-open')); return; }
       if (snEl && snEl.classList.contains('on') && (k === 'back' || k === 'home') && !(current && current.t === 'jacket')) { closeSleeve(true); if (k === 'back') return; }
       if (k === 'full') { toggleFull(); return; }
       if (k === 'home') shut(); else if (k === 'back' && pos > 0) history.back(); else if (k === 'fwd' && pos < stack.length - 1) history.forward();
@@ -1019,10 +1113,10 @@
       else if (k2 === 'cratepage') go('crate', v);
       else if (k2 === 'walk') { loadNotes().then(function () { openWalk(v); }); }
       else if (k2 === 'sleeve') { if (floorEntry(current)) shopNotes(v); else openSleeve(v); }
-      else if (k2 === 'yearjump') { keepList = true; snap = null; yearJump(+v); }
+      else if (k2 === 'yearjump') { keepList = true; yearJump(+v); }
       else if (k2 === 'addtrack') { var tA = DATA[+v]; if (tA) { if (!(sb && sb.classList.contains('visible'))) setFromRoom = true; addToSet(tA); } }
-      else if (k2 === 'filter-artist') { keepList = true; snap = null; showSimilar(v); if (!wide()) shut(); }
-      else if (k2 === 'dig') { keepList = true; digDeeper(v); if (!wide()) shut(); }
+      else if (k2 === 'filter-artist') { keepList = true; showSimilar(v); if (!wide() || fullRoom) shut(); }
+      else if (k2 === 'dig') { keepList = true; digDeeper(v); if (!wide() || fullRoom) shut(); }
       else if (k2 === 'map') { openArtistMap(v); }
       else if (k2 === 'jump') { keepList = true; if (wallOn) setWall(false); jumpTo(+v); }
       else if (k2 === 'view') { view = v; render(current); }
@@ -1030,11 +1124,11 @@
       else if (k2 === 'more') { showAll = true; render(current); }
       else if (k2 === 'rediscover') { if (typeof showRediscover === 'function') { shut(); setTimeout(showRediscover, 60); } }
       else if (k2 === 'scrollto') { var stt = $(v, roomBody); if (stt) stt.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-      else if (k2 === 'credlist') { keepList = true; snap = null; delete credOff[norm(v)]; caseOf[String(v).toLowerCase()] = v; var sI = $('#search'); sI.value = v; var mI = $('#mobile-search'); if (mI) mI.value = v; F.search = String(v).toLowerCase(); applyFilters(); if (!wide()) shut(); }
+      else if (k2 === 'credlist') { keepList = true; delete credOff[norm(v)]; caseOf[String(v).toLowerCase()] = v; var sI = $('#search'); sI.value = v; var mI = $('#mobile-search'); if (mI) mI.value = v; F.search = String(v).toLowerCase(); applyFilters(); if (!wide() || fullRoom) shut(); }
       else if (k2 === 'credits') { var x = g.parentNode.querySelector('.rf-cr-more'); if (x) { x.hidden = !x.hidden; g.textContent = x.hidden ? g.dataset.l : 'Fewer'; } }
       else if (k2 === 'band') { room.classList.toggle('rf-band-open'); }
       else if (k2 === 'recopen') { openRec(g); }
-      else if (chipFor[k2]) { keepList = true; applyChip(k2, v); if (!wide()) shut(); }
+      else if (chipFor[k2] && applyChip(k2, v)) { keepList = true; if (!wide() || fullRoom) shut(); }
       return;
     }
     var p = t.closest('.rf-play'); if (p) { e.preventDefault(); if (p.dataset.q) playQueue(JSON.parse(p.dataset.q), +(p.dataset.qi || 0)); return; }
@@ -1042,10 +1136,17 @@
   });
   function jumpTo(i) {
     var t = DATA[i]; if (!t) return;
-    var k = filtered.indexOf(t);
-    if (k < 0) { var s = $('#search'); s.value = t.t; s.dispatchEvent(new Event('input', { bubbles: true })); if (F.search !== t.t.toLowerCase()) { F.search = t.t.toLowerCase(); applyFilters(); } k = filtered.indexOf(t); }
-    if (!wide()) shut();
-    setTimeout(function () { if (k >= 0) select(k, 'center'); }, 30);
+    if (filtered.indexOf(t) < 0) {
+      var s = $('#search'); s.value = t.t;
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function reveal() {
+      var target = filtered.indexOf(t);
+      if (target >= 0) select(target, 'center');
+      else flash('Clear the other filters to see this track');
+    }
+    if (!wide() || fullRoom) { afterListReturn = reveal; shut(); }
+    else reveal();
   }
 
   var CNT = {}, YEARS = null;
@@ -1321,7 +1422,7 @@
   var bandFor = null;
   function render(s) {
     if (s !== bandFor) { room.classList.remove('rf-band-open'); bandFor = s; }
-    room.classList.remove('rf-trail-open');
+    setTrail(false);
     barFind(false);
     if (s.t === "take") return renderLongTake(s);
     if (longTakeView) longTakeView.stop();
@@ -1351,12 +1452,11 @@
   }
   function label(e) { if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
-    var path = stack.slice(0, pos + 1);
+    var path = stack;
     var KIND = { artist: 'Artist', record: 'Record', person: 'Credits', label: 'Label', year: 'Released', track: 'Track', playlist: 'Playlist', crate: 'Crate', lyear: 'Your year', day: 'Day', week: 'Week', month: 'Month', season: 'Season', drift: 'Chart', issues: 'Your years', index: 'Browse', remember: 'Remember', night: 'Plan', wall: 'Wall', flip: 'Shelf', shop: 'Shelf' };
-    path = stack;
     crumbs.innerHTML = '<a href="#" class="rf-c rf-c-list" title="Back to the list">List</a>' + path.map(function (c, i) {
       var k = KIND[c.t] ? '<i class="rf-ck">' + KIND[c.t] + '</i>' : '';
-      return '<span class="rf-cs' + (i > pos ? ' is-ahead' : '') + '">/</span>' + (i === pos ? '<span class="rf-c is-on">' + k + E(label(c)) + '</span>' : '<a href="#" class="rf-c' + (i > pos ? ' is-ahead' : '') + '" data-pos="' + i + '" title="' + (i > pos ? 'Forward to ' : 'Back to ') + E(label(c)) + '">' + k + E(label(c)) + '</a>');
+      return '<span class="rf-cs' + (i > pos ? ' is-ahead' : '') + '">/</span>' + (i === pos ? '<span class="rf-c is-on" aria-current="page">' + k + E(label(c)) + '</span>' : '<a href="#" class="rf-c' + (i > pos ? ' is-ahead' : '') + '" data-pos="' + i + '" title="' + (i > pos ? 'Forward to ' : 'Back to ') + E(label(c)) + '">' + k + E(label(c)) + '</a>');
     }).join('');
     var tb = $('.rf-trailbtn b', room); if (tb) tb.textContent = stack.length > 1 ? String(stack.length) : '';
     var b = $('[data-nav="back"]', room), f = $('[data-nav="fwd"]', room);
@@ -1906,13 +2006,14 @@
     var tw = $('#table-wrap'), phoneNow = innerWidth <= 900, show = !!tw && body.classList.contains('rf') && !body.classList.contains('rf-wall-on') && filtered.length > PAGE_SZ;
     if (show && !phoneNow) {
       var r = tw.getBoundingClientRect(), sb = tw.offsetWidth - tw.clientWidth, h = headH();
-      scrubEl.style.top = (r.top + h + 4) + 'px'; scrubEl.style.height = Math.max(60, r.height - h - 12) + 'px'; scrubEl.style.left = (r.right - sb - 26) + 'px'; scrubEl.style.right = 'auto'; scrubEl.style.bottom = 'auto';
+      scrubEl.style.top = (r.top + h + 23) + 'px'; scrubEl.style.height = Math.max(60, r.height - h - 50) + 'px'; scrubEl.style.left = (r.right - sb - 26) + 'px'; scrubEl.style.right = 'auto'; scrubEl.style.bottom = 'auto';
       show = r.height > 120;
     } else if (show) {
-      var r2 = tw.getBoundingClientRect(), ms = $('.rf-msearch'), top = (ms ? ms.getBoundingClientRect().bottom : 0) + 12;
+      var r2 = tw.getBoundingClientRect(), ms = $('.rf-msearch');
+      var top = Math.max(ms ? ms.getBoundingClientRect().bottom : 0, r2.top + headH()) + 28;
       scrubEl.style.top = top + 'px'; scrubEl.style.left = 'auto'; scrubEl.style.right = '2px'; scrubEl.style.height = 'auto';
       scrubEl.style.bottom = 'calc(var(--rf-player-h, 0px) + 16px)';
-      show = r2.top < innerHeight * 0.55;
+      show = r2.top < innerHeight * 0.55 && top < innerHeight - 100 && (scrubDrag || scrollY > 0 || winStart > 0);
     }
     scrubEl.classList.toggle('is-on', show);
     if (show && !scrubDrag) { var n = Math.max(1, filtered.length - 1), f = Math.min(1, firstVisibleIndex() / n); scrubThumb.style.top = (f * 100) + '%'; }
@@ -2436,6 +2537,13 @@
     var out = [];
     var ai = artistIndex(); Object.keys(ai).forEach(function (k) { out.push({ t: 'artist', v: artistName[k] || k, n: artistName[k] || k, c: ai[k].length, u: 'track' }); });
     var al = albumIndex(); Object.keys(al).forEach(function (k) { var t = DATA[al[k][0]]; if (!t.al) return; out.push({ t: 'record', v: recordId(t), n: t.al, by: primary(t), c: al[k].length, u: 'track', one: normTitle(t.al) === normTitle(t.t) }); });
+    var seenTracks = new Set();
+    DATA.forEach(function (t, i) {
+      var id = trackRef(t, i);
+      if (!t.t || seenTracks.has(id)) return;
+      seenTracks.add(id);
+      out.push({ t: 'track', v: id, n: t.t, by: primary(t), c: 0, year: yr(t) });
+    });
     var cr = {}; DATA.forEach(function (t) { (t.c || []).forEach(function (c) { cr[c] = (cr[c] || 0) + 1; }); }); Object.keys(cr).forEach(function (c) { out.push({ t: 'crate', v: c, n: c, c: cr[c], u: 'track' }); });
     if (NOTES) {
       Object.keys(NOTES.labels).forEach(function (k) { var e = NOTES.labels[k]; out.push({ t: 'label', v: e.name, n: e.name, c: Object.keys(e.keys).length, u: 'record' }); });
@@ -2443,17 +2551,28 @@
       sgNotesDone = true;
     }
     if (LEDGER) { LEDGER.names.forEach(function (nm) { out.push({ t: 'playlist', v: nm, n: nm, c: Object.keys(LEDGER.byName[nm]).length, u: 'track' }); }); sgLedgerDone = true; }
-    out.forEach(function (o) { o.k = norm(o.n); });
+    out.forEach(function (o) { o.k = norm(o.n); if (o.by) o.artistKey = norm(o.by); });
     return out;
   }
-  var SGKIND = { wall: 'Your shelf', take: 'Film', shop: 'Your shelf', flip: 'Your shelf', index: 'Browse', contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
-  var SGPRI = { artist: 0, playlist: 1, label: 1, record: 2, crate: 3, person: 4 };
+  var SGKIND = { track: 'Track', wall: 'Your shelf', take: 'Film', shop: 'Your shelf', flip: 'Your shelf', index: 'Browse', contents: 'Guide', start: 'Guide', night: 'Plan', issues: 'Your years', drift: 'Chart', playlist: 'Playlist', artist: 'Artist', record: 'Record', label: 'Label', person: 'Credits', crate: 'Crate', year: 'Released', lyear: 'Your year' };
+  var SGPRI = { artist: 0, playlist: 1, label: 1, track: 2, record: 3, crate: 4, person: 5 };
   function sgFind(q) {
     var k = norm(q); if (k.length < 2) return [];
     if (!SGIDX || (!sgNotesDone && NOTES) || (!sgLedgerDone && LEDGER)) SGIDX = sgIndex();
-    var hits = [];
+    var hits = [], words = k.split(' ');
     SGIDX.forEach(function (o) {
       var r = o.k === k ? 0 : o.k.indexOf(k) === 0 ? 1 : o.k.indexOf(' ' + k) >= 0 ? 2 : -1;
+      // Allow artist and title fragments in either order without burying exact matches.
+      if (r < 0 && words.length > 1 && o.artistKey) {
+        var title = false, artist = false;
+        for (var j = 0; j < words.length; j++) {
+          var inTitle = o.k.indexOf(words[j]) >= 0, inArtist = o.artistKey.indexOf(words[j]) >= 0;
+          if (!inTitle && !inArtist) return;
+          title = title || inTitle;
+          artist = artist || inArtist;
+        }
+        if (title && artist) r = 3;
+      }
       if (r >= 0) hits.push([r, SGPRI[o.t], -o.c, o]);
     });
     hits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
@@ -2473,56 +2592,83 @@
   function sgMount(input, host) {
     if (!input || !host || input.dataset.rfSg) return;
     input.dataset.rfSg = '1';
-    var box = doc.createElement('div'); box.className = 'rf-suggest'; box.setAttribute('role', 'listbox'); box.hidden = true; host.appendChild(box);
-    var hi = -1, items = [], tmr = null, before = '';
+    var box = doc.createElement('div'), id = 'rf-suggestions-' + (input.id || 'page');
+    box.id = id; box.className = 'rf-suggest'; box.setAttribute('role', 'listbox'); box.hidden = true; host.appendChild(box);
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-label', 'Search artists, tracks, records and credits');
+    input.setAttribute('aria-controls', id); input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
+    var hi = -1, items = [], tmr = 0, before = '', pending = 0;
     function paint() {
-      box.querySelectorAll('.rf-sg-i').forEach(function (a, i) { a.classList.toggle('is-hi', i === hi); a.setAttribute('aria-selected', String(i === hi)); });
+      input.removeAttribute('aria-activedescendant');
+      box.querySelectorAll('[role="option"]').forEach(function (a, i) {
+        a.classList.toggle('is-hi', i === hi); a.setAttribute('aria-selected', String(i === hi));
+        if (i === hi) {
+          input.setAttribute('aria-activedescendant', a.id);
+          a.scrollIntoView({block: 'nearest', inline: 'nearest'});
+        }
+      });
     }
-    function hide() { box.hidden = true; hi = -1; }
+    function hide() {
+      clearTimeout(tmr); pending++; box.hidden = true; hi = -1;
+      input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+    }
     function update() {
-      var q = input.value || '';
-      if (doc.activeElement !== input) { hide(); return; }
-      if (!NOTES) loadNotes().then(function () { if (input.value) update(); });
-      if (!LEDGER) loadLedger().then(function () { if (input.value) update(); });
+      var q = input.value || '', serial = ++pending;
+      if (doc.activeElement !== input || q.trim().length < 2) { hide(); return; }
+      if (!NOTES || !LEDGER) Promise.all([loadNotes(), loadLedger()]).then(function () {
+        if (pending === serial && hi === -1 && input.value === q) update();
+      });
       items = sgFind(q);
-      if (!items.length) { hide(); return; }
-      box.innerHTML = '<div class="rf-sg-h">Pages</div>' + items.map(function (o, i) {
-        var sub = o.t === 'record' && o.by ? o.by : '', cnt = o.c ? fmt(o.c) + ' ' + (o.u === 'record' ? (o.c === 1 ? 'record' : 'records') : (o.c === 1 ? 'track' : 'tracks')) : '';
-        return '<a href="#" class="rf-sg-i" role="option" data-i="' + i + '"><span class="rf-sg-k">' + (o.t === 'record' && o.c === 1 && o.one ? 'Single' : SGKIND[o.t]) + '</span><span class="rf-sg-n">' + E(o.n) + (sub ? ' <em>' + E(sub) + '</em>' : '') + '</span><small>' + cnt + '</small></a>';
-      }).join('') + '<div class="rf-sg-f">Enter filters the list to “' + E(q.trim()) + '”' + (credPeople(q).length ? ', with the records they are credited on' : '') + ' · ↓ to open a page</div>';
-      hi = -1; box.hidden = false;
+      var list = input.classList.contains('rf-barfind-i') ? 'Search the list' : 'Show ' + plural(filtered.length, 'track');
+      box.innerHTML = items.map(function (o, i) {
+        var cnt = o.t === 'track' ? o.year || '' : o.c ? plural(o.c, o.u === 'record' ? 'record' : 'track') : '';
+        return '<div id="' + id + '-' + i + '" class="rf-sg-i" role="option" data-i="' + i + '"><span class="rf-sg-k">' + (o.t === 'record' && o.c === 1 && o.one ? 'Single' : SGKIND[o.t]) + '</span><span class="rf-sg-n">' + E(o.n) + (o.by ? ' <em>' + E(o.by) + '</em>' : '') + '</span><small>' + cnt + '</small></div>';
+      }).join('') + '<div id="' + id + '-list" class="rf-sg-f" role="option" data-i="' + items.length + '">' + list + ' for “' + E(q.trim()) + '”' + (credPeople(q).length ? ', including credits' : '') + '<span class="rf-sg-enter">Enter</span></div>';
+      hi = -1; box.hidden = false; box.scrollTop = 0; input.setAttribute('aria-expanded', 'true'); paint();
+    }
+    function commit() {
+      var v = input.value.trim();
+      hide(); input.blur();
+      if (input.classList.contains('rf-barfind-i')) {
+        var target = $('#search'); target.value = v;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (room.classList.contains('open')) { keepList = true; shut(); }
+      if (phone()) window.scrollTo(0, 0);
     }
     function pick(i) {
-      var o = items[i]; if (!o) return;
+      var o = items[i];
+      if (!o) { commit(); return; }
       hide(); input.blur();
       if (input.value !== before) { input.value = before; input.dispatchEvent(new Event('input', { bubbles: true })); }
       go(o.t, o.v);
     }
-    input.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(update, 90); });
-    input.addEventListener('focus', function () { before = input.value; loadNotes().then(function () { if (doc.activeElement === input && input.value) update(); }); if (input.value) update(); });
-    input.addEventListener('blur', function () { setTimeout(hide, 160); });
+    input.addEventListener('input', function () { hide(); tmr = setTimeout(update, 90); });
+    input.addEventListener('focus', function () { before = input.value; if (input.value) update(); });
+    input.addEventListener('blur', hide);
     input.addEventListener('keydown', function (e) {
-      if (box.hidden) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + items.length + 1) % (items.length + 1); if (hi === items.length) hi = -1; paint(); }
-      else if (e.key === 'Enter') { if (hi >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(hi); } else hide(); }
-      else if (e.key === 'Escape') hide();
+      if (e.isComposing) return;
+      if (e.key === 'Enter') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!box.hidden && hi >= 0) pick(hi); else commit();
+      } else if (!box.hidden && e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation(); hide();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (box.hidden) { clearTimeout(tmr); update(); }
+        if (box.hidden) return;
+        e.preventDefault();
+        var size = items.length + 1;
+        hi = (hi < 0 && e.key === 'ArrowUp') ? size - 1 : (hi + (e.key === 'ArrowDown' ? 1 : -1) + size) % size;
+        paint();
+      }
     });
     box.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    box.addEventListener('click', function (e) { var a = e.target.closest('.rf-sg-i'); if (!a) return; e.preventDefault(); pick(+a.dataset.i); });
+    box.addEventListener('click', function (e) { var a = e.target.closest('[role="option"]'); if (!a) return; e.preventDefault(); pick(+a.dataset.i); });
   }
   function sgInit() {
     sgMount($('#search'), $('.rf-navsearch')); sgMount($('#mobile-search'), $('.rf-msearch'));
-    var bi = $('.rf-barfind-i', room); if (bi) sgMount(bi, $('.rf-barfind', room));
-    [$('#search'), $('#mobile-search'), bi].forEach(function (inp) {
-      if (!inp || inp.dataset.rfEnter) return; inp.dataset.rfEnter = '1';
-      inp.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' || !room.classList.contains('open')) return;
-        var box = inp.parentNode && $('.rf-suggest', inp.parentNode); if (box && !box.hidden && $('.rf-sg-i.is-hi', box)) return;
-        e.preventDefault(); var v = inp.value.trim();
-        if (inp === bi) { var s0 = $('#search'), m0 = $('#mobile-search'); s0.value = v; if (m0) m0.value = v; caseOf[v.toLowerCase()] = v; F.search = v.toLowerCase(); applyFilters(); }
-        keepList = true; snap = null; inp.blur(); shut();
-      });
-    });
+    sgMount($('.rf-barfind-i', room), $('.rf-barfind', room));
   }
   sgInit(); setTimeout(sgInit, 1600);
   var TIPS = { 'Full archive A–Z': 'Every track, A to Z by artist, with the filters cleared', 'Last 30 days': 'Tracks added in the last 30 days', 'Last 60 days': 'Tracks added in the last 60 days', 'Last 90 days': 'Tracks added in the last 90 days', 'This year': 'Tracks added this year',
@@ -5902,7 +6048,7 @@
     setTimeout(function () {
       var k = -1; for (var j = 0; j < filtered.length; j++) { if (+yr(filtered[j]) === y) { k = j; break; } }
       if (k < 0) { flash('No ' + y + ' tracks in the list as it is filtered'); return; }
-      if (!wide()) shut();
+      if (!wide() || fullRoom) shut();
       jumpToIndex(k); setTimeout(function () { select(k, 'center'); }, 80);
     }, 80);
   }
@@ -6088,6 +6234,7 @@
   try { var fv = localStorage.getItem('rf_full'); if (fv != null) fullRoom = fv === '1'; } catch (e) {}
   function paintFull() {
     body.classList.toggle('rf-room-full', fullRoom && !phone());
+    body.classList.toggle('rf-split', !fullRoom && wide() && room.classList.contains('open'));
     var b = $('.rf-fullbtn', room);
     if (b) { b.innerHTML = (fullRoom ? SVG.contract : SVG.expand) + '<span>' + (fullRoom ? 'Side by side' : 'Full screen') + '</span>'; b.title = fullRoom ? 'Show the page side by side with the list (f)' : 'Show the page full screen (f)'; b.setAttribute('aria-label', fullRoom ? 'Show as a side panel' : 'Show full screen'); b.hidden = phone(); }
   }
@@ -6621,16 +6768,9 @@
     if (ls && /ab67616d0000(1e02|4851)/.test(ls.style.backgroundImage)) ls.style.backgroundImage = ls.style.backgroundImage.replace(/ab67616d0000(?:1e02|4851)/, 'ab67616d0000b273');
   }
 
-  /* ---------- seamless switching: Discover and Full archive in place, cross-faded; owners can reach Discover ---------- */
-  function vtSwap(fn) {
-    var calm = false; try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-    if (doc.startViewTransition && !calm) { try { doc.startViewTransition(fn); return; } catch (e) {} }
-    fn();
-  }
-  ['_ghExplore', '_ghBackHome'].forEach(function (k) {
-    var f = window[k]; if (typeof f !== 'function' || f._rf) return;
-    var g = function () { var a = arguments, me = this; vtSwap(function () { f.apply(me, a); }); }; g._rf = 1; window[k] = g;
-  });
+  /* Switch views synchronously. The scroll container changes from the page
+     to the track list. Deferring that change to a view transition can leave
+     Safari hit-testing the list at the previous page's scroll offset. */
   doc.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('.music-nav a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
     if ((a.getAttribute('href') || '') !== 'index.html') return; /* the brand and Discover */
@@ -6931,7 +7071,7 @@
       }
       return r;
     };
-    g._rfh = 1; g._rf = f._rf; window[k] = g;
+    g._rfh = 1; window[k] = g;
   });
   window.addEventListener('popstate', function (ev) {
     var st = ev.state || {}; if (st.rf || typeof window._ghBackHome !== 'function') return;
@@ -6943,4 +7083,192 @@
   doc.addEventListener('DOMContentLoaded', function () { setTimeout(function () { if (current && room.classList.contains('open') && !(history.state && history.state.rf)) { try { history.replaceState({ rf: { pos: pos, e: current } }, '', location.href); } catch (er) {} } }, 50); });
 
   window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
+})();
+
+/* Full archive toolbar. The original controls still own all filtering, navigation and playback. */
+(() => {
+  const one = s => document.querySelector(s);
+  const bar = one('.stats-bar'), row = one('.rf-ccrow'), sorts = one('.sort-controls');
+  if (!bar || !row || !sorts || one('#archive-tools-dialog') || !window.HTMLDialogElement?.prototype.showModal || !CSS.supports('container-type: inline-size')) return;
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'an-trigger';
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-controls', 'archive-tools-dialog');
+  trigger.setAttribute('aria-label', 'Archive tools');
+  trigger.title = 'Browse, filter and build sets';
+  trigger.innerHTML = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg><span>Tools</span>';
+
+  const dialog = document.createElement('dialog');
+  dialog.id = 'archive-tools-dialog';
+  dialog.setAttribute('aria-labelledby', 'an-heading');
+  dialog.innerHTML = `
+    <header><h2 id="an-heading">Archive tools</h2><button type="button" aria-label="Close archive tools">×</button></header>
+    <input type="search" aria-label="Find a tool" placeholder="Find a tool, e.g. playlists, vinyl or a mix" autocomplete="off" spellcheck="false">
+    <div class="an-results"></div>
+    <p role="status" hidden>No matching tools. Try “mix”, “labels” or “year”.</p>
+    <footer><span><kbd>/</kbd> Search music</span><span><kbd>?</kbd> Shortcuts</span><span><kbd>Esc</kbd> Close</span></footer>`;
+  const field = dialog.querySelector('input'), results = dialog.querySelector('.an-results');
+  const empty = dialog.querySelector('p');
+  document.body.append(dialog);
+  bar.append(trigger);
+
+  /* Shortcuts resolve at open time so labels, filters and available actions follow the current list. */
+  function build() {
+    results.replaceChildren();
+    function group(title) {
+      const section = document.createElement('section'), label = document.createElement('h3');
+      label.textContent = title;
+      section.append(label);
+      results.append(section);
+      return (selector, name, detail = '') => {
+        const feature = typeof selector === 'string' && selector.startsWith('go:');
+        const source = feature ? null : typeof selector === 'string' ? one(selector) : selector;
+        if (!feature && (!source || source.hidden || source.style.display === 'none')) return;
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = name || source.textContent.trim().replace(/\s+/g, ' ');
+        if (detail) {
+          const sub = document.createElement('small');
+          sub.textContent = detail;
+          item.append(sub);
+        }
+        if (feature) item.dataset.feat = selector;
+        else {
+          if (source.classList.contains('active')) item.setAttribute('aria-pressed', 'true');
+          item.addEventListener('click', () => { dialog.close(); source.click(); });
+        }
+        section.append(item);
+      };
+    }
+    const dig = group('Explore');
+    dig('go:index:playlists', 'Playlists', 'Revisit your track lists');
+    dig('go:index:crates', 'Crates', 'Explore by sound');
+    dig('go:index:labels', 'Labels', 'Find records by label');
+    dig('go:index:walk', 'Walk the map', 'Follow the links between artists');
+    dig('#btn-sleeve-wall', null, 'See your vinyl collection together');
+    dig('#btn-flip', null, 'Browse records one sleeve at a time');
+    dig('go:index:records', 'Sleeve notes', 'Credits, sides and pressings');
+
+    const mix = group('Listen & build');
+    mix('#btn-dealer', null, 'A mix from a mood, place or artist');
+    mix('#btn-night', null, 'Plan the music hour by hour');
+    mix('.cc-quick-actions [onclick="generateSet()"]', null, 'Build a set from the current list');
+    mix('.cc-quick-actions [onclick="shuffleFiltered()"]', null, 'Reorder the current list');
+    mix('.cc-quick-actions [href="gigs.html"]', 'Gig Radar', 'Upcoming shows in London');
+    mix('.rf-try > span:first-child', 'Try today', one('.rf-try b')?.textContent);
+    mix('#btn-contents', null, 'See the full guide to the archive');
+
+    const listen = group('Listening history');
+    listen('#btn-years', null, 'A music magazine for each year');
+    listen('#rediscover-btn', null, 'Old favourites you’ve left behind');
+    listen('go:drift:all', 'Taste drift', 'How your genres changed over time');
+    listen('.stats-hero', null, 'Charts, decades and listening habits');
+    listen('.rf-otd', 'On this day', one('.rf-otd b')?.textContent || 'Past plays on this date');
+    listen('.rf-about', 'About DJ Archive');
+
+    const filter = group('Filter the list');
+    filter('#btn-full-az', null, 'Clear filters and order by artist');
+    filter('#btn-back-recent');
+    row.querySelectorAll('.time-chip').forEach(c => {
+      const count = c.querySelector('.ct')?.textContent;
+      filter(c, c.firstChild.textContent.trim() + (count ? ' · ' + count + ' tracks' : ''));
+    });
+    filter('.cc-vinyl-link', 'Vinyl only');
+    const links = group('Music services');
+    links('#btn-spotify-connect');
+    if (one('#playlist-actions')?.style.display === 'flex') {
+      links('#playlist-actions .save-spotify');
+      links('#save-recent-btn');
+    }
+    links('#btn-match-spotify');
+    links('.cc-footer a[href*="discogs.com"]', 'Discogs collection ↗');
+    links('.cc-footer a[href^="spotify:"]', 'Spotify profile ↗');
+    const pills = one('#cc-recent-moods');
+    if (pills && pills.style.display !== 'none') {
+      const save = group('Save recent music to Spotify');
+      pills.querySelectorAll('button').forEach(el => save(el));
+    }
+  }
+
+  function search() {
+    const query = field.value.trim().toLowerCase().split(/\s+/);
+    for (const section of results.children) {
+      for (const item of section.querySelectorAll('button')) {
+        const words = [section.firstChild.textContent, item.textContent, item.lastChild.textContent].join(' ').toLowerCase();
+        item.hidden = !query.every(q => words.includes(q));
+      }
+      section.hidden = !section.querySelector('button:not([hidden])');
+    }
+    empty.hidden = !!results.querySelector('button:not([hidden])');
+    results.scrollTop = 0;
+  }
+  trigger.addEventListener('click', () => {
+    field.value = '';
+    build();
+    search();
+    dialog.showModal();
+    if (matchMedia('(pointer:fine)').matches) field.focus();
+  });
+  dialog.querySelector('header button').onclick = () => dialog.close();
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog) {
+      const r = dialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    }
+  });
+  /* The archive handles data-feat links in the document capture phase. */
+  window.addEventListener('click', e => {
+    if (dialog.open && e.target.closest('#archive-tools-dialog [data-feat]')) dialog.close();
+  }, true);
+  window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); });
+  field.addEventListener('input', search);
+  dialog.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); dialog.close(); return; }
+    const items = Array.from(results.querySelectorAll('button:not([hidden])'));
+    if (!items.length) return;
+    if (e.key === 'Enter' && e.target === field) {
+      e.preventDefault();
+      if (field.value.trim() && items.length === 1) items[0].click();
+      else items[0].focus();
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const i = items.indexOf(e.target);
+      if (e.key === 'ArrowUp' && i === 0) field.focus();
+      else items[e.key === 'ArrowDown' ? (i + 1) % items.length : i < 0 ? items.length - 1 : i - 1].focus();
+    }
+  });
+
+  /* Use a native sort picker when the full set of sort buttons will not fit. */
+  const picker = document.createElement('select');
+  picker.className = 'an-sort';
+  picker.setAttribute('aria-label', 'Sort tracks by');
+  const buttons = Array.from(sorts.querySelectorAll('[data-s]'));
+  for (const b of buttons) picker.add(new Option(b.textContent.trim(), b.dataset.s));
+  picker.add(new Option('Reverse order', 'reverse'));
+  sorts.after(picker);
+  picker.addEventListener('change', () => {
+    const target = picker.value === 'reverse' ? sorts.querySelector('.active') : buttons.find(b => b.dataset.s === picker.value);
+    if (target) target.click();
+  });
+  const chips = document.querySelectorAll('.time-chip, .sort-btn');
+  function sync() {
+    for (const c of chips) c.setAttribute('aria-pressed', String(c.classList.contains('active')));
+    const active = sorts.querySelector('.active');
+    if (active) picker.value = active.dataset.s;
+  }
+  const changes = new MutationObserver(sync);
+  for (const c of chips) {
+    c.tabIndex = 0;
+    c.setAttribute('role', 'button');
+    c.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); }
+    });
+    changes.observe(c, { attributes: true, attributeFilter: ['class'] });
+  }
+  sync();
+  bar.classList.add('an-ready');
 })();
