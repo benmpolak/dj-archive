@@ -99,15 +99,65 @@ function mountDirectory(s){
   },true);
   paint();
 }
+// A directory visit to a Discover shelf is still part of the same trip.
+// Keep filters and their scroll position in memory, outside the URL.
+var shelfVisits=new Map(),shelfSequence=0;
+function leaveForShelf(key){
+  if(current?.t!=='contents'||!window._ghBackHome)return;
+  rememberBin();
+  const id=++shelfSequence;
+  const state=history.state||{};
+  try{
+    history.replaceState({...state,rfDirectory:id},'',location.href);
+    history.pushState({rfView:'discover',rfShelf:key,fromTools:id},'',location.pathname+'?discover#shelf:'+key);
+  }catch(_){return;}
+  shelfVisits.set(id,{stack:stack.slice(),pos,pushed,origin:roomOrigin});
+  if(shelfVisits.size>8)shelfVisits.delete(shelfVisits.keys().next().value);
+  setTrail(false);barFind(false);unmountWiki();
+  room.classList.remove('open');room.setAttribute('aria-hidden','true');
+  body.classList.remove('rf-room-open','rf-split');
+  current=null;pushed=0;cameFromRow=null;roomOrigin=null;
+  doc.title=BASE_TITLE;
+  viewPop=true;
+  try{window._ghBackHome();}finally{viewPop=false;}
+}
+function backToDirectory(state){
+  const visit=shelfVisits?.get(state?.rfDirectory);
+  if(!visit)return;
+  stack=visit.stack.slice();pos=visit.pos;pushed=visit.pushed;roomOrigin=visit.origin;
+  cameFromRow=roomOrigin?.row||null;
+  if(body.classList.contains('guest-focus')){
+    viewPop=true;
+    try{window._ghExplore();syncScope();}finally{viewPop=false;}
+  }
+}
+function shelfReturn(target){
+  $('.ax-shelf-back')?.remove();
+  const from=shelfVisits?.get(history.state?.fromTools);
+  if(!from)return;
+  const b=doc.createElement('button'),g=from.stack[from.pos]?.tools?.cat;
+  b.type='button';b.className='ax-shelf-back';b.textContent='← Back to '+(g&&g!=='All'?g:'All tools');
+  b.onclick=()=>history.back();
+  if(target.tagName==='DETAILS')$('summary',target)?.after(b);
+  else target.prepend(b);
+}
+window.addEventListener('popstate',e=>{
+  $('.ax-shelf-back')?.remove();
+  if(e.state?.rfShelf)requestAnimationFrame(()=>{
+    if(!current&&history.state?.rfShelf===e.state.rfShelf)jumpShelf(e.state.rfShelf);
+  });
+});
 function jumpShelf(key){
   const selector={new:'.gh-shelf-first',style:'.gh-rifle',recent:'.gh-rotation[data-period="recent"]',long:'.gh-longview'}[key];
   if(!selector)return;
+  leaveForShelf(key);
   if(!body.classList.contains('guest-focus'))$('.music-nav a[href="index.html"]:not(.music-brand)')?.click();
   syncScope(); // Measure the Discover layout after leaving the track list.
   const node=$(selector, $('#guest-hero')||doc);
   if(!node)return;
   const target=node.closest('.gh-shelf')||node;
   if(node.matches('details'))node.open=true;
+  shelfReturn(target);
   target.tabIndex=-1;target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
 }

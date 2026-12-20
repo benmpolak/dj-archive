@@ -143,6 +143,22 @@ var wikiApi = (function () {
     form.onsubmit=ev=>{ev.preventDefault(); if(input.value.trim()) commit(input.value.trim());else input.focus();};
     input.focus();
   }
+  function revealSetBuilder(){
+    const reveal=()=>{
+      if(body.classList.contains('guest-focus')&&window._ghExplore)window._ghExplore();
+      if(sb?.classList.contains('minimised'))toggleSetMinimise();
+      sb?.scrollIntoView({block:'nearest'});
+      sb?.querySelector('.set-minimise')?.focus({preventScroll:true});
+    };
+    if(current&&room.classList.contains('open')){
+      setFromRoom=false;afterListReturn=reveal;shut();
+    }else reveal();
+  }
+  if(window.MusicHome)window.MusicHome.revealBuilder=revealSetBuilder;
+  if(window.MusicHome)window.MusicHome.toStudio = tracks => {
+    const route=tracks.map(t=>DATA.indexOf(t)).filter(i=>i>=0).map(i=>wikiStudioKey(i));
+    if(route.length)openPage('studio',-1,{source:'route',route});
+  };
   function tray() {
     const d=dialog('Picks','<div class="wk-pitems"></div>');
     function paint() {

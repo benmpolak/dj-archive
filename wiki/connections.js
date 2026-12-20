@@ -537,3 +537,81 @@ labViews.links = function(host, seed, s, X) {
     unsubscribe();host.removeEventListener('click',click);host.removeEventListener('input',onInput);host.removeEventListener('keydown',key);
   };
 };
+
+/* Keep a comparison in its browse entry. Suggestions remain an independent
+   list, so filtering them or returning from a route won't discard the pair. */
+function wikiCompareChooser(host,X,s,label){
+  const old=$('.cq-chooser',host), mine=label==='My links';
+  if(!mine&&label!=='Shared credits'){old?.remove();return;}
+  const filters=$('.db-filters',host);
+  if(!filters)return;
+  if(!mine)$('input',filters).placeholder='Filter suggested pairs';
+  if(old?.dataset.tab===label)return;
+  old?.remove();
+  const pair=s.comparePair||(s.comparePair=[-1,-1]);
+  const box=doc.createElement('section');
+  box.className='cq-chooser';
+  box.dataset.tab=label;
+  box.setAttribute('aria-label','Compare two records');
+  filters.before(box);
+  let side=-1;
+  const line=i=>X.cover(i,40)+'<span><b>'+E(DATA[i].t)+'</b><small>'+
+    E([primary(DATA[i]),DATA[i].al,yr(DATA[i])].filter(Boolean).join(' · '))+'</small></span>';
+  function paint(){
+    box.innerHTML='<div class="cq-grid">'+pair.map((i,j)=>{
+      const name=j?'To':'From';
+      return '<div><label for="cq-'+j+'">'+name+'</label>'+
+        (DATA[i]?'<button type="button" class="cq-card" data-cq-edit="'+j+'" aria-label="Change '+name.toLowerCase()+' record, '+E(DATA[i].t)+'">'+line(i)+'<em>Change</em></button>':
+        '<input id="cq-'+j+'" data-cq-input="'+j+'" type="search" autocomplete="off" placeholder="Artist, album or track" aria-controls="cq-results" aria-expanded="false">')+'</div>';
+    }).join('')+'<button type="button" class="wk-button primary" data-cq-go'+(pair.every(i=>DATA[i])?'':' disabled')+'>Compare records →</button></div>'+
+      '<div id="cq-results" hidden></div>';
+  }
+  const field=j=>$('[data-cq-input="'+j+'"]',box);
+  function hide(){
+    $('#cq-results',box).hidden=true;
+    for(const f of $$('input',box))f.setAttribute('aria-expanded','false');
+  }
+  function search(input){
+    side=+input.dataset.cqInput;
+    hide();
+    const term=input.value.trim(), ids=term?X.find(term,24):X.picks();
+    if(!term&&!ids.length)return;
+    const other=DATA[pair[1-side]], seen=new Set(other?[trackKey(other)]:[]);
+    const candidates=ids.filter(i=>{
+      if(!DATA[i]||seen.has(trackKey(DATA[i])))return false;
+      seen.add(trackKey(DATA[i]));return true;
+    }).slice(0,6);
+    const list=$('#cq-results',box);
+    list.innerHTML=(!term?'<small>From Picks</small>':'')+
+      (candidates.map(i=>'<button type="button" class="cq-card" data-cq-result="'+i+'">'+line(i)+'</button>').join('')||
+        '<span role="status">'+(ids.length?'Choose a different track.':'No matches. Try another title or artist.')+'</span>');
+    list.hidden=false;
+    input.setAttribute('aria-expanded','true');
+  }
+  box.oninput=e=>search(e.target);
+  box.onfocusin=e=>{if(e.target.matches('input'))search(e.target);};
+  box.onfocusout=()=>setTimeout(()=>{if(box.isConnected&&!box.contains(doc.activeElement))hide();},160);
+  box.onkeydown=e=>{
+    if(e.isComposing||$('#cq-results',box).hidden)return;
+    const choices=$$('[data-cq-result]',box), k=choices.indexOf(e.target);
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();field(side)?.focus();hide();}
+    else if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();choices[0]?.click();}
+    else if(['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();e.stopPropagation();
+      (choices[k+(e.key==='ArrowDown'?1:-1)]||field(side))?.focus();
+    }
+  };
+  box.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    const d=b.dataset;
+    if(d.cqEdit!=null){const j=+d.cqEdit;pair[j]=-1;paint();field(j).focus();return;}
+    if(d.cqResult!=null){
+      pair[side]=+d.cqResult;paint();
+      (field(1-side)||$('[data-cq-go]',box)).focus({preventScroll:true});
+    }else if(d.cqGo!=null&&pair.every(i=>DATA[i])){
+      go('links',pair.map(i=>trackRef(DATA[i],i)).join('~'),{showMine:mine});
+    }
+  };
+  paint();
+}

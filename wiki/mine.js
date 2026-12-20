@@ -5,6 +5,77 @@ function wikiPanelTrack(t) {
     !(/^daft punk(;|$)/i.test(t.a) && /^(one more time|around the world)$/i.test(t.t)) &&
     !(/^bill withers(;|$)/i.test(t.a) && /^lovely day - studio rio version$/i.test(t.t) && +t.lp>=202301);
 }
+// A period is a collection in its own right. Never use one artist's first
+// archive entry to stand in for the music heard on a trip or during an era.
+function wikiPeriod(section,key,X) {
+  if(!key||!['Trips','Eras','Listening years'].includes(section))return null;
+  const si=sidIndex(), rows=[];
+  const scope={title:key,label:key,pane:'eras',rows,aside:'',key};
+  const valid=i=>wikiPanelTrack(DATA[i])&&DATA[i].t&&primary(DATA[i]);
+  const popular=(i,j)=>(DATA[j].pc||0)-(DATA[i].pc||0)||i-j;
+  if(section==='Eras'){
+    const ids=DATA.map((_,i)=>i).filter(i=>valid(i)&&DATA[i].era===key).sort(popular);
+    if(!ids.length)return null;
+    scope.intro='Tracks filed under this era, ordered by plays across your whole listening history.';
+    for(const i of ids){
+      const t=DATA[i];
+      rows.push({i,why:[t.pc?plural(t.pc,'play'):'',t.da?'Added '+ym(t.da):''].filter(Boolean).join(' · ')});
+    }
+  }else if(section==='Listening years'){
+    const year=window.ERASD?.[key];
+    if(!year||!/^\d{4}$/.test(key))return null;
+    scope.pane='listening';
+    scope.title='On repeat in '+key;
+    scope.intro='Your most played tracks in '+key+' that match the archive.';
+    scope.aside=X.jump('lyear',key,'Read the '+key+' issue →');
+    for(const entry of year.tracks||[]){
+      const i=si[entry.sid];
+      if(valid(i))rows.push({i,why:plural(entry.n,'play')+' in '+key});
+    }
+  }else{
+    const trip=window.TRIPS?.items?.find(t=>t.s+'_'+t.e===key);
+    if(!trip)return null;
+    const local=new Map(X.read('trips').filter(a=>Array.isArray(a)&&typeof a[1]==='string'));
+    scope.pane='trips';
+    scope.label=dRange(trip.s,trip.e);
+    scope.title=local.get(key)||scope.label;
+    scope.aside=trip.arts.map(a=>X.jump('artist',a,a)).join('')+
+      '<button type="button" class="wk-button" data-ab-rename>'+(local.has(key)?'Rename trip':'Name this trip')+'</button>';
+    scope.rename=update=>wikiNameTrip(key,scope.label,local,X,update);
+    // The day file contains just one highlight per day. Other recordings by
+    // the featured artists are suggestions and have no claimed play date.
+    const highlights=[];
+    for(const [md,years] of Object.entries(OTD?.days||{}))for(const [y,sid,n] of years){
+      const date=y+'-'+md,i=si[sid];
+      if(date>=trip.s&&date<=trip.e&&valid(i))highlights.push({date,i,md,n});
+    }
+    const featured=new Map();
+    for(const hit of highlights.sort((a,b)=>a.date.localeCompare(b.date))){
+      if(!featured.has(hit.i))featured.set(hit.i,[]);
+      featured.get(hit.i).push(dayLabel(hit.md)+' · '+plural(hit.n,'play'));
+    }
+    for(const [i,days] of featured)rows.push({i,why:days.join(' / ')});
+    const seen=new Set(featured.keys());
+    const bands=trip.arts.map(a=>(artistIndex()[norm(a)]||[]).filter(valid).sort(popular));
+    for(let n=0;n<Math.max(0,...bands.map(ids=>ids.length));n++){
+      for(const ids of bands){
+        const i=ids[n];
+        if(i==null||seen.has(i))continue;
+        seen.add(i);
+        rows.push({i,why:'More by a featured artist'});
+      }
+    }
+    scope.intro=(local.has(key)?scope.label+' · ':'')+plural(trip.n,'play')+'. '+
+      (highlights.length?'Dated tracks are daily highlights. Other tracks are suggestions by artists from this trip.':
+        'No daily highlights available. These are suggestions by artists from this trip.');
+  }
+  return scope;
+}
+function wikiNameTrip(key,range,tripNames,X,done){
+  const box=X.dialog('Name this trip','<form><label for="wm-trip">'+E(range)+'</label><input id="wm-trip" maxlength="80" autocomplete="off" value="'+E(tripNames.get(key)||'')+'"><p>Only saved in this browser. Leave blank to restore the dates.</p><button class="wk-button primary">Save name</button></form>');
+  $('input',box).focus();
+  $('form',box).onsubmit=ev=>{ev.preventDefault();const name=$('input',box).value.trim();if(name)tripNames.set(key,name);else tripNames.delete(key);X.save('trips',[...tripNames]);box.close();done();};
+}
 labViews.mine = function (host,seed,s,X) {
   const t=DATA[seed], si=sidIndex(), ps=plOf(t), trips=window.TRIPS?.items||[];
   const byYear=window.ERASD||{}, eras=new Map(), namesHere=names(t.a).map(norm);
@@ -170,9 +241,7 @@ labViews.mine = function (host,seed,s,X) {
     else if('mNote' in d) X.connect(seed,+d.mNote);
     else if('mRename' in d && selectedTrip){
       const key=stamp(selectedTrip);
-      const box=X.dialog('Name this trip','<form><label for="wm-trip">'+E(dRange(selectedTrip.s,selectedTrip.e))+'</label><input id="wm-trip" maxlength="80" autocomplete="off" value="'+E(tripNames.get(key)||'')+'"><p>Only saved in this browser. Leave blank to restore the dates.</p><button class="wk-button primary">Save name</button></form>');
-      $('input',box).focus();
-      $('form',box).onsubmit=ev=>{ev.preventDefault();const name=$('input',box).value.trim();if(name)tripNames.set(key,name);else tripNames.delete(key);X.save('trips',[...tripNames]);box.close();draw(false);};
+      wikiNameTrip(key,dRange(selectedTrip.s,selectedTrip.e),tripNames,X,()=>draw(false));
     }
   }
   host.addEventListener('click',handle);

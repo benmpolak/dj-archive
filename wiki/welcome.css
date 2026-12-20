@@ -1,6 +1,6 @@
 /* Keep the way in visible, even with Saved enabled on a small screen. */
 body .music-nav a[data-wk-index]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:#f0d3a3!important}
-body:has(.ax-directory) .music-nav a[href="?view=records"]{color:#bbb!important;box-shadow:none!important}
+body:has(.rf-room.open .ax-directory) .music-nav a[href="?view=records"]{color:#bbb!important;box-shadow:none!important}
 @media(max-width:1190px){body .music-nav a.ax-playlists{display:none!important}}
 @media(max-width:985px){body .music-nav a[href*="the-dial-listen"]{display:none!important}}
 @media(max-width:655px){
@@ -123,3 +123,5 @@ body.guest-focus #guest-hero .ax-doors>a:focus-visible{border-color:#edd0a4}
 @media(pointer:fine),(prefers-reduced-motion:reduce){
   body.guest-focus #guest-hero .gh-shelf .gh-bin{scroll-snap-type:none}
 }
+#guest-hero button.ax-shelf-back{display:block;border:0;background:none;cursor:pointer;font:550 14px/1.4 var(--rf-sans);color:#f0cc90;min-height:40px;padding:7px 0;margin:0 0 7px}
+#guest-hero button.ax-shelf-back:hover{text-decoration:underline}

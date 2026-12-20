@@ -3505,6 +3505,25 @@ span.wk-cover.wk-fallback{display:inline-grid!important;place-items:center}
  .cx-bridge>div:has(.cx-segment) .cx-segment{min-height:36px}
 }
 
+.cq-chooser{margin:16px 0 20px;padding:16px;background:#1b1c1a;border:1px solid #363833;border-radius:12px;container-type:inline-size}
+.cq-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.cq-grid label{display:block;font-size:13px;color:#cec8be;margin-bottom:5px}
+.cq-grid input,.cq-chooser .cq-card{background:#111210;border:1px solid #474844;width:100%;min-height:54px;border-radius:8px;color:inherit;font:inherit;font-size:16px;padding:9px 12px}
+.cq-chooser .cq-card{display:flex;align-items:center;text-align:left;cursor:pointer;gap:10px;font-size:14px;padding:6px 10px}
+.cq-card span{flex:1;min-width:0}
+.cq-card b,.cq-card small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.cq-card small{color:#b7b6b1;font-size:13px}
+.cq-card em{color:var(--wk-accent);font:inherit;font-size:13px}
+.cq-chooser .cq-card:hover{border-color:var(--wk-accent)}
+.cq-grid .wk-button{min-height:52px}
+.cq-grid .wk-button:disabled{background:#333530;color:#babdb4;cursor:default;opacity:1}
+#cq-results:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}
+#cq-results>small,#cq-results>[role=status]{grid-column:1/-1;color:#cac8be}
+@container (max-width:670px){
+ .cq-grid,#cq-results:not([hidden]){grid-template-columns:minmax(0,1fr);gap:8px}
+ .cq-grid input,.cq-grid .wk-button{min-height:44px}
+}
+
 /* Set studio occupies a full record page or a narrow side panel. */
 .wk-studio .ws-shell {
   container: set-work / inline-size;
@@ -4914,6 +4933,20 @@ body.guest-focus #guest-hero .gh-wiki-nav a.gh-guide:before{content:"?";font:650
 }
 @media(max-width:540px){.ab-items article{gap:10px}.ab-tools{flex-direction:column}.ab-tools .wk-button{width:65px;min-width:0}.ab-items h2{font-size:16px}.ab-items p{font-size:13px}.ab-items .wk-cover{max-height:48px;max-width:48px}.ab-items .wk-cover:nth-child(2){max-height:35px;max-width:35px}.ab-total{font-size:13px}.wk-browse .db-filters input{font-size:16px;flex:1 1 135px}.wk-bar .wk-search{max-width:none}.wk-bar .wk-search input{text-overflow:ellipsis}}
 
+.ab-items .ab-group{grid-template-columns:minmax(0,1fr) auto}
+.ab-group .ab-art{display:none}
+.ab-items .ab-group::after{content:'→';color:var(--wk-accent);pointer-events:none}
+.ab-items .ab-group h2>a::after{content:'';position:absolute;inset:0}
+.ab-items .ab-group{position:relative}
+.ab-period{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px}
+.ab-period .wk-link,.ab-items .ab-empty a{color:var(--wk-accent);display:inline-flex;align-items:center;min-height:40px}
+.ab-items .ab-empty{grid-column:1/-1;max-width:52ch}
+.ab-empty a{display:flex;width:fit-content}
+@media(max-width:540px){.ab-period .wk-button{min-height:42px}.wk-browse .db-filters input{min-width:0}}
+
+.wk-shell [data-ab-studio][hidden]{display:none}
+.wk-shell [data-ab-studio]:not([hidden]){margin-bottom:12px;max-width:100%;white-space:normal}
+
 .wk-surf{--sf-paper:#f4eddf;--sf-line:#423f38;--sf-gold:#f0bf78;color:var(--sf-paper);overflow-wrap:anywhere}
 .sf-head,.sf-now,.sf-line,.sf-small,.sf-bottom,.sf-stops,.sf-stops button{display:flex;gap:12px;align-items:center}
 .sf-head,.sf-line,.sf-small,.sf-bottom{flex-wrap:wrap}
@@ -5110,7 +5143,7 @@ body.guest-focus #guest-hero .gh-wiki-nav a.gh-surf{color:#9cdbb7}
 
 /* Keep the way in visible, even with Saved enabled on a small screen. */
 body .music-nav a[data-wk-index]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:#f0d3a3!important}
-body:has(.ax-directory) .music-nav a[href="?view=records"]{color:#bbb!important;box-shadow:none!important}
+body:has(.rf-room.open .ax-directory) .music-nav a[href="?view=records"]{color:#bbb!important;box-shadow:none!important}
 @media(max-width:1190px){body .music-nav a.ax-playlists{display:none!important}}
 @media(max-width:985px){body .music-nav a[href*="the-dial-listen"]{display:none!important}}
 @media(max-width:655px){
@@ -5233,6 +5266,8 @@ body.guest-focus #guest-hero .ax-doors>a:focus-visible{border-color:#edd0a4}
 @media(pointer:fine),(prefers-reduced-motion:reduce){
   body.guest-focus #guest-hero .gh-shelf .gh-bin{scroll-snap-type:none}
 }
+#guest-hero button.ax-shelf-back{display:block;border:0;background:none;cursor:pointer;font:550 14px/1.4 var(--rf-sans);color:#f0cc90;min-height:40px;padding:7px 0;margin:0 0 7px}
+#guest-hero button.ax-shelf-back:hover{text-decoration:underline}
 
 /* The trail stays in the room toolbar. On phones keep the last two names
    visible even when the record, artist or playlist is several screens long. */

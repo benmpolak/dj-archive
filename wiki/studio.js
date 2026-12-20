@@ -554,7 +554,8 @@ labViews.studio = function (host, seed, s, X) {
       (n ? btn('new','New set') : '') + '</div></div>' +
       '<div class="ws-namebar"><input aria-label="Set name" data-field="name" type="text" maxlength="100" value="' + E(work.name) + '" placeholder="Name this set">' +
       (n ? '<div class="ws-buttons">' + btn('snapshot','Keep version') + btn('export','Export .txt') +
-        btn('transfer','Use in set builder',missing ? 'disabled' : '') + '</div>' : '') + '</div>' + versionsPanel() +
+        btn('transfer','Copy to set builder',missing ? 'disabled' : '') +
+        (djSet.length && window.MusicHome?.revealBuilder ? btn('reveal','Open set builder') : '') + '</div>' : '') + '</div>' + versionsPanel() +
       (useRoute.length || useSeed || usePicks || useDraft ? '<div class="ws-source">' +
         (useRoute.length ? btn('route','+ Add selection ('+useRoute.length+')') : '') +
         (useSeed ? btn('seed','+ ' + E(DATA[seed].t) + ' · ' + E(primary(DATA[seed]))) : '') +
@@ -627,7 +628,7 @@ labViews.studio = function (host, seed, s, X) {
     _setPlaying = false; _setIndex = -1; _mixSeed = tracks[0];
     djSet = tracks; setDesc = title(); renderSet();
     draw();
-    say('In set builder · ' + plural(tracks.length, 'track'));
+    say('Copied ' + plural(tracks.length, 'track') + ' to set builder.');
   }
   function handle(e) {
     const b = e.target.closest('[data-ws]'), row = e.target.closest('[data-row]');
@@ -713,6 +714,7 @@ labViews.studio = function (host, seed, s, X) {
     }
     if (act === 'restore' && versions[i]) mutate(() => { work = copy(versions[i].work); selected = 0; }, 'Version restored');
     if (act === 'export') download();
+    if (act === 'reveal') return window.MusicHome.revealBuilder();
     if (act === 'transfer') transfer();
     if (!e.detail && !b.isConnected) {
       const target = act === 'mode' ? '[data-mode="' + mode + '"]' :

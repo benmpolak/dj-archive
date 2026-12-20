@@ -26,7 +26,7 @@ labViews.finds = function (host,seed,s,X) {
     const facts=[];
     if(fp) facts.push('First Spotify play in '+playDate(fp));
     if(da) facts.push('Archived in '+E(ym(da)));
-    if(list[0]) facts.push('On '+X.jump('playlist',list[0],list[0])+(dated(list)?' from '+E(ym(dated(list))):''));
+    if(list[0]) facts.push('On the playlist “'+X.jump('playlist',list[0],list[0])+'”'+(dated(list)?' since '+E(ym(dated(list))):''));
     if(again) facts.push('Played again in '+playDate(lp));
     if(t.vy) facts.push('On vinyl');
     return (n?'<blockquote><small>'+[n.via,n.place].filter(Boolean).map(E).join(' · ')+'</small>'+E(n.words)+'</blockquote>':'')+

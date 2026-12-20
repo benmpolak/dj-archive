@@ -71,7 +71,7 @@ function routeSections(){
 }
 // Index the visible sections on long pages. Keep this in the existing
 // location bar, so it can be reached from the bottom of a playlist too.
-function indexPage(s){
+function mountSectionIndex(s){
   if(!s||s!==current)return;
   const parts=routeSections();
   const seen=new Set(),items=[];
@@ -205,7 +205,7 @@ function routeBar(){
     $('.rf-room-bar',room).after(line);
   }
   const stop=current;
-  requestAnimationFrame(()=>indexPage(stop));
+  requestAnimationFrame(()=>mountSectionIndex(stop));
   line.hidden=!prev;
   if(!prev){line.replaceChildren();return;}
   const from=stopName(prev),here=stopName(current);

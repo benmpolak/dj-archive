@@ -100,12 +100,14 @@
     }
   });
   function open(title) {
-    focusBefore = document.activeElement;
+    if (!dialog.open) focusBefore = document.activeElement;
     document.getElementById("mh-title").textContent = title;
     notice("");
     const host = document.getElementById("mh-content");
     host.replaceChildren();
     if (!dialog.open) dialog.showModal();
+    else dialog.querySelector(".mh-close").focus({preventScroll:true});
+    dialog.scrollTop = 0;
     return host;
   }
   function download(selection) {
@@ -159,7 +161,7 @@
     }
     actions.append(
       button(
-        savedId ? "Save changes" : "Keep selection",
+        savedId ? "Save changes" : current.source.startsWith("selector:") ? "Save on this device" : "Keep selection",
         () => {
           let item;
           try {
@@ -182,14 +184,23 @@
         "primary",
       ),
     );
+    if (window.MusicHome?.toStudio && result.tracks.length && result.tracks.length <= 250) {
+      actions.append(button("Open in Set studio", () => {
+        close();
+        if (window.closeDealer) closeDealer();
+        window.MusicHome.toStudio(result.tracks);
+      }));
+    }
     actions.append(
       button("Open in set builder", () => {
+        if (djSet.length && !window.confirm("Replace the current draft in Set builder? Open in Set studio to keep the draft separate.")) return;
         djSet = result.tracks.slice();
         setDesc = named().name;
         if (window.closeDealer) closeDealer();
-        if (window._ghExplore) window._ghExplore();
         renderSet();
         close();
+        if (window.MusicHome?.revealBuilder) return window.MusicHome.revealBuilder();
+        if (window._ghExplore) window._ghExplore();
         document
           .getElementById("set-builder")
           .scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -205,6 +216,7 @@
           _doSpotifySave(result.tracks, named().name, null),
         ),
       );
+    if (savedId) actions.append(button("Back to saved selections", saved));
     host.append(actions);
     const meta = document.createElement("p");
     meta.className = "mh-muted";
@@ -313,8 +325,14 @@
     if (!state.selections.length) {
       const empty = document.createElement("p");
       empty.textContent =
-        "Make a selection in the Selector, then choose Keep selection.";
+        "In The Selector, choose Keep selection, then Save on this device.";
       host.append(empty);
+      if (typeof window.openDealer === "function") {
+        host.append(button("Open The Selector", () => {
+          close();
+          window.openDealer();
+        }, "mh-saved-item"));
+      }
     }
     state.selections.forEach((s) => {
       const row = document.createElement("div");
