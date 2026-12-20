@@ -4321,4 +4321,35 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
  .nw-chain .wk-button{padding:8px;font-size:13px}
 }
 
+/* Studio directory */
+.nw-venue-head,.nw-venue-select{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.nw-venue-select label{display:grid;gap:5px;max-width:100%;width:31rem;font-size:14px}
+.nw-venue-head{background:linear-gradient(110deg,#283933,#1b2220);padding:clamp(16px,3vw,28px);border:1px solid #374940;border-radius:13px;margin:20px 0}
+.nw-venue-head h2{font-size:clamp(25px,3vw,42px);margin:7px 0}
+.nw-venue-head>div{min-width:0;overflow-wrap:anywhere}
+.nw-venue-head>div:last-child{display:grid;gap:10px}
+.nw-venue-head .nw-handoff{margin-bottom:0}
+.nw-venue-select small,.nw-venue-head span,.nw-cards summary{color:#dbd6ca;font-size:14px}
+.nw-cards summary{cursor:pointer;padding:9px 0}
+.nw-cards details .nw-mini{margin:14px 0 6px}
+.nw-cards article a{overflow-wrap:anywhere}
+.nw-main [data-nw-exact][aria-pressed=true]{background:var(--wk-accent);color:#171817}
+.nw-main [data-nw-exact][disabled]{opacity:.65;cursor:auto}
+.nw-handoff [data-go=web],.nw-handoff [data-go=globe],.nw-cards .wk-link:hover,.wg-song [data-go=web]{color:var(--wk-accent)}
+.wg-song [data-go=web]{display:block;margin:5px 0;font-size:13px}
+@media(max-width:790px){
+ .nw-tabs button[data-nw-mode=rooms]{grid-column:1/-1}
+ .nw-venue-select{gap:6px}
+ .nw-venue-head>div:last-child{width:100%}
+}
+
+.nw-venue-head .nw-head-name{flex:1 1 290px}
+.nw-stack{position:relative;width:112px;height:88px;flex:none;margin:3px 5px}
+.nw-stack .wk-cover{position:absolute;top:7px;left:18px;border:1px solid #626964;box-shadow:0 4px 13px #0006}
+.nw-stack .wk-cover:first-child{transform:translateX(-16px) rotate(-12deg)}
+.nw-stack .wk-cover:nth-child(2){transform:translateX(16px) rotate(12deg)}
+.nw-players .wk-button{font-size:13px;min-height:34px;padding:6px 10px}
+.nw-players .wk-button[aria-pressed=true]{color:#181818;background:var(--wk-accent)}
+@media(max-width:790px){.nw-stack{display:none}.nw-venue-head{gap:9px}.nw-players{gap:6px}}
+
 /* END MUSIC WIKI */

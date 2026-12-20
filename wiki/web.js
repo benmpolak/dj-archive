@@ -101,7 +101,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
   }
   function proof(e){
     return e.parts.filter(p=>!st.direct||p.scope==='Artist'||/track/i.test(p.scope)).map(p=>{
-      if(p.scope==='Artist')return '<span>Artist on this track</span>';
+      if(p.scope==='Artist')return '<span>Artist on this track'+(p.source?.url?' · '+crossSource(p.source.url,p.source.label):'')+'</span>';
       const source=p.source, data=Array.isArray(source);
       const ref=typeof source==='object'?null:index.notes?.raw?.notes?.[source]?.u;
       const url=data?source[3]:source?.url||(/^\d+$/.test(ref)?'https://www.discogs.com/release/'+ref:'');

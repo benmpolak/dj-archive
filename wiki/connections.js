@@ -15,6 +15,8 @@ labViews.links = function(host, seed, s, X) {
     }
     function person(rec, who, role, i, cue, original, source) {
       let key = norm(who);
+      const identity=dig.extra.identities.get(i)?.get(key);
+      if(identity){who=identity.name;key=norm(who);}
       if (!key || /^(various( artists)?|unknown( artist)?|anonymous|untitled|va|traditional|uncredited)$/.test(key)) return;
       const alias = CREDIT_ALIAS[key];
       if (alias && NOTES.people[alias]) { key = alias; who = NOTES.people[alias].name; }
@@ -39,7 +41,7 @@ labViews.links = function(host, seed, s, X) {
       rec.items.push(i); byTrack[i] = rec;
       const best = DATA[rec.best];
       if (isSp(t) && (!isSp(best) || (t.pc||0)>(best.pc||0))) rec.best=i;
-      names(t.a).forEach(name=>person(rec,name,'Artist',i,true,false));
+      for(const e of dig.rows[i].values())if(e.parts.some(p=>p.scope==='Artist'))person(rec,e.name,'Artist',i,true,false);
       // Use the same song-specific sources as Record Archaeology. Never
       // give every mix a credit whose key dropped a version suffix.
       for(const e of dig.rows[i].values())for(const p of e.parts){
@@ -84,7 +86,7 @@ labViews.links = function(host, seed, s, X) {
         if (!/^https:\/\//i.test(item.url)) return;
         item.ids.forEach(i=>{
           if (byTrack[i]) member(byTrack[i],'place',place.key,place.name,{
-            i,place:place.key,item,rank:item.kind==='session'?0:1
+            i,place:place.key,item,rank:item.scope==='track'?0:item.kind==='artist'?1:2
           });
         });
       });
@@ -96,6 +98,25 @@ labViews.links = function(host, seed, s, X) {
       if(a===b||!a||!b)return;
       for(const i of [edge.i,edge.j])member(byTrack[i],'song',String(n),edge.kind,{i,rank:-1,edge,cue:true});
     });
+    // An alias, member or group can bridge the two records without
+    // claiming that every band member performed on both songs.
+    const acts=new Set();
+    for(const list of dig.extra.acts.values())for(const edge of list)acts.add(edge);
+    let seq=0;
+    for(const edge of acts){
+      const id=String(++seq);
+      for(const [side,act,cuts] of [[0,edge.a,edge.l],[1,edge.b,edge.r]]){
+        for(const i of cuts){
+          const e=dig.rows[i].get(norm(act));
+          if(!e||!byTrack[i])continue;
+          const part=e.parts.find(p=>p.scope==='Artist')||e.parts.find(p=>/track/i.test(p.scope));
+          if(!part)continue;
+          member(byTrack[i],'act',id,edge.a+' / '+edge.b,{
+            i,edge,side,act,role:part.roles[0],rank:part.scope==='Artist'?4:5
+          });
+        }
+      }
+    }
     records.forEach(rec=>{
       rec.groups = rec.groups.filter(g=>g.entries.size>1);
       // Break equal-distance ties in favour of the record's own artist.
@@ -150,11 +171,18 @@ labViews.links = function(host, seed, s, X) {
     });
   }
   function groupsOf(rec) {return (extraGroups.get(rec)||[]).concat(rec.groups);}
-  const costs = {song:2,mine:1,ear:2,music:2,label:7,place:9,playlist:13};
+  const costs = {act:3,song:2,mine:1,ear:2,music:2,label:7,place:9,playlist:13};
   const modes = {music:'Artists & credits',label:'Include labels',playlist:'Include playlists',place:'Include places'};
   // Geography is opt-in. Playlist searches never broaden to city links.
-  const eligible=(g,limit)=>(g.kind!=='place'||limit==='place') && costs[g.kind]<=costs[limit];
+  const eligible=(g,limit)=>(g.kind!=='place'||limit==='place') && (g.kind==='act'||costs[g.kind]<=costs[limit]);
+  const across=(g,a,b)=>g.kind!=='act'||g.entries.get(a).side!==g.entries.get(b).side;
   function route(limit) {
+    // When places are explicitly selected, show a shared place on the
+    // requested records before detouring via a third record.
+    if(limit==='place'&&start!==finish){
+      const direct=groupsOf(start).find(g=>g.kind==='place'&&g.entries.has(finish)&&!skipped.has(g.id));
+      if(direct)return {stops:[start,finish],hops:[direct]};
+    }
     const queues=[[start]], distance=new Map([[start,0]]), via=new Map(), used=new Set();
     for (let d=0;d<queues.length;d++) for (const rec of queues[d]||[]) {
       if (distance.get(rec)!==d) continue;
@@ -167,10 +195,12 @@ labViews.links = function(host, seed, s, X) {
         return {stops,hops};
       }
       for (const g of groupsOf(rec)) {
-        if (used.has(g) || skipped.has(g.id) || !eligible(g,limit)) continue;
-        used.add(g);
+        const edgeKey=g.kind==='act'?g.id+'/'+g.entries.get(rec).side:g;
+        if (used.has(edgeKey) || skipped.has(g.id) || !eligible(g,limit)) continue;
+        used.add(edgeKey);
         const nd=d+costs[g.kind];
         for (const next of g.entries.keys()) {
+          if (!across(g,rec,next))continue;
           if (distance.has(next) && distance.get(next)<=nd) continue;
           distance.set(next,nd); via.set(next,{prev:rec,g});
           (queues[nd]||(queues[nd]=[])).push(next);
@@ -238,6 +268,14 @@ labViews.links = function(host, seed, s, X) {
     return X.jump(kind,g.name,g.name);
   }
   function proof(g,a,b) {
+    if(g.kind==='act'){
+      const from=g.entries.get(a),to=g.entries.get(b),e=from.edge;
+      const cut=x=>wikiToWeb(x.i,norm(x.act),x.act)+' · '+E(x.role)+' on '+X.track(x.i);
+      return '<div class="cx-proof"><span class="cx-type">Artist link</span>'+
+        '<span class="cx-proof-name">'+E(from.act+' → '+to.act)+'</span>'+
+        '<span class="cx-credit">'+cut(from)+' → '+cut(to)+'<span class="cx-note">'+
+        E(from.act+' · '+(from.side?e.inverse:e.kind)+' · '+to.act)+' · '+crossSource(e.url,e.source)+'</span></span></div>';
+    }
     if(g.kind==='song'){
       const x=g.entries.get(a), y=g.entries.get(b), e=x.edge;
       return '<div class="cx-proof"><span class="cx-type">Song</span><span class="cx-proof-name">'+
@@ -253,7 +291,7 @@ labViews.links = function(host, seed, s, X) {
       ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+follow+'</span></div>';
   }
   function bridge(g,a,b,n) {
-    const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && eligible(h,mode) && !skipped.has(h.id));
+    const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && across(h,a,b) && eligible(h,mode) && !skipped.has(h.id));
     return '<li class="cx-bridge" data-kind="'+g.kind+'"><div>'+proof(g,a,b)+
       (others.length?'<details><summary>'+others.length+' more '+(others.length===1?'link':'links')+'</summary>'+others.map(h=>proof(h,a,b)).join('')+'</details>':'')+
       '</div>'+button('avoid','Try another','', 'data-n="'+n+'" aria-label="Find a route without '+E(g.name)+'"')+'</li>';
@@ -276,13 +314,13 @@ labViews.links = function(host, seed, s, X) {
     for (const g of gs) {
       let match;
       for (const other of g.entries.keys()) {
-        if (seen.has(other)) continue;
+        if (seen.has(other)||!across(g,rec,other)) continue;
         if (!match || (DATA[other.best].pc||0)>(DATA[match.best].pc||0)) match=other;
       }
       if (!match) continue;
       seen.add(match);
-      const i=g.kind==='song'?g.entries.get(match).i:match.best;
-      const hint={song:'Song · ',music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
+      const i=(g.kind==='song'||g.kind==='act')?g.entries.get(match).i:match.best;
+      const hint={act:'Artist link · ',song:'Song · ',music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
       choices.push(button('destination',art(i,46)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em><small>'+hint+E(g.name)+'</small></span><span aria-hidden="true">→</span>','','data-i="'+i+'"'));
       if (choices.length===4) break;
     }
@@ -297,7 +335,7 @@ labViews.links = function(host, seed, s, X) {
     return '<aside class="cx-side">'+heard+branch(finish)+
       (audition.length?'<section><h3>Try these routes</h3>'+audition.map(([a,b])=>
         button('demo',E(DATA[a].t)+' <span aria-hidden="true">→</span> '+E(DATA[b].t),'','data-from="'+a+'" data-to="'+b+'"')).join('')+'</section>':'')+
-      '<details class="cx-method"><summary>How the links work</summary><p>Each step joins two records through a named artist or musical credit. Labels, playlists and places can bridge gaps when you include them. The route favours musicians over shorter links through a label or playlist. By ear adds listening notes as a separate kind of link.</p>'+
+      '<details class="cx-method"><summary>How the links work</summary><p>Each step joins two records through a named artist or musical credit. Artist links trace an alias, group or band member. Each record keeps its own line-up. Labels, playlists and places can bridge gaps when you include them. The route favours musicians over shorter links through a label or playlist. By ear adds listening notes as a separate kind of link.</p>'+
       '<p>Credits come from the release matched in the archive. Where several albums share one pressing, only the track artists and playlists are used. A playlist link means the two tracks appear on that list.</p>'+
       '<p>Include places adds artist origins and recording sessions to artists, credits and labels. A shared city does not establish a collaboration or a shared label. Select the city to explore the globe.</p>'+
       '<p>Each play button starts the track named under its record. My links stay on this device.</p></details></aside>';

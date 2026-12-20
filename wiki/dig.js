@@ -27,6 +27,11 @@ function wikiDigIndex() {
     const key=NOTES?.byTrack[i], note=raw[key], title=normTitle(t.t);
     function add(who,role,scope,source){
       let name=cleanName(who), k=norm(name);
+      const identity=extra.identities.get(i)?.get(k);
+      if(identity){
+        name=identity.name;k=norm(name);
+        if(scope==='Artist')source=identity;
+      }
       const alias=CREDIT_ALIAS[k];
       if(alias && NOTES?.people[alias]){k=alias;name=NOTES.people[alias].name;}
       if(!k || /^(?:various(?: artists)?|unknown(?: artist)?|anonymous|uncredited|traditional|public domain|va|none)$/.test(k))return;

@@ -17,10 +17,10 @@ function wikiPlaces() {
     if(!byPlace.has(key))byPlace.set(key,{key,name:place,country,lon:+lon,lat:+lat,groups:[]});
     const display=kind==='session'?(DATA[ids[0]].al||DATA[ids[0]].t):name;
     const groups=byPlace.get(key).groups;
-    const existing=groups.find(g=>g.kind===kind&&g.name===display&&g.url===url&&g.scope===scope);
+    const existing=groups.find(g=>g.kind===kind&&g.name===display&&g.url===url&&g.scope===scope&&g.label===label);
     if(existing){existing.ids=[...new Set(existing.ids.concat(ids))];return;}
     const broad=!!entry[7]||place===country||['Texas','Upstate New York','Oxfordshire'].includes(place);
-    groups.push({kind,name:display,label,url,ids,broad,scope});
+    groups.push({kind,name:display,label,url,ids,broad,scope,venue:entry[9]});
   }
   for(const entry of wikiOrigins.concat(wikiAdditionalArtists)){
     const exact=textKey(entry[0]);
@@ -52,10 +52,16 @@ function wikiPlaces() {
   // Keep matches scoped to the actual recordings. A namesake can have a
   // different origin, and a studio credit can belong to a single track.
   const grounded=new Set();
-  for(const [kind,rows] of [['artist',wikiGeoArtist],['artist',wikiGeoInfobox],['track',wikiGeoTrack],['session',wikiGeoSession]]){
+  for(const [kind,rows] of [['artist',wikiGeoArtist],['artist',wikiGeoInfobox],['artist',wikiGeo5Artists],['track',wikiGeo5Tracks],['session',wikiGeo5Sessions],['track',wikiRoomTracks],['track',wikiGeoTrack],['session',wikiGeoSession]]){
     for(const entry of rows){
       const ids=entry[8].flatMap(ref=>copies.get(ref)||[]);
       add(entry,kind==='track'?'session':kind,ids,kind);
+    }
+  }
+  for(const [id,studio,place,country,lon,lat,albums] of wikiRoomLocations){
+    for(const [release,refs] of albums){
+      const ids=refs.flatMap(ref=>copies.get(ref)||[]);
+      add([studio,place,country,lon,lat,'Recorded at '+studio,'https://www.discogs.com/release/'+release,0,refs,'d'+id],'session',ids);
     }
   }
   for(const p of byPlace.values())for(const g of p.groups)for(const i of g.ids)grounded.add(i);
@@ -219,7 +225,7 @@ labViews.globe = function(host, seed, s, X) {
     $('.wg-place',host).innerHTML='<h2>'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network',own.layer==='session'?'Explore recordings ↓':'Explore the artists ↓','wg-country-jump')+btn('country',E(p.country)+' network ↓','wg-country-jump')+'</div>'+
       (noPin?'<small class="wg-missing">No match in this view for '+E(DATA[seed].t)+'. Showing other records.</small>':'')+
       visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div>'+
-        '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind!=='session'?g.name+' · '+g.label:(g.scope==='track'?'Track · ':'Album · ')+g.name+' · '+g.label)+' ↗</a></div>'+X.play(i)+X.pick(i)+'</article>').join('')+
+        '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind!=='session'?g.name+' · '+g.label:(g.scope==='track'?'Track · ':'Album · ')+g.name+' · '+g.label)+' ↗</a>'+(g.venue?X.jump('web','rooms/'+g.venue,'Other records here →'):'')+'</div>'+X.play(i)+X.pick(i)+'</article>').join('')+
       '<div class="wg-actions">'+(q.length?btn('play','▶ Play '+q.length,'wk-button primary'):'')+btn('pick','Pick '+visible.length)+
       (rows.length>4?btn('more',own.offset+4>=rows.length?'Start again':'More →'):'')+'</div>';
   }
