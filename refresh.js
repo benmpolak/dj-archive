@@ -10541,13 +10541,28 @@ labViews.dig=function(host,seed,s,X){
       (meta?'<small>'+meta+'</small>':'')+'<div class="da-actions">'+X.play(seed)+X.pick(seed)+
       (yr(t)?X.jump('parallel',String(yr(t)),yr(t)+' around the world'):'')+'</div></div>'+group+'</div>';
   }
+  // Contributors who appear only once still belong on this record.
+  // Keep their roles and sources visible even without an onward branch.
+  function listing(){
+    const credited=[...here.values()].filter(e=>e.parts.some(p=>p.scope!=='Artist'))
+      .sort((a,b)=>Number(song(b))-Number(song(a))||a.name.localeCompare(b.name));
+    if(!credited.length)return '';
+    const count=credited.length;
+    return '<details class="da-listing"'+(!pivots.length?' open':'')+'><summary>Credits &amp; sources · '+count+'</summary><div>'+
+      credited.map(e=>{
+        const other=ranked(e.key).length;
+        return '<article><h3>'+(other?wikiToWeb(seed,e.key,e.name):E(e.name))+'</h3>'+
+          '<div class="da-proof">'+proof(e)+'</div>'+
+          (other?wikiToWeb(seed,e.key,plural(other,'other track')+' →'):'')+'</article>';
+      }).join('')+'</div></details>';
+  }
   function shelf(){
     return '<details class="da-stories"><summary>More sleeve stories <span>'+stories.size+'</span></summary><div>'+
       [...stories].filter(([i])=>i!==seed).map(([i,n])=>'<button type="button" data-da-story="'+i+'">'+art(i,46)+
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
   host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
-    aside()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
+    aside()+listing()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
     wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
   const lookup=wikiRecordLookup(q('.da-search'),X,index);

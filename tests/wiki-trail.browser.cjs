@@ -55,6 +55,15 @@ async function check(browser,width){
  await fit();assert.ok(await layout());
  await click(el('.rt-card h3 a').first());await el('.da-grid').waitFor();
  await click(el('a[data-v^="trail/"]').first());await pair.waitFor();await fit();
+ await p.goto(origin+'/index.html?view=records#room=dig:i2282',{waitUntil:'domcontentloaded'});
+ await el('.da-listing[open] article').first().waitFor();
+ assert.match(await el('.da-meta').innerText(),/Goodnight/);
+ const drummer=el('.da-listing article').filter({hasText:'Francis Kweku Osei'});
+ assert.match(await drummer.innerText(),/Drums/);
+ assert.ok(await drummer.locator('a[href*="philipowusu.bandcamp.com"]').count());
+ await fit();
+ await click(el('.da-listing summary'));assert.equal(await drummer.isVisible(),false);
+ await click(el('.da-listing summary'));assert.equal(await drummer.isVisible(),true);
  assert.deepEqual(errors,[]);
  console.log('PASS',browser.browserType().name(),width,'record trails, source, fork and undo, personal lenses, Set studio, history and search');
  }finally{await ctx.close();}

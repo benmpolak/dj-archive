@@ -4087,6 +4087,14 @@ body.guest-focus #guest-hero .gh-wiki-door:hover{text-decoration:underline;text-
 }
 .wk-doors .da-door,.wk-links .cx-proof button.cx-evidence{background:none;border:0;padding:0;color:var(--wk-accent);font:inherit;cursor:pointer}
 .wk-doors .da-door:hover,.wk-links .cx-proof button.cx-evidence:hover{text-decoration:underline}
+.da-listing{margin:0 0 18px;color:#e7dfd3;border-block:1px solid #3b3836}
+.da-listing summary{cursor:pointer;font:600 15px/1.4 var(--rf-sans);color:var(--da-gold);padding:14px 3px}
+.da-listing>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:10px;padding-bottom:16px}
+.da-listing article{border:1px solid #393735;padding:14px;border-radius:10px;overflow-wrap:anywhere;min-width:0;background:#201e1d}
+.da-listing article h3{margin:0;font:600 18px/1.2 var(--rf-sans)}
+.da-listing article>.wk-link{display:inline-block;margin-top:8px;color:var(--da-gold);font-size:14px}
+.da-listing .da-proof{max-width:100%;line-height:1.4}
+.da-listing .da-proof>span{white-space:normal;display:block}
 
 .ww-wrap{--ww-ink:#111519;--ww-milk:#f4f1e9;--ww-ice:#a7cbe3;--ww-glow:#ebbd76;--ww-thin:#363b42;--ww-track:#b9b4a8;font:400 15px/1.42 var(--rf-sans,system-ui);color:var(--ww-milk);position:relative;isolation:isolate;min-width:0;border-radius:17px;border:1px solid var(--ww-thin);background:#1b1d20;overflow-wrap:anywhere}
 .ww-wrap *{box-sizing:border-box}
