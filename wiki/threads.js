@@ -247,7 +247,7 @@ labViews.web=function(host,seed,s,X){
   const panel=q('.nw-content');
   function drawMap(){
     panel.innerHTML='<div class="nw-short"></div><div class="nw-drawing"></div><div class="nw-handoff">'+
-      wikiTrailLink(seed,X)+X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
+      X.link('surf',seed,'Follow the music ↗')+wikiTrailLink(seed,X)+X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
       X.link('parallel',seed,'Compare its year')+'</div>'+wikiFamily(idx,seed,X);
     const rels=new Map();
     for(const i of who?who.on.keys():[seed])for(const r of extra.acts.get(i)||[]){

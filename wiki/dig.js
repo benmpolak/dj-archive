@@ -173,7 +173,7 @@ labViews.dig=function(host,seed,s,X){
       [...stories].filter(([i])=>i!==seed).map(([i,n])=>'<button type="button" data-da-story="'+i+'">'+art(i,46)+
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
-  host.innerHTML='<div class="db-return">'+X.jump('dig','all','← Browse all credits')+'</div><div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
+  host.innerHTML='<div class="db-return">'+X.jump('dig','all','← Browse all credits')+X.link('surf',seed,'Follow the music ↗')+'</div><div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
     aside()+listing()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
     wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();

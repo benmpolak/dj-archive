@@ -157,7 +157,7 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     centre=list.find(a=>a.id===state.who);
     $('.wn-lede',root).innerHTML=centre?
       '<span class="wn-open">'+portal(centre,'Open '+centre.name+' ↗')+'</span> · '+source(centre.g)+'<br>'+
-      'Start with '+X.link('wiki',centre.i,DATA[centre.i].t)+' · '+plural(centre.ids.length,'track')+' in your archive':intro;
+      'Start with '+X.link('wiki',centre.i,DATA[centre.i].t)+' · '+plural(centre.ids.length,'track')+' in your archive · '+X.link('surf',centre.i,'Follow the music ↗'):intro;
     const memory=$('.wn-memory',root);if(memory)memory.hidden=!!centre;
     const q=fold(state.needle);
     ordered=list.filter(a=>a!==centre&&a.tags.includes(q)).map(a=>({a,link:centre?cred(centre,a):{w:0,why:a.p.name}}));

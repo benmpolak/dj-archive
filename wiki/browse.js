@@ -15,11 +15,13 @@ const wikiLists={
 function wikiListPage(s){
   return s.v!=='dig'&&Object.hasOwn(wikiLists,s.v)?s.v:'wiki';
 }
-function wikiListDoor(s,X){
+function wikiListDoor(s,X,i){
+  if(s.t==='surf')return '<div class="ab-return">'+X.jump('browse','wiki','← Browse tracks')+X.jump('browse','mine','Explore playlists')+'</div>';
   if(s.t==='guide'||s.t==='browse'||s.t==='dig')return '';
   const labels={wiki:'tracks',mine:'playlists, trips and eras',web:'people, labels and studios',links:'connections',
     ear:'listening pairs',globe:'countries and cities',parallel:'years',finds:'finds',studio:'playlists and openers'};
-  return '<div class="ab-return">'+X.jump('browse',s.t,'← Browse '+labels[s.t])+'</div>';
+  return '<div class="ab-return">'+X.jump('browse',s.t,'← Browse '+labels[s.t])+
+    (i>=0&&['wiki','ear','finds','mine','links'].includes(s.t)?X.link('surf',i,'Follow the music ↗'):'')+'</div>';
 }
 labViews.browse=function(host,seed,s,X){
   const kind=wikiListPage(s),[name,...options]=wikiLists[kind];
@@ -202,6 +204,7 @@ labViews.browse=function(host,seed,s,X){
     studio:'Use a playlist as your pool, or open a track in Set studio. Your existing set stays in place.'};
   host.innerHTML='<header class="ag-heading"><div class="wk-kicker">Browse the archive</div><h1>'+E(listTitle)+'</h1><p>'+E(hint[kind])+'</p></header>'+
     '<div class="db-tabs">'+options.map(n=>'<button type="button" class="wk-button" data-ab-label="'+E(n)+'">'+E(n)+'</button>').join('')+
+    (kind==='wiki'?X.jump('surf','all','Follow the music ↗'):'')+
     (kind==='web'?X.jump('web','songs','Samples & versions')+X.jump('web','playlists','Between playlists'):'')+
     (kind==='studio'?X.jump('studio','all','Open Set studio →'):'')+'</div>'+
     '<div class="db-filters"><input type="search" aria-label="Filter this list" placeholder="Search this list" autocomplete="off" value="'+E(st.q)+'"><span role="status" class="ab-total"></span></div>'+

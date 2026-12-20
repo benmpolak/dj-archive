@@ -281,7 +281,7 @@ function wikiPlaylistMount(s){
           '</div><div class="wp-actions">'+X.play(i)+X.pick(i)+'</div>'+
           (link?'<div class="wp-proof">'+link+'</div>':'')+
           (context&&match!==anchor?'<div class="wp-with">'+context+' · '+clue+'</div>':'')+
-          '<footer>'+pair+act('closer','More like this')+act('skip','Skip')+'</footer></article>';
+          '<footer>'+pair+act('closer','More like this')+act('skip','Skip')+X.link('surf',i,'Follow this track →')+'</footer></article>';
       }).join('')||'<p>No matches on this setting. Try Closest fit.</p>')+'</div>'+
       '<div class="wp-top">'+(shown.length?'<button type="button" class="rf-btn rf-play" data-q="'+E(JSON.stringify(shown.map(v=>DATA[v.i].sid)))+'">Play suggestions</button>'+
       act('studio','Try suggestions in Set studio')+act('picks','Keep in picks'):'')+
@@ -334,7 +334,9 @@ function wikiPlaylistMount(s){
       box.querySelector('[data-wp=undo]')?.focus({preventScroll:true});
     }else box.querySelector('[data-wp][aria-pressed=true]')?.focus({preventScroll:true});
   };
-  wikiCoach(s,box);
+  const list=Object.keys(LEDGER.byName[name]).map(k=>sidIndex()[k]).filter(Number.isInteger);
+  wikiPlaylistWays(box,s,name,list,wikiApi);
+  wikiCoach(s,box.previousElementSibling?.classList.contains('pw-ways')?box.previousElementSibling:box);
   if(st.open||s.o?.lesson)start();
 }
 

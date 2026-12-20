@@ -142,7 +142,7 @@ labViews.parallel = function (host, seed, s, X) {
       '<div class="pu-album">'+(t.al?X.record(i)+' · ':'')+(yr(t)?X.jump('year',String(yr(t)),String(yr(t))):'Release year unknown')+'</div></div>'+
       '<div class="pu-memory">'+listen+' · '+(t.pc?plural(t.pc,'play')+' all time':'No plays logged')+(t.vy?' · Vinyl':'')+'</div>'+
       '<div class="pu-credit"><span>'+kind+' · '+E(area)+'</span><a target="_blank" rel="noopener noreferrer" href="'+E(g.url)+'">'+E(label)+' ↗</a></div>'+
-      '<div class="pu-links">'+ref+X.link('dig',i,'Dig into this track')+'</div>'+
+      '<div class="pu-links">'+ref+X.link('dig',i,'Dig into this track')+X.link('surf',i,'Follow the music ↗')+'</div>'+
       (rows.length>1?'<div class="pu-turn">'+b('prev-'+n,'←','wk-icon','Previous track in '+place.name)+
         '<select data-song="'+n+'" aria-label="Track in '+E(place.name)+'">'+options(rows.map((r,k)=>[r.i,(k+1)+' / '+rows.length+' · '+primary(DATA[r.i])+' - '+DATA[r.i].t]),i)+'</select>'+
         b('next-'+n,'→','wk-icon','Next track in '+place.name)+'</div>':'')+'</section>';

@@ -7373,7 +7373,7 @@ window.addEventListener('hashchange',go);})();
     var inp=document.getElementById('gh-input');
     document.getElementById('gh-select').onclick=function(){runSelector(inp.value)};
     inp.addEventListener('keydown',function(e){if(e.key==='Enter')runSelector(inp.value)});
-    el.querySelector('.gh-chips').insertAdjacentHTML('beforebegin','<nav class="gh-wiki-nav" aria-label="Explore the archive"><a class="gh-wiki-door gh-web" data-wk-open="web" data-idx="-1" href="?view=records#room=web:all">The network</a><a class="gh-globe" href="?view=records#room=globe:all" data-wk-open="globe" data-idx="-1"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="10" cy="10" r="8.4"/><ellipse cx="10" cy="10" rx="4" ry="8.4"/><path d="M2 10h16M4 5q6 3 12 0M4 15q6-3 12 0"/></svg>Spin the globe</a><a class="gh-wiki-door" data-wk-open="parallel" data-idx="-1" href="?view=records#room=parallel:all">Parallel Universes</a><a class="gh-wiki-door" data-wk-open="dig" data-idx="-1" href="?view=records#room=dig:all">Record Archaeology</a><a class="gh-wiki-door gh-guide" data-wk-open="guide" data-idx="-1" href="?view=records#room=guide:all">Quick guide</a></nav>');
+    el.querySelector('.gh-chips').insertAdjacentHTML('beforebegin','<nav class="gh-wiki-nav" aria-label="Explore the archive"><a class="gh-wiki-door gh-web" data-wk-open="web" data-idx="-1" href="?view=records#room=web:all">The network</a><a class="gh-globe" href="?view=records#room=globe:all" data-wk-open="globe" data-idx="-1"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="10" cy="10" r="8.4"/><ellipse cx="10" cy="10" rx="4" ry="8.4"/><path d="M2 10h16M4 5q6 3 12 0M4 15q6-3 12 0"/></svg>Spin the globe</a><a class="gh-wiki-door" data-wk-open="parallel" data-idx="-1" href="?view=records#room=parallel:all">Parallel Universes</a><a class="gh-wiki-door" data-wk-open="dig" data-idx="-1" href="?view=records#room=dig:all">Record Archaeology</a><a class="gh-wiki-door gh-surf" data-wk-open="surf" data-idx="-1" href="?view=records#room=surf:all">Follow the music ↗</a><a class="gh-wiki-door gh-guide" data-wk-open="guide" data-idx="-1" href="?view=records#room=guide:all">Quick guide</a></nav>');
     el.querySelectorAll('.gh-chip').forEach(function(ch){
       ch.onclick=function(){inp.value=ch.dataset.q;runSelector(ch.dataset.q)};
     });
@@ -7396,7 +7396,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js?v=589f04fe76"></script>
 <script src="music-home.js?v=9f166e2cfd"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=3be7708284"><script src="refresh.js?v=acd0992522"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=db2e24a705"><script src="refresh.js?v=ed29656976"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

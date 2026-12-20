@@ -1,5 +1,6 @@
 /* Each walk uses the same routes as browsing. No sample library, no writes
    to the queue, saved picks or working set just for opening a lesson. */
+var wikiGuideVisit=0;
 function wikiWalks(){
   const song='5J5OBEBN7EIbwI6zvqfquG',next='52xaJc4wvVDV4KJMEnerF1';
   const base='7k6phfGndOSCfL4TZRtLft';
@@ -18,7 +19,7 @@ function wikiWalks(){
     {title:'What else would fit?',label:'Playlists & sets',image:next,colour:'#90c9ab',
       intro:'Find a companion for a favourite, then put your choices in order.',
       steps:[
-        ...(list?[step('playlist',list,'Steer a playlist','Try More like this on one suggestion, or choose a track under Lean towards. Play pair lets you compare them. The + keeps a tune in Picks. Your original playlist stays intact.')]:[]),
+        ...(list?[step('playlist',list,'Steer a playlist','On longer lists, choose a sleeve, a sound or a year. Follow the tune into the archive, or scroll to Try these next and choose More like this.')]:[]),
         step('web','playlists','Between playlists','Look for the records connecting two of your playlists. Try a pair that you wouldn’t normally put together.'),
         step('studio','all','Shape your set','Start with Picks or search for an opener. Pin the must-haves with ◇. Build fills the gaps. With 3–32 tracks, Resequence keeps them all. Try Follow credits, then Undo to compare.')
       ]},
@@ -34,7 +35,7 @@ function wikiWalks(){
       steps:[
         step('mine',base,'Travel back through your archive','Choose a playlist, then try Eras, Trips or Listening history. The view changes around the record you started with.'),
         step('links',base,'Find your own link','Explore a second record. Compare your playlists with the musical links, or add a connection of your own. Personal notes stay in this browser.'),
-        step('wiki',base,'Choose a direction','Start from a track you know and try one of the directions below. The + button collects finds as you go.')
+        step('surf',base,'Follow the music','Choose a tune by its connection. Each jump adds to your route. Tap an earlier track to try a different turn, or take the sequence into Set studio.')
       ]},
     {title:'Where have I heard this before?',label:'Samples, versions & listening',image:'4RY7JyzWaluUWKg3zPKOdk',colour:'#bea9e6',
       intro:'Trace a sample, compare versions or listen for a connection beyond the credits.',
@@ -47,11 +48,11 @@ function wikiWalks(){
 }
 function wikiStep(walk,n){
   const row=wikiWalks()[walk]?.steps[n];
-  if(row)go(row.t,row.v,{...row.opts,lesson:[walk,n]});
+  if(row)go(row.t,row.v,{...row.opts,lesson:[walk,n,wikiGuideVisit]});
 }
 function wikiCoach(s,target){
   const lesson=s.o?.lesson;
-  if(!Array.isArray(lesson)||s.guideClosed)return;
+  if(!Array.isArray(lesson)||lesson[2]!==wikiGuideVisit)return;
   const [w,n]=lesson,walk=wikiWalks()[w],item=walk?.steps[n];
   if(!item||item.t!==s.t||item.v!==s.v)return;
   const next=walk.steps[n+1],panel=doc.createElement('aside');
@@ -68,7 +69,7 @@ function wikiCoach(s,target){
     const btn=e.target.closest('button');
     if(!btn)return;
     if(btn.hasAttribute('data-ag-close')){
-      s.guideClosed=true;panel.remove();return;
+      wikiGuideVisit++;panel.remove();return;
     }
     if(btn.hasAttribute('data-ag-prev'))wikiStep(w,n-1);
     else if(btn.hasAttribute('data-ag-next')&&next)wikiStep(w,n+1);
@@ -91,7 +92,7 @@ labViews.guide=function(host,seed,s,X){
       '<h2>'+E(walk.intro)+'</h2></div></div>'+
       '<button type="button" class="ag-start" data-ag-start="0">Start the guide →</button>'+
       '<ol>'+walk.steps.map((r,j)=>'<li><button type="button" data-ag-start="'+j+'"><span>0'+(j+1)+'</span>'+E(r.label)+'<span aria-hidden="true">→</span></button></li>').join('')+'</ol></section></div>'+
-      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
+      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('surf','all','Follow the music')+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
       X.jump('web','playlists','Between playlists')+X.jump('index','playlists','All playlists')+X.jump('studio','all','Set studio')+
       X.jump('globe','all','Globe')+X.jump('parallel','all','Parallel Universes')+'</div>';
     if(focus){
@@ -104,7 +105,7 @@ labViews.guide=function(host,seed,s,X){
     const b=e.target.closest('button');
     if(!b)return;
     if(b.dataset.agChoose!=null)open(+b.dataset.agChoose,true);
-    if(b.dataset.agStart!=null)wikiStep(state.active,+b.dataset.agStart);
+    if(b.dataset.agStart!=null){wikiGuideVisit++;wikiStep(state.active,+b.dataset.agStart);}
   };
   open(state.active);
 };
