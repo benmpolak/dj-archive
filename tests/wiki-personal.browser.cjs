@@ -16,11 +16,16 @@ async function check(browser,width) {
   const l=sel=>page.locator(sel).first();
   const tap=async sel=>phone?l(sel).tap():l(sel).click();
   const fit=async sel=>assert(await l(sel).evaluate(el=>el.scrollWidth<=el.clientWidth+1),sel+' horizontal overflow at '+width);
-  const tab=kind=>tap('.wk-bar [data-wk-open="'+kind+'"]');
+  const tab=async kind=>{
+    if(!await l('.wk-bar nav').isVisible())await tap('.wk-more');
+    await tap('.wk-bar [data-wk-open="'+kind+'"]');
+  };
   try{
     await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
-    await tap('.music-nav [data-wk-open=wiki]');
+    await tap('.music-nav [data-wk-index]');
+    await tap('.ax-directory [data-feat="go:browse:wiki"]');
     await l('.ab-items h2').first().waitFor();
+    await tap('.wk-more');
     await l('.wk-search input').fill('You Can Win');
     await page.locator('#wk-hits [data-wk-open="wiki"][data-idx="'+(await page.evaluate(()=>DATA.findIndex(t=>t.sid==='7k6phfGndOSCfL4TZRtLft')))+'"]').click();
     await l('.lr-intro').waitFor();

@@ -1,0 +1,79 @@
+/* The trail stays in the room toolbar. On phones keep the last two names
+   visible even when the record, artist or playlist is several screens long. */
+.rf-room .rf-room-bar .rf-nav.rf-trailbtn{display:inline-flex;align-items:center;gap:6px;width:auto;flex:none;font:600 13px/1 var(--rf-sans);padding:0 11px;border-radius:26px;border:1px solid #5f5140;color:#f1d5a6}
+.rf-room .rf-room-bar .rf-trailbtn b:not(:empty){display:inline;color:#f1d5a6;font-size:12px}
+.rf-room .rf-trailbtn b:empty{display:none}
+.rf-room .rf-room-bar .rf-trailbtn:hover{background:#392e20}
+.rf-room .ax-location{display:none}
+.rf-room.rf-trail-open .rf-room-bar .rf-crumbs{visibility:hidden}
+.ax-resume button{font:600 13px/1.4 var(--rf-sans);color:#f1d5a6;padding:11px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:left;cursor:pointer}
+.ax-resume button span{color:#bbb;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-right:9px}
+.ax-resume button[data-recent-trail]{margin-left:auto;flex:none;padding-left:15px}
+.ax-resume button:hover{text-decoration:underline}
+#ax-trail{margin:auto;inset:0;padding:0;border:1px solid #44413b;border-radius:14px;background:#191918;color:#fbfbf8;box-shadow:0 20px 100px #000b;width:min(510px,calc(100vw - 24px));max-width:none;max-height:92dvh;font:500 15px/1.4 var(--rf-sans);overscroll-behavior:contain;color-scheme:dark}
+#ax-trail::backdrop{background:#000b}
+#ax-trail button{background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#ax-trail :focus-visible{outline:2px solid #eec78b;outline-offset:-2px}
+#ax-trail button:hover,#ax-trail summary:hover{background:#ffffff0e}
+#ax-trail header,#ax-trail footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#ax-trail header{padding:16px 14px 13px 20px}
+#ax-trail h2{margin:0;font:700 23px/1.25 var(--rf-sans);letter-spacing:-.025em}
+#ax-trail header span{color:#bcb9b1;font-size:13px}
+#ax-trail [data-dismiss]{font-size:24px;width:42px;height:42px;text-align:center;border-radius:50%}
+#ax-trail .ax-anchor{display:block;color:#f0c78a;font-weight:600;width:100%;padding:12px 20px;border-top:1px solid #333}
+#ax-trail ol{padding:6px;margin:0;list-style:none;max-height:49dvh;overflow:auto;overscroll-behavior:contain;position:relative;background:#111}
+#ax-trail li{position:relative;margin:0;padding:0}
+#ax-trail li:not(:last-child):before{content:'';position:absolute;left:26px;top:50%;height:100%;width:1px;background:#666057;pointer-events:none}
+#ax-trail li button{display:flex;align-items:center;width:100%;gap:12px;border-radius:8px;padding:11px 12px}
+#ax-trail li .ax-ordinal{position:relative;display:grid;place-items:center;flex:none;background:#242424;border:1px solid #666057;border-radius:50%;height:28px;width:28px;font-size:13px}
+#ax-trail li small,#ax-trail li strong,#ax-trail li span span{display:block}
+#ax-trail li small{font-size:12px;color:#c5c1b9}
+#ax-trail li strong{font:600 15px/1.35 var(--rf-sans)}
+#ax-trail li span span{color:#bdb8ac;font-size:13px}
+#ax-trail li em{font:550 12px/1.2 var(--rf-sans);margin-left:auto;flex:none;color:#cfcac1}
+#ax-trail [aria-current=step]{background:#30281e;color:#ffdfaa}
+#ax-trail [aria-current=step] em{color:#ffdfaa}
+#ax-trail [aria-current=step] .ax-ordinal{background:#f3ca8d;border-color:#f3ca8d;color:#171511}
+#ax-trail footer{padding:2px 10px}
+#ax-trail footer button,#ax-trail summary,#ax-trail details button{padding:12px 10px;font-size:14px;color:#e6d5b6}
+#ax-trail details{border-top:1px solid #393733;padding:0 10px}
+#ax-trail summary{cursor:pointer}
+#ax-trail details button{width:100%;display:block}
+.rf-room .wk-bar.wk-compact:not(.wk-list-nav) .wk-search{display:block!important;flex:1;order:0;max-width:370px}
+.rf-room .wk-bar.wk-compact.wk-expanded nav{display:grid}
+.rf-room .wk-compact:not(.wk-list-nav) .wk-more{margin-right:0}
+.rf-room .wk-compact:not(.wk-list-nav) .wk-search{margin-top:0}
+.rf-room-body :is(.rf-s-t,.wk-view h2,.wk-view .wk-kicker,.pw-ways h3){scroll-margin-top:24px}
+@media(max-width:1050px){
+  .rf-room .rf-room-bar .rf-trailbtn svg{display:none}
+  .rf-room .rf-room-bar .rf-nav.rf-trailbtn{padding:0 9px}
+}
+@media(max-width:768px){
+  .rf-room .ax-location:not([hidden]){display:flex;align-items:center;gap:8px;padding:0 14px;min-width:0;background:#171717;border-bottom:1px solid #333;flex:none}
+  .ax-location button,.ax-location strong{font:550 13px/1.3 var(--rf-sans);color:#eee;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:57%}
+  .ax-location button{color:#ecc685;cursor:pointer;background:none;border:0;padding:10px 0}
+  .ax-location span{color:#aaa}
+  .rf-room .rf-room-bar .rf-nav.rf-trailbtn{font-size:12px;gap:4px}
+  .rf-room .rf-room-bar .rf-linkbtn{display:none}
+  .rf-room .rf-room-bar .rf-findbtn{margin-left:auto}
+  .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled){width:auto;min-width:58px;padding-inline:7px}
+  .rf-room .wk-bar.wk-compact:not(.wk-list-nav) .ag-door{display:none}
+  .rf-room .wk-bar.wk-compact:not(.wk-list-nav) .wk-search{max-width:none;min-width:64px}
+}
+@media(max-width:374px){
+  .rf-room .rf-room-bar .rf-nav.rf-trailbtn{padding:0 6px}
+  .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled){width:auto!important;min-width:58px!important}
+  .rf-room .rf-room-bar .rf-nav.rf-home{padding:0 6px}
+  .rf-room .rf-room-bar .rf-nav.rf-trailbtn{min-width:42px}
+  .rf-room .rf-room-bar .rf-trailbtn b:not(:empty){display:none}
+  .rf-room .rf-room-bar .rf-nav[data-nav=fwd]{width:29px}
+}
+.ax-artist,.ax-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.ax-artist button.wk-link{padding:6px 0}
+.ax-choose summary{font:600 14px/1.35 var(--rf-sans);cursor:pointer;color:#eac788;padding:10px 0}
+.ax-choose label{display:block;color:#bbb;font-size:13px}
+.ax-choose select{display:block;padding:10px;border:1px solid #4a4944;background:#1e1e1b;color:#fff;width:100%;max-width:100%;font:500 15px/1.3 var(--rf-sans);border-radius:7px;margin:4px 0 10px}
+.ax-choose .ax-actions{font-size:14px}
+.wk-doors:has(.ax-choose){margin-top:12px;padding-top:5px}
+.ax-choose[open]{padding-bottom:8px}
+@media(max-width:768px){.ax-choose select{font-size:16px}}

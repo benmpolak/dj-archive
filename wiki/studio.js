@@ -86,7 +86,7 @@ labViews.studio = function (host, seed, s, X) {
   const initial=playlistNames.indexOf(s.o?.playlist);
   pool=s.studioPool||(initial<0?'all':'pl'+initial);
   const activePlaylist=()=>pool.startsWith('pl')?playlistNames[Number(pool.slice(2))]:null;
-  let drag = -1, message = '', timer;
+  let drag = -1, message = '', planMessage = '', timer, destination = 'end';
   const list = () => work.ids.map(resolve);
   const has = i => work.ids.some(k=>k===idOf(i)||playKeys[resolve(k)]===playKeys[i]);
   const title = () => work.name.trim() || 'Untitled set';
@@ -97,6 +97,12 @@ labViews.studio = function (host, seed, s, X) {
   const picks = () => X.picks().filter(i => DATA[i]);
   function status() {
     const el = $('.ws-status', host);
+    const tip = $('.ws-plan-note', host);
+    if (tip) {
+      const feedback = warning || planMessage;
+      tip.textContent = feedback || tip.dataset.default;
+      tip.classList.toggle('ws-jump', !!feedback);
+    }
     if (el) { el.textContent = warning || message || (disk ? 'Saved on this device' : 'Saves on this device'); el.classList.toggle('ws-warn', !!warning); }
   }
   function save() {
@@ -113,12 +119,12 @@ labViews.studio = function (host, seed, s, X) {
     status();
     return !warning;
   }
-  function say(text) {
-    message = text; status();
+  function say(text, showPlan = true) {
+    message = text; planMessage = showPlan ? text : ''; status();
     clearTimeout(timer);
-    timer = setTimeout(() => { message = ''; status(); }, 4500);
+    timer = setTimeout(() => { message = planMessage = ''; status(); }, 4500);
   }
-  function mutate(fn, note) {
+  function mutate(fn, note, showPlan = true) {
     undo.push({ work: copy(work), selected });
     if (undo.length > 50) undo.shift();
     redo = [];
@@ -126,7 +132,7 @@ labViews.studio = function (host, seed, s, X) {
     selected = Math.max(0, Math.min(selected, work.ids.length - 1));
     work.pins = work.pins.filter(k => work.ids.includes(k));
     mode = 'after'; query = '';
-    save(); draw(); say(note);
+    save(); draw(); say(note, showPlan);
   }
   function historyStep(from, to, note) {
     const entry = from.pop();
@@ -407,10 +413,13 @@ labViews.studio = function (host, seed, s, X) {
       btn('remove', '×', tag + (lock ? ' disabled' : ''), 'Remove track ' + (j+1)) +
       '</div></li>';
   }
+  const placement = () => mode === 'search' ? destination : mode;
   function neighbours() {
     const tracks = list(), j = selected;
-    if (mode === 'after') return [tracks[j], tracks[j+1]];
-    return [tracks[j-1], tracks[mode === 'swap' ? j+1 : j]];
+    const place = placement();
+    if (place === 'end') return [tracks.at(-1), undefined];
+    if (place === 'after') return [tracks[j], tracks[j+1]];
+    return [tracks[j-1], tracks[place === 'swap' ? j+1 : j]];
   }
   function proposals() {
     const [left, right] = neighbours(), tracks = list();
@@ -453,9 +462,9 @@ labViews.studio = function (host, seed, s, X) {
     const suggestions = proposals(), cues = mode === 'search' ? new Map() : pairings(left,right);
     box.innerHTML = suggestions.map(i => {
       const deltas = [];
-      if (left != null && mode !== 'search') deltas.push('In ' + changeText(left, i));
-      if (right != null && mode !== 'search') deltas.push('Out ' + changeText(i, right));
-      const act = mode === 'swap' ? 'Swap' : mode === 'bridge' ? 'Bridge' : mode === 'after' && work.ids.length ? 'Insert' : 'Add';
+      if (left != null) deltas.push('In ' + changeText(left, i));
+      if (right != null) deltas.push('Out ' + changeText(i, right));
+      const act = {swap:'Swap',bridge:'Bridge',before:'Insert',after:right == null ? 'Add' : 'Insert',end:'Add'}[placement()];
       const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
       const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
       const queue = [left, i, right].filter(k => k != null);
@@ -464,24 +473,42 @@ labViews.studio = function (host, seed, s, X) {
         (cue.i!=null?'With '+E(DATA[cue.i].t)+' · ':'') + E(cue.note) + '</p>' : '';
       return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
         '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
-        '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
-        (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
+        '</div><div class="ws-offer">' + X.play(i) + btn('accept', work.ids.length ? act : 'Start', ix(i), (work.ids.length ? act : 'Start with') + ' ' + DATA[i].t) + '</div>' + reason +
+        (queue.length > 1 && queue.every(playable) ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
     }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
       blend==='tight'?'No fit within 3 BPM of each neighbour. Try Balanced or change the pool.':mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
   }
 
+  function destinations(n) {
+    const options = [['end','Add at the end']];
+    if (n < work.ids.length) options.push(['after','Insert after track ' + n]);
+    options.push(['before','Insert before track ' + n]);
+    if (!pinned(n - 1)) options.push(['swap','Replace track ' + n]);
+    return '<label class="ws-destination"' + (mode === 'search' ? '' : ' hidden') + '>Put the result here<select data-field="destination">' +
+      options.map(([k,label]) => '<option value="' + k + '"' + (destination === k ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
+  }
+  function positionBar(n) {
+    const count = work.ids.length;
+    if (count < 2) return '';
+    const options = work.ids.map((_,j) => '<option' + (n === j+1 ? ' selected' : '') + '>' + (j+1) + '</option>');
+    return '<div class="ws-position">' + btn('previous','←<span> Prev</span>',n === 1 ? 'disabled' : '', 'Previous track') +
+      btn('next','<span>Next </span>→', n === count ? 'disabled' : '', 'Next track') +
+      '<label>Move to<select aria-label="Move track ' + n + ' to position" data-field="position">' + options.join('') + '</select></label>' +
+      btn('locate','In list','', 'Show track ' + n + ' in running order') + '</div>';
+  }
   function inspector() {
     const current = list()[selected], t = DATA[current], n = selected + 1;
     const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
     if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
     const connection=pairReason(prev,current);
-    const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
+    const tabs = [['after',n < work.ids.length ? 'Insert after' : 'Add next'], ['swap','Swap'], ['bridge','Bridge gap']];
     const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
       mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
-      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Follow on from track ' + n + '.';
-    return '<div class="ws-inside">' +
+      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Choose what follows track ' + n + ' or search for a specific record.';
+    return '<div class="ws-inside">' + positionBar(n) +
       (t ? '<div class="ws-featured">' + X.cover(current,68) + '<div class="ws-name"><div class="wk-kicker">Track ' + n +
-        (pinned(selected) ? ' · Pinned' : '') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
+        ' · ' + btn('lock', pinned(selected) ? '◆ Unpin' : '◇ Pin', ix(selected) + ' aria-pressed="' + pinned(selected) + '"',
+          (pinned(selected) ? 'Unpin track ' : 'Keep this track in position ') + n + ' on rebuild') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
         '<small>' + info(current) + '</small></div>' + X.play(current) + '</div>' +
         '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
         (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
@@ -492,10 +519,10 @@ labViews.studio = function (host, seed, s, X) {
           btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
             (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
           k === 'bridge' ? 'Bridge the tempo change into this track' : k === 'swap' && pinned(selected) ? 'Unpin before swapping' : label)).join('') + '</div>' +
-        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Search results go to the end of the set.' : summary) + '</p>' :
+        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Choose where the result goes, or use a button above for suggestions.' : summary) + '</p>' :
         '<h3>Choose an opener</h3><p class="ws-hint">Search the collection, bring in your picks or start with a suggestion.</p>') +
       '<label class="ws-search"><span>Search the archive</span><input type="search" autocomplete="off" data-field="query" placeholder="Artist, track or album" value="' + E(query) + '"></label>' +
-      '<div class="ws-candidates"></div></div>';
+      (work.ids.length ? destinations(n) : '') + '<div class="ws-candidates"></div></div>';
   }
   function versionsPanel() {
     return versions.length ? '<details class="ws-history"><summary>' + plural(versions.length,'saved version') + '</summary>' +
@@ -519,6 +546,8 @@ labViews.studio = function (host, seed, s, X) {
     const useRoute = routeIds.filter(i=>!has(i));
     const useDraft = draft().some(i => !has(i));
     const usePicks = picks().some(i => !has(i));
+    const guide = !n ? 'Choose an opener to start building.' : n === 1 ? 'Build fills the rest of your set. Undo to try a different direction.' :
+      'Rebuild keeps the opener and pins. It can replace every other track.';
     host.innerHTML = '<section class="ws-shell">' +
       '<div class="ws-head"><div class="ws-title"><h2>Set studio</h2><span class="ws-status" role="status"></span></div>' +
       '<div class="ws-buttons">' + btn('undo','↶ Undo',undo.length ? '' : 'disabled') + btn('redo','↷ Redo',redo.length ? '' : 'disabled') +
@@ -534,16 +563,18 @@ labViews.studio = function (host, seed, s, X) {
       (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
       (activePlaylist()?'<p class="ws-hint ws-pool">Choosing from '+X.jump('playlist',activePlaylist(),activePlaylist())+
         '. '+(n?'Build uses this playlist around your opener and pins.':'Pick an opener, then build the set from this playlist.')+' Search still covers the whole archive.</p>':'')+
-      '<div class="ws-grid"><div class="ws-main">' +
+      '<div class="ws-grid' + (n ? '' : ' ws-start') + '"><div class="ws-main">' +
       (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
         (timer ? '<span>' + timer + '</span>' : '') +
         (unknown ? '<span>' + unknown + ' without BPM</span>' : '') +
-        btn('order','Order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
+        btn('order','Running order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
         plot(tracks) + overview(tracks) : '<div class="ws-intro">' +
         (sleeves.length ? '<div class="ws-sleeves" aria-hidden="true">' + sleeves.map(i=>X.cover(i,76)).join('') + '</div>' : '') +
-        '<div class="wk-kicker">From your collection</div><h3>Where does the first track take you?</h3>' +
-        '<p>Start with one track and build an order around it. Pin the records you want to keep, then listen to the changes.</p>' +
-        '<p>This working set is separate from your set builder draft.</p></div>') +
+        '<div class="wk-kicker">From your collection</div><h3>Start with one track</h3>' +
+        '<p>Choose an opener, then build a whole set around it or add the next tune by hand.</p>' +
+        btn('find','Find an opener →') + '<p>Your set builder draft stays separate until you send this set there.</p></div>') +
+      '<div class="ws-plan-head"><h3>' + (n > 1 ? 'Shape the set' : 'Build around your opener') + '</h3>' +
+        (n ? btn('find','+ Add a track') : '') + '</div>' +
       '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
       '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
       '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + playlists + '</select></label>' +
@@ -552,12 +583,12 @@ labViews.studio = function (host, seed, s, X) {
         btn('blend',v,'data-blend="'+k+'" aria-pressed="'+(k===blend)+'"')).join('')+'</div>'+
       '<p class="ws-hint">'+(blend==='tight'?'Up to 3 BPM either side. Check estimated tempos by ear.':blend==='credits'?
         'Give more weight to shared players, writers, bands and versions.':'Balance tempo, energy and feel with your playlists and the credits.')+'</p>'+
-      (n>=3&&n<=32&&!missing?'<div class="ws-buttons">'+btn('sequence','Resequence these tracks')+
-        '<span class="ws-hint">Same tracks, new order. Your opener and pins stay put.</span></div>':'')+
-      '<p class="ws-hint">Build fills open slots with suggestions. Undo any change to compare.</p>' +
+      '<p class="ws-hint ws-plan-note" data-default="' + E(guide) + '"></p>' +
+      (n>=3&&n<=32&&!missing?'<div class="ws-buttons">'+btn('sequence','Reorder only')+
+        '<span class="ws-hint">Same tracks, new order. Opener and pins stay put.</span></div>':'')+
       (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
         btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
-        '</div><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
+        '</div><p class="ws-hint">Select a number to edit that track. Use ◇ to keep it in place when rebuilding.</p><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
       '</div><aside class="ws-aside" aria-label="Suggestions and search">' + inspector() + '</aside></div></section>';
     status(); candidates(); markPlaying();
     const graph = $('.ws-scroll', host), active = $('.ws-graph button[aria-pressed="true"]', host);
@@ -567,7 +598,7 @@ labViews.studio = function (host, seed, s, X) {
     selected = n; mode = action; query = '';
     draw();
     const el = $('.ws-aside', host);
-    if (host.clientWidth < 875) el.scrollIntoView({ block:'start' });
+    if (el && (getComputedStyle(el).position !== 'sticky' || el.getBoundingClientRect().bottom < 180)) el.scrollIntoView({block:'start'});
   }
   function move(from, to) {
     if (from===to || from<0 || to<0 || from>=work.ids.length || to>=work.ids.length) return;
@@ -605,7 +636,28 @@ labViews.studio = function (host, seed, s, X) {
       return;
     }
     const act = b.dataset.ws, i = +b.dataset.idx;
-    if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'find') {
+      if (work.ids.length) select(work.ids.length - 1, 'after');
+      const field = $('[data-field=query]',host);
+      field.focus({preventScroll:true}); field.select();
+      field.scrollIntoView({block:'center'});
+      return;
+    }
+    if (act === 'locate') {
+      const field = $('.ws-current [data-ws=select]',host);
+      field?.focus({preventScroll:true}); field?.scrollIntoView({block:'center'});
+      return;
+    }
+    if (act === 'previous' || act === 'next') {
+      select(selected + (act === 'next' ? 1 : -1), 'after');
+      ($('[data-ws="' + act + '"]:enabled',host) || $('[data-field=position]',host))?.focus({preventScroll:true});
+      return;
+    }
+    if (act === 'select' || act === 'jump') {
+      select(i, act === 'jump' ? 'bridge' : 'after');
+      if (!e.detail) $('.ws-tabs [aria-pressed=true]',host)?.focus({preventScroll:true});
+      return;
+    }
     if (act === 'blend') {
       s.blend=blend=b.dataset.blend;draw();$('[data-blend="'+blend+'"]',host)?.focus({preventScroll:true});return;
     }
@@ -630,7 +682,7 @@ labViews.studio = function (host, seed, s, X) {
       const [a,z] = neighbours();
       playQueue([a,i,z].filter(playable).map(k => DATA[k].sid),0);
     }
-    if (act === 'pin') mutate(() => {
+    if (act === 'pin' || act === 'lock') mutate(() => {
       const k = work.ids[i];
       work.pins = pinned(i) ? work.pins.filter(x => x !== k) : [...work.pins, k];
       selected = i;
@@ -638,10 +690,14 @@ labViews.studio = function (host, seed, s, X) {
     if (act === 'remove' && !pinned(i)) mutate(() => { work.ids.splice(i,1); selected = i; }, 'Track removed');
     if (act === 'accept') {
       if (has(i)) return say('Already in the set.');
-      if (mode !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
-      if (mode === 'swap' && pinned(selected)) return say('Unpin before swapping.');
-      const pos = mode === 'search' ? work.ids.length : mode === 'after' && work.ids.length ? selected+1 : selected;
-      mutate(() => { work.ids.splice(pos,mode === 'swap' ? 1 : 0,idOf(i)); selected = pos; }, mode === 'swap' ? 'Track swapped' : 'Track added');
+      const place = placement();
+      if (place !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
+      if (place === 'swap' && pinned(selected)) return say('Unpin before swapping.');
+      const pos = place === 'end' ? work.ids.length : place === 'after' && work.ids.length ? selected+1 : selected;
+      mutate(() => { work.ids.splice(pos,place === 'swap' ? 1 : 0,idOf(i)); selected = pos; },
+        (place === 'swap' ? 'Replaced track ' : 'Added track ') + (pos+1) + ' · ' + DATA[i].t, false);
+      const target = work.ids.length === 1 ? $('.ws-anchor',host) : $('.ws-aside',host);
+      if (target && (target.getBoundingClientRect().top < 0 || getComputedStyle(target).position !== 'sticky')) target.scrollIntoView({block:'start'});
     }
     if (act === 'new') {
       if (!versions.some(v => JSON.stringify(v.work) === JSON.stringify(work))) {
@@ -670,20 +726,29 @@ labViews.studio = function (host, seed, s, X) {
     if (field === 'name') { work.name = e.target.value; save(); }
     if (field === 'query') {
       query = e.target.value;
+      if (mode !== 'search') destination = mode === 'swap' ? 'swap' : mode === 'bridge' ? 'before' : 'end';
       mode = query.trim() ? 'search' : 'after';
       if (!query.trim()) {
         $('.ws-aside', host).innerHTML = inspector();
         $('.ws-aside input', host).focus();
       } else {
-        const hint = $('.ws-try', host);
-        if (hint) hint.textContent = 'Search results go to the end of the set.';
-        $$('.ws-tabs button', host).forEach(b => b.setAttribute('aria-pressed','false'));
+        $$('.ws-tabs button',host).forEach(tab => tab.setAttribute('aria-pressed','false'));
+        const hint = $('.ws-try',host);
+        if (hint) hint.textContent = 'Choose where the result goes, or use a button above for suggestions.';
+        const choice = $('[data-field=destination]',host);
+        if (choice) { choice.parentElement.hidden = false; choice.value = destination; }
       }
       candidates();
     }
   }
   function change(e) {
     const field = e.target.dataset.field;
+    if (field === 'destination') { destination = e.target.value; candidates(); return; }
+    if (field === 'position') {
+      move(selected, Number(e.target.value)-1);
+      $('[data-field=position]',host)?.focus({preventScroll:true});
+      return;
+    }
     if (!['count','direction','pool'].includes(field)) return;
     if (field === 'count') {
       work.count = Math.max(2, Math.min(32, Math.round(+e.target.value || 10)));

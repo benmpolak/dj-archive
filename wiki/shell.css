@@ -71,7 +71,7 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
 @media(max-width:400px){.music-nav a[data-wk-open="wiki"]{font-size:12px!important}}
 span.wk-cover{background:repeating-radial-gradient(circle at center,#393934 0,#383832 17%,#22221f 18%,#181817 19%,#282826 22%,#1c1c1a 23%,#171716 24%);font-weight:600}
 body.rf-room-open:has(.wk-active) .music-nav a[href="?view=records"]{box-shadow:none!important;color:#bbb!important}
-body:has(.wk-active .wk-view:not(.wk-studio)) .music-nav a[data-wk-open="wiki"],body:has(.wk-active .wk-studio) .music-nav a[data-wk-open="studio"]{color:#fff!important;border-bottom:2px solid #fff!important}
+body:has(.ax-directory) .music-nav a[data-wk-index],body:has(.wk-active .wk-studio) .music-nav a[data-wk-open="studio"]{color:#fff!important;border-bottom:2px solid #fff!important}
 @media(max-width:355px){body.guest-focus .music-nav a:not(.music-brand){padding-left:4px!important;padding-right:4px!important}}
 
 /* A long page title should never push Close or Forward beyond the screen. */

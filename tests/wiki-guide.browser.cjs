@@ -55,6 +55,7 @@ async function check(browser,width){
  assert.equal(await filter.inputValue(),'Leon Ware');
  assert.equal(await el('[data-db-tab=Writers]').getAttribute('aria-pressed'),'true');
  for(const k of ['wiki','mine','web','links','ear','finds','globe','parallel','studio']){
+   await click(el('.wk-more'));
    await click(el('[data-list-tab="'+k+'"]'));
    await el('.ab-items h2').first().waitFor();await fit();
    const first=el('[data-ab-label]').first();
@@ -72,6 +73,7 @@ async function check(browser,width){
    await p.goBack();await el('.ab-items h2').first().waitFor();
    assert.equal(await first.innerText(),name);
  }
+ await click(el('.wk-more'));
  await click(el('[data-list-tab=web]'));
  const choose=async(label,term)=>{
    await click(el('[data-ab-label="'+label+'"]'));
@@ -87,6 +89,7 @@ async function check(browser,width){
  await el('.nw-cards h3').first().waitFor();
  assert.match(await el('.nw-cards h3').first().innerText(),/Cleo Sol/i);
  await p.goBack();await el('.ab-items h2').first().waitFor();
+ await click(el('.wk-more'));
  await click(el('[data-list-tab=links]'));
  await choose('Samples & versions','La Fique');
  await el('.cx-line').waitFor();

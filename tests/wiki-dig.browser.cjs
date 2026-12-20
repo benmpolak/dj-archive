@@ -28,6 +28,8 @@ async function check(browser,width){
  await click(el('.gh-wiki-door[data-wk-open=dig]'));
  await el('.db-index').waitFor();await fit();
  assert.match(await el('.db-feature').innerText(),/Leon Ware/);
+ await click(el('[data-da-find]'));
+ assert.ok(await el('.db-filters input').evaluate(e=>e===document.activeElement));
  await click(el('.db-feature .db-actions [data-go=dig]'));
  await el('.da-results .da-grid').waitFor();await fit();
  assert.equal(await el('.da-meta h2').innerText(),'Feels So Good');
@@ -36,6 +38,24 @@ async function check(browser,width){
  assert.match(await gaye.innerText(),/I Want You[\s\S]*Writer, Producer, Rhythm arranger/);
  assert.ok(await gaye.locator('a[href*="qobuz.com"]').count());
  assert.match(await el('.da-grid').innerText(),/Peter Hunnigale[\s\S]*Marcos Valle/);
+ // The suggested stop follows the active person. Back returns to the same record.
+ assert.match(await el('.da-next').innerText(),/Leon Ware/);
+ const next=await el('.da-grid .da-name').first().innerText();
+ await click(el('.da-next'));
+ await el('.da-trail').waitFor();await fit();
+ assert.equal(await el('.da-meta h2').innerText(),next);
+ if(await el('[data-da-expand]').count()){
+   await click(el('[data-da-expand]'));
+   await el('.da-match').fill('leon ware');
+   assert.equal(await el('.da-people button').count(),1);
+   await click(el('.da-people [data-da-via="leon ware"]'));await fit();
+ }
+ await p.goBack();await el('.da-meta h2').getByText('Feels So Good').waitFor();
+ await click(el('.da-listing summary'));
+ await click(el('.da-listing [data-da-via="leon ware"]'));
+ assert.ok(await el('.da-next').evaluate(e=>e===document.activeElement));
+ await click(el('.da-count [data-da-change]'));
+ assert.ok(await el('.da-people [aria-pressed=true]').evaluate(e=>e===document.activeElement));
  await click(el('[data-da-kind="Writing"]'));
  await click(el('[data-da-more]'));
  assert.ok(await el('.da-grid article').count()>6);

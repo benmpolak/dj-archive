@@ -70,7 +70,7 @@ labViews.surf=function(host,seed,s,X){
     nav('set','Take '+ids.length+' into Set studio')+'</div><div class="sf-path">'+ids.map((j,n)=>
     join(n,true)+X.cover(j,34)+'<span>'+E(DATA[j].t)+'</span></button>').join('<i aria-hidden="true">→</i>')+'</div></div>':'';
   host.innerHTML='<div class="sf-head"><div class="sf-now">'+X.cover(i,98)+'<div><div class="wk-kicker">Follow the music</div><h1>'+X.track(i)+'</h1>'+
-    '<p>'+X.artist(i)+(t.al&&t.al!==t.t?' · '+X.record(i):'')+'</p><div class="sf-small">'+X.link('dig',i,'Credits')+X.link('wiki',i,'Discover')+
+    '<p>'+X.artist(i)+(t.al&&t.al!==t.t?' · '+X.record(i):'')+'</p><div class="sf-small">'+X.link('dig',i,'Credits')+X.link('wiki',i,'Track ideas')+
     X.link('mine',i,'My history')+'</div></div></div><div class="sf-line">'+X.play(i)+X.pick(i)+nav('random','New starting point ↗')+'</div></div>'+
     route+'<div class="sf-line sf-choose"><h2>Where next?</h2><div class="sf-options"></div></div><div class="sf-grid" aria-live="polite"></div>';
   const path=q('.sf-path');

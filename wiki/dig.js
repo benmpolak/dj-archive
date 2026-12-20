@@ -91,7 +91,20 @@ function wikiDigIndex() {
 }
 
 labViews.dig=function(host,seed,s,X){
-  if(seed<0)return wikiBrowseCredits(host,s,X);
+  if(seed<0){
+    const cleanup=wikiBrowseCredits(host,s,X);
+    const index=host.querySelector('.db-index');
+    index.querySelector('.da-heading').insertAdjacentHTML('afterend',
+      '<div class="da-intro"><span>Follow a name from one record to the next, or look up a sleeve above.</span>'+
+      '<button type="button" class="wk-button" data-da-find>Find a person ↓</button></div>');
+    index.querySelector('[data-da-find]').onclick=()=>{
+      if(s.shelf.tab==='Stories'||s.shelf.tab==='Big line-ups')index.querySelector('[data-db-tab="All names"]').click();
+      const field=index.querySelector('.db-filters input');
+      field.focus({preventScroll:true});
+      index.querySelector('.db-indexhead').scrollIntoView({block:'start'});
+    };
+    return cleanup;
+  }
   const index=wikiDigIndex(), {people,rows,stories}=index, t=DATA[seed];
   const st=s.digState||(s.digState={via:s.o?.via||s.v.split('~')[1]||'',limit:6,kind:'All',expanded:false});
   const q=selector=>$(selector,host);
@@ -141,6 +154,11 @@ labViews.dig=function(host,seed,s,X){
   const details=i=>[yr(DATA[i])||'',DATA[i].vy?'Vinyl':'',DATA[i].pc?fmt(DATA[i].pc)+(DATA[i].pc===1?' play':' plays'):''].filter(Boolean).join(' · ');
   const art=(i,size)=>'<span class="da-art">'+X.cover(i,size)+'</span>';
   const jump=(i,label)=>X.link('dig',i,label);
+  // Keep a sleeve role separate even when the person also has a track credit.
+  function partLabel(e){
+    const p=e.parts.find(p=>/track/i.test(p.scope))||e.parts.find(p=>p.scope==='Artist')||e.parts[0];
+    return (/sleeve/i.test(p.scope)?'Sleeve · ':'')+badge(p);
+  }
   const title=i=>'<button type="button" class="da-name" data-da-record="'+i+'">'+E(DATA[i].t)+'</button>';
   const actions=i=>'<div class="da-actions">'+X.play(i)+X.pick(i)+'</div>';
   function aside(){
@@ -160,12 +178,13 @@ labViews.dig=function(host,seed,s,X){
       .sort((a,b)=>Number(song(b))-Number(song(a))||a.name.localeCompare(b.name));
     if(!credited.length)return '';
     const count=credited.length;
-    return '<details class="da-listing"'+(!pivots.length?' open':'')+'><summary>Credits &amp; sources · '+count+'</summary><div>'+
+    return '<details class="da-listing"'+(!pivots.length||st.credits?' open':'')+'><summary>All credits &amp; sources · '+count+'</summary>'+
+      '<p>Track credits name the song. Sleeve credits apply to the whole release.</p><div>'+
       credited.map(e=>{
         const other=ranked(e.key).length;
         return '<article><h3>'+(other?wikiToWeb(seed,e.key,e.name):E(e.name))+'</h3>'+
           '<div class="da-proof">'+proof(e)+'</div>'+
-          (other?wikiToWeb(seed,e.key,plural(other,'other track')+' →'):'')+'</article>';
+          (other?'<button type="button" class="da-text" data-da-via="'+E(e.key)+'">Follow to '+plural(other,'other track')+' →</button>':'')+'</article>';
       }).join('')+'</div></details>';
   }
   function shelf(){
@@ -174,10 +193,12 @@ labViews.dig=function(host,seed,s,X){
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
   host.innerHTML='<div class="db-return">'+X.jump('dig','all','← Browse all credits')+X.link('surf',seed,'Follow the music ↗')+'</div><div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
-    aside()+listing()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
+    aside()+'<div class="da-branch"></div><div class="da-results"></div>'+
+    '<section class="da-extras"><h3>More from '+E(t.t)+'</h3>'+wikiFamily(index,seed,X)+'<div class="da-other">'+
     wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
-    (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
+    (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf()+'</section>';
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
+  q('.wlk-form button').textContent='Find record';
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));
   const route=(s.o?.trail||[]).filter(e=>DATA[e.i]).concat({i:seed,via:s.o?.via}).slice(-12);
   let selection=[];
@@ -187,14 +208,29 @@ labViews.dig=function(host,seed,s,X){
       (i===seed?E(DATA[i].t):jump(i,DATA[i].t))).join('')+
       '<button class="wk-button" data-da-set="trail">Make a set from this trail</button></div>';
   }
+  const cap=4;
+  function namesList(){
+    const term=searchText(st.nameFilter||'');
+    const shown=st.expanded?pivots.filter(e=>!term||searchText(e.name+' '+partLabel(e)).includes(term)):pivots.slice(0,cap);
+    if(!st.expanded&&st.via&&!shown.some(e=>e.key===st.via))shown[cap-1]=here.get(st.via);
+    q('.da-people').innerHTML=shown.map(e=>'<button type="button" data-da-via="'+E(e.key)+'" aria-pressed="'+(e.key===st.via)+'">'+
+      '<b>'+E(e.name)+'</b><span>'+E(partLabel(e))+'</span><small>'+plural(ranked(e.key).length,'other track')+'</small></button>').join('')||
+      '<p role="status">No matching names. Try a surname or role.</p>';
+  }
   function branch(){
-    const shown=pivots.slice(0,st.expanded?pivots.length:6);
-    if(st.via && !shown.some(e=>e.key===st.via))shown.push(here.get(st.via));
-    q('.da-branch').innerHTML=crumb()+(pivots.length?'<div class="wk-kicker">Follow a credit</div><div class="da-people">'+
-      shown.map(e=>'<button class="wk-button" data-da-via="'+E(e.key)+'" aria-pressed="'+(e.key===st.via)+'">'+
-      E(e.name)+' <span>'+ranked(e.key).length+'</span></button>').join('')+
-      (pivots.length>6?'<button class="wk-button" data-da-expand>'+(st.expanded?'Show fewer':'All '+pivots.length+' names')+'</button>':'')+'</div>':
-      '<p>No other tracks with a matching credit yet. '+X.link('links',seed,'Follow your playlists and other connections ↗')+'</p>');
+    q('.da-branch').innerHTML=crumb()+(pivots.length?
+      '<div class="da-panel"><h3>Follow a credit</h3>'+
+      (pivots.length>cap?'<button type="button" class="da-text" data-da-expand aria-expanded="'+st.expanded+'">'+
+      (st.expanded?'Show fewer':'All '+pivots.length+' names')+'</button>':'')+'</div>'+
+      (st.expanded?'<input type="search" class="da-match" aria-label="Filter people on this record" placeholder="Name or role on this record" value="'+E(st.nameFilter||'')+'">':'')+
+      '<div class="da-people" role="group" aria-label="People with other tracks in the archive"></div>':
+      '<p>No other tracks with a matching credit yet. '+X.link('links',seed,'Follow your playlists and other connections ↗')+'</p>')+
+      listing();
+    if(pivots.length)namesList();
+    const field=q('.da-match');
+    if(field)field.oninput=()=>{st.nameFilter=field.value;namesList();};
+    const credits=q('.da-listing');
+    if(credits)credits.ontoggle=()=>{st.credits=credits.open;};
   }
   const filters={
     'All':()=>true,'Writing':roles=>/writ|compos|lyrics|music by/i.test(roles),
@@ -217,13 +253,20 @@ labViews.dig=function(host,seed,s,X){
     const shown=first.concat(rest).slice(0,st.limit);
     selection=[seed,...shown.slice(0,6).map(e=>e.i)];
     const playable=selection.filter(i=>isSp(DATA[i]));
+    const next=shown[0], nextTrack=DATA[next.i];
     q('.da-results').innerHTML='<div class="da-lead"><div><h3>'+(artistIndex()[via.key]||NOTES?.people[via.key]?X.jump('person',via.name,via.name):E(via.name))+'</h3>'+
       '<div class="da-proof"><span>On this record</span>'+proof(via)+'</div></div><div class="da-actions">'+
-      wikiToWeb(seed,st.via,'Map '+via.name+' →')+(playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
-      '<button class="wk-button primary" data-da-set="group">Open '+selection.length+' in Set studio</button></div></div>'+
-      '<div class="da-count">Also in your archive · '+fmt(list.length)+(list.length===1?' track':' tracks')+'</div>'+
+      wikiToWeb(seed,st.via,'Map connections →')+'</div></div>'+
+      '<button type="button" class="da-next" data-da-record="'+next.i+'">'+art(next.i,60)+
+        '<span><small>Follow '+E(via.name)+' to</small><b>'+E(nextTrack.t)+' · '+E(primary(nextTrack))+'</b><span>'+E(partLabel(next))+'</span></span>'+
+        '<span aria-hidden="true">→</span></button>'+
+      '<div class="da-panel da-count"><h3 role="status">'+fmt(matches.length)+' other '+(matches.length===1?'track':'tracks')+'</h3>'+
+      (pivots.length>1?'<button class="da-text" data-da-change>Change person ↑</button>':'')+'</div>'+
       (kinds.length>1?'<div class="da-filters">'+kinds.map(([kind,items])=>'<button type="button" data-da-kind="'+kind+
       '" aria-pressed="'+(kind===st.kind)+'">'+kind+' '+items.length+'</button>').join('')+'</div>':'')+
+      '<div class="da-actions da-batch"><span>This record + '+Math.min(6,shown.length)+' below</span>'+
+      (playable.length?'<button type="button" class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
+      '<button type="button" class="wk-button" data-da-set="group">Open '+selection.length+' in Set studio</button></div>'+
       '<div class="da-grid">'+shown.map(e=>{
         const i=e.i, also=shared(e).slice(0,2);
         return '<article><div class="da-line"><button class="da-cover" data-da-record="'+i+'" aria-label="Dig into '+E(DATA[i].t)+'">'+
@@ -233,7 +276,8 @@ labViews.dig=function(host,seed,s,X){
           '<footer>'+actions(i)+'<button data-da-record="'+i+'">Follow this record →</button></footer></article>';
       }).join('')+'</div>'+
       (shown.length<matches.length?'<button class="wk-button da-more" data-da-more>Show '+Math.min(matches.length-shown.length,12)+' more</button>':'')+
-      '<p class="da-caveat">Track credits name the song. Sleeve credits apply to the release as a whole. Select a credit to see its source.</p>';
+      '<div class="da-panel da-end"><button class="da-text" data-da-change>↑ Back to credits</button>'+
+      X.jump('dig','all','Browse another record →')+'</div>';
     markPlaying();
   }
   branch();draw();
@@ -245,13 +289,21 @@ labViews.dig=function(host,seed,s,X){
     if(d.daRecord!=null)return X.open('dig',+d.daRecord,{via:st.via,trail:route});
     if(d.daPlay!=null)return playQueue(selection.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid),0);
     if(d.daSet)return X.open('studio',-1,{source:'route',route:(d.daSet==='trail'?route.map(e=>e.i):selection).map(wikiStudioKey)});
-    if(d.daExpand!=null){st.expanded=!st.expanded;branch();q('[data-da-expand]').focus({preventScroll:true});return;}
+    if(d.daExpand!=null){
+      st.expanded=!st.expanded;st.nameFilter='';branch();
+      (q('.da-match')||q('[data-da-expand]')).focus({preventScroll:true});return;
+    }
+    if(d.daChange!=null){
+      const active=q('.da-people [aria-pressed=true]')||q('.da-match');
+      active?.focus({preventScroll:true});
+      q('.da-branch').scrollIntoView({block:'start'});return;
+    }
     if(d.daVia){
-      const fromList=el.closest('.da-grid');
       st.via=d.daVia;st.kind='All';st.limit=6;
+      st.expanded=false;st.credits=false;st.nameFilter='';
       branch();draw();
-      q('.da-people [aria-pressed=true]').focus({preventScroll:true});
-      if(fromList)q('.da-branch').scrollIntoView({block:'start'});
+      q('.da-next').focus({preventScroll:true});
+      q('.da-lead').scrollIntoView({block:'start'});
     }
     if(d.daKind){st.kind=d.daKind;st.limit=6;draw();q('.da-filters [aria-pressed=true]')?.focus({preventScroll:true});}
     if(d.daMore!=null){

@@ -616,11 +616,18 @@
       jumpToIndex(i, true);
       var tr = $('#tbody tr[data-i="' + i + '"]');
       if (!tr) return;
-      tr.classList.add('rf-came');
+      if (!origin.quiet) tr.classList.add('rf-came');
       var sc = listScroller(), tw = $('#table-wrap');
       if (tw) tw.scrollLeft = origin.x;
+      /* Room return near a page boundary */
+      // A visible anchor can still be in the first 300 while the rows
+      // below it have been discarded. Avoid clamping to the end of that page.
+      if (sc === tw && roomOrigin && !roomOrigin.discover && scrollY !== roomOrigin.top)
+        window.scrollTo(0,roomOrigin.top);
+      if (sc.scrollTop + tr.getBoundingClientRect().top - origin.y > sc.scrollHeight - sc.clientHeight &&
+          (page + 1) * PAGE_SZ < filtered.length) loadMore();
       var minY = sc === tw ? tw.getBoundingClientRect().top + headH() : ($('.rf-msearch') || {}).offsetHeight || 0;
-      var y = Math.max(minY, Math.min(origin.y, innerHeight - tr.offsetHeight));
+      var y = origin.quiet ? origin.y : Math.max(minY, Math.min(origin.y, innerHeight - tr.offsetHeight));
       sc.scrollTop += tr.getBoundingClientRect().top - y;
     });
   }
@@ -667,6 +674,10 @@
       e.preventDefault(); e.stopImmediatePropagation(); $('[data-player-exit]',sleeveWallCache.shell).click(); return;
     }
     if (keysEl && keysEl.classList.contains('on') && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); keysEl.classList.remove('on'); return; }
+    if(routePanel?.open){
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setTrail(false);}
+      return;
+    }
     if (e.target.closest && e.target.closest('#wk-dialog, .wk-search, .wk-active input, .wk-active select, .wk-active textarea, .wk-active [contenteditable]')) return;
     if (e.key === 'Escape' && e.target.dataset && e.target.dataset.rfSg && e.target.getAttribute('aria-expanded') === 'true') return;
     if (e.key === 'Escape' && room.classList.contains('open') && (room.classList.contains('rf-finding') || room.classList.contains('rf-trail-open'))) {
@@ -1005,7 +1016,8 @@
   function setTrail(on) {
     room.classList.toggle('rf-trail-open', on);
     $('.rf-trailbtn', room).setAttribute('aria-expanded', String(on));
-    if (on) { var active = $('.rf-c.is-on', crumbs); if (active) active.scrollIntoView({ block: 'nearest' }); }
+    if (on) showRoute();
+    else if (routePanel?.open) routePanel.close();
   }
   function barFind(on) {
     var bf = $('.rf-barfind', room), i = bf && $('input', bf); if (!bf) return;
@@ -1019,9 +1031,72 @@
   var setFromRoom = false;
   var BASE_TITLE = document.title;
   var cameFromRow = null, afterListReturn = null;
-  function afterClose() {
-    document.title = BASE_TITLE;
+  /* Room return destinations */
+  var roomOrigin = null, throughDiscover = null;
+  // The view switch resets both scrollers. Take this snapshot before it runs.
+  function roomLanding() {
+    var main = $('.main-area'), tw = $('#table-wrap');
+    var discover = body.classList.contains('guest-focus');
+    var landing = { discover:discover, top:scrollY, main:main?.scrollTop||0, row:discover ? null : cameFromRow };
+    if (!discover && tw && !landing.row) {
+      // Keyboard and search entries don't necessarily pass through a row click.
+      var sc = listScroller(), rect = tw.getBoundingClientRect();
+      if (sc.scrollTop > 0 && rect.width > 0) {
+        var y = Math.max(rect.top, ($('.rf-msearch')||{}).offsetHeight || 0) + headH() + 18;
+        var tr = doc.elementFromPoint(Math.min(innerWidth-1, rect.left + rect.width/2),y)?.closest('#tbody tr[data-i]');
+        if (tr && filtered[+tr.dataset.i]) landing.row = {
+          track: filtered[+tr.dataset.i], y: tr.getBoundingClientRect().top, x: tw.scrollLeft, quiet:true
+        };
+      }
+    }
+    return landing;
+  }
+  function roomDestination() {
+    if (!keepList && (roomOrigin ? roomOrigin.discover : body.classList.contains('guest-focus'))) return 'Discover';
+    return filtered.length < DATA.length ? 'Filtered list' : 'Full archive';
+  }
+  /* Explicit view during room close */
+  var explicitLanding = '';
+  // A primary navigation click wins over returning to the page behind the room.
+  // Let the actual navigation perform its own scroll, including a Discover shelf jump.
+  window.addEventListener('click',function(ev) {
+    if ((!current && !pendingClose) || ev.button || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+    var a = ev.target.closest?.('.music-nav a');
+    var href = a?.getAttribute('href');
+    if (href !== 'index.html' && href !== '?view=records') return;
+    explicitLanding = href === 'index.html' ? 'discover' : 'records';
+    keepList = explicitLanding === 'records';
+    cameFromRow = null;
+    if (current) shut();
+  },true);
+  function returnToLanding() {
+    if (explicitLanding) {
+      explicitLanding = '';
+      keepList = false;
+      syncView();
+      return;
+    }
+    var dest = roomOrigin, keep = keepList;
+    // Preserve explicit actions such as "Find in list" and "Filter to artist".
+    if (keep && body.classList.contains('guest-focus') && window._ghExplore) {
+      viewPop = true;
+      try { window._ghExplore(); syncScope(); } finally { viewPop = false; }
+    }
+    if (!keep && dest) {
+      if (!cameFromRow) cameFromRow = dest.row;
+      if (!cameFromRow) requestAnimationFrame(function () {
+        if (current || dest !== roomOrigin || body.classList.contains('guest-focus') !== dest.discover) return;
+        var main = $('.main-area');
+        if (main && main.scrollTop !== dest.main) main.scrollTop = dest.main;
+        if (scrollY !== dest.top) window.scrollTo(0,dest.top);
+      });
+    }
     restoreList();
+  }
+  function afterClose() {
+    if (current) return;
+    document.title = BASE_TITLE;
+    returnToLanding();
     if (afterListReturn) {
       var fn = afterListReturn; afterListReturn = null;
       requestAnimationFrame(function () { if (!current) fn(); });
@@ -1033,6 +1108,7 @@
   function shut(keepUrl) {
     if(longTakeView) longTakeView.stop();
     if (!room.classList.contains('open')) return;
+    rememberStops();setTrail(false);
     unmountWiki(); room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split');
     current = null; barFind(false);
     if (snEl && snEl.classList.contains('on')) closeSleeve(true);
@@ -1050,15 +1126,39 @@
     if (type === 'person' && NOTES && CREDIT_ALIAS[norm(v)] && NOTES.people[CREDIT_ALIAS[norm(v)]]) v = NOTES.people[CREDIT_ALIAS[norm(v)]].name;
     if (type === 'person' && artistIndex()[norm(v)]) type = 'artist';
     if (type === 'year' && !(+v > 1900)) return;
-    var e = entry(type, v, opt);
+    var e = routeResume || entry(type, v, opt);
     if (viaNext && viaNext.n === norm(v) && viaNext.rec) e.via = viaNext; viaNext = null;
     if (!current || !same(current, e)) { view = 'records'; sortBy = ''; showAll = false; }
-    if (room.classList.contains('open') && same(stack[pos], e)) { current = e; render(e); return; }
-    if (!room.classList.contains('open')) { stack = []; pos = -1; pushed = 0; }
-    /* A page already behind you in the trail: step back to it rather than add it again. */
-    if (!opt && pos > 0) { for (var back = pos - 1; back >= 0; back--) { if (same(stack[back], e)) { history.go(back - pos); return; } } }
+    if (routeResume && e.roomDisplay) {
+      view=e.roomDisplay.view||'records';sortBy=e.roomDisplay.sortBy||'';showAll=!!e.roomDisplay.showAll;
+    }
+    if (room.classList.contains('open') && same(stack[pos], e)) {
+      current = stack[pos] = e;
+      try { history.replaceState({ rf:{ pos:pos, e:e, depth:pushed } }, ''); } catch (er) {}
+      render(e); return;
+    }
+    var viaDiscover = !current && throughDiscover;
+    if (!current) {
+      stack = []; pos = -1; pushed = 0;
+      roomOrigin = viaDiscover || roomLanding();
+      throughDiscover = null;
+      cameFromRow = roomOrigin.row;
+    }
+    // Following a link is a new step, even if this record appeared earlier.
+    // Only Back and the trail jump to an earlier entry. Reopening the tools
+    // or a browse list still returns to the user's exact search and place.
+    if (!opt && pos > 0 && (type==='contents'||type==='browse')) {
+      for (var back=pos-1;back>=0;back--) if (same(stack[back],e)) { history.go(back-pos);return; }
+    }
     stack = stack.slice(0, pos + 1); stack.push(e); pos = stack.length - 1; current = e;
-    try { history.pushState({ rf: { pos: pos, e: e } }, ''); pushed++; } catch (er) {}
+    // Wiki may have opened the archive synchronously as a bridge from
+    // Discover. The intermediate table isn't a separate page in this journey.
+    try {
+      var frame = { rf: { pos:pos, e:routeResume?entry(e.t,e.v,e.o):e, depth:pushed+1 } };
+      if (viaDiscover && viaDiscover.pushed) history.replaceState(frame,'');
+      else history.pushState(frame,'');
+      pushed++;
+    } catch (er) {}
     fixUrl();
     openAndRender(e);
   }
@@ -1077,9 +1177,14 @@
     }
     if (s && s.e) {
       if (!stack[s.pos] || !same(stack[s.pos], s.e)) { stack = stack.slice(0, s.pos); stack[s.pos] = s.e; }
-      pushed = Math.max(0, pushed + (s.pos - pos)); pos = s.pos; current = stack[pos];
+      // Forward can re-enter an entire trail from outside the room.
+      pushed = s.depth != null ? s.depth : Math.max(0,pushed + s.pos - pos);
+      pos = s.pos; current = stack[pos];
+      var display = current.roomDisplay;
+      view = display?.view || 'records'; sortBy = display?.sortBy || ''; showAll = !!display?.showAll;
       open(); render(current); fixUrl();
     } else if (room.classList.contains('open')) {
+      rememberStops();setTrail(false);
       if (typeof digDeckOpen === 'function' && digDeckOpen()) closeDigDeck(false);
       closeSleeve(true); displayedFloor = null;
       unmountWiki(); room.classList.remove('open'); room.setAttribute('aria-hidden', 'true'); body.classList.remove('rf-room-open', 'rf-split'); current = null; pushed = 0; fixUrl(); afterClose(); }
@@ -1425,6 +1530,7 @@
 
   var bandFor = null;
   function render(s) {
+    s.roomDisplay = { view:view, sortBy:sortBy, showAll:showAll };
     unmountWiki();
     if (s !== bandFor) { room.classList.remove('rf-band-open'); bandFor = s; }
     setTrail(false);
@@ -1444,9 +1550,10 @@
       if (isWiki(s.t)) return mountWiki(s);
       var html = '';
       try { html = s.t === 'artist' ? artistPage(s.v, s.o) : s.t === 'record' ? recordPage(s.v) : s.t === 'label' ? labelPage(s.v) : s.t === 'person' ? personPage(s.v) : s.t === 'year' ? yearPage(s.v) : s.t === 'track' ? trackPage(s.v) : s.t === 'day' ? dayPage(s.v) : s.t === 'crate' ? cratePage(s.v) : s.t === 'week' ? weekPage(s.v) : s.t === 'month' ? monthPage(s.v) : s.t === 'season' ? seasonPage(s.v) : s.t === 'lyear' ? lyearPage(s.v) : s.t === 'remember' ? rememberPage() : s.t === 'drift' ? driftPage(s.v) : s.t === 'playlist' ? playlistPage(s.v) : s.t === 'issues' ? issuesPage() : s.t === 'night' ? nightPage(s.v) : s.t === 'start' ? startPage() : s.t === 'contents' ? contentsPage() : s.t === 'index' ? indexPage(s.v) : s.t === 'flip' ? flipPage(s.v) : s.t === 'shop' ? shopPage() : ''; } catch (err) { html = '<p class="rf-loading">Could not build this page: ' + E(err.message) + '</p>'; }
-      if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember|index|night|start|contents)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
+      if (html && /^(track|crate|playlist|lyear|issues|drift|day|week|month|season|remember|index|night|start)$/.test(s.t) && html.indexOf('class="rf-next"') < 0) html += nextDoor(doorsFor(s));
       if (html && s.via && (s.t === 'person' || s.t === 'artist')) html = html.replace('</h2>', '</h2><p class="rf-via">From ' + (s.via.rv ? '<a href="#" class="rf-l" data-go="record" data-v="' + E(s.via.rv) + '">' + E(s.via.rec) + '</a>' : E(s.via.rec)) + ', where the credit reads “' + E(s.via.role) + '”</p>');
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
+      if (html && s.t==='contents') mountDirectory(s);
       if (html) wikiDoors(s);
       if (html && s.t==='playlist') wikiPlaylistMount(s);
       $$('.rf-cr-key', roomBody).forEach(function (x, i) { if (i) x.remove(); });
@@ -1458,18 +1565,35 @@
       markPlaying(); paintCrumbs(); paintTint(s); dropHint(); fitHead(); upLead(); try { document.title = label(s) + ' · DJ Archive'; } catch (er) {}
     });
   }
-  function label(e) { if (isWiki(e.t)) return wikiTitle(e); if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
+  function label(e) { if (isWiki(e.t)) return wikiTitle(e); if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'All tools'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack;
+    if (current) routeBar();
     var KIND = { web: 'Network', parallel: 'Years', dig: 'Credits', artist: 'Artist', record: 'Record', person: 'Credits', label: 'Label', year: 'Released', track: 'Track', playlist: 'Playlist', crate: 'Crate', lyear: 'Your year', day: 'Day', week: 'Week', month: 'Month', season: 'Season', drift: 'Chart', issues: 'Your years', index: 'Browse', remember: 'Remember', night: 'Plan', wall: 'Wall', flip: 'Shelf', shop: 'Shelf' };
-    crumbs.innerHTML = '<a href="#" class="rf-c rf-c-list" title="Back to the list">List</a>' + path.map(function (c, i) {
+    var destination = roomDestination();
+    var home = $('.rf-home', room), close = $('.rf-x', room);
+    var rootLabel = 'Back to ' + destination;
+    home.title = close.title = rootLabel + ' (Esc)';
+    home.setAttribute('aria-label',rootLabel);
+    close.setAttribute('aria-label','Close and return to ' + destination);
+    $('span',home).textContent = pos > 0 ? destination : rootLabel;
+    home.dataset.short = pos <= 0 ? rootLabel : destination === 'Filtered list' ? 'Results' : destination === 'Full archive' ? 'Archive' : 'Discover';
+    crumbs.innerHTML = '<a href="#" class="rf-c rf-c-list" title="'+rootLabel+'">'+destination+'</a>' + path.map(function (c, i) {
       var k = KIND[c.t] ? '<i class="rf-ck">' + KIND[c.t] + '</i>' : '';
-      return '<span class="rf-cs' + (i > pos ? ' is-ahead' : '') + '">/</span>' + (i === pos ? '<span class="rf-c is-on" aria-current="page">' + k + E(label(c)) + '</span>' : '<a href="#" class="rf-c' + (i > pos ? ' is-ahead' : '') + '" data-pos="' + i + '" title="' + (i > pos ? 'Forward to ' : 'Back to ') + E(label(c)) + '">' + k + E(label(c)) + '</a>');
+      return '<span class="rf-cs' + (i > pos ? ' is-ahead' : '') + '">/</span>' + (i === pos ? '<span class="rf-c is-on" aria-current="page">' + k + E(stopName(c)) + '</span>' : '<a href="#" class="rf-c' + (i > pos ? ' is-ahead' : '') + '" data-pos="' + i + '" title="' + (i > pos ? 'Forward to ' : 'Back to ') + E(stopName(c)) + '">' + k + E(stopName(c)) + '</a>');
     }).join('');
     var tb = $('.rf-trailbtn b', room); if (tb) tb.textContent = stack.length > 1 ? String(stack.length) : '';
     var b = $('[data-nav="back"]', room), f = $('[data-nav="fwd"]', room);
-    if (b) { b.disabled = pos <= 0; b.dataset.to = pos > 0 ? label(stack[pos - 1]) : ''; b.title = pos > 0 ? 'Back to ' + label(stack[pos - 1]) : 'Back'; b.setAttribute('aria-label', b.title); }
-    if (f) { f.disabled = pos >= stack.length - 1; f.title = pos < stack.length - 1 ? 'Forward to ' + label(stack[pos + 1]) : 'Forward'; f.setAttribute('aria-label', f.title); }
+    if (b) {
+      b.disabled = pos <= 0;
+      b.dataset.to = pos > 0 ? stopName(stack[pos - 1]) : '';
+      b.title = pos > 0 ? 'Back to ' + b.dataset.to : rootLabel;
+      b.setAttribute('aria-label',b.title);
+      b.textContent = '← Back';
+      b.setAttribute('aria-hidden',String(b.disabled));
+      if (b.nextElementSibling !== home) home.before(b);
+    }
+    if (f) { f.disabled = pos >= stack.length - 1; f.title = pos < stack.length - 1 ? 'Forward to ' + stopName(stack[pos + 1]) : 'Forward'; f.setAttribute('aria-label', f.title); }
     requestAnimationFrame(function () { var lc = $('.rf-c.is-on', crumbs) || crumbs.lastElementChild, many = crumbs.querySelectorAll('.rf-c').length > 1; crumbs.scrollLeft = many && lc && crumbs.scrollWidth > crumbs.clientWidth + 1 ? Math.max(0, lc.offsetLeft - 28) : 0; crumbs.classList.toggle('is-over', crumbs.scrollLeft > 0); });
   }
   function shelfChips(lines, here) {
@@ -2590,11 +2714,12 @@
     if (k.length >= 3 && /^(flip|the crate|crate dig|dig the|record bin|shelf|vinyl|my records)/.test(k)) res.unshift({ t: 'flip', v: 'all', n: 'Flip the crate', c: 0 });
 
     if (k.length >= 3 && /^(wall|sleeve wall|mosaic|sleeves within|portrait|cover wall|covers)/.test(k)) res.unshift({ t: 'wall', v: 'all', n: 'The sleeve wall', c: 0 });
-    if (k.length >= 3 && /^(contents|everything|features|all features|what can)/.test(k)) res.unshift({ t: 'contents', v: 'all', n: 'Contents: everything in the archive', c: 0 });
+    if (k.length >= 3 && /^(contents|everything|features|all features|tools|all tools|what can)/.test(k)) res.unshift({ t: 'contents', v: 'all', n: 'All tools', c: 0 });
     if (k.length >= 3 && /^(start|help|how |how to|tour|new here|where do i)/.test(k)) res.unshift({ t: 'start', v: 'here', n: 'Start here: five ways in', c: 0 });
     if (k.length >= 3 && /^(build|night|party|dinner|wedding|birthday|bbq|barbecue|lunch|playlist for|set for|plan)/.test(k)) res.unshift({ t: 'night', v: 'mine', n: 'Build a night', c: 0 });
     if (k.length >= 3 && ('issues'.indexOf(k) === 0 || 'all issues'.indexOf(k) === 0 || 'year in music'.indexOf(k) === 0)) res.unshift({ t: 'issues', v: 'all', n: 'Your years', c: 0 });
     if (k.length >= 3 && ('taste drift'.indexOf(k) === 0 || 'drift'.indexOf(k) === 0 || 'genres by year'.indexOf(k) === 0)) res.unshift({ t: 'drift', v: 'all', n: 'Taste drift', c: 0 });
+    suggestTools(res,k);
     return res.slice(0, 7);
   }
   function sgMount(input, host) {
@@ -2631,7 +2756,7 @@
       var list = input.classList.contains('rf-barfind-i') ? 'Search the list' : 'Show ' + plural(filtered.length, 'track');
       box.innerHTML = items.map(function (o, i) {
         var cnt = o.t === 'track' ? o.year || '' : o.c ? plural(o.c, o.u === 'record' ? 'record' : 'track') : '';
-        return '<div id="' + id + '-' + i + '" class="rf-sg-i" role="option" data-i="' + i + '"><span class="rf-sg-k">' + (o.t === 'record' && o.c === 1 && o.one ? 'Single' : SGKIND[o.t]) + '</span><span class="rf-sg-n">' + E(o.n) + (o.by ? ' <em>' + E(o.by) + '</em>' : '') + '</span><small>' + cnt + '</small></div>';
+        return '<div id="' + id + '-' + i + '" class="rf-sg-i" role="option" data-i="' + i + '"><span class="rf-sg-k">' + (o.t === 'record' && o.c === 1 && o.one ? 'Single' : o.tool ? 'Tool' : SGKIND[o.t]) + '</span><span class="rf-sg-n">' + E(o.n) + (o.by ? ' <em>' + E(o.by) + '</em>' : '') + '</span><small>' + cnt + '</small></div>';
       }).join('') + '<div id="' + id + '-list" class="rf-sg-f" role="option" data-i="' + items.length + '">' + list + ' for “' + E(q.trim()) + '”' + (credPeople(q).length ? ', including credits' : '') + '<span class="rf-sg-enter">Enter</span></div>';
       hi = -1; box.hidden = false; box.scrollTop = 0; input.setAttribute('aria-expanded', 'true'); paint();
     }
@@ -3490,7 +3615,7 @@
     go('shop', 'all');
   }
   function rememberBin() {
-    if (current && roomBody && room.classList.contains('open')) current.scroll = roomBody.scrollTop;
+    if (current && roomBody && room.classList.contains('open')) { current.scroll = roomBody.scrollTop; captureStop(current); }
     if (namedBin(displayedFloor) && binApi && binApi.bin.isConnected && binApi.currentDid) {
       var did = binApi.currentDid();
       if (did) displayedFloor.o = Object.assign({}, displayedFloor.o, { did: did });
@@ -6692,7 +6817,7 @@
     var bn = document.getElementById('btn-night');
     if (bn && !document.getElementById('btn-years')) {
       var by = document.createElement('button'); by.type = 'button'; by.className = 'cc-quick-btn'; by.id = 'btn-years'; by.textContent = 'Your years'; by.addEventListener('click', function () { go('issues', 'all'); });
-      var bc = document.createElement('button'); bc.type = 'button'; bc.className = 'cc-quick-btn'; bc.id = 'btn-contents'; bc.textContent = 'Contents'; bc.addEventListener('click', function () { go('contents', 'all'); });
+      var bc = document.createElement('button'); bc.type = 'button'; bc.className = 'cc-quick-btn'; bc.id = 'btn-contents'; bc.textContent = 'All tools'; bc.addEventListener('click', function () { go('contents', 'all'); });
       var bf = document.createElement('button'); bf.type = 'button'; bf.className = 'cc-quick-btn'; bf.id = 'btn-flip'; bf.textContent = 'Flip the crate'; bf.addEventListener('click', function () { go('flip', 'all'); });
       bn.parentNode.insertBefore(by, bn.nextSibling); by.parentNode.insertBefore(bc, by.nextSibling); bc.parentNode.insertBefore(bf, bc.nextSibling);
       var bs = document.createElement('button'); bs.type = 'button'; bs.className = 'cc-quick-btn'; bs.id = 'btn-shop'; bs.textContent = 'The shop floor'; bs.addEventListener('click', function () { go('shop', 'all'); }); bs.hidden = true; bf.parentNode.insertBefore(bs, bf);
@@ -6849,26 +6974,66 @@
 
   /* ---------- every feature, and how it opens ---------- */
   var FEATURES = [
-    ['Listen', 'The Selector', 'Find me a mix: type a mood, a place or an artist. 25 tracks, in order.', 'mix'],
-    ['Listen', 'Build a night', 'A set for a party or a dinner, in timed parts you can swap and share.', 'go:night:mine'],
-    ['Listen', 'Gig Radar', 'London gigs from the artists in here.', 'href:gigs.html'],
-    ['Listen', 'The Dial', 'Live radio, favourite shows and Wax On FM.', 'href:https://the-dial-listen.benmpolak.workers.dev/'],
-    ['Read', 'Your years', 'Every year since 2012 as a magazine issue.', 'go:issues:all'],
-    ['Read', 'Taste drift', 'How the collection moved, genre by genre, year by year.', 'go:drift:all'],
-    ['Read', 'Stats', 'Decades, tempo, mood and the deep cuts.', 'stats'],
-    ['Read', 'On this day', 'What was playing on this date in other years.', 'today'],
-    ['Read', 'Remember these?', 'Records played to bits once, then forgotten.', 'go:remember:1'],
-    ['Dig', 'The full archive', 'All ' + fmt(DATA.length) + ' tracks: sort, filter, a wall of covers.', 'records'],
-    ['Dig', 'Walk the map', 'Artists joined by shared players, producers and labels.', 'go:index:walk'],
-    ['Dig', 'The sleeve wall', 'One cover built from the records on your shelf. Step through a sleeve to see it fill the wall.', 'go:wall:all'],
-    ['Dig', 'Flip the crate', 'The records on the shelf in a crate you flick through, newest buy first. Turn any sleeve over.', 'go:flip:all'],
-    ['Dig', 'Sleeve notes', 'Credits, sides and pressings for the records on the shelf.', 'go:index:records'],
-    ['Dig', 'Playlists', 'Every playlist, when it was filled and what is on it.', 'go:index:playlists'],
-    ['Dig', 'Labels', 'From Blue Note to the small ones, with what was bought when.', 'go:index:labels'],
-    ['Dig', 'Crates', 'Jazz, disco, house, Brazilian and the rest, each with its own page.', 'go:index:crates'],
-    ['Start', 'Start here', 'Five ways in, for anyone new.', 'go:start:here']
+    ["Browse","Full archive","Search, sort and filter every track.","records","list table library collection bpm tempo"],
+    ["Browse","Playlists","Open a playlist and explore the music inside it.","go:browse:mine","analysis breakdown longer lists chapters"],
+    ["Browse","All playlists by date","See when each playlist was put together.","go:index:playlists","chronology"],
+    ["Browse","Crates","Browse by genre, from jazz to house.","go:index:crates","style"],
+    ["Browse","Labels","Explore the records on a label.","go:index:labels","record companies"],
+    ["Browse","Sleeve notes","See the credits and sides of a record.","go:index:records","albums discogs vinyl"],
+    ["Browse","Flip the crate","Flick through the vinyl, newest buys first.","go:flip:all","shop bin purchases"],
+    ["Browse","The sleeve wall","Zoom into a mosaic of record covers.","go:wall:all","art artwork"],
+    ["Discover","Follow the music","Start with a tune. Choose the next turn by sound, place or credit.","go:surf:all","surf rabbit hole related radio journey"],
+    ["Discover","Track ideas","Pick a track and see what fits next.","go:browse:wiki","music wiki recommendations similar artists"],
+    ["Discover","By ear","Compare two tracks and hear what they share.","go:browse:ear","sound pair favourites"],
+    ["Discover","Parallel Universes","Hear the same year in different parts of the world.","go:browse:parallel","compare countries scenes"],
+    ["Discover","First listens by year","Compare what you discovered in the same year.","go:browse:parallel~First plays","parallel universes"],
+    ["Discover","New in","Browse recent releases on Discover.","shelf:new","latest new music"],
+    ["Discover","Genre or mood","Narrow the shelves by style and feel.","shelf:style","vibes section"],
+    ["Discover","Quick guide","Try five short walks through the archive.","go:guide:all","start here how help tour learn"],
+    ["Connections","Record Archaeology","Find who wrote, played on or produced a record. Try a sleeve scan.","go:dig:all","archaeology archeology archealogy credits writer producer musician camera photo"],
+    ["Connections","The network","Follow musicians and records through shared credits.","go:web:all","leon ware people graph"],
+    ["Connections","People","Look up a player, writer or producer.","go:browse:web","who played personnel credits"],
+    ["Connections","Samples & versions","Trace a song through other recordings.","go:web:songs","cover original remix interpolation"],
+    ["Connections","Between playlists","Find the tracks that join two playlists.","go:web:playlists","crossovers overlap"],
+    ["Connections","Compare records","See how a pair of tracks connect.","go:browse:links","shared credits links"],
+    ["Connections","My links","Revisit connections you made yourself.","go:browse:links~My links","personal"],
+    ["Connections","Studios","Browse by recording studio.","go:browse:web~Studios","sessions where made"],
+    ["Connections","Bands & aliases","See who played together and under which names.","go:browse:web~Bands & aliases","groups members"],
+    ["Connections","Record trails","Follow the people behind a track to another record.","go:browse:web~Record trails","credits"],
+    ["Connections","Artist map","Explore artists linked by players, producers and labels.","go:index:walk","walk the map"],
+    ["Places","Spin the globe","See where artists come from and where records were made.","go:globe:all","map world geography location origin"],
+    ["Places","Countries","Pick a country to explore its artists.","go:browse:globe","country local network scenes"],
+    ["Places","Cities & places","Go straight to a city or region.","go:browse:globe~Cities & places","city town local origins"],
+    ["Places","Trips","Revisit the music you heard on a trip.","go:browse:mine~Trips","travel holidays journeys"],
+    ["My history","Heavy rotation","See the artists and records in regular play over the past year.","shelf:recent","most played last 12 months repeat"],
+    ["My history","Heavy rotation over time","Look back over a decade or all time.","shelf:long","long view ever"],
+    ["My history","Recent plays","Start from a track you heard lately.","go:browse:wiki~Recent plays","listening history"],
+    ["My history","Eras","Explore the periods in your listening life.","go:browse:mine~Eras","phases memories"],
+    ['Read', 'Your years',"Open a magazine issue for each year since 2012.","go:issues:all","annual review"],
+    ["My history","On this day","Hear what was playing on this date in other years.","today","today memories"],
+    ["My history","Remember these?","Return to old favourites that slipped away.","go:remember:1","forgotten loves"],
+    ["My history","Finds","Trace first plays and records you returned to years later.","go:browse:finds","discovery memories"],
+    ["My history","My stories","Revisit the memories you saved with your music.","go:browse:finds~My stories","personal notes"],
+    ["My history","Taste drift","See how your taste in genres changed over time.","go:drift:all","timeline"],
+    ["My history","Stats","Explore decades, tempo, mood and deep cuts.","stats","statistics analysis"],
+    ["Make a set","Set studio","Build, sequence and audition a set.","go:studio:all","dj mix workbench draft set builder"],
+    ["Make a set","Start with a playlist","Use a playlist as the pool for your set.","go:browse:studio","set studio"],
+    ["Make a set","Opening tracks","Choose an opener for your set.","go:browse:studio~Openers","set studio"],
+    ["Make a set","My picks","Revisit tracks you picked for later.","go:browse:wiki~My picks","shortlist tray"],
+    ["Make a set","The Selector","Make a mix of 25 tracks from a mood, place or artist.","mix","find me a mix"],
+    ["Make a set","Build a night","Plan a party or dinner in timed parts.","go:night:mine","wedding birthday"],
+    ["Make a set","Saved selections","Open mixes and selections saved in this browser.","saved","favourites"],
+    ["Live","Gig Radar","Find London gigs by artists in the archive.","href:gigs.html","concerts live shows tickets"],
+    ["Live","The Dial","Listen to live radio, favourite shows and Wax On FM.","href:https://the-dial-listen.benmpolak.workers.dev/","radio radio stations"]
   ];
+  // Preserve the catalogue extension point used by the installed app.
+  FEATURES.forEach(f=>{ if(f[0]==='Read')f[0]='My history'; });
   function openFeature(a) {
+    if (a.startsWith('shelf:')) { jumpShelf(a.slice(6)); return; }
+    if (a === 'saved') { $('.music-nav a[href="?view=saved"]')?.click(); return; }
+    if ((a.startsWith('go:') || a === 'today') && body.classList.contains('guest-focus') && window._ghExplore) {
+      window._ghExplore(); syncScope();
+    }
     if (a === 'mix') { if (typeof window.openDealer === 'function') window.openDealer(); return; }
     if (a === 'stats') { if (typeof window.openStatsDash === 'function') window.openStatsDash(); return; }
     if (a === 'today') { go('day', todayMd()); return; }
@@ -6879,33 +7044,7 @@
     if (p[1] === 'sleeve') { openSleeve(v); return; }
     go(p[1], v);
   }
-  doc.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-feat]'); if (!el) return; e.preventDefault(); e.stopPropagation(); openFeature(el.dataset.feat); }, true);
-  function mapGroups(cls) {
-    var gs = ['Listen', 'Read', 'Dig'];
-    return '<div class="' + cls + '">' + gs.map(function (g) {
-      return '<section><h4>' + g + '</h4><ul>' + FEATURES.filter(function (f) { return f[0] === g; }).map(function (f) { return '<li><a href="#" data-feat="' + E(f[3]) + '"><b>' + E(f[1]) + '</b><span>' + E(f[2]) + '</span></a></li>'; }).join('') + '</ul></section>';
-    }).join('') + '</div>';
-  }
-  function discoverMap() {
-    var hero = $('#guest-hero'); if (!hero || $('.rf-dmap-c', hero)) return;
-    var c = doc.createElement('section'); c.className = 'rf-dmap rf-dmap-c'; c.id = 'rf-contents';
-    c.innerHTML = '<div class="gh-shelf-title">Contents<span class="gh-shelf-note">everything in the archive</span></div>' + mapGroups('rf-map rf-map-c');
-    var end = $('.gh-explore', hero);
-    if (end) end.parentNode.insertBefore(c, end); else hero.appendChild(c);
-    var proof = $('.gh-proofline', hero);
-    if (proof && !$('.rf-contents-link', proof)) {
-      var j = doc.createElement('a'); j.href = '#rf-contents'; j.className = 'rf-contents-link'; j.textContent = 'Contents ↓';
-      j.addEventListener('click', function (e) { e.preventDefault(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-      proof.appendChild(doc.createTextNode(' · ')); proof.appendChild(j);
-    }
-  }
-  setTimeout(discoverMap, 1500); setTimeout(discoverMap, 4000);
-
-  function contentsPage() {
-    return head('Everything in the archive', 'Contents', FEATURES.length - 1 + ' ways in' + dot() + 'one tap each', '', '', '') + mapGroups('rf-map') +
-      '<p class="rf-start-foot">New here? <a href="#" class="rf-l" data-go="start" data-v="here">Start with five ways in</a>.</p>';
-  }
-
+  doc.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-feat]'); if (!el || (el.tagName === 'A' && (e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey))) return; e.preventDefault(); e.stopPropagation(); openFeature(el.dataset.feat); }, true);
   /* Next door for the pages that had none: each door with its reason */
   function doorsFor(s) {
     var t = s.t, v = s.v, c = [], thisY = new Date().getFullYear();
@@ -7072,10 +7211,18 @@
   ['_ghExplore', '_ghBackHome'].forEach(function (k) {
     var f = window[k]; if (typeof f !== 'function' || f._rfh) return;
     var g = function () {
+      var arch = k === '_ghExplore';
+      var landing = !viewPop && !current && arch && body.classList.contains('guest-focus') ? roomLanding() : null;
+      if (landing) {
+        throughDiscover = landing;
+        // A standalone switch to Full archive is a real history step.
+        queueMicrotask(function () { if (throughDiscover === landing) throughDiscover = null; });
+      }
       var r = f.apply(this, arguments);
-      if (!viewPop && document.readyState === 'complete' && Date.now() - lastTapAt < 1500) {
-        var arch = k === '_ghExplore';
-        try { history.pushState({ rfView: arch ? 'records' : 'discover' }, '', location.pathname + (arch ? '?view=records' : (body.classList.contains('owner') ? '?discover' : ''))); } catch (er) {}
+      if (!viewPop && !current && !closing && document.readyState === 'complete' && Date.now() - lastTapAt < 1500) {
+        try { history.pushState({ rfView: arch ? 'records' : 'discover' }, '', location.pathname + (arch ? '?view=records' : (body.classList.contains('owner') ? '?discover' : '')));
+          if (landing) landing.pushed = true;
+        } catch (er) {}
       }
       return r;
     };
@@ -7083,7 +7230,8 @@
   });
   window.addEventListener('popstate', function (ev) {
     var st = ev.state || {}; if (st.rf || typeof window._ghBackHome !== 'function') return;
-    var wantArch = st.rfView ? st.rfView === 'records' : /[?&]view=records/.test(location.search), inArch = body.classList.contains('guest-archive-open');
+    var wantArch = pendingClose && keepList || (st.rfView ? st.rfView === 'records' : /[?&]view=records/.test(location.search)), inArch = body.classList.contains('guest-archive-open');
+    if (explicitLanding) wantArch = explicitLanding === 'records';
     viewPop = true;
     try { if (wantArch && !inArch) window._ghExplore(); else if (!wantArch && inArch && !room.classList.contains('open')) window._ghBackHome(); } finally { viewPop = false; }
   });
@@ -7096,7 +7244,10 @@
 var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
 function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web|guide|browse|surf)$/.test(kind); }
 function wikiTitle(s) {
-  if(s.t==='browse')return 'Browse · '+wikiLists[wikiListPage(s)][0];
+  if(s.t==='browse'){
+    const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
+    return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
+  }
   var name = {surf:'Follow the music',guide:'Quick guide',wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
   if(s.t==='web'&&s.v.startsWith('trail/'))return 'Record trails · '+DATA[wikiSeed(s)].t;
   if(s.t==='web'&&s.v.startsWith('rooms/'))return wikiDigIndex().extra.venues.get(s.v.slice(6))?.name||'Recording studios';
@@ -7243,7 +7394,7 @@ var wikiApi = (function () {
     const a=ev.target.closest('[data-wk-open],[data-wk-pick],[data-wk-tray],[data-wk-studio]');
     if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
     ev.preventDefault();
-    if(a.hasAttribute('data-wk-index')){openPage('browse',-1);return;}
+    if(a.hasAttribute('data-wk-index')){openFeature('go:contents:all');return;}
     if(a.hasAttribute('data-wk-pick')) {
       const key=keys[+a.dataset.wkPick];
       if (!key) return;
@@ -7280,7 +7431,7 @@ function mountWiki(s) {
   const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
   if (to && s.t==='links') s.o=Object.assign({},s.o,{to:trackIdx(to)});
   if (i>=0) wikiLast=i;
-  const tabs=[['wiki','Discover'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
+  const tabs=[['wiki','Track ideas'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
   const listNav=s.t==='browse'||s.t==='guide'||(s.t==='dig'&&i<0);
   const navEntry=([kind,text])=>{
     const attrs=listNav&&kind!=='dig'?'data-go="browse" data-v="'+kind+'" data-list-tab="'+kind+'"':
@@ -7289,17 +7440,26 @@ function mountWiki(s) {
     return '<button type="button" '+attrs+(active?' aria-current="page"':'')+'>'+text+'</button>';
   };
   room.classList.add('wk-active'); room.classList.remove('rf-tinted');
-  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
+  const compact=s.t!=='guide';
+  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar'+(compact?' wk-compact'+(listNav?' wk-list-nav':''):'')+'">'+
+    (compact?'<button type="button" aria-expanded="false" aria-controls="wk-lists" class="wk-more">'+(listNav?'Explore more':'Other views')+'</button>':'')+
+    '<nav aria-label="Music wiki" id="wk-lists">'+
     tabs.filter(([kind])=>labViews[kind]).map(navEntry).join('')+
     '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div><button class="ag-door" type="button" data-wk-open="guide" data-idx="-1"'+(s.t==='guide'?' aria-current="page"':'')+'>Quick guide</button>'+wikiTrayButton()+'</div>'+wikiListDoor(s,X,i)+'<div class="wk-view wk-'+s.t+'"></div></section>';
   const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
+  const more=$('.wk-more',roomBody);
+  if(more)more.onclick=()=>{
+    const open=more.getAttribute('aria-expanded')!=='true';
+    more.setAttribute('aria-expanded',String(open));
+    more.parentNode.classList.toggle('wk-expanded',open);
+  };
   function hide(){hits.hidden=true; input.setAttribute('aria-expanded','false');}
   function closeOutside(e){if(!e.target.closest('.wk-search')) hide();}
   function search(){
     const q=input.value.trim(), ids=q?X.find(q,9):[];
-    const pages=q?sgFind(q).filter(item=>/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
+    const pages=q?sgFind(q).filter(item=>item.tool||/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
       [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
-    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
+    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(item.tool?'Tool':SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
     hits.hidden=false; input.setAttribute('aria-expanded','true');
     const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel|web|surf)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
     hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
@@ -7328,15 +7488,42 @@ function wikiDoors(s) {
   if (!actions || !/^(artist|track|record|playlist)$/.test(s.t)) return;
   const ids=s.t==='track'?[trackIdx(s.v)]:s.t==='artist'?(artistIndex()[norm(s.v)]||[]):s.t==='playlist'?Object.keys(LEDGER?.byName[s.v]||{}).map(k=>sidIndex()[k]):
     DATA.reduce((a,t,i)=>{if(recordId(t)===s.v) a.push(i);return a;},[]);
-  const i=ids.filter(j=>DATA[j] && (s.t==='track'||wikiPanelTrack(DATA[j]))).sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];
-  if (i==null) return;
+  const available=Array.from(new Set(ids.filter(j=>DATA[j]&&(s.t==='track'||wikiPanelTrack(DATA[j])))));
+  if(!available.length)return;
+  const i=available.includes(s.routePick)?s.routePick:available[0];
   const X=wikiApi;
-  const dig=s.t==='artist'?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>':X.link('dig',i,'Record Archaeology');
-  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('surf',i,'Follow the music ↗')+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+wikiToWeb(i,s.t==='artist'?norm(s.v):'','Network')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
+  const artist=s.t==='artist',track=s.t==='track';
+  const lead=artist?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>'+
+    wikiToWeb(i,norm(s.v),'Artist network'):'';
+  const group=doc.createElement('div');group.className='wk-doors';
+  function options(j){
+    return X.link('surf',j,'Follow the music ↗')+X.link('dig',j,'Record Archaeology')+X.link('links',j,'Connections')+
+      X.link('wiki',j,'Track ideas')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
+  }
+  if(track)group.innerHTML='<div class="wk-kicker">Explore this track</div><div>'+options(i)+'</div>';
+  else{
+    group.innerHTML=(lead?'<div class="ax-artist">'+lead+'</div>':'')+
+      '<details class="ax-choose"><summary>Follow a track from this '+(artist?'artist':s.t)+'</summary>'+
+      '<label>Start from<select></select></label><div class="ax-actions"></div></details>';
+    const select=$('select',group),actions=$('.ax-actions',group);
+    const reveal=()=>{
+      if(select.options.length)return;
+      for(const j of available){
+        const t=DATA[j];
+        select.add(new Option(t.t+' · '+primary(t)+(t.al&&t.al!==t.t?' · '+t.al:''),String(j),false,j===i));
+      }
+      actions.innerHTML=options(i);
+    };
+    const fold=$('details',group);
+    fold.ontoggle=()=>{s.trackMenu=fold.open;if(fold.open)reveal();};
+    if(s.trackMenu){fold.open=true;reveal();}
+    select.onchange=()=>{s.routePick=+select.value;actions.innerHTML=options(s.routePick);};
+  }
+  actions.after(group);
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');
-  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-idx="last" data-wk-index href="?view=records#room=browse:wiki">Wiki</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
+  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-wk-index href="?view=records#room=contents:all"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>All tools</a><a class="ax-playlists" href="?view=records#room=browse:mine" data-feat="go:browse:mine">Playlists</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
   const set=$('#set-builder .set-actions');
   if(set) set.insertAdjacentHTML('afterbegin','<button type="button" class="wk-draft" data-wk-open="studio" data-idx="-1" data-source="draft">Set studio</button>');
 }
@@ -8386,7 +8573,7 @@ labViews.studio = function (host, seed, s, X) {
   const initial=playlistNames.indexOf(s.o?.playlist);
   pool=s.studioPool||(initial<0?'all':'pl'+initial);
   const activePlaylist=()=>pool.startsWith('pl')?playlistNames[Number(pool.slice(2))]:null;
-  let drag = -1, message = '', timer;
+  let drag = -1, message = '', planMessage = '', timer, destination = 'end';
   const list = () => work.ids.map(resolve);
   const has = i => work.ids.some(k=>k===idOf(i)||playKeys[resolve(k)]===playKeys[i]);
   const title = () => work.name.trim() || 'Untitled set';
@@ -8397,6 +8584,12 @@ labViews.studio = function (host, seed, s, X) {
   const picks = () => X.picks().filter(i => DATA[i]);
   function status() {
     const el = $('.ws-status', host);
+    const tip = $('.ws-plan-note', host);
+    if (tip) {
+      const feedback = warning || planMessage;
+      tip.textContent = feedback || tip.dataset.default;
+      tip.classList.toggle('ws-jump', !!feedback);
+    }
     if (el) { el.textContent = warning || message || (disk ? 'Saved on this device' : 'Saves on this device'); el.classList.toggle('ws-warn', !!warning); }
   }
   function save() {
@@ -8413,12 +8606,12 @@ labViews.studio = function (host, seed, s, X) {
     status();
     return !warning;
   }
-  function say(text) {
-    message = text; status();
+  function say(text, showPlan = true) {
+    message = text; planMessage = showPlan ? text : ''; status();
     clearTimeout(timer);
-    timer = setTimeout(() => { message = ''; status(); }, 4500);
+    timer = setTimeout(() => { message = planMessage = ''; status(); }, 4500);
   }
-  function mutate(fn, note) {
+  function mutate(fn, note, showPlan = true) {
     undo.push({ work: copy(work), selected });
     if (undo.length > 50) undo.shift();
     redo = [];
@@ -8426,7 +8619,7 @@ labViews.studio = function (host, seed, s, X) {
     selected = Math.max(0, Math.min(selected, work.ids.length - 1));
     work.pins = work.pins.filter(k => work.ids.includes(k));
     mode = 'after'; query = '';
-    save(); draw(); say(note);
+    save(); draw(); say(note, showPlan);
   }
   function historyStep(from, to, note) {
     const entry = from.pop();
@@ -8707,10 +8900,13 @@ labViews.studio = function (host, seed, s, X) {
       btn('remove', '×', tag + (lock ? ' disabled' : ''), 'Remove track ' + (j+1)) +
       '</div></li>';
   }
+  const placement = () => mode === 'search' ? destination : mode;
   function neighbours() {
     const tracks = list(), j = selected;
-    if (mode === 'after') return [tracks[j], tracks[j+1]];
-    return [tracks[j-1], tracks[mode === 'swap' ? j+1 : j]];
+    const place = placement();
+    if (place === 'end') return [tracks.at(-1), undefined];
+    if (place === 'after') return [tracks[j], tracks[j+1]];
+    return [tracks[j-1], tracks[place === 'swap' ? j+1 : j]];
   }
   function proposals() {
     const [left, right] = neighbours(), tracks = list();
@@ -8753,9 +8949,9 @@ labViews.studio = function (host, seed, s, X) {
     const suggestions = proposals(), cues = mode === 'search' ? new Map() : pairings(left,right);
     box.innerHTML = suggestions.map(i => {
       const deltas = [];
-      if (left != null && mode !== 'search') deltas.push('In ' + changeText(left, i));
-      if (right != null && mode !== 'search') deltas.push('Out ' + changeText(i, right));
-      const act = mode === 'swap' ? 'Swap' : mode === 'bridge' ? 'Bridge' : mode === 'after' && work.ids.length ? 'Insert' : 'Add';
+      if (left != null) deltas.push('In ' + changeText(left, i));
+      if (right != null) deltas.push('Out ' + changeText(i, right));
+      const act = {swap:'Swap',bridge:'Bridge',before:'Insert',after:right == null ? 'Add' : 'Insert',end:'Add'}[placement()];
       const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
       const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
       const queue = [left, i, right].filter(k => k != null);
@@ -8764,24 +8960,42 @@ labViews.studio = function (host, seed, s, X) {
         (cue.i!=null?'With '+E(DATA[cue.i].t)+' · ':'') + E(cue.note) + '</p>' : '';
       return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
         '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
-        '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
-        (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
+        '</div><div class="ws-offer">' + X.play(i) + btn('accept', work.ids.length ? act : 'Start', ix(i), (work.ids.length ? act : 'Start with') + ' ' + DATA[i].t) + '</div>' + reason +
+        (queue.length > 1 && queue.every(playable) ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
     }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
       blend==='tight'?'No fit within 3 BPM of each neighbour. Try Balanced or change the pool.':mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
   }
 
+  function destinations(n) {
+    const options = [['end','Add at the end']];
+    if (n < work.ids.length) options.push(['after','Insert after track ' + n]);
+    options.push(['before','Insert before track ' + n]);
+    if (!pinned(n - 1)) options.push(['swap','Replace track ' + n]);
+    return '<label class="ws-destination"' + (mode === 'search' ? '' : ' hidden') + '>Put the result here<select data-field="destination">' +
+      options.map(([k,label]) => '<option value="' + k + '"' + (destination === k ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
+  }
+  function positionBar(n) {
+    const count = work.ids.length;
+    if (count < 2) return '';
+    const options = work.ids.map((_,j) => '<option' + (n === j+1 ? ' selected' : '') + '>' + (j+1) + '</option>');
+    return '<div class="ws-position">' + btn('previous','←<span> Prev</span>',n === 1 ? 'disabled' : '', 'Previous track') +
+      btn('next','<span>Next </span>→', n === count ? 'disabled' : '', 'Next track') +
+      '<label>Move to<select aria-label="Move track ' + n + ' to position" data-field="position">' + options.join('') + '</select></label>' +
+      btn('locate','In list','', 'Show track ' + n + ' in running order') + '</div>';
+  }
   function inspector() {
     const current = list()[selected], t = DATA[current], n = selected + 1;
     const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
     if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
     const connection=pairReason(prev,current);
-    const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
+    const tabs = [['after',n < work.ids.length ? 'Insert after' : 'Add next'], ['swap','Swap'], ['bridge','Bridge gap']];
     const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
       mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
-      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Follow on from track ' + n + '.';
-    return '<div class="ws-inside">' +
+      n < work.ids.length ? 'Audition a track between ' + n + ' and ' + (n+1) + '.' : 'Choose what follows track ' + n + ' or search for a specific record.';
+    return '<div class="ws-inside">' + positionBar(n) +
       (t ? '<div class="ws-featured">' + X.cover(current,68) + '<div class="ws-name"><div class="wk-kicker">Track ' + n +
-        (pinned(selected) ? ' · Pinned' : '') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
+        ' · ' + btn('lock', pinned(selected) ? '◆ Unpin' : '◇ Pin', ix(selected) + ' aria-pressed="' + pinned(selected) + '"',
+          (pinned(selected) ? 'Unpin track ' : 'Keep this track in position ') + n + ' on rebuild') + '</div>' + X.track(current) + '<span>' + X.artist(current) + '</span>' +
         '<small>' + info(current) + '</small></div>' + X.play(current) + '</div>' +
         '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
         (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
@@ -8792,10 +9006,10 @@ labViews.studio = function (host, seed, s, X) {
           btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
             (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
           k === 'bridge' ? 'Bridge the tempo change into this track' : k === 'swap' && pinned(selected) ? 'Unpin before swapping' : label)).join('') + '</div>' +
-        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Search results go to the end of the set.' : summary) + '</p>' :
+        '<p class="ws-hint ws-try">' + (mode === 'search' ? 'Choose where the result goes, or use a button above for suggestions.' : summary) + '</p>' :
         '<h3>Choose an opener</h3><p class="ws-hint">Search the collection, bring in your picks or start with a suggestion.</p>') +
       '<label class="ws-search"><span>Search the archive</span><input type="search" autocomplete="off" data-field="query" placeholder="Artist, track or album" value="' + E(query) + '"></label>' +
-      '<div class="ws-candidates"></div></div>';
+      (work.ids.length ? destinations(n) : '') + '<div class="ws-candidates"></div></div>';
   }
   function versionsPanel() {
     return versions.length ? '<details class="ws-history"><summary>' + plural(versions.length,'saved version') + '</summary>' +
@@ -8819,6 +9033,8 @@ labViews.studio = function (host, seed, s, X) {
     const useRoute = routeIds.filter(i=>!has(i));
     const useDraft = draft().some(i => !has(i));
     const usePicks = picks().some(i => !has(i));
+    const guide = !n ? 'Choose an opener to start building.' : n === 1 ? 'Build fills the rest of your set. Undo to try a different direction.' :
+      'Rebuild keeps the opener and pins. It can replace every other track.';
     host.innerHTML = '<section class="ws-shell">' +
       '<div class="ws-head"><div class="ws-title"><h2>Set studio</h2><span class="ws-status" role="status"></span></div>' +
       '<div class="ws-buttons">' + btn('undo','↶ Undo',undo.length ? '' : 'disabled') + btn('redo','↷ Redo',redo.length ? '' : 'disabled') +
@@ -8834,16 +9050,18 @@ labViews.studio = function (host, seed, s, X) {
       (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
       (activePlaylist()?'<p class="ws-hint ws-pool">Choosing from '+X.jump('playlist',activePlaylist(),activePlaylist())+
         '. '+(n?'Build uses this playlist around your opener and pins.':'Pick an opener, then build the set from this playlist.')+' Search still covers the whole archive.</p>':'')+
-      '<div class="ws-grid"><div class="ws-main">' +
+      '<div class="ws-grid' + (n ? '' : ' ws-start') + '"><div class="ws-main">' +
       (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
         (timer ? '<span>' + timer + '</span>' : '') +
         (unknown ? '<span>' + unknown + ' without BPM</span>' : '') +
-        btn('order','Order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
+        btn('order','Running order') + (available ? btn('listen', '▶ Play ' + available + (available === n ? '' : ' available')) : '') + '</div>' +
         plot(tracks) + overview(tracks) : '<div class="ws-intro">' +
         (sleeves.length ? '<div class="ws-sleeves" aria-hidden="true">' + sleeves.map(i=>X.cover(i,76)).join('') + '</div>' : '') +
-        '<div class="wk-kicker">From your collection</div><h3>Where does the first track take you?</h3>' +
-        '<p>Start with one track and build an order around it. Pin the records you want to keep, then listen to the changes.</p>' +
-        '<p>This working set is separate from your set builder draft.</p></div>') +
+        '<div class="wk-kicker">From your collection</div><h3>Start with one track</h3>' +
+        '<p>Choose an opener, then build a whole set around it or add the next tune by hand.</p>' +
+        btn('find','Find an opener →') + '<p>Your set builder draft stays separate until you send this set there.</p></div>') +
+      '<div class="ws-plan-head"><h3>' + (n > 1 ? 'Shape the set' : 'Build around your opener') + '</h3>' +
+        (n ? btn('find','+ Add a track') : '') + '</div>' +
       '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
       '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
       '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + playlists + '</select></label>' +
@@ -8852,12 +9070,12 @@ labViews.studio = function (host, seed, s, X) {
         btn('blend',v,'data-blend="'+k+'" aria-pressed="'+(k===blend)+'"')).join('')+'</div>'+
       '<p class="ws-hint">'+(blend==='tight'?'Up to 3 BPM either side. Check estimated tempos by ear.':blend==='credits'?
         'Give more weight to shared players, writers, bands and versions.':'Balance tempo, energy and feel with your playlists and the credits.')+'</p>'+
-      (n>=3&&n<=32&&!missing?'<div class="ws-buttons">'+btn('sequence','Resequence these tracks')+
-        '<span class="ws-hint">Same tracks, new order. Your opener and pins stay put.</span></div>':'')+
-      '<p class="ws-hint">Build fills open slots with suggestions. Undo any change to compare.</p>' +
+      '<p class="ws-hint ws-plan-note" data-default="' + E(guide) + '"></p>' +
+      (n>=3&&n<=32&&!missing?'<div class="ws-buttons">'+btn('sequence','Reorder only')+
+        '<span class="ws-hint">Same tracks, new order. Opener and pins stay put.</span></div>':'')+
       (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
         btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
-        '</div><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
+        '</div><p class="ws-hint">Select a number to edit that track. Use ◇ to keep it in place when rebuilding.</p><ol class="ws-list">' + tracks.map((i,j) => row(i,j,tracks)).join('') + '</ol>' : '') +
       '</div><aside class="ws-aside" aria-label="Suggestions and search">' + inspector() + '</aside></div></section>';
     status(); candidates(); markPlaying();
     const graph = $('.ws-scroll', host), active = $('.ws-graph button[aria-pressed="true"]', host);
@@ -8867,7 +9085,7 @@ labViews.studio = function (host, seed, s, X) {
     selected = n; mode = action; query = '';
     draw();
     const el = $('.ws-aside', host);
-    if (host.clientWidth < 875) el.scrollIntoView({ block:'start' });
+    if (el && (getComputedStyle(el).position !== 'sticky' || el.getBoundingClientRect().bottom < 180)) el.scrollIntoView({block:'start'});
   }
   function move(from, to) {
     if (from===to || from<0 || to<0 || from>=work.ids.length || to>=work.ids.length) return;
@@ -8905,7 +9123,28 @@ labViews.studio = function (host, seed, s, X) {
       return;
     }
     const act = b.dataset.ws, i = +b.dataset.idx;
-    if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'find') {
+      if (work.ids.length) select(work.ids.length - 1, 'after');
+      const field = $('[data-field=query]',host);
+      field.focus({preventScroll:true}); field.select();
+      field.scrollIntoView({block:'center'});
+      return;
+    }
+    if (act === 'locate') {
+      const field = $('.ws-current [data-ws=select]',host);
+      field?.focus({preventScroll:true}); field?.scrollIntoView({block:'center'});
+      return;
+    }
+    if (act === 'previous' || act === 'next') {
+      select(selected + (act === 'next' ? 1 : -1), 'after');
+      ($('[data-ws="' + act + '"]:enabled',host) || $('[data-field=position]',host))?.focus({preventScroll:true});
+      return;
+    }
+    if (act === 'select' || act === 'jump') {
+      select(i, act === 'jump' ? 'bridge' : 'after');
+      if (!e.detail) $('.ws-tabs [aria-pressed=true]',host)?.focus({preventScroll:true});
+      return;
+    }
     if (act === 'blend') {
       s.blend=blend=b.dataset.blend;draw();$('[data-blend="'+blend+'"]',host)?.focus({preventScroll:true});return;
     }
@@ -8930,7 +9169,7 @@ labViews.studio = function (host, seed, s, X) {
       const [a,z] = neighbours();
       playQueue([a,i,z].filter(playable).map(k => DATA[k].sid),0);
     }
-    if (act === 'pin') mutate(() => {
+    if (act === 'pin' || act === 'lock') mutate(() => {
       const k = work.ids[i];
       work.pins = pinned(i) ? work.pins.filter(x => x !== k) : [...work.pins, k];
       selected = i;
@@ -8938,10 +9177,14 @@ labViews.studio = function (host, seed, s, X) {
     if (act === 'remove' && !pinned(i)) mutate(() => { work.ids.splice(i,1); selected = i; }, 'Track removed');
     if (act === 'accept') {
       if (has(i)) return say('Already in the set.');
-      if (mode !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
-      if (mode === 'swap' && pinned(selected)) return say('Unpin before swapping.');
-      const pos = mode === 'search' ? work.ids.length : mode === 'after' && work.ids.length ? selected+1 : selected;
-      mutate(() => { work.ids.splice(pos,mode === 'swap' ? 1 : 0,idOf(i)); selected = pos; }, mode === 'swap' ? 'Track swapped' : 'Track added');
+      const place = placement();
+      if (place !== 'swap' && work.ids.length >= MAX) return say('The studio holds up to 250 tracks.');
+      if (place === 'swap' && pinned(selected)) return say('Unpin before swapping.');
+      const pos = place === 'end' ? work.ids.length : place === 'after' && work.ids.length ? selected+1 : selected;
+      mutate(() => { work.ids.splice(pos,place === 'swap' ? 1 : 0,idOf(i)); selected = pos; },
+        (place === 'swap' ? 'Replaced track ' : 'Added track ') + (pos+1) + ' · ' + DATA[i].t, false);
+      const target = work.ids.length === 1 ? $('.ws-anchor',host) : $('.ws-aside',host);
+      if (target && (target.getBoundingClientRect().top < 0 || getComputedStyle(target).position !== 'sticky')) target.scrollIntoView({block:'start'});
     }
     if (act === 'new') {
       if (!versions.some(v => JSON.stringify(v.work) === JSON.stringify(work))) {
@@ -8970,20 +9213,29 @@ labViews.studio = function (host, seed, s, X) {
     if (field === 'name') { work.name = e.target.value; save(); }
     if (field === 'query') {
       query = e.target.value;
+      if (mode !== 'search') destination = mode === 'swap' ? 'swap' : mode === 'bridge' ? 'before' : 'end';
       mode = query.trim() ? 'search' : 'after';
       if (!query.trim()) {
         $('.ws-aside', host).innerHTML = inspector();
         $('.ws-aside input', host).focus();
       } else {
-        const hint = $('.ws-try', host);
-        if (hint) hint.textContent = 'Search results go to the end of the set.';
-        $$('.ws-tabs button', host).forEach(b => b.setAttribute('aria-pressed','false'));
+        $$('.ws-tabs button',host).forEach(tab => tab.setAttribute('aria-pressed','false'));
+        const hint = $('.ws-try',host);
+        if (hint) hint.textContent = 'Choose where the result goes, or use a button above for suggestions.';
+        const choice = $('[data-field=destination]',host);
+        if (choice) { choice.parentElement.hidden = false; choice.value = destination; }
       }
       candidates();
     }
   }
   function change(e) {
     const field = e.target.dataset.field;
+    if (field === 'destination') { destination = e.target.value; candidates(); return; }
+    if (field === 'position') {
+      move(selected, Number(e.target.value)-1);
+      $('[data-field=position]',host)?.focus({preventScroll:true});
+      return;
+    }
     if (!['count','direction','pool'].includes(field)) return;
     if (field === 'count') {
       work.count = Math.max(2, Math.min(32, Math.round(+e.target.value || 10)));
@@ -9358,21 +9610,79 @@ labViews.globe = function(host, seed, s, X) {
   }
   const btn=(name,text,cls='wk-button')=>'<button type="button" class="'+cls+'" data-gl="'+name+'">'+text+'</button>';
   const count=key=>new Set(all.flatMap(p=>p.groups.filter(g=>g.kind===key).map(g=>key==='artist'&&g.url.includes('musicbrainz.org/artist/')?g.url:key==='session'?slvKey(DATA[g.ids[0]]):g.name))).size;
-  host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1>Where the music came from</h1></div>'+
+  host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1 tabindex="-1">Where the music came from</h1></div>'+
     '<div class="wg-modes">'+[['both','All places'],['artist','Artist origins'],['session','Recorded here'],['area','Wider links']].map(([k,v])=>btn(k,v)).join('')+'</div></div>'+
-    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+'</div>'+
-    '<div class="wg-caveat" hidden></div><div class="wg-countries" hidden></div><div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+btn('network','Artist network ↓','wg-network-jump')+'<span class="wg-near"></span></div>'+
+    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+btn('network','Local network ↓','wg-network-jump')+'</div>'+
+    '<div class="wg-caveat" hidden></div><div class="wg-countries" hidden></div><div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+'</div>'+
     '<div class="wg-stage"><div class="wg-map"><div class="wg-stat" aria-live="polite"></div><canvas aria-label="Drag the globe to turn it or select a place in the list"></canvas>'+
     '<div class="wg-zoom">'+btn('minus','−','wk-icon')+btn('plus','+','wk-icon')+'</div>'+
-    '<div class="wg-base"><span>Drag to spin · Pinch to zoom</span>'+btn('random','Take me somewhere')+'</div></div>'+
-    '<div class="wg-results"><label class="wk-kicker" for="wg-place">Choose a place</label><div class="wg-filter"><input type="search" aria-label="Find a place or artist" placeholder="Find a city, country or artist" autocomplete="off"><div class="wg-matches" hidden></div></div><select id="wg-place"></select><div class="wg-place"></div></div></div>'+
-    '<section class="wg-people" aria-label="Place network"></section><section class="wg-tour"></section><p class="wg-credit">An album session can cover several tracks. Individual track credits are marked separately. Pins represent the city, region or country named in the source. '+fmt(count('artist'))+' artists and '+fmt(count('session'))+' records mapped. '+fmt(wikiLocationIndex().size)+' of '+fmt(DATA.length)+' tracks have an artist origin or recording location. The Wider links view adds '+fmt(wider.size)+' tracks with a source for an artist association only. Some matches are automatic. Follow the credit on each track to check its source. Sources include <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, Wikipedia contributors via <a href="https://huggingface.co/datasets/CleverThis/dbpedia-core-en" target="_blank" rel="noopener">DBpedia Core 2022-12</a> (matched and geocoded, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>) and <a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>. Locations adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>';
+    '<div class="wg-base"><span>Drag to spin · Tap a dot</span>'+btn('random','Take me somewhere')+'</div></div>'+
+    '<div class="wg-results"><label class="wk-kicker" for="wg-place">Choose a place</label><div class="wg-filter"><input type="search" aria-label="Find a place or artist" placeholder="Find a city, country or artist" autocomplete="off"><div class="wg-matches" hidden></div></div><select id="wg-place"></select><div class="wg-place"></div><div class="wg-near" role="group" aria-label="Nearby places"></div></div></div>'+
+    '<section class="wg-people" aria-label="Place network"><nav class="wg-change" aria-label="Explore another place"></nav><div class="wg-net"></div></section><section class="wg-tour"></section><p class="wg-credit">An album session can cover several tracks. Individual track credits are marked separately. Pins represent the city, region or country named in the source. '+fmt(count('artist'))+' artists and '+fmt(count('session'))+' records mapped. '+fmt(wikiLocationIndex().size)+' of '+fmt(DATA.length)+' tracks have an artist origin or recording location. The Wider links view adds '+fmt(wider.size)+' tracks with a source for an artist association only. Some matches are automatic. Follow the credit on each track to check its source. Sources include <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, Wikipedia contributors via <a href="https://huggingface.co/datasets/CleverThis/dbpedia-core-en" target="_blank" rel="noopener">DBpedia Core 2022-12</a> (matched and geocoded, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>) and <a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>. Locations adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>';
   const canvas=$('canvas',host), dropdown=$('#wg-place',host);
   $('[data-gl=minus]',host).setAttribute('aria-label','Zoom out');
   $('[data-gl=plus]',host).setAttribute('aria-label','Zoom in');
   let pins=[],currentPlace,engine,visible=[],stops=[];
   const territory=$('.wg-countries',host), map=$('.wg-stage',host);
   let countries=[];
+  const network=$('.wg-people',host), area=$('.wg-net',host), switcher=$('.wg-change',host);
+  const heading=$('.wg-top h1',host);
+  function showAt(el,focus){
+    focus?.focus({preventScroll:true});
+    el.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  function controls(){
+    const p=currentPlace, region=own.people.country;
+    const country=countries.find(c=>c.name===p.country);
+    const towns=country.pins.filter(t=>t.name!==t.country);
+    const record=$('.wn-lede [data-wk-open="wiki"]',area);
+    const option=(key,name,on)=>'<option value="'+E(key)+'"'+(on?' selected':'')+'>'+E(name)+'</option>';
+    switcher.innerHTML='<div class="wg-cross">'+btn('map','↑ Globe','wg-return')+
+      '<button type="button" class="wg-return" data-gl="change" aria-expanded="false" aria-controls="wg-change-place">Change place ▾</button>'+
+      (record&&!own.people.who?'<span class="wg-follow">'+X.link('surf',+record.dataset.idx,'Follow the music →')+'</span>':'')+'</div>'+
+      '<div id="wg-change-place" hidden><label>Country<select data-wg-country>'+
+      countries.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>option(c.name,c.name,c===country)).join('')+'</select></label>'+
+      (towns.length?'<label>City or place<select data-wg-town>'+option('','All of '+country.name,region)+
+        towns.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>option(t.key,t.name,!region&&t===p)).join('')+'</select></label>':'')+
+      btn('search','Search all places','wg-return')+'</div>';
+    const follow=$('.wg-follow a',switcher);
+    if(follow)follow.title='Follow the music from '+record.textContent;
+    const graph=$('.wn-stage',area);
+    if(graph){
+      $('.wg-hint',area)?.remove();
+      const hint=doc.createElement('p');
+      hint.className='wg-hint';
+      hint.textContent=own.people.who?'Choose another name to follow a connection, or the centre to start again.':
+        'Choose a name or cover to see its connections. You can also search the list.';
+      graph.before(hint);
+    }
+  }
+  function changePlace(open){
+    const b=$('[data-gl=change]',switcher), picker=$('#wg-change-place',switcher);
+    b.setAttribute('aria-expanded',String(open));
+    picker.hidden=!open;
+    if(open)$('select',picker).focus({preventScroll:true});else b.focus({preventScroll:true});
+  }
+  switcher.onkeydown=e=>{
+    if(e.key==='Escape'&&!$('#wg-change-place',switcher).hidden){
+      e.preventDefault();e.stopPropagation();changePlace(false);
+    }
+  };
+  switcher.onchange=e=>{
+    if(e.target.matches('[data-wg-town]')&&e.target.value){goTown(e.target.value);return;}
+    const country=e.target.matches('[data-wg-country]')?e.target.value:currentPlace.country;
+    chooseCountry(country);
+    showAt(network,$('.wn-head h2',area));
+    if($('[data-wg-town]',switcher)) {
+      changePlace(true);
+      $('[data-wg-town]',switcher).focus({preventScroll:true});
+    }
+  };
+  // The network replaces its contents when a name or scope is selected.
+  network.addEventListener('click',ev=>{
+    const action=ev.target.closest('[data-net]')?.dataset.net;
+    if(['city','country','focus','all','clear'].includes(action))controls();
+  });
   function groupCountries(){
     const table=new Map();
     for(const pin of pins){
@@ -9388,16 +9698,17 @@ labViews.globe = function(host, seed, s, X) {
   function chooseCountry(name){
     const c=countries.find(c=>c.name===name);
     if(!c)return;
-    const centre=c.pins.find(p=>p.name!==p.country&&p.groups.some(g=>g.kind!=='session'))||c.pins[0];
+    const centre=c.pins.find(p=>p.key===currentPlace.key&&p.name!==p.country)||c.pins.find(p=>p.name!==p.country&&p.groups.some(g=>g.kind!=='session'))||c.pins[0];
     own.people=null;own.countries=true;
     select(centre.key);
   }
   function countryPanel(){
     const country=countries.find(c=>c.name===currentPlace.country);
     const all=!!own.countries;
-    $$('.wg-switch button',host).forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gl==='countries')===all)));
+    $$('.wg-switch .wk-button',host).forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gl==='countries')===all)));
     for(const selector of ['.wg-shortcuts','.wg-stage','.wg-tour'])$(selector,host).hidden=all;
     territory.hidden=!all;
+    $('.wg-network-jump',host).hidden=all;
     if(!all)return;
     const option=(key,name,selected)=>'<option value="'+E(key)+'"'+(selected?' selected':'')+'>'+E(name)+'</option>';
     const popular=countries.slice(0,7);
@@ -9434,7 +9745,7 @@ labViews.globe = function(host, seed, s, X) {
     own.countries=false;own.people=null;select(key);
     const p=pins.find(p=>p.key===key);
     if(fromDirectory && p)engine.setZoom(p.country==='UK'?8:4);
-    (fromDirectory?$('.wg-people',host):map).scrollIntoView({block:'start',behavior:'instant'});
+    showAt(network,$('.wn-head h2',area));
   }
   function arrange(p){
     const groups=p.groups.filter(g=>own.layer==='both'?g.kind!=='area':own.layer===g.kind).map(g=>({...g,ids:g.ids.slice().sort((a,b)=>rank(b)-rank(a))})).sort((a,b)=>rank(b.ids[0])-rank(a.ids[0]));
@@ -9456,9 +9767,9 @@ labViews.globe = function(host, seed, s, X) {
     const tip=$('.wg-caveat',host);
     tip.hidden=layer!=='area';
     tip.textContent='Only artists in your collection. These sources describe an artist’s wider links to a place, without confirming where they grew up, formed or recorded. They stay out of the other maps and shared-city suggestions.';
-    $('[data-gl=network]',host).textContent=layer==='session'?'Record network ↓':'Artist network ↓';
+
     const hit=p=>p.songs.some(r=>r.i===seed);
-    const p=pins.find(p=>own.selected===p.key)||(!target&&s.v!=='all'&&pins.find(hit))||pins.find(p=>p.name==='Rio de Janeiro'&&p.country==='Brazil')||pins[0];
+    const p=pins.find(p=>own.selected===p.key)||countries.find(c=>c.name===currentPlace?.country)?.pins[0]||(!target&&s.v!=='all'&&pins.find(hit))||pins.find(p=>p.name==='Rio de Janeiro'&&p.country==='Brazil')||pins[0];
     if(!p)return;
     $('.wg-stat',host).innerHTML='<b>'+fmt(pins.length)+'</b> places · '+fmt(new Set(pins.map(p=>p.country)).size)+' countries';
     if(!engine)engine=wikiSphere(canvas,pins,p.key,select);else engine.set(pins,p.key);
@@ -9469,13 +9780,14 @@ labViews.globe = function(host, seed, s, X) {
     if(!currentPlace)return;
     if(!restore)own.offset=0;
     own.selected=k;dropdown.value=k;
-    const neighbours=pins.filter(p=>p.key!==k&&p.country===currentPlace.country).sort((a,b)=>{
+    const neighbours=pins.filter(p=>p.key!==k&&p.country===currentPlace.country&&p.name!==p.country&&p.groups.some(g=>!g.broad)).sort((a,b)=>{
       const distance=p=>Math.hypot(p.lat-currentPlace.lat,(p.lon-currentPlace.lon)*Math.cos(currentPlace.lat*Math.PI/180));
       return distance(a)-distance(b);
     }).slice(0,4);
-    $('.wg-near',host).innerHTML=neighbours.map(p=>'<button type="button" data-gl-near="'+E(p.key)+'">'+E(p.name)+'</button>').join('');
+    $('.wg-near',host).innerHTML=!neighbours.length?'':'<span>'+(currentPlace.groups.every(g=>g.broad)?'In '+E(currentPlace.country):'Nearby')+'</span>'+neighbours.map(p=>'<button type="button" data-gl-near="'+E(p.key)+'">'+E(p.name)+'</button>').join('');
     countryPanel();engine?.focus(k);draw();tour();
-    wikiNetwork($('.wg-people',host),currentPlace,pins,own.layer,own,X,goTown);
+    wikiNetwork(area,currentPlace,pins,own.layer,own,X,goTown);
+    controls();
   }
   function queue(items){return items.filter(x=>isSp(DATA[x.i])).map(x=>DATA[x.i].sid)}
   function draw(){
@@ -9485,12 +9797,12 @@ labViews.globe = function(host, seed, s, X) {
     const q=queue(visible);
     const fromSeed=!!(target||s.v==='all'||pins.some(p=>p.groups.some(g=>g.ids.includes(seed))));
     const noPin=!target && !fromSeed && s.v!=='all' && s.v!=='i-1' && DATA[seed];
-    $('.wg-place',host).innerHTML='<h2>'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network',own.layer==='session'?'Explore recordings ↓':'Explore the artists ↓','wg-country-jump')+btn('country',E(p.country)+' network ↓','wg-country-jump')+'</div>'+
+    $('.wg-place',host).innerHTML='<h2 tabindex="-1">'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network','Explore '+E(p.name)+' ↓','wg-country-jump')+(p.country!==p.name?btn('country','All of '+E(p.country)+' ↓','wg-country-jump'):'')+'</div>'+
       (noPin?'<small class="wg-missing">No match in this view for '+E(DATA[seed].t)+'. Showing other records.</small>':'')+
       visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div>'+
         '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind!=='session'?g.name+' · '+g.label:(g.scope==='track'?'Track · ':'Album · ')+g.name+' · '+g.label)+' ↗</a>'+(g.venue?X.jump('web','rooms/'+g.venue,'Other records here →'):'')+'</div>'+X.play(i)+X.pick(i)+'</article>').join('')+
       '<div class="wg-actions">'+(q.length?btn('play','▶ Play '+q.length,'wk-button primary'):'')+btn('pick','Pick '+visible.length)+
-      (rows.length>4?btn('more',own.offset+4>=rows.length?'Start again':'More →'):'')+'</div>';
+      (rows.length>4||own.offset?'<span class="wg-page">'+(own.offset+1)+'–'+(own.offset+visible.length)+' of '+fmt(rows.length)+'</span>'+(own.offset?btn('earlier','← Previous'):'')+btn('more',own.offset+4>=rows.length?'Start again':'Next →'):'')+'</div>';
   }
   function tour(){
     const final=$('.wg-tour',host);
@@ -9522,7 +9834,7 @@ labViews.globe = function(host, seed, s, X) {
     }
     const q=queue(stops);
     final.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Across the collection</div><h2>'+E(currentPlace.name)+' and beyond</h2></div><div class="wg-actions">'+(q.length?btn('listen','▶ Play route','wk-button primary'):'')+btn('toset','Open in Set studio')+btn('picktour','Pick route')+btn('another','Another route')+'</div></div>'+
-      '<div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
+      '<p class="wg-hint">Choose a cover to visit that place, or a track title for related music.</p><div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
   }
   const field=$('.wg-filter input',host), results=$('.wg-matches',host);
   const fold=str=>String(str).normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').trim();
@@ -9570,6 +9882,13 @@ labViews.globe = function(host, seed, s, X) {
   host.onclick=ev=>{
     const b=ev.target.closest('[data-gl],[data-gl-hop],[data-gl-near]');if(!b)return;
     const k=b.dataset.gl;
+    if(k==='map'||k==='search'){
+      if(!$('#wg-change-place',switcher).hidden)changePlace(false);
+      if(own.countries){own.countries=false;own.people=null;select(currentPlace.key,true);}
+      if(k==='search')showAt($('.wg-filter',host),field);else{engine.focus(currentPlace.key);showAt(host,heading);}
+      return;
+    }
+    if(k==='change'){changePlace(b.getAttribute('aria-expanded')!=='true');return;}
     if(b.dataset.glNear){select(b.dataset.glNear);return;}
     if(k==='countries'){chooseCountry(currentPlace.country);return;}
     if(k==='places'){own.countries=false;own.people=null;select(currentPlace.key);return;}
@@ -9588,10 +9907,19 @@ labViews.globe = function(host, seed, s, X) {
       if(centre){engine.setZoom(k==='uk'?7:2.8);select(centre.key);}
       return;
     }
-    if('glHop' in b.dataset){select(stops[+b.dataset.glHop].place.key);$('.wg-stage',host).scrollIntoView({block:'start'});return;}
+    if('glHop' in b.dataset){
+      const {place,i}=stops[+b.dataset.glHop];
+      own.offset=Math.max(0,place.songs.findIndex(r=>r.i===i));
+      select(place.key,true);
+      showAt(map,$('.wg-place h2',host));return;
+    }
     if(['both','artist','session','area'].includes(k)){own.offset=0;changeLayer(k);}
     if(k==='plus'||k==='minus')engine.zoom(k==='plus'?1.55:1/1.55);
-    if(k==='more'){own.offset=own.offset+4>=currentPlace.count?0:own.offset+4;draw();tour();}
+    if(k==='more'||k==='earlier'){
+      own.offset=k==='earlier'?Math.max(0,own.offset-4):own.offset+4>=currentPlace.count?0:own.offset+4;
+      draw();tour();
+      showAt($('.wg-place',host),$('.wg-place h2',host));
+    }
     if(k==='toset')X.open('studio',-1,{source:'route',route:stops.map(x=>cardKey(x.i))});
     if(k==='another'){own.tour++;tour();}
     if(k==='random'&&pins.length>1){
@@ -10616,7 +10944,20 @@ function wikiDigIndex() {
 }
 
 labViews.dig=function(host,seed,s,X){
-  if(seed<0)return wikiBrowseCredits(host,s,X);
+  if(seed<0){
+    const cleanup=wikiBrowseCredits(host,s,X);
+    const index=host.querySelector('.db-index');
+    index.querySelector('.da-heading').insertAdjacentHTML('afterend',
+      '<div class="da-intro"><span>Follow a name from one record to the next, or look up a sleeve above.</span>'+
+      '<button type="button" class="wk-button" data-da-find>Find a person ↓</button></div>');
+    index.querySelector('[data-da-find]').onclick=()=>{
+      if(s.shelf.tab==='Stories'||s.shelf.tab==='Big line-ups')index.querySelector('[data-db-tab="All names"]').click();
+      const field=index.querySelector('.db-filters input');
+      field.focus({preventScroll:true});
+      index.querySelector('.db-indexhead').scrollIntoView({block:'start'});
+    };
+    return cleanup;
+  }
   const index=wikiDigIndex(), {people,rows,stories}=index, t=DATA[seed];
   const st=s.digState||(s.digState={via:s.o?.via||s.v.split('~')[1]||'',limit:6,kind:'All',expanded:false});
   const q=selector=>$(selector,host);
@@ -10666,6 +11007,11 @@ labViews.dig=function(host,seed,s,X){
   const details=i=>[yr(DATA[i])||'',DATA[i].vy?'Vinyl':'',DATA[i].pc?fmt(DATA[i].pc)+(DATA[i].pc===1?' play':' plays'):''].filter(Boolean).join(' · ');
   const art=(i,size)=>'<span class="da-art">'+X.cover(i,size)+'</span>';
   const jump=(i,label)=>X.link('dig',i,label);
+  // Keep a sleeve role separate even when the person also has a track credit.
+  function partLabel(e){
+    const p=e.parts.find(p=>/track/i.test(p.scope))||e.parts.find(p=>p.scope==='Artist')||e.parts[0];
+    return (/sleeve/i.test(p.scope)?'Sleeve · ':'')+badge(p);
+  }
   const title=i=>'<button type="button" class="da-name" data-da-record="'+i+'">'+E(DATA[i].t)+'</button>';
   const actions=i=>'<div class="da-actions">'+X.play(i)+X.pick(i)+'</div>';
   function aside(){
@@ -10685,12 +11031,13 @@ labViews.dig=function(host,seed,s,X){
       .sort((a,b)=>Number(song(b))-Number(song(a))||a.name.localeCompare(b.name));
     if(!credited.length)return '';
     const count=credited.length;
-    return '<details class="da-listing"'+(!pivots.length?' open':'')+'><summary>Credits &amp; sources · '+count+'</summary><div>'+
+    return '<details class="da-listing"'+(!pivots.length||st.credits?' open':'')+'><summary>All credits &amp; sources · '+count+'</summary>'+
+      '<p>Track credits name the song. Sleeve credits apply to the whole release.</p><div>'+
       credited.map(e=>{
         const other=ranked(e.key).length;
         return '<article><h3>'+(other?wikiToWeb(seed,e.key,e.name):E(e.name))+'</h3>'+
           '<div class="da-proof">'+proof(e)+'</div>'+
-          (other?wikiToWeb(seed,e.key,plural(other,'other track')+' →'):'')+'</article>';
+          (other?'<button type="button" class="da-text" data-da-via="'+E(e.key)+'">Follow to '+plural(other,'other track')+' →</button>':'')+'</article>';
       }).join('')+'</div></details>';
   }
   function shelf(){
@@ -10699,10 +11046,12 @@ labViews.dig=function(host,seed,s,X){
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
   host.innerHTML='<div class="db-return">'+X.jump('dig','all','← Browse all credits')+X.link('surf',seed,'Follow the music ↗')+'</div><div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
-    aside()+listing()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
+    aside()+'<div class="da-branch"></div><div class="da-results"></div>'+
+    '<section class="da-extras"><h3>More from '+E(t.t)+'</h3>'+wikiFamily(index,seed,X)+'<div class="da-other">'+
     wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
-    (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
+    (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf()+'</section>';
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
+  q('.wlk-form button').textContent='Find record';
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));
   const route=(s.o?.trail||[]).filter(e=>DATA[e.i]).concat({i:seed,via:s.o?.via}).slice(-12);
   let selection=[];
@@ -10712,14 +11061,29 @@ labViews.dig=function(host,seed,s,X){
       (i===seed?E(DATA[i].t):jump(i,DATA[i].t))).join('')+
       '<button class="wk-button" data-da-set="trail">Make a set from this trail</button></div>';
   }
+  const cap=4;
+  function namesList(){
+    const term=searchText(st.nameFilter||'');
+    const shown=st.expanded?pivots.filter(e=>!term||searchText(e.name+' '+partLabel(e)).includes(term)):pivots.slice(0,cap);
+    if(!st.expanded&&st.via&&!shown.some(e=>e.key===st.via))shown[cap-1]=here.get(st.via);
+    q('.da-people').innerHTML=shown.map(e=>'<button type="button" data-da-via="'+E(e.key)+'" aria-pressed="'+(e.key===st.via)+'">'+
+      '<b>'+E(e.name)+'</b><span>'+E(partLabel(e))+'</span><small>'+plural(ranked(e.key).length,'other track')+'</small></button>').join('')||
+      '<p role="status">No matching names. Try a surname or role.</p>';
+  }
   function branch(){
-    const shown=pivots.slice(0,st.expanded?pivots.length:6);
-    if(st.via && !shown.some(e=>e.key===st.via))shown.push(here.get(st.via));
-    q('.da-branch').innerHTML=crumb()+(pivots.length?'<div class="wk-kicker">Follow a credit</div><div class="da-people">'+
-      shown.map(e=>'<button class="wk-button" data-da-via="'+E(e.key)+'" aria-pressed="'+(e.key===st.via)+'">'+
-      E(e.name)+' <span>'+ranked(e.key).length+'</span></button>').join('')+
-      (pivots.length>6?'<button class="wk-button" data-da-expand>'+(st.expanded?'Show fewer':'All '+pivots.length+' names')+'</button>':'')+'</div>':
-      '<p>No other tracks with a matching credit yet. '+X.link('links',seed,'Follow your playlists and other connections ↗')+'</p>');
+    q('.da-branch').innerHTML=crumb()+(pivots.length?
+      '<div class="da-panel"><h3>Follow a credit</h3>'+
+      (pivots.length>cap?'<button type="button" class="da-text" data-da-expand aria-expanded="'+st.expanded+'">'+
+      (st.expanded?'Show fewer':'All '+pivots.length+' names')+'</button>':'')+'</div>'+
+      (st.expanded?'<input type="search" class="da-match" aria-label="Filter people on this record" placeholder="Name or role on this record" value="'+E(st.nameFilter||'')+'">':'')+
+      '<div class="da-people" role="group" aria-label="People with other tracks in the archive"></div>':
+      '<p>No other tracks with a matching credit yet. '+X.link('links',seed,'Follow your playlists and other connections ↗')+'</p>')+
+      listing();
+    if(pivots.length)namesList();
+    const field=q('.da-match');
+    if(field)field.oninput=()=>{st.nameFilter=field.value;namesList();};
+    const credits=q('.da-listing');
+    if(credits)credits.ontoggle=()=>{st.credits=credits.open;};
   }
   const filters={
     'All':()=>true,'Writing':roles=>/writ|compos|lyrics|music by/i.test(roles),
@@ -10742,13 +11106,20 @@ labViews.dig=function(host,seed,s,X){
     const shown=first.concat(rest).slice(0,st.limit);
     selection=[seed,...shown.slice(0,6).map(e=>e.i)];
     const playable=selection.filter(i=>isSp(DATA[i]));
+    const next=shown[0], nextTrack=DATA[next.i];
     q('.da-results').innerHTML='<div class="da-lead"><div><h3>'+(artistIndex()[via.key]||NOTES?.people[via.key]?X.jump('person',via.name,via.name):E(via.name))+'</h3>'+
       '<div class="da-proof"><span>On this record</span>'+proof(via)+'</div></div><div class="da-actions">'+
-      wikiToWeb(seed,st.via,'Map '+via.name+' →')+(playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
-      '<button class="wk-button primary" data-da-set="group">Open '+selection.length+' in Set studio</button></div></div>'+
-      '<div class="da-count">Also in your archive · '+fmt(list.length)+(list.length===1?' track':' tracks')+'</div>'+
+      wikiToWeb(seed,st.via,'Map connections →')+'</div></div>'+
+      '<button type="button" class="da-next" data-da-record="'+next.i+'">'+art(next.i,60)+
+        '<span><small>Follow '+E(via.name)+' to</small><b>'+E(nextTrack.t)+' · '+E(primary(nextTrack))+'</b><span>'+E(partLabel(next))+'</span></span>'+
+        '<span aria-hidden="true">→</span></button>'+
+      '<div class="da-panel da-count"><h3 role="status">'+fmt(matches.length)+' other '+(matches.length===1?'track':'tracks')+'</h3>'+
+      (pivots.length>1?'<button class="da-text" data-da-change>Change person ↑</button>':'')+'</div>'+
       (kinds.length>1?'<div class="da-filters">'+kinds.map(([kind,items])=>'<button type="button" data-da-kind="'+kind+
       '" aria-pressed="'+(kind===st.kind)+'">'+kind+' '+items.length+'</button>').join('')+'</div>':'')+
+      '<div class="da-actions da-batch"><span>This record + '+Math.min(6,shown.length)+' below</span>'+
+      (playable.length?'<button type="button" class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
+      '<button type="button" class="wk-button" data-da-set="group">Open '+selection.length+' in Set studio</button></div>'+
       '<div class="da-grid">'+shown.map(e=>{
         const i=e.i, also=shared(e).slice(0,2);
         return '<article><div class="da-line"><button class="da-cover" data-da-record="'+i+'" aria-label="Dig into '+E(DATA[i].t)+'">'+
@@ -10758,7 +11129,8 @@ labViews.dig=function(host,seed,s,X){
           '<footer>'+actions(i)+'<button data-da-record="'+i+'">Follow this record →</button></footer></article>';
       }).join('')+'</div>'+
       (shown.length<matches.length?'<button class="wk-button da-more" data-da-more>Show '+Math.min(matches.length-shown.length,12)+' more</button>':'')+
-      '<p class="da-caveat">Track credits name the song. Sleeve credits apply to the release as a whole. Select a credit to see its source.</p>';
+      '<div class="da-panel da-end"><button class="da-text" data-da-change>↑ Back to credits</button>'+
+      X.jump('dig','all','Browse another record →')+'</div>';
     markPlaying();
   }
   branch();draw();
@@ -10770,13 +11142,21 @@ labViews.dig=function(host,seed,s,X){
     if(d.daRecord!=null)return X.open('dig',+d.daRecord,{via:st.via,trail:route});
     if(d.daPlay!=null)return playQueue(selection.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid),0);
     if(d.daSet)return X.open('studio',-1,{source:'route',route:(d.daSet==='trail'?route.map(e=>e.i):selection).map(wikiStudioKey)});
-    if(d.daExpand!=null){st.expanded=!st.expanded;branch();q('[data-da-expand]').focus({preventScroll:true});return;}
+    if(d.daExpand!=null){
+      st.expanded=!st.expanded;st.nameFilter='';branch();
+      (q('.da-match')||q('[data-da-expand]')).focus({preventScroll:true});return;
+    }
+    if(d.daChange!=null){
+      const active=q('.da-people [aria-pressed=true]')||q('.da-match');
+      active?.focus({preventScroll:true});
+      q('.da-branch').scrollIntoView({block:'start'});return;
+    }
     if(d.daVia){
-      const fromList=el.closest('.da-grid');
       st.via=d.daVia;st.kind='All';st.limit=6;
+      st.expanded=false;st.credits=false;st.nameFilter='';
       branch();draw();
-      q('.da-people [aria-pressed=true]').focus({preventScroll:true});
-      if(fromList)q('.da-branch').scrollIntoView({block:'start'});
+      q('.da-next').focus({preventScroll:true});
+      q('.da-lead').scrollIntoView({block:'start'});
     }
     if(d.daKind){st.kind=d.daKind;st.limit=6;draw();q('.da-filters [aria-pressed=true]')?.focus({preventScroll:true});}
     if(d.daMore!=null){
@@ -12580,7 +12960,7 @@ labViews.guide=function(host,seed,s,X){
 /* The same list controls lead into different tools. Keep the selection
    in the room history so returning restores the list the user left. */
 const wikiLists={
-  wiki:['Discover','Tracks','Recent plays','Vinyl','My picks'],
+  wiki:['Track ideas','Tracks','Recent plays','Vinyl','My picks'],
   mine:['My history','Playlists','Eras','Trips','Listening years'],
   web:['Network','People','Record trails','Studios','Bands & aliases','Labels'],
   links:['Connections','Shared credits','Samples & versions','My links'],
@@ -12592,7 +12972,8 @@ const wikiLists={
   studio:['Set studio','Playlists','Openers','Vinyl','My picks']
 };
 function wikiListPage(s){
-  return s.v!=='dig'&&Object.hasOwn(wikiLists,s.v)?s.v:'wiki';
+  const kind=s.v.split('~')[0];
+  return kind!=='dig'&&Object.hasOwn(wikiLists,kind)?kind:'wiki';
 }
 function wikiListDoor(s,X,i){
   if(s.t==='surf')return '<div class="ab-return">'+X.jump('browse','wiki','← Browse tracks')+X.jump('browse','mine','Explore playlists')+'</div>';
@@ -12604,7 +12985,8 @@ function wikiListDoor(s,X,i){
 }
 labViews.browse=function(host,seed,s,X){
   const kind=wikiListPage(s),[name,...options]=wikiLists[kind];
-  const st=s.directory||(s.directory={label:options[0],q:'',limit:16});
+  const initial=s.v.split('~')[1];
+  const st=s.directory||(s.directory={label:options.includes(initial)?initial:options[0],q:'',limit:16});
   const ref=i=>trackRef(DATA[i],i);
   const q=k=>$(k,host);
   const byPlay=(i,j)=>(DATA[j].pc||0)-(DATA[i].pc||0)||i-j;
@@ -12612,7 +12994,7 @@ labViews.browse=function(host,seed,s,X){
   const sample=ids=>ids.slice(0,3).map(i=>primary(DATA[i])).join(' · ');
   const tracks=ids=>plural(ids.length,'track');
   const year=t=>+t.fp%100>=1&&+t.fp%100<=12?Math.floor(+t.fp/100):0;
-  const listTitle=kind==='mine'?'Your history':name;
+  const listTitle=kind==='mine'?'My playlists':name;
   let items=[],visible=[],timer;
   function add(i,title,note,t,v,weight,o,other,ids){
     if(title&&v!=null)items.push({i,title,note,t,v,weight:weight||0,o,other,ids});
@@ -12759,6 +13141,10 @@ labViews.browse=function(host,seed,s,X){
       if(searchText(it.title+' '+it.note).includes(term))return true;
       return it.ids?.some(i=>searchText(DATA[i].a+' '+DATA[i].t).includes(term));
     }):items;
+    const label=st.label;
+    q('.ag-heading h1').textContent=label===options[0]?listTitle:label;
+    q('.ag-heading p').textContent=kind==='mine'&&label==='Playlists'?'Open a playlist to explore the artists, sounds and connections inside it.':hint[kind];
+    q('.db-filters input').placeholder='Search '+label.toLowerCase();
     q('.ab-total').textContent=fmt(visible.length)+(term?' matches':' to explore');
     const pile=q('.ab-items');
     const empty=term?'Try a different name or clear the search.':
@@ -12877,7 +13263,7 @@ labViews.surf=function(host,seed,s,X){
     nav('set','Take '+ids.length+' into Set studio')+'</div><div class="sf-path">'+ids.map((j,n)=>
     join(n,true)+X.cover(j,34)+'<span>'+E(DATA[j].t)+'</span></button>').join('<i aria-hidden="true">→</i>')+'</div></div>':'';
   host.innerHTML='<div class="sf-head"><div class="sf-now">'+X.cover(i,98)+'<div><div class="wk-kicker">Follow the music</div><h1>'+X.track(i)+'</h1>'+
-    '<p>'+X.artist(i)+(t.al&&t.al!==t.t?' · '+X.record(i):'')+'</p><div class="sf-small">'+X.link('dig',i,'Credits')+X.link('wiki',i,'Discover')+
+    '<p>'+X.artist(i)+(t.al&&t.al!==t.t?' · '+X.record(i):'')+'</p><div class="sf-small">'+X.link('dig',i,'Credits')+X.link('wiki',i,'Track ideas')+
     X.link('mine',i,'My history')+'</div></div></div><div class="sf-line">'+X.play(i)+X.pick(i)+nav('random','New starting point ↗')+'</div></div>'+
     route+'<div class="sf-line sf-choose"><h2>Where next?</h2><div class="sf-options"></div></div><div class="sf-grid" aria-live="polite"></div>';
   const path=q('.sf-path');
@@ -13099,6 +13485,334 @@ function wikiPlaylistWays(box,s,name,ids,X){
     if(families.has(label))entry(chip,'families',label);
   }
   render();
+}
+
+/* One catalogue for Discover, the directory, music search and the list tools.
+   Only store the route to a tool, never a query, music, notes or listening data. */
+function featureHref(route){
+  if(route.startsWith('go:')){
+    const [,t,...v]=route.split(':');
+    return pageUrl({t,v:v.join(':')});
+  }
+  if(route.startsWith('href:'))return route.slice(5);
+  if(route.startsWith('shelf:'))return 'index.html?discover#'+route;
+  return {records:'?view=records',saved:'?view=saved',mix:'#selector'}[route];
+}
+function toolLink(route,content,attr=''){
+  const href=featureHref(route),tag=href?'a':'button';
+  return '<'+tag+(href?' href="'+E(href)+'"':' type="button"')+' data-feat="'+E(route)+'" '+attr+'>'+content+'</'+tag+'>';
+}
+function featureMatches(f,k){
+  const words=norm([f[0],f[1],f[2],f[4]].join(' '));
+  return k.split(' ').every(w=>words.includes(w));
+}
+function suggestTools(res,k){
+  if(k.length<3||!FEATURES)return;
+  const matches=FEATURES.filter(f=>f[3].startsWith('go:')&&
+    (norm(f[1]).includes(k)||norm(f[4]).split(' ').includes(k)));
+  matches.sort((a,b)=>Number(norm(b[1])===k)-Number(norm(a[1])===k));
+  const f=matches[0]; if(!f)return;
+  const [,t,v]=f[3].split(':');
+  if(res.some(o=>o.t===t&&o.v===v))return;
+  const priority=norm(f[1])===k||!res.length||(!res[0].artistKey&&norm(res[0].n)!==k);
+  res.splice(priority?0:1,0,{n:f[1],t,v,c:0,tool:true});
+}
+function homePins(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('rf.home-tools.v1'));
+    if(Array.isArray(saved))return [...new Set(saved.filter(r=>FEATURES.some(f=>f[3]===r)))];
+  }catch(_){}
+  return [];
+}
+function drawPins(){
+  const row=$('#ax-pins');if(!row)return;
+  const buttons=homePins().map(r=>toolLink(r,E(FEATURES.find(f=>f[3]===r)[1])));
+  row.hidden=!buttons.length;
+  row.innerHTML='<span>Pinned</span>'+buttons.join('')+toolLink('go:contents:all','Edit','class="ax-edit"');
+}
+function contentsPage(){
+  return '<section class="ax-directory" aria-label="All tools">'+
+    '<header><h1>All tools</h1>'+toolLink('go:guide:all','Try the quick guide ↗')+'</header>'+
+    '<p>Find a way into the music. Star a tool to keep it on Discover.</p>'+
+    '<div class="ax-find"><input type="search" autocomplete="off" aria-label="Find a tool" placeholder="Try samples, trips, vinyl, radio…"><span role="status"></span></div>'+
+    '<div class="ax-cats" role="group" aria-label="Show tools by category"></div><div class="ax-groups"></div></section>';
+}
+function mountDirectory(s){
+  const d=$('.ax-directory',roomBody);
+  const state=s.tools||(s.tools={term:'',cat:'All'});
+  const field=$('input',d),out=$('.ax-groups',d),cats=$('.ax-cats',d),status=$('[role=status]',d);
+  const groups=[...new Set(FEATURES.map(f=>f[0]))];
+  field.value=state.term;
+  cats.innerHTML=['All','Starred',...groups].map(g=>'<button type="button" data-ax-cat="'+E(g)+'">'+E(g)+'</button>').join('');
+  function paint(){
+    const k=norm(state.term),pins=homePins();
+    const rows=FEATURES.filter(f=>(state.cat==='All'||state.cat===f[0]||state.cat==='Starred'&&pins.includes(f[3]))&&(!k||featureMatches(f,k)));
+    for(const b of cats.children)b.setAttribute('aria-pressed',String(state.cat===b.dataset.axCat));
+    status.textContent=rows.length+(rows.length===1?' tool':' tools');
+    out.innerHTML=groups.map(g=>{
+      const items=rows.filter(f=>f[0]===g);
+      if(!items.length)return '';
+      return '<section><h2>'+E(g)+'</h2>'+items.map(([,title,description,r])=>
+        '<div class="ax-entry">'+toolLink(r,'<b>'+E(title)+'</b><small>'+E(description)+'</small>')+
+        '<button type="button" class="ax-pin" data-ax-pin="'+E(r)+'" aria-label="Pin '+E(title)+' to Discover" aria-pressed="'+pins.includes(r)+'" title="'+(pins.includes(r)?'Unpin from Discover':'Pin to Discover')+'"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l2.6 5.3 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.8Z"/></svg></button></div>').join('')+'</section>';
+    }).join('')||'<div class="ax-empty">'+(state.cat==='Starred'&&!pins.length?'Star a tool to add it here and on Discover.':'No matching tools. For a track or artist, use Search.')+
+      '<button type="button" data-ax-cat="All">Show all tools</button><button type="button" data-ax-music>Search music</button></div>';
+  }
+  d.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.axCat){
+      state.cat=b.dataset.axCat;state.term=field.value='';
+      paint();if(!cats.contains(b))field.focus();
+    }else if(b.hasAttribute('data-ax-music')){
+      const input=searchInput();if(input){input.focus();input.value=field.value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+    }else if(b.dataset.axPin){
+      const pins=homePins(),r=b.dataset.axPin,i=pins.indexOf(r);
+      if(i<0)pins.push(r);else pins.splice(i,1);
+      try{localStorage.setItem('rf.home-tools.v1',JSON.stringify(pins));}
+      catch(_){status.textContent='Saving unavailable';return;}
+      drawPins();paint();
+      ($$('[data-ax-pin]',d).find(x=>x.dataset.axPin===r)||field).focus({preventScroll:true});
+      status.textContent=i<0?'Pinned to Discover':'Unpinned';
+    }
+  };
+  field.oninput=()=>{state.term=field.value;state.cat='All';paint();};
+  d.addEventListener('keydown',e=>{
+    const keys=$$('[data-feat]',out),i=keys.indexOf(e.target);
+    if(e.key==='Escape'&&(state.term||state.cat!=='All')){
+      e.preventDefault();e.stopPropagation();state.term=field.value='';state.cat='All';paint();field.focus();
+    }else if(e.target===field&&e.key==='Enter'&&keys.length){
+      e.preventDefault();e.stopPropagation();keys[0].click();
+    }else if((i>=0||e.target===field)&&/^Arrow(Down|Up)$/.test(e.key)){
+      e.preventDefault();e.stopPropagation();(keys[i+(e.key==='ArrowDown'?1:-1)]||field).focus();
+    }
+  },true);
+  paint();
+}
+function jumpShelf(key){
+  const selector={new:'.gh-shelf-first',style:'.gh-rifle',recent:'.gh-rotation[data-period="recent"]',long:'.gh-longview'}[key];
+  if(!selector)return;
+  if(!body.classList.contains('guest-focus'))$('.music-nav a[href="index.html"]:not(.music-brand)')?.click();
+  syncScope(); // Measure the Discover layout after leaving the track list.
+  const node=$(selector, $('#guest-hero')||doc);
+  if(!node)return;
+  const target=node.closest('.gh-shelf')||node;
+  if(node.matches('details'))node.open=true;
+  target.tabIndex=-1;target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start',behavior:'instant'});
+}
+function discoverMap(){
+  const hero=$('#guest-hero'),old=hero&&$('.gh-wiki-nav',hero);
+  if(!old||!FEATURES)return;
+  const icon=path=>'<svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+  const doors=[
+    ['go:browse:mine','My playlists','See what holds a playlist together','<path d="M5 7h24M5 14h16M5 21h10M5 28h7M23 28V16l11-3v12M23 21l11-3"/><ellipse cx="19" cy="29" rx="4" ry="3"/><ellipse cx="30" cy="26" rx="4" ry="3"/>'],
+    ['surf','Follow the music','Go from one tune to the next','<circle cx="7" cy="26" r="3"/><path d="M10 26h4c12 0 3-14 16-14h5m-5-5 5 5-5 5M5 12h5c11 0 7 16 20 16h5m-5-5 5 5-5 5"/>'],
+    ['globe','Spin the globe','Find artists by country or city','<circle cx="20" cy="20" r="16"/><ellipse cx="20" cy="20" rx="7" ry="16"/><path d="M4 20h32M7 11q13 6 26 0M7 29q13-6 26 0"/>'],
+    ['dig','Record Archaeology','Who wrote or played on it?','<circle cx="17" cy="17" r="13"/><circle cx="17" cy="17" r="5"/><path d="M26 26l10 10M8 17q0-8 9-9M17 17h.1"/>'],
+    ['parallel','Parallel Universes','One year in different places','<circle cx="14" cy="20" r="11"/><circle cx="26" cy="20" r="11"/><path d="M17 14h6m-7 4h8m-8 4h8m-7 4h6"/>'],
+    ['studio','Build a set','Choose tracks and try the order','<path d="M8 5v18m0 6v6M20 5v5m0 6v19M32 5v15m0 6v9M4 23h8v6H4zm12-13h8v6h-8zm12 10h8v6h-8z"/>']
+  ];
+  const direct=(kind,label)=>{
+    const a=$('[data-wk-open="'+kind+'"]',old);
+    if(!a)return toolLink('go:'+kind+':all',label);
+    a.innerHTML=label;return a.outerHTML;
+  };
+  const start=doc.createElement('section');start.className='ax-welcome';start.id='rf-contents';
+  start.innerHTML='<div class="ax-top"><h2>Start with the music</h2>'+toolLink('go:contents:all','All tools <span aria-hidden="true">→</span>')+'</div>'+
+    '<nav aria-label="Explore the archive" class="ax-doors">'+doors.map(([kind,title,desc,path])=>{
+      const label=icon(path)+'<span><b>'+title+'</b><small>'+desc+'</small></span>';
+      return kind.startsWith('go:')?toolLink(kind,label):direct(kind,label);
+    }).join('')+'</nav><div class="ax-fast">'+direct('web','The network')+toolLink('go:browse:mine~Trips','Trips')+
+      toolLink('shelf:recent','Heavy rotation')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
+  old.remove();
+  $('.gh-inputrow',hero).before(start);
+  const field=$('#gh-input',hero);
+  field.placeholder=matchMedia('(max-width:540px)').matches?'Mood or artist…':'Make a mix by mood, place or artist…';
+  $('.gh-proofline',hero).textContent=fmt(DATA.length)+' tracks';
+  drawPins();
+  const hash=location.hash.match(/^#shelf:(new|long|style|recent)$/);
+  if(hash)jumpShelf(hash[1]);
+}
+function mapGroups(){
+  return '<p class="ax-more">'+toolLink('go:contents:all','Explore all tools →')+'</p>';
+}
+if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',discoverMap);
+else discoverMap();
+setTimeout(discoverMap,400);setTimeout(discoverMap,1500);setTimeout(discoverMap,4000);
+
+// Keep the keyboard on the shelf switch when a grid folds back into a row.
+doc.addEventListener('click',e=>{
+  const toggle=e.target.closest?.('#guest-hero .gh-expanded .gh-expand');
+  if(toggle)toggle.focus({preventScroll:true});
+},true);
+
+/* Show the route the room actually took. Use the existing history entries,
+   including the user's chosen list, playlist, tab and scroll position. */
+var routePanel,routeRecent=[],routeResume,routeOrigin;
+function stopName(s){
+  if(!s)return '';
+  if(s.t==='browse')return s.directory?.label||wikiTitle(s);
+  if(s.t==='contents')return 'All tools';
+  if(s.t==='parallel'&&s.parallelState?.year)return String(s.parallelState.year);
+  if(s.t==='web'){
+    const mode=s.networkState?.mode;
+    if(mode&&mode!=='map')return s.routeTitle||({rooms:'Recording studios',mine:'Between playlists',songs:'Samples & versions',trails:'Record trails',family:'Bands & labels'}[mode]);
+  }
+  if(s.routeTitle)return s.routeTitle;
+  if(isWiki(s.t)&&!['guide','studio'].includes(s.t)){
+    const i=trackIdx(s.v.split('~')[0]);
+    if(i>=0&&DATA[i])return DATA[i].t;
+  }
+  return label(s);
+}
+function routeKind(s){
+  return ({browse:'Browse',wiki:'Track ideas',track:'Track',record:'Record',person:'Credits',artist:'Artist',playlist:'Playlist',label:'Label',web:'The network',dig:'Record Archaeology',
+    mine:'My history',ear:'By ear',parallel:'Parallel Universes',links:'Connections',finds:'Finds',surf:'Follow the music',globe:'Globe',studio:'Set studio',
+    crate:'Crate',cratepage:'Crate',year:'Release year',lyear:'Listening year',index:'Browse',night:'Build a night',day:'On this day'})[s.t]||'Archive';
+}
+function captureStop(s){
+  if(!s||s!==current||!room.classList.contains('open'))return;
+  const get=sel=>$(sel,roomBody)?.textContent?.trim();
+  const t=s.t;
+  let name;
+  if(t==='surf')name=get('.sf-now h1');
+  if(t==='globe')name=get('.wg-people h2');
+  if(t==='web'){
+    const mode=s.networkState?.mode;
+    name=mode==='map'?get('.ww-hub .ww-copy>span')||$('.ww-hub',roomBody)?.innerText.split('\n')[0]:
+      mode==='rooms'?get('.nw-main h2'):mode==='trails'?get('.nw-main h2'):null;
+    s.routeTitle='';
+  }
+  if(t==='dig'){
+    name=get('.da-meta h2')||get('.da-head h1');
+    s.routeDetail=get('.da-lead h3')||'';
+  }
+  if(t==='links'){
+    const ids=s.v.split('~').map(k=>trackIdx(k));
+    if(ids.length===2&&ids.every(i=>DATA[i]))name=ids.map(i=>DATA[i].t).join(' ↔ ');
+  }
+  if(name)s.routeTitle=name.slice(0,135);
+  if(t==='playlist'){
+    s.routeDetail=get('.pw-caption span')||'';
+  }
+  if(t==='browse')s.routeDetail=s.directory?.q||'';
+  if(t==='contents')s.routeDetail=s.tools?.term||'';
+  if(t==='wiki')s.routeDetail=get('.lr-tabs [aria-pressed=true]')||'';
+  if(t==='surf'||t==='track'){
+    const i=t==='surf'?s.surf?.ids?.at(-1):trackIdx(s.v);
+    if(DATA[i])s.routeDetail=primary(DATA[i]);
+  }
+  if(t==='mine')s.routeDetail=s.mineChoice?.[s.minePane]||'';
+}
+function rememberStops(){
+  if(!current||!room.classList.contains('open'))return;
+  rememberBin();
+  const entries=stack.slice(0,pos+1).filter(s=>s&&s.t!=='contents'&&s.t!=='guide'&&!['shop','take','deck','jacket'].includes(s.t));
+  if(!entries.length)return;
+  routeRecent=entries.slice(-32);routeOrigin=roomDestination();
+  const slot=$('#guest-hero .ax-resume');
+  if(!slot)return;
+  const last=routeRecent.length-1;
+  slot.innerHTML='<button type="button" data-resume-stop="'+last+'"><span>Reopen</span> '+E(stopName(routeRecent[last]))+' ↗</button>'+
+    (last>0?'<button type="button" data-recent-trail>Last trail ('+routeRecent.length+')</button>':'');
+  slot.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-recent-trail'))showRoute(true);
+    else resumeStop(routeRecent[+b.dataset.resumeStop]);
+  };
+}
+function resumeStop(s){
+  if(!s||current)return;
+  routeResume=s;
+  try{openFeature('go:'+s.t+':'+s.v);}finally{routeResume=null;}
+}
+function routeSections(){
+  const headings=$$('.rf-s>.rf-s-t,.rf-s>h3>.rf-s-t,.pw-ways h3,.wp-shelf h3,.wk-view h2,.wk-view .wk-kicker',roomBody);
+  return headings.filter(el=>el.getClientRects().length&&el.textContent.trim()&&
+    !el.closest('.ab-items,.lr-list,.wk-tile,.pu-pair,.da-row,.wk-track,.db-list')).slice(0,22);
+}
+function routeDialog(){
+  if(routePanel)return routePanel;
+  const panel=doc.createElement('dialog');routePanel=panel;
+  panel.id='ax-trail';panel.setAttribute('aria-labelledby','ax-route-title');
+  body.appendChild(panel);
+  panel.addEventListener('cancel',e=>{e.preventDefault();setTrail(false);});
+  panel.addEventListener('click',e=>{if(e.target===panel)setTrail(false);});
+  return panel;
+}
+function showRoute(last=false){
+  if(!last)captureStop(current);
+  const panel=routeDialog(), path=last?routeRecent:stack,at=last?path.length-1:pos;
+  const landing=last?routeOrigin:roomDestination();
+  const root=path.findIndex((s,j)=>j<at&&s.t==='playlist');
+  const start=root>=0?root:path.findIndex((s,j)=>j<at&&!['contents','browse','guide'].includes(s.t));
+  const sections=last?[]:routeSections();
+  panel.innerHTML='<div class="ax-route-card"><header><div><h2 id="ax-route-title">'+(last?'Last trail':'Your trail')+'</h2>'+
+    '<span>From '+E(landing)+' · '+(last?path.length+' stops':'Stop '+(at+1)+' of '+path.length)+'</span></div>'+
+    '<button type="button" data-dismiss aria-label="Close trail" autofocus>×</button></header>'+
+    (start>=0&&at-start>=2?'<button type="button" class="ax-anchor" data-stop="'+start+'">'+(last?'Reopen ':'Back to ')+E(stopName(path[start]))+' ↗</button>':'')+
+    '<ol>'+path.map((s,j)=>{
+      const title=stopName(s),detail=s.routeDetail;
+      const selected=j===at;
+      const kind=routeKind(s);
+      return '<li><button type="button" data-stop="'+j+'"'+(selected?' aria-current="step"':'')+'>'+
+        '<span class="ax-ordinal">'+(j+1)+'</span><span><small>'+E(kind===title?'Archive':kind)+'</small><strong>'+E(title)+'</strong>'+
+        (detail?'<span>'+E(String(detail))+'</span>':'')+'</span><em>'+(last?'Open':selected?'You’re here':j<at?'Back':'Forward')+'</em></button></li>';
+    }).join('')+'</ol>'+
+    (last?'':'<footer><button type="button" data-leave>'+E(landing)+'</button><button type="button" data-copy>Copy page link</button></footer>')+
+    (sections.length>1?'<details><summary>Jump within this page</summary>'+sections.map((el,i)=>'<button type="button" data-section="'+i+'">'+E(el.textContent.trim())+'</button>').join('')+'</details>':'')+'</div>';
+  panel.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    setTrail(false);
+    if(b.dataset.stop!=null){
+      const j=+b.dataset.stop;
+      if(last)resumeStop(path[j]);
+      else if(j!==pos)history.go(j-pos);
+    }else if(b.dataset.section!=null){
+      const h=sections[+b.dataset.section];if(!h?.isConnected)return;
+      h.tabIndex=-1;h.focus({preventScroll:true});h.scrollIntoView({block:'start',behavior:'instant'});
+    }else if(b.hasAttribute('data-leave'))shut();
+    else if(b.hasAttribute('data-copy'))shareLink();
+  };
+  if(!panel.open)panel.showModal();
+  const list=$('ol',panel),row=$('[aria-current=step]',list);
+  if(row)list.scrollTop=Math.max(0,row.offsetTop-list.clientHeight/2+row.offsetHeight/2);
+}
+// A changed view (for example a different city) is still the same stop.
+function routeChanged(){
+  const page=current;
+  if(!page||!isWiki(page.t))return;
+  requestAnimationFrame(()=>{
+    if(page!==current||!room.classList.contains('open'))return;
+    const before=stopName(page);captureStop(page);
+    if(stopName(page)!==before||page.t==='browse'||page.t==='parallel')paintCrumbs();
+  });
+}
+roomBody.addEventListener('change',routeChanged);
+roomBody.addEventListener('click',routeChanged);
+function routeBar(){
+  captureStop(current);
+  const btn=$('.rf-trailbtn',room),counter=$('b',btn);
+  if(!$('.ax-trail-title',btn)){
+    counter.before(Object.assign(doc.createElement('span'),{className:'ax-trail-title',textContent:'Trail'}));
+    btn.setAttribute('aria-haspopup','dialog');
+    btn.setAttribute('aria-controls','ax-trail');
+  }
+  btn.title='Your trail · '+(pos+1)+' of '+stack.length;
+  btn.setAttribute('aria-label',btn.title);
+  counter.textContent=stack.length>1?String(stack.length):'';
+  const prev=pos>0?stack[pos-1]:null;
+  let line=$('.ax-location',room);
+  if(!line){
+    line=doc.createElement('div');line.className='ax-location';
+    $('.rf-room-bar',room).after(line);
+  }
+  line.hidden=!prev;
+  if(!prev)return;
+  const from=stopName(prev),here=stopName(current);
+  line.innerHTML='<button type="button" title="'+E(from)+'">'+E(from)+'</button><span aria-hidden="true">›</span><strong>'+E(from===here?routeKind(current):here)+'</strong>';
+  line.firstChild.onclick=()=>{if(pos>0)history.back();};
+  line.lastChild.title=here;
 }
 
 var wikiPairList = [
@@ -22473,7 +23187,7 @@ var wikiLineage = [
 
 /* END MUSIC WIKI */
 
-  window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut };
+  window.RF = { go: function () { return go.apply(null, arguments); }, queue: function () { return Q; }, select: select, shut: shut, tools: () => FEATURES.map(f=>f.slice()) };
 })();
 
 /* Full archive toolbar. The original controls still own all filtering, navigation and playback. */
@@ -22534,7 +23248,8 @@ var wikiLineage = [
       };
     }
     const dig = group('Explore');
-    dig('go:index:playlists', 'Playlists', 'Revisit your track lists');
+    dig('go:browse:mine', 'Playlists', 'Find the artists, sounds and links inside a playlist');
+    dig('go:index:playlists', 'All playlists by date', 'Revisit your track lists');
     dig('go:index:crates', 'Crates', 'Explore by sound');
     dig('go:index:labels', 'Labels', 'Find records by label');
     dig('go:index:walk', 'Walk the map', 'Follow the links between artists');
@@ -22549,7 +23264,6 @@ var wikiLineage = [
     mix('.cc-quick-actions [onclick="shuffleFiltered()"]', null, 'Reorder the current list');
     mix('.cc-quick-actions [href="gigs.html"]', 'Gig Radar', 'Upcoming shows in London');
     mix('.rf-try > span:first-child', 'Try today', one('.rf-try b')?.textContent);
-    mix('#btn-contents', null, 'See the full guide to the archive');
 
     const listen = group('Listening history');
     listen('#btn-years', null, 'A music magazine for each year');
@@ -22558,6 +23272,12 @@ var wikiLineage = [
     listen('.stats-hero', null, 'Charts, decades and listening habits');
     listen('.rf-otd', 'On this day', one('.rf-otd b')?.textContent || 'Past plays on this date');
     listen('.rf-about', 'About DJ Archive');
+
+    const explore = group('More ways in');
+    explore('go:contents:all', 'All tools', 'Find a tool or pin it to Discover');
+    for (const [,title,hint,route] of window.RF.tools()) {
+      if (route!=='go:browse:mine' && /^go:(browse|dig|web|guide|studio|surf|globe):/.test(route)) explore(route, title, hint);
+    }
 
     const filter = group('Filter the list');
     filter('#btn-full-az', null, 'Clear filters and order by artist');

@@ -2,7 +2,10 @@
 var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
 function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web|guide|browse|surf)$/.test(kind); }
 function wikiTitle(s) {
-  if(s.t==='browse')return 'Browse · '+wikiLists[wikiListPage(s)][0];
+  if(s.t==='browse'){
+    const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
+    return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
+  }
   var name = {surf:'Follow the music',guide:'Quick guide',wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
   if(s.t==='web'&&s.v.startsWith('trail/'))return 'Record trails · '+DATA[wikiSeed(s)].t;
   if(s.t==='web'&&s.v.startsWith('rooms/'))return wikiDigIndex().extra.venues.get(s.v.slice(6))?.name||'Recording studios';
@@ -149,7 +152,7 @@ var wikiApi = (function () {
     const a=ev.target.closest('[data-wk-open],[data-wk-pick],[data-wk-tray],[data-wk-studio]');
     if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
     ev.preventDefault();
-    if(a.hasAttribute('data-wk-index')){openPage('browse',-1);return;}
+    if(a.hasAttribute('data-wk-index')){openFeature('go:contents:all');return;}
     if(a.hasAttribute('data-wk-pick')) {
       const key=keys[+a.dataset.wkPick];
       if (!key) return;
@@ -186,7 +189,7 @@ function mountWiki(s) {
   const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
   if (to && s.t==='links') s.o=Object.assign({},s.o,{to:trackIdx(to)});
   if (i>=0) wikiLast=i;
-  const tabs=[['wiki','Discover'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
+  const tabs=[['wiki','Track ideas'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
   const listNav=s.t==='browse'||s.t==='guide'||(s.t==='dig'&&i<0);
   const navEntry=([kind,text])=>{
     const attrs=listNav&&kind!=='dig'?'data-go="browse" data-v="'+kind+'" data-list-tab="'+kind+'"':
@@ -195,17 +198,26 @@ function mountWiki(s) {
     return '<button type="button" '+attrs+(active?' aria-current="page"':'')+'>'+text+'</button>';
   };
   room.classList.add('wk-active'); room.classList.remove('rf-tinted');
-  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
+  const compact=s.t!=='guide';
+  roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar'+(compact?' wk-compact'+(listNav?' wk-list-nav':''):'')+'">'+
+    (compact?'<button type="button" aria-expanded="false" aria-controls="wk-lists" class="wk-more">'+(listNav?'Explore more':'Other views')+'</button>':'')+
+    '<nav aria-label="Music wiki" id="wk-lists">'+
     tabs.filter(([kind])=>labViews[kind]).map(navEntry).join('')+
     '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div><button class="ag-door" type="button" data-wk-open="guide" data-idx="-1"'+(s.t==='guide'?' aria-current="page"':'')+'>Quick guide</button>'+wikiTrayButton()+'</div>'+wikiListDoor(s,X,i)+'<div class="wk-view wk-'+s.t+'"></div></section>';
   const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
+  const more=$('.wk-more',roomBody);
+  if(more)more.onclick=()=>{
+    const open=more.getAttribute('aria-expanded')!=='true';
+    more.setAttribute('aria-expanded',String(open));
+    more.parentNode.classList.toggle('wk-expanded',open);
+  };
   function hide(){hits.hidden=true; input.setAttribute('aria-expanded','false');}
   function closeOutside(e){if(!e.target.closest('.wk-search')) hide();}
   function search(){
     const q=input.value.trim(), ids=q?X.find(q,9):[];
-    const pages=q?sgFind(q).filter(item=>/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
+    const pages=q?sgFind(q).filter(item=>item.tool||/^(artist|record|person|label|playlist|crate|year|lyear|index)$/.test(item.t)).slice(0,4):
       [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
-    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
+    const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(item.tool?'Tool':SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
     hits.hidden=false; input.setAttribute('aria-expanded','true');
     const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel|web|surf)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
     hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
@@ -234,15 +246,42 @@ function wikiDoors(s) {
   if (!actions || !/^(artist|track|record|playlist)$/.test(s.t)) return;
   const ids=s.t==='track'?[trackIdx(s.v)]:s.t==='artist'?(artistIndex()[norm(s.v)]||[]):s.t==='playlist'?Object.keys(LEDGER?.byName[s.v]||{}).map(k=>sidIndex()[k]):
     DATA.reduce((a,t,i)=>{if(recordId(t)===s.v) a.push(i);return a;},[]);
-  const i=ids.filter(j=>DATA[j] && (s.t==='track'||wikiPanelTrack(DATA[j]))).sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];
-  if (i==null) return;
+  const available=Array.from(new Set(ids.filter(j=>DATA[j]&&(s.t==='track'||wikiPanelTrack(DATA[j])))));
+  if(!available.length)return;
+  const i=available.includes(s.routePick)?s.routePick:available[0];
   const X=wikiApi;
-  const dig=s.t==='artist'?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>':X.link('dig',i,'Record Archaeology');
-  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('surf',i,'Follow the music ↗')+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+wikiToWeb(i,s.t==='artist'?norm(s.v):'','Network')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
+  const artist=s.t==='artist',track=s.t==='track';
+  const lead=artist?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>'+
+    wikiToWeb(i,norm(s.v),'Artist network'):'';
+  const group=doc.createElement('div');group.className='wk-doors';
+  function options(j){
+    return X.link('surf',j,'Follow the music ↗')+X.link('dig',j,'Record Archaeology')+X.link('links',j,'Connections')+
+      X.link('wiki',j,'Track ideas')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
+  }
+  if(track)group.innerHTML='<div class="wk-kicker">Explore this track</div><div>'+options(i)+'</div>';
+  else{
+    group.innerHTML=(lead?'<div class="ax-artist">'+lead+'</div>':'')+
+      '<details class="ax-choose"><summary>Follow a track from this '+(artist?'artist':s.t)+'</summary>'+
+      '<label>Start from<select></select></label><div class="ax-actions"></div></details>';
+    const select=$('select',group),actions=$('.ax-actions',group);
+    const reveal=()=>{
+      if(select.options.length)return;
+      for(const j of available){
+        const t=DATA[j];
+        select.add(new Option(t.t+' · '+primary(t)+(t.al&&t.al!==t.t?' · '+t.al:''),String(j),false,j===i));
+      }
+      actions.innerHTML=options(i);
+    };
+    const fold=$('details',group);
+    fold.ontoggle=()=>{s.trackMenu=fold.open;if(fold.open)reveal();};
+    if(s.trackMenu){fold.open=true;reveal();}
+    select.onchange=()=>{s.routePick=+select.value;actions.innerHTML=options(s.routePick);};
+  }
+  actions.after(group);
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');
-  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-idx="last" data-wk-index href="?view=records#room=browse:wiki">Wiki</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
+  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-wk-index href="?view=records#room=contents:all"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>All tools</a><a class="ax-playlists" href="?view=records#room=browse:mine" data-feat="go:browse:mine">Playlists</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
   const set=$('#set-builder .set-actions');
   if(set) set.insertAdjacentHTML('afterbegin','<button type="button" class="wk-draft" data-wk-open="studio" data-idx="-1" data-source="draft">Set studio</button>');
 }

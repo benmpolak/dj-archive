@@ -113,3 +113,62 @@ body.guest-focus #guest-hero .gh-wiki-door:hover{text-decoration:underline;text-
 .da-listing article>.wk-link{display:inline-block;margin-top:8px;color:var(--da-gold);font-size:14px}
 .da-listing .da-proof{max-width:100%;line-height:1.4}
 .da-listing .da-proof>span{white-space:normal;display:block}
+
+/* Follow a person without leaving the record or losing the credit source. */
+.wk-dig .da-panel,.wk-dig .da-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px}
+.wk-dig .da-intro{color:var(--da-soft);margin:0 0 12px}
+.wk-dig .da-intro span{flex:1 1 250px}
+.wk-dig .da-heading{margin-bottom:12px}
+.wk-dig .da-branch{margin:18px 0 0;scroll-margin-top:10px}
+.da-branch h3,.da-count h3,.da-extras h3{font-size:20px}
+.wk-dig .da-text{border:0;margin:0;background:none;color:var(--da-gold);padding:4px 0;min-height:38px;font:560 14px/1.35 var(--rf-sans);text-align:left}
+.da-text:hover,.da-meta h2 .wk-link:hover{text-decoration:underline;text-underline-offset:3px}
+.wk-dig .da-match{display:block;width:100%;max-width:460px;background:#201f1c;font:inherit;font-size:16px;color:#fff;border:1px solid #726755;border-radius:8px;padding:10px 12px;margin-top:6px}
+.wk-dig .da-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,214px),1fr));align-items:stretch;gap:8px}
+.wk-dig .da-people button{min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;color:#eee8e0;background:#201f1c;border:1px solid #413b32;border-radius:9px;padding:11px 13px;font:inherit;overflow-wrap:anywhere}
+.wk-dig .da-people button:hover,.wk-dig .da-people button[aria-pressed=true]{border-color:#d2ab70;background:#352b1d}
+.wk-dig .da-people button[aria-pressed=true]{box-shadow:inset 3px 0 var(--da-gold)}
+.wk-dig .da-people b{font-size:16px;line-height:1.2;margin-bottom:3px}
+.wk-dig .da-people span{opacity:1;margin:0;line-height:1.35;font-size:14px;color:#efca91}
+.wk-dig .da-people small{font-size:13px;margin-top:auto;padding-top:4px}
+.wk-dig .da-listing{border-top:0;margin:0}
+.wk-dig .da-listing p{font-size:14px;color:var(--da-soft);margin:0 0 12px}
+.wk-dig .da-listing article{display:flex;flex-direction:column;gap:6px}
+.wk-dig .da-listing .da-text{margin-top:auto}
+.wk-dig .da-lead{border:0;scroll-margin-top:8px}
+.da-lead>div,.da-lead .da-proof>span{min-width:0;overflow-wrap:anywhere}
+.da-lead h3 a:after{content:' ↗';font-size:.56em;color:var(--da-gold);vertical-align:middle}
+.da-next{background:linear-gradient(115deg,#382d20,#28231e);color:#fff3e1;border:1px solid #876b46;border-radius:11px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%;padding:13px 16px;align-items:center;gap:16px;text-align:left;font:inherit}
+.da-next:hover{background:#40321e;border-color:#e4b870}
+.da-next b{font-size:clamp(17px,2vw,22px);letter-spacing:-.02em;display:block;line-height:1.24;margin:2px 0 3px}
+.da-next>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.da-next>span>span:not(.wk-cover){color:#dbd1c5;font-size:14px}
+.da-next>span:last-child{color:var(--da-gold);font-size:24px}
+.wk-dig .da-next small{color:var(--da-gold);font-weight:600}
+.wk-dig .da-count{margin-top:24px}
+.wk-dig .da-batch{margin-top:12px;gap:8px;flex-wrap:wrap}
+.wk-dig .da-batch>span{font-size:14px;color:var(--da-soft)}
+.wk-dig .da-end{margin:12px 0 20px;color:var(--da-gold);font-size:14px}
+.wk-dig .da-extras{border-top:var(--da-rule);padding-top:20px}
+.wk-dig .da-extras .da-other{margin:14px 0}
+.wk-dig .da-extras .da-other a{display:inline-flex;align-items:center;min-height:36px}
+.wk-dig .da-grid article,.wk-dig .da-grid .da-proof{min-width:0;overflow-wrap:anywhere}
+.wk-dig .da-match:focus-visible,.wk-dig .da-text:focus-visible,.wk-dig .da-next:focus-visible,.wk-dig .da-people button:focus-visible{outline:2px solid #ffe0a9;outline-offset:3px}
+@media(max-width:960px){
+ .wk-dig .da-people{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wk-dig .da-people button:only-child{grid-column:1/-1}
+}
+@media(max-width:700px){
+ .wk-dig .da-people button{padding:10px 11px}
+ .wk-dig .da-people b{font-size:15px}
+ .wk-dig .da-people small,.wk-dig .da-people span{font-size:13px}
+ .wk-dig .da-next{padding:12px;gap:10px}
+ .da-next .wk-cover{width:48px!important;height:48px!important}
+ .wk-dig .da-batch>span{flex-basis:100%}
+ .wk-dig .da-batch button{font-size:13px;padding:8px 10px}
+ .wk-dig .da-text{min-height:42px}
+ .wk-dig .da-panel h3{font-size:18px}
+ .wk-dig .da-lead{gap:2px}
+ .wk-dig .da-lead .da-actions a{min-height:40px;display:inline-flex;align-items:center}
+ .wk-dig .da-intro{font-size:14px}
+}

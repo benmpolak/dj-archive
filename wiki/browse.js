@@ -1,7 +1,7 @@
 /* The same list controls lead into different tools. Keep the selection
    in the room history so returning restores the list the user left. */
 const wikiLists={
-  wiki:['Discover','Tracks','Recent plays','Vinyl','My picks'],
+  wiki:['Track ideas','Tracks','Recent plays','Vinyl','My picks'],
   mine:['My history','Playlists','Eras','Trips','Listening years'],
   web:['Network','People','Record trails','Studios','Bands & aliases','Labels'],
   links:['Connections','Shared credits','Samples & versions','My links'],
@@ -13,7 +13,8 @@ const wikiLists={
   studio:['Set studio','Playlists','Openers','Vinyl','My picks']
 };
 function wikiListPage(s){
-  return s.v!=='dig'&&Object.hasOwn(wikiLists,s.v)?s.v:'wiki';
+  const kind=s.v.split('~')[0];
+  return kind!=='dig'&&Object.hasOwn(wikiLists,kind)?kind:'wiki';
 }
 function wikiListDoor(s,X,i){
   if(s.t==='surf')return '<div class="ab-return">'+X.jump('browse','wiki','← Browse tracks')+X.jump('browse','mine','Explore playlists')+'</div>';
@@ -25,7 +26,8 @@ function wikiListDoor(s,X,i){
 }
 labViews.browse=function(host,seed,s,X){
   const kind=wikiListPage(s),[name,...options]=wikiLists[kind];
-  const st=s.directory||(s.directory={label:options[0],q:'',limit:16});
+  const initial=s.v.split('~')[1];
+  const st=s.directory||(s.directory={label:options.includes(initial)?initial:options[0],q:'',limit:16});
   const ref=i=>trackRef(DATA[i],i);
   const q=k=>$(k,host);
   const byPlay=(i,j)=>(DATA[j].pc||0)-(DATA[i].pc||0)||i-j;
@@ -33,7 +35,7 @@ labViews.browse=function(host,seed,s,X){
   const sample=ids=>ids.slice(0,3).map(i=>primary(DATA[i])).join(' · ');
   const tracks=ids=>plural(ids.length,'track');
   const year=t=>+t.fp%100>=1&&+t.fp%100<=12?Math.floor(+t.fp/100):0;
-  const listTitle=kind==='mine'?'Your history':name;
+  const listTitle=kind==='mine'?'My playlists':name;
   let items=[],visible=[],timer;
   function add(i,title,note,t,v,weight,o,other,ids){
     if(title&&v!=null)items.push({i,title,note,t,v,weight:weight||0,o,other,ids});
@@ -180,6 +182,10 @@ labViews.browse=function(host,seed,s,X){
       if(searchText(it.title+' '+it.note).includes(term))return true;
       return it.ids?.some(i=>searchText(DATA[i].a+' '+DATA[i].t).includes(term));
     }):items;
+    const label=st.label;
+    q('.ag-heading h1').textContent=label===options[0]?listTitle:label;
+    q('.ag-heading p').textContent=kind==='mine'&&label==='Playlists'?'Open a playlist to explore the artists, sounds and connections inside it.':hint[kind];
+    q('.db-filters input').placeholder='Search '+label.toLowerCase();
     q('.ab-total').textContent=fmt(visible.length)+(term?' matches':' to explore');
     const pile=q('.ab-items');
     const empty=term?'Try a different name or clear the search.':

@@ -111,7 +111,7 @@ async function check(browser,width){
  await click(el('[data-rt-set]'));await el('.ws-track').first().waitFor();
  assert.match(await el('.ws-track').first().innerText(),/Luna Gioia \(Part 2\)/i);
  await act('new');
- await click(el('.wk-bar nav [data-wk-open=web]'));await el('.nw-main').waitFor();
+ await click(el('.wk-more'));await click(el('.wk-bar nav [data-wk-open=web]'));await el('.nw-main').waitFor();
  await p.goBack();await field('name').waitFor();assert.equal(await el('.ws-track').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS',browser.browserType().name(),width,'playlist exclusions, source links, tight mix, pinned jumps, handoff, pressing and Back');

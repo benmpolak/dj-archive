@@ -188,3 +188,57 @@
   .ws-shell .ws-aside { top:78px; max-height:max(340px,calc(100dvh - 206px - var(--rf-player-h,0px))); overflow-y:auto; scrollbar-width:thin }
   .ws-shell .ws-list { padding-bottom:44px }
 }
+
+/* Keep the next action close to the record being edited. */
+.ws-shell .ws-plan-head,.ws-shell .ws-position {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px;
+}
+.ws-shell .ws-plan-head { justify-content:space-between }
+.ws-shell .ws-plan-head h3 { font-size:18px }
+.ws-shell .ws-intro [data-ws=find] {
+  background:var(--ws-gold); color:#181815; border:0; min-height:42px; padding-inline:16px; margin-top:18px;
+}
+.ws-shell .ws-intro [data-ws=find]:hover:not(:disabled) { background:#f4d9a1 }
+.ws-shell .ws-plan-head button,.ws-shell .ws-offer [data-ws=accept] { color:var(--ws-gold) }
+.ws-shell .ws-position { padding-bottom:12px; border-bottom:1px solid var(--ws-line); gap:5px }
+.ws-shell .ws-position button { padding:7px 9px; min-width:36px; min-height:38px }
+.ws-shell .ws-position label,.ws-shell .ws-destination {
+  display:flex; align-items:center; gap:6px; justify-content:flex-end; flex:1; white-space:nowrap;
+}
+.ws-shell .ws-position select { width:auto; padding:5px; min-height:38px }
+.ws-shell .ws-destination { margin:10px 0 0; flex-wrap:wrap; justify-content:start }
+.ws-shell .ws-destination select { flex:1 0 145px; padding:6px; min-height:36px }
+.ws-shell .ws-destination[hidden] { display:none }
+.ws-shell .ws-plan-note { overflow-wrap:anywhere; margin-block:4px 14px }
+.ws-shell :is(.ws-anchor,.ws-orderhead,.ws-aside,.ws-plan-head) { scroll-margin-top:132px }
+.ws-shell .ws-position [data-ws=locate] { margin-left:2px }
+.ws-shell .ws-status { overflow-wrap:anywhere; min-width:0 }
+@container set-work (max-width:875px) {
+  .ws-shell .ws-intro { padding:20px }
+  .ws-shell .ws-start .ws-intro { order:-2 }
+  .ws-shell .ws-start .ws-aside { order:-1 }
+  .ws-shell .ws-intro h3 { margin:9px 0 }
+  .ws-shell .ws-intro .ws-sleeves { margin-bottom:14px }
+  .ws-shell .ws-main>.ws-orderhead + .ws-hint { order:2 }
+  .ws-shell .ws-plan-head { margin:0 }
+  .ws-shell .ws-position,.ws-shell .ws-orderhead { gap:5px }
+  .ws-shell .ws-position button { min-height:42px }
+}
+@container set-work (max-width:335px) {
+  .ws-shell .ws-position { gap:3px }
+  .ws-shell .ws-position button { padding-inline:6px; min-width:32px }
+  .ws-shell .ws-position label { gap:3px }
+}
+
+.ws-shell .ws-position button span { display:none }
+.ws-shell .ws-name [data-ws=lock] {
+  background:none; color:var(--ws-gold); padding:3px; min-height:28px; font-size:12px;
+  font-weight:550; line-height:1; border:0; letter-spacing:0; text-transform:none;
+}
+.ws-shell .ws-tabs button[aria-pressed=true] { box-shadow:inset 0 -2px 0 var(--ws-gold) }
+@container set-work (min-width:1020px) {
+  .ws-shell .ws-position button span { display:inline }
+}
+@container set-work (min-width:876px) {
+  .ws-shell .ws-aside { top:128px }
+}

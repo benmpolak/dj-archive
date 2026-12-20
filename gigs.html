@@ -29,6 +29,9 @@ p{margin:0}
 .music-nav a:hover{color:#fff}
 .music-nav a[aria-current]{color:#fff;box-shadow:inset 0 -2px 0 #fff}
 .music-nav a[hidden]{display:none}
+.music-nav a.gig-tools{color:#f0d3a3}
+@media(max-width:545px){.music-nav a[href*="the-dial-listen"]{display:none}.music-nav a:not(.music-brand){padding-inline:7px;font-size:13px}}
+@media(max-width:377px){.music-nav #nav-saved{display:none}.music-nav a:not(.music-brand){padding-inline:5px;font-size:12px}}
 .music-nav .music-brand{color:#fff;font:850 19px Doto,ui-monospace,monospace;letter-spacing:-.05em;padding-left:0;margin-right:auto}
 @media(max-width:768px){:root{--nav-h:56px}.music-nav{height:auto;min-height:56px;padding:6px 8px;gap:2px}.music-nav .music-brand{display:none}.music-nav a{height:42px;font-weight:500}}
 @media(min-width:769px) and (max-width:900px){:root{--nav-h:68px}.music-nav{height:auto;min-height:62px;padding:10px 22px}.music-nav a{height:auto;padding:10px 14px;font-size:14px;font-weight:500;line-height:1.4}.music-nav .music-brand{line-height:1.4;padding:10px 14px 10px 0}}
@@ -180,7 +183,7 @@ document.addEventListener('error',function(event){
   img.replaceWith(tile);
 },true);
 </script></head><body class="gig-radar">
-<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a></nav>
+<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="index.html?view=records#room=contents:all" class="gig-tools">All tools</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a></nav>
 <header class="hero"><div class="wrap hero-in"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · 59 new this week · updated 17 Dec 2026 · <a href="gigs-share.html">Shareable version</a></p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
 <div class="filters"><div class="f-inner"><div class="f-primary"><div class="search-field"><label class="visually-hidden" for="q">Search gigs</label><input id="q" type="search" placeholder="Artist, event, venue…" autocomplete="off"></div><button class="fc fc-range" data-range="weekend" type="button" aria-label="This weekend"><span class="full-label">This weekend</span><span class="compact-label" aria-hidden="true">Weekend</span></button><button class="fc fc-range" data-range="30" type="button" aria-label="Next 30 days"><span class="full-label">Next 30 days</span><span class="compact-label" aria-hidden="true">30 days</span></button><button class="fc" id="fsaved" type="button">Saved</button><button class="fc" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more">Filters</button></div>

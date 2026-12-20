@@ -95,21 +95,79 @@ labViews.globe = function(host, seed, s, X) {
   }
   const btn=(name,text,cls='wk-button')=>'<button type="button" class="'+cls+'" data-gl="'+name+'">'+text+'</button>';
   const count=key=>new Set(all.flatMap(p=>p.groups.filter(g=>g.kind===key).map(g=>key==='artist'&&g.url.includes('musicbrainz.org/artist/')?g.url:key==='session'?slvKey(DATA[g.ids[0]]):g.name))).size;
-  host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1>Where the music came from</h1></div>'+
+  host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1 tabindex="-1">Where the music came from</h1></div>'+
     '<div class="wg-modes">'+[['both','All places'],['artist','Artist origins'],['session','Recorded here'],['area','Wider links']].map(([k,v])=>btn(k,v)).join('')+'</div></div>'+
-    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+'</div>'+
-    '<div class="wg-caveat" hidden></div><div class="wg-countries" hidden></div><div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+btn('network','Artist network ↓','wg-network-jump')+'<span class="wg-near"></span></div>'+
+    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+btn('network','Local network ↓','wg-network-jump')+'</div>'+
+    '<div class="wg-caveat" hidden></div><div class="wg-countries" hidden></div><div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+'</div>'+
     '<div class="wg-stage"><div class="wg-map"><div class="wg-stat" aria-live="polite"></div><canvas aria-label="Drag the globe to turn it or select a place in the list"></canvas>'+
     '<div class="wg-zoom">'+btn('minus','−','wk-icon')+btn('plus','+','wk-icon')+'</div>'+
-    '<div class="wg-base"><span>Drag to spin · Pinch to zoom</span>'+btn('random','Take me somewhere')+'</div></div>'+
-    '<div class="wg-results"><label class="wk-kicker" for="wg-place">Choose a place</label><div class="wg-filter"><input type="search" aria-label="Find a place or artist" placeholder="Find a city, country or artist" autocomplete="off"><div class="wg-matches" hidden></div></div><select id="wg-place"></select><div class="wg-place"></div></div></div>'+
-    '<section class="wg-people" aria-label="Place network"></section><section class="wg-tour"></section><p class="wg-credit">An album session can cover several tracks. Individual track credits are marked separately. Pins represent the city, region or country named in the source. '+fmt(count('artist'))+' artists and '+fmt(count('session'))+' records mapped. '+fmt(wikiLocationIndex().size)+' of '+fmt(DATA.length)+' tracks have an artist origin or recording location. The Wider links view adds '+fmt(wider.size)+' tracks with a source for an artist association only. Some matches are automatic. Follow the credit on each track to check its source. Sources include <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, Wikipedia contributors via <a href="https://huggingface.co/datasets/CleverThis/dbpedia-core-en" target="_blank" rel="noopener">DBpedia Core 2022-12</a> (matched and geocoded, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>) and <a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>. Locations adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>';
+    '<div class="wg-base"><span>Drag to spin · Tap a dot</span>'+btn('random','Take me somewhere')+'</div></div>'+
+    '<div class="wg-results"><label class="wk-kicker" for="wg-place">Choose a place</label><div class="wg-filter"><input type="search" aria-label="Find a place or artist" placeholder="Find a city, country or artist" autocomplete="off"><div class="wg-matches" hidden></div></div><select id="wg-place"></select><div class="wg-place"></div><div class="wg-near" role="group" aria-label="Nearby places"></div></div></div>'+
+    '<section class="wg-people" aria-label="Place network"><nav class="wg-change" aria-label="Explore another place"></nav><div class="wg-net"></div></section><section class="wg-tour"></section><p class="wg-credit">An album session can cover several tracks. Individual track credits are marked separately. Pins represent the city, region or country named in the source. '+fmt(count('artist'))+' artists and '+fmt(count('session'))+' records mapped. '+fmt(wikiLocationIndex().size)+' of '+fmt(DATA.length)+' tracks have an artist origin or recording location. The Wider links view adds '+fmt(wider.size)+' tracks with a source for an artist association only. Some matches are automatic. Follow the credit on each track to check its source. Sources include <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, Wikipedia contributors via <a href="https://huggingface.co/datasets/CleverThis/dbpedia-core-en" target="_blank" rel="noopener">DBpedia Core 2022-12</a> (matched and geocoded, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>) and <a href="https://musicbrainz.org/" target="_blank" rel="noopener">MusicBrainz</a>. Locations adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>';
   const canvas=$('canvas',host), dropdown=$('#wg-place',host);
   $('[data-gl=minus]',host).setAttribute('aria-label','Zoom out');
   $('[data-gl=plus]',host).setAttribute('aria-label','Zoom in');
   let pins=[],currentPlace,engine,visible=[],stops=[];
   const territory=$('.wg-countries',host), map=$('.wg-stage',host);
   let countries=[];
+  const network=$('.wg-people',host), area=$('.wg-net',host), switcher=$('.wg-change',host);
+  const heading=$('.wg-top h1',host);
+  function showAt(el,focus){
+    focus?.focus({preventScroll:true});
+    el.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  function controls(){
+    const p=currentPlace, region=own.people.country;
+    const country=countries.find(c=>c.name===p.country);
+    const towns=country.pins.filter(t=>t.name!==t.country);
+    const record=$('.wn-lede [data-wk-open="wiki"]',area);
+    const option=(key,name,on)=>'<option value="'+E(key)+'"'+(on?' selected':'')+'>'+E(name)+'</option>';
+    switcher.innerHTML='<div class="wg-cross">'+btn('map','↑ Globe','wg-return')+
+      '<button type="button" class="wg-return" data-gl="change" aria-expanded="false" aria-controls="wg-change-place">Change place ▾</button>'+
+      (record&&!own.people.who?'<span class="wg-follow">'+X.link('surf',+record.dataset.idx,'Follow the music →')+'</span>':'')+'</div>'+
+      '<div id="wg-change-place" hidden><label>Country<select data-wg-country>'+
+      countries.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>option(c.name,c.name,c===country)).join('')+'</select></label>'+
+      (towns.length?'<label>City or place<select data-wg-town>'+option('','All of '+country.name,region)+
+        towns.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>option(t.key,t.name,!region&&t===p)).join('')+'</select></label>':'')+
+      btn('search','Search all places','wg-return')+'</div>';
+    const follow=$('.wg-follow a',switcher);
+    if(follow)follow.title='Follow the music from '+record.textContent;
+    const graph=$('.wn-stage',area);
+    if(graph){
+      $('.wg-hint',area)?.remove();
+      const hint=doc.createElement('p');
+      hint.className='wg-hint';
+      hint.textContent=own.people.who?'Choose another name to follow a connection, or the centre to start again.':
+        'Choose a name or cover to see its connections. You can also search the list.';
+      graph.before(hint);
+    }
+  }
+  function changePlace(open){
+    const b=$('[data-gl=change]',switcher), picker=$('#wg-change-place',switcher);
+    b.setAttribute('aria-expanded',String(open));
+    picker.hidden=!open;
+    if(open)$('select',picker).focus({preventScroll:true});else b.focus({preventScroll:true});
+  }
+  switcher.onkeydown=e=>{
+    if(e.key==='Escape'&&!$('#wg-change-place',switcher).hidden){
+      e.preventDefault();e.stopPropagation();changePlace(false);
+    }
+  };
+  switcher.onchange=e=>{
+    if(e.target.matches('[data-wg-town]')&&e.target.value){goTown(e.target.value);return;}
+    const country=e.target.matches('[data-wg-country]')?e.target.value:currentPlace.country;
+    chooseCountry(country);
+    showAt(network,$('.wn-head h2',area));
+    if($('[data-wg-town]',switcher)) {
+      changePlace(true);
+      $('[data-wg-town]',switcher).focus({preventScroll:true});
+    }
+  };
+  // The network replaces its contents when a name or scope is selected.
+  network.addEventListener('click',ev=>{
+    const action=ev.target.closest('[data-net]')?.dataset.net;
+    if(['city','country','focus','all','clear'].includes(action))controls();
+  });
   function groupCountries(){
     const table=new Map();
     for(const pin of pins){
@@ -125,16 +183,17 @@ labViews.globe = function(host, seed, s, X) {
   function chooseCountry(name){
     const c=countries.find(c=>c.name===name);
     if(!c)return;
-    const centre=c.pins.find(p=>p.name!==p.country&&p.groups.some(g=>g.kind!=='session'))||c.pins[0];
+    const centre=c.pins.find(p=>p.key===currentPlace.key&&p.name!==p.country)||c.pins.find(p=>p.name!==p.country&&p.groups.some(g=>g.kind!=='session'))||c.pins[0];
     own.people=null;own.countries=true;
     select(centre.key);
   }
   function countryPanel(){
     const country=countries.find(c=>c.name===currentPlace.country);
     const all=!!own.countries;
-    $$('.wg-switch button',host).forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gl==='countries')===all)));
+    $$('.wg-switch .wk-button',host).forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gl==='countries')===all)));
     for(const selector of ['.wg-shortcuts','.wg-stage','.wg-tour'])$(selector,host).hidden=all;
     territory.hidden=!all;
+    $('.wg-network-jump',host).hidden=all;
     if(!all)return;
     const option=(key,name,selected)=>'<option value="'+E(key)+'"'+(selected?' selected':'')+'>'+E(name)+'</option>';
     const popular=countries.slice(0,7);
@@ -171,7 +230,7 @@ labViews.globe = function(host, seed, s, X) {
     own.countries=false;own.people=null;select(key);
     const p=pins.find(p=>p.key===key);
     if(fromDirectory && p)engine.setZoom(p.country==='UK'?8:4);
-    (fromDirectory?$('.wg-people',host):map).scrollIntoView({block:'start',behavior:'instant'});
+    showAt(network,$('.wn-head h2',area));
   }
   function arrange(p){
     const groups=p.groups.filter(g=>own.layer==='both'?g.kind!=='area':own.layer===g.kind).map(g=>({...g,ids:g.ids.slice().sort((a,b)=>rank(b)-rank(a))})).sort((a,b)=>rank(b.ids[0])-rank(a.ids[0]));
@@ -193,9 +252,9 @@ labViews.globe = function(host, seed, s, X) {
     const tip=$('.wg-caveat',host);
     tip.hidden=layer!=='area';
     tip.textContent='Only artists in your collection. These sources describe an artist’s wider links to a place, without confirming where they grew up, formed or recorded. They stay out of the other maps and shared-city suggestions.';
-    $('[data-gl=network]',host).textContent=layer==='session'?'Record network ↓':'Artist network ↓';
+
     const hit=p=>p.songs.some(r=>r.i===seed);
-    const p=pins.find(p=>own.selected===p.key)||(!target&&s.v!=='all'&&pins.find(hit))||pins.find(p=>p.name==='Rio de Janeiro'&&p.country==='Brazil')||pins[0];
+    const p=pins.find(p=>own.selected===p.key)||countries.find(c=>c.name===currentPlace?.country)?.pins[0]||(!target&&s.v!=='all'&&pins.find(hit))||pins.find(p=>p.name==='Rio de Janeiro'&&p.country==='Brazil')||pins[0];
     if(!p)return;
     $('.wg-stat',host).innerHTML='<b>'+fmt(pins.length)+'</b> places · '+fmt(new Set(pins.map(p=>p.country)).size)+' countries';
     if(!engine)engine=wikiSphere(canvas,pins,p.key,select);else engine.set(pins,p.key);
@@ -206,13 +265,14 @@ labViews.globe = function(host, seed, s, X) {
     if(!currentPlace)return;
     if(!restore)own.offset=0;
     own.selected=k;dropdown.value=k;
-    const neighbours=pins.filter(p=>p.key!==k&&p.country===currentPlace.country).sort((a,b)=>{
+    const neighbours=pins.filter(p=>p.key!==k&&p.country===currentPlace.country&&p.name!==p.country&&p.groups.some(g=>!g.broad)).sort((a,b)=>{
       const distance=p=>Math.hypot(p.lat-currentPlace.lat,(p.lon-currentPlace.lon)*Math.cos(currentPlace.lat*Math.PI/180));
       return distance(a)-distance(b);
     }).slice(0,4);
-    $('.wg-near',host).innerHTML=neighbours.map(p=>'<button type="button" data-gl-near="'+E(p.key)+'">'+E(p.name)+'</button>').join('');
+    $('.wg-near',host).innerHTML=!neighbours.length?'':'<span>'+(currentPlace.groups.every(g=>g.broad)?'In '+E(currentPlace.country):'Nearby')+'</span>'+neighbours.map(p=>'<button type="button" data-gl-near="'+E(p.key)+'">'+E(p.name)+'</button>').join('');
     countryPanel();engine?.focus(k);draw();tour();
-    wikiNetwork($('.wg-people',host),currentPlace,pins,own.layer,own,X,goTown);
+    wikiNetwork(area,currentPlace,pins,own.layer,own,X,goTown);
+    controls();
   }
   function queue(items){return items.filter(x=>isSp(DATA[x.i])).map(x=>DATA[x.i].sid)}
   function draw(){
@@ -222,12 +282,12 @@ labViews.globe = function(host, seed, s, X) {
     const q=queue(visible);
     const fromSeed=!!(target||s.v==='all'||pins.some(p=>p.groups.some(g=>g.ids.includes(seed))));
     const noPin=!target && !fromSeed && s.v!=='all' && s.v!=='i-1' && DATA[seed];
-    $('.wg-place',host).innerHTML='<h2>'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network',own.layer==='session'?'Explore recordings ↓':'Explore the artists ↓','wg-country-jump')+btn('country',E(p.country)+' network ↓','wg-country-jump')+'</div>'+
+    $('.wg-place',host).innerHTML='<h2 tabindex="-1">'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network','Explore '+E(p.name)+' ↓','wg-country-jump')+(p.country!==p.name?btn('country','All of '+E(p.country)+' ↓','wg-country-jump'):'')+'</div>'+
       (noPin?'<small class="wg-missing">No match in this view for '+E(DATA[seed].t)+'. Showing other records.</small>':'')+
       visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div>'+
         '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind!=='session'?g.name+' · '+g.label:(g.scope==='track'?'Track · ':'Album · ')+g.name+' · '+g.label)+' ↗</a>'+(g.venue?X.jump('web','rooms/'+g.venue,'Other records here →'):'')+'</div>'+X.play(i)+X.pick(i)+'</article>').join('')+
       '<div class="wg-actions">'+(q.length?btn('play','▶ Play '+q.length,'wk-button primary'):'')+btn('pick','Pick '+visible.length)+
-      (rows.length>4?btn('more',own.offset+4>=rows.length?'Start again':'More →'):'')+'</div>';
+      (rows.length>4||own.offset?'<span class="wg-page">'+(own.offset+1)+'–'+(own.offset+visible.length)+' of '+fmt(rows.length)+'</span>'+(own.offset?btn('earlier','← Previous'):'')+btn('more',own.offset+4>=rows.length?'Start again':'Next →'):'')+'</div>';
   }
   function tour(){
     const final=$('.wg-tour',host);
@@ -259,7 +319,7 @@ labViews.globe = function(host, seed, s, X) {
     }
     const q=queue(stops);
     final.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Across the collection</div><h2>'+E(currentPlace.name)+' and beyond</h2></div><div class="wg-actions">'+(q.length?btn('listen','▶ Play route','wk-button primary'):'')+btn('toset','Open in Set studio')+btn('picktour','Pick route')+btn('another','Another route')+'</div></div>'+
-      '<div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
+      '<p class="wg-hint">Choose a cover to visit that place, or a track title for related music.</p><div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
   }
   const field=$('.wg-filter input',host), results=$('.wg-matches',host);
   const fold=str=>String(str).normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').trim();
@@ -307,6 +367,13 @@ labViews.globe = function(host, seed, s, X) {
   host.onclick=ev=>{
     const b=ev.target.closest('[data-gl],[data-gl-hop],[data-gl-near]');if(!b)return;
     const k=b.dataset.gl;
+    if(k==='map'||k==='search'){
+      if(!$('#wg-change-place',switcher).hidden)changePlace(false);
+      if(own.countries){own.countries=false;own.people=null;select(currentPlace.key,true);}
+      if(k==='search')showAt($('.wg-filter',host),field);else{engine.focus(currentPlace.key);showAt(host,heading);}
+      return;
+    }
+    if(k==='change'){changePlace(b.getAttribute('aria-expanded')!=='true');return;}
     if(b.dataset.glNear){select(b.dataset.glNear);return;}
     if(k==='countries'){chooseCountry(currentPlace.country);return;}
     if(k==='places'){own.countries=false;own.people=null;select(currentPlace.key);return;}
@@ -325,10 +392,19 @@ labViews.globe = function(host, seed, s, X) {
       if(centre){engine.setZoom(k==='uk'?7:2.8);select(centre.key);}
       return;
     }
-    if('glHop' in b.dataset){select(stops[+b.dataset.glHop].place.key);$('.wg-stage',host).scrollIntoView({block:'start'});return;}
+    if('glHop' in b.dataset){
+      const {place,i}=stops[+b.dataset.glHop];
+      own.offset=Math.max(0,place.songs.findIndex(r=>r.i===i));
+      select(place.key,true);
+      showAt(map,$('.wg-place h2',host));return;
+    }
     if(['both','artist','session','area'].includes(k)){own.offset=0;changeLayer(k);}
     if(k==='plus'||k==='minus')engine.zoom(k==='plus'?1.55:1/1.55);
-    if(k==='more'){own.offset=own.offset+4>=currentPlace.count?0:own.offset+4;draw();tour();}
+    if(k==='more'||k==='earlier'){
+      own.offset=k==='earlier'?Math.max(0,own.offset-4):own.offset+4>=currentPlace.count?0:own.offset+4;
+      draw();tour();
+      showAt($('.wg-place',host),$('.wg-place h2',host));
+    }
     if(k==='toset')X.open('studio',-1,{source:'route',route:stops.map(x=>cardKey(x.i))});
     if(k==='another'){own.tour++;tour();}
     if(k==='random'&&pins.length>1){
