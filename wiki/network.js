@@ -219,7 +219,7 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     if(k==='city'&&own.countries){move(place.key);return;}
     if(k==='visit'){move(centre.p.key);return;}
     if(k==='pick'){X.collect(choices());b.textContent='Picked ✓';return;}
-    if(k==='studio'){X.open('studio',-1,{source:'route',route:choices().map(i=>trackKey(DATA[i]))});return;}
+    if(k==='studio'){X.open('studio',-1,{source:'route',route:choices().map(wikiStudioKey)});return;}
     if(k==='next'||k==='prev'){state.at=Math.max(0,state.at+(k==='next'?size():-size()));render();$('.wn-page [data-net='+k+']:enabled',root)?.focus({preventScroll:true});return;}
     state.who=k==='focus'?shown[+b.dataset.n].a.id:'';
     if(k==='country'||k==='city')state.country=k==='country';

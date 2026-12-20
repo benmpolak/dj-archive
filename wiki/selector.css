@@ -1,0 +1,23 @@
+/* Playlist additions and the Set studio selector */
+.wp-shelf {color:#f4ecdd;margin:20px 0;overflow-wrap:anywhere}
+.wp-top,.ws-blends {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wp-top h3 {margin:0 auto 0 0;font-size:23px;letter-spacing:-.03em}
+.wp-shelf p,.wp-shelf small {color:#c9c0b6;display:block;margin:7px 0;font-size:14px;line-height:1.35}
+.wp-shelf .wp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
+.wp-grid article {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px;background:#201f1e;border:1px solid #393837;border-radius:10px;min-width:0}
+.wp-grid article>div:last-child {display:flex;gap:6px;flex-wrap:wrap}
+.wp-grid article h4 {margin:0 0 3px;font-size:17px;line-height:1.18}
+.wp-grid article .wp-proof,.ws-shell .ws-why {font-size:13px;color:#e8cc9d;line-height:1.4}
+.wp-proof .wk-link,.ws-shell :is(.ws-reason,.ws-why) .wk-link{text-decoration:underline;text-underline-offset:3px}
+.ws-shell .ws-why {margin:8px 0;overflow-wrap:anywhere}
+.ws-shell .ws-blends {margin:14px 0 0}
+.wp-shelf button.rf-btn[aria-pressed=true],.ws-shell .ws-blends button[aria-pressed=true] {background:#f3c577;color:#251b0c;border-color:#f3c577}
+.wp-shelf button.rf-btn,.ws-shell .ws-blends button {min-height:38px;white-space:normal}
+@media(max-width:1040px){.wp-grid article>div:last-child{flex-direction:column}}
+@media(max-width:780px){
+  .wp-shelf .wp-grid{grid-template-columns:1fr}
+  .wp-top h3{width:100%}
+  .wp-grid article{padding:11px;gap:10px}
+  .wp-grid .wk-cover{width:46px!important;height:46px!important}
+  .wp-shelf button.rf-btn,.ws-shell .ws-blends button{min-height:44px}
+}

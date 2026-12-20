@@ -1,7 +1,7 @@
 /* The listening room. Each suggestion carries an actual link to the starting
    recording, or a stated reason for a detour. DATA is never sorted or changed. */
 labViews.wiki = function (host, seed, s, X) {
-  const first = DATA[seed];
+  const first = DATA[seed], model=wikiSelector(), linked=model.links(seed);
   const labels = i => {
     const key = NOTES && NOTES.byTrack[i];
     return key ? (NOTES.labelOf[key] || []).map(l => l.name).filter(Boolean) : [];
@@ -147,7 +147,10 @@ labViews.wiki = function (host, seed, s, X) {
       const added = first.da && +t.da === +first.da;
       const heard = first.fp && +t.fp === +first.fp;
       const vintage = yr(t) && yr(first) && Math.abs(yr(t) - yr(first)) >= 20;
-      const relevance = (genre ? 8 : 0) + (crate ? 4 : 0) + (mood ? 3 : 0) + Math.max(0, 3 - delta / 3) + (label ? 4 : 0);
+      const relation=linked.get(i);
+      const boost=(relation?.weight||0)*.75+model.sound(seed,i)*2+(model.shared(seed,i)?.weight||0);
+      const explanation=relation?' · '+relation.label+' · '+relation.note:'';
+      const relevance = boost+(genre ? 8 : 0) + (crate ? 4 : 0) + (mood ? 3 : 0) + Math.max(0, 3 - delta / 3) + (label ? 4 : 0);
       const familiarity = Math.log2(1 + (+t.pc || 0));
       const picked=byEar.get(i);
       if (picked) routes.ear.rows.push({i,score:1000,detail:'By ear · hand-picked',reason:picked.note,group:'curated'});
@@ -170,7 +173,7 @@ labViews.wiki = function (host, seed, s, X) {
       if (month && +t[byMonth] === +month) companion.push({i, score: familiarity + (crate ? 0 : 1)});
       if (genre || crate) add('sound', relevance + familiarity / 4, genre ? 'Both filed as ' + genre : 'Both in ', genre ? '' : 'crate', genre ? '' : crate);
       if (label) add('label', relevance + familiarity / 3, 'Also on ', 'label', label);
-      if (nearby) add('tempo', relevance - delta * 2, pace(t) + (t.vb ? ' · ' + t.vb : ''));
+      if (nearby) add('tempo', relevance - delta * 2, pace(t) + (t.vb ? ' · ' + t.vb : '') + explanation);
       if (t.vy && (genre || label || crate)) {
         if (label) add('vinyl', relevance + familiarity / 3, 'On vinyl · ', 'label', label);
         else if (genre) add('vinyl', relevance + familiarity / 3, 'On vinyl · ' + genre);
@@ -234,7 +237,7 @@ labViews.wiki = function (host, seed, s, X) {
         '<p class="lr-by">' + names(first.a).map(n => link('artist', n, n)).join(', ') + '</p>' +
         '<p class="lr-meta">' + join([catalogue(seed),firstLabel && link('label', firstLabel, firstLabel)]) + '</p>' +
         (heroActions ? '<p class="lr-meta">' + heroActions + '</p>' : '') +
-        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + X.link('dig',seed,'Follow the credits ↗') + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
+        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + X.link('dig',seed,'Follow the credits ↗')+wikiTrailLink(seed,X) + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
       '</div>' + (stats.length ? '<dl class="lr-stats">' + stats.map(([value,key]) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' : '') +
     '</section><div class="lr-directions"></div><div class="lr-choices" aria-live="polite"></div>' +
     '<div class="lr-below"></div></div>';

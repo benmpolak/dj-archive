@@ -3,6 +3,7 @@ var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
 function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web)$/.test(kind); }
 function wikiTitle(s) {
   var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
+  if(s.t==='web'&&s.v.startsWith('trail/'))return 'Record trails · '+DATA[wikiSeed(s)].t;
   if(s.t==='web'&&s.v.startsWith('rooms/'))return wikiDigIndex().extra.venues.get(s.v.slice(6))?.name||'Recording studios';
   if(s.t==='web'&&s.v.includes('~'))return name+' · '+s.v.split('~')[1];
   if(s.t==='parallel')return name+(/^\d{4}$/.test(s.v)?' · '+s.v:'');
@@ -161,6 +162,10 @@ var wikiApi = (function () {
 })();
 function wikiSeed(s) {
   if(s.t==='parallel' && (s.v==='all'||s.v.startsWith('first-')||/^\d{4}$/.test(s.v)))return -1;
+  if(s.t==='web' && s.v.startsWith('trail/')){
+    const i=trackIdx(s.v.slice(6));
+    if(DATA[i])return i;
+  }
   if(s.t==='web' && s.v.startsWith('rooms/')){
     const v=wikiDigIndex().extra.venues.get(s.v.slice(6));
     if(v)return [...v.on.keys()].sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];

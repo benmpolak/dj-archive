@@ -46,7 +46,7 @@ refs={tuple(src):j for j,src in enumerate(x['sources'])}
 checked=json.loads((repo/'wiki/credits.js').read_text().split('=',1)[1].strip()[:-1])
 editors={(s,t,a) for s,t,a,*_ in checked}
 closed={i for i,t in enumerate(data) if (t['sid'],t['t'],t['a']) in editors}
-scope=lambda k:'sleeve' if k in ('s','v') else 'track'
+scope=lambda k:'sleeve' if k in ('s','v','b') else 'track'
 seen=set()
 names=defaultdict(set)
 for i,t in enumerate(data):
@@ -131,6 +131,17 @@ x['venues']=[]
 for k,n,cuts in read('venues'):
     available=[[track(i),u] for i,u in cuts if unique(i)]
     if available:x['venues'].append([k,n,available])
+# Optional incremental source listings also carry pressing identity.
+# A future re-import can reorder the collection. Never trust an old row
+# number when the edition has changed.
+for i,reference,level,url,label,parts in read('research',[]):
+    if tuple(reference)!=full_identity(data[i]):
+        raise ValueError('Edition changed at index '+str(i))
+    parsed=urlparse(url)
+    if (parsed.scheme!='https' or not parsed.hostname or parsed.username or
+        not label or '|' in label or level not in ('track','sleeve')):
+        raise ValueError('Invalid credit reference at index '+str(i))
+    add(i,'b' if level=='sleeve' else 'u',label+'|'+url,parts)
 # Repeated recording keys from different formats need their pressing too.
 x['copies']={k:list(full_identity(data[int(k)])[-2:]) for k,v in x['tracks'].items()
     if counts[tuple(v)]>1}

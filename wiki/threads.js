@@ -45,7 +45,12 @@ function wikiCrosswalk(){
     });
     for(const [n,k] of Object.entries(raw.tracks)){
       const copy=raw.copies?.[n];
-      const i=copy?edition.get(JSON.stringify([...k,...copy])):ids.get(JSON.stringify(k));
+      let i=copy?edition.get(JSON.stringify([...k,...copy])):ids.get(JSON.stringify(k));
+      // The page removes a misfiled composer from the artist display on
+      // Blue Note Sessions. Apply only that same correction to the join.
+      if(i==null&&!copy&&k[3]==='Blue Note Sessions'&&k[1].startsWith('Duke Pearson;Nigel Kennedy;')){
+        i=ids.get(JSON.stringify([k[0],k[1].slice('Duke Pearson;'.length),k[2],k[3]]));
+      }
       if(i!=null&&i>=0)map.set(+n,i);
     }
     // Keep a name shared by unrelated performers separate at the source.
@@ -56,9 +61,9 @@ function wikiCrosswalk(){
       identities.get(i).set(norm(artist),{name:artist+' ('+qualifier+')',url:mb+'artist/'+gid,label:'MusicBrainz'});
     }
     const refs=raw.sources.map(([k,id])=>({
-      scope:/^[sv]$/.test(k)?'Sleeve':'Track',
-      url:k==='u'?id.slice(id.indexOf('|')+1):k==='t'?'https://open.spotify.com/track/'+id:/^[dva]$/.test(k)?dg+id:mb+(k==='s'?'release/':'recording/')+id,
-      label:k==='u'?id.split('|')[0]:k==='t'?'Spotify · version title':k==='a'?'Discogs · same track on another release':/^[dv]$/.test(k)?'Discogs':k==='w'?'MusicBrainz · song':'MusicBrainz'
+      scope:/^[svb]$/.test(k)?'Sleeve':'Track',
+      url:/^[ub]$/.test(k)?id.slice(id.indexOf('|')+1):k==='t'?'https://open.spotify.com/track/'+id:/^[dva]$/.test(k)?dg+id:mb+(k==='s'?'release/':'recording/')+id,
+      label:/^[ub]$/.test(k)?id.split('|')[0]:k==='t'?'Spotify · version title':k==='a'?'Discogs · same track on another release':/^[dv]$/.test(k)?'Discogs':k==='w'?'MusicBrainz · song':'MusicBrainz'
     }));
     for(const [idx,s,cr] of raw.credits)if(map.has(idx)&&refs[s])put(additions,map.get(idx),[refs[s],cr]);
     const types={9002:['Solo project of a member of','Member’s solo project'],9001:['Also records as','Also records as'],103:['Member of','Member'],108:['Performs as','Also known as'],895:['Founded','Founded by'],1079:['Renamed','Previously'],722:['Part of','Subgroup']};
@@ -146,12 +151,12 @@ function wikiFamily(index,i,X){
 labViews.web=function(host,seed,s,X){
   const idx=wikiDigIndex(),{people,rows,extra}=idx;
   const q=sel=>$(sel,host), state=s.networkState||(s.networkState={
-    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
+    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
   });
   const focus=s.v==='all'?'leon ware':s.v.split('~')[1]||'';
   const who=people.get(focus);
   const memo=()=>roomBody.scrollTop;
-  const modeNames={map:'Credit map',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels',rooms:'Recording studios'};
+  const modeNames={map:'Credit map',trails:'Record trails',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels',rooms:'Recording studios'};
   const queue=new Map();
   let close, seq=0;
   const order=i=>(isSp(DATA[i])?6:0)+Math.log2(1+(DATA[i].pc||0))*3+(DATA[i].vy?3:0);
@@ -215,7 +220,10 @@ labViews.web=function(host,seed,s,X){
     const rooms=[...extra.venues.values()].filter(v=>norm(v.name+' '+(v.location?.name||'')).includes(term))
       .sort((a,b)=>Number(norm(b.name).startsWith(term))-Number(norm(a.name).startsWith(term))||b.on.size-a.on.size).slice(0,4);
     const studios=rooms.map(v=>X.jump('web','rooms/'+v.key,'Studio · '+v.name+(v.location?' · '+v.location.name:''))).join('');
-    hits.innerHTML=(results.map(([k,p])=>wikiToWeb(best(p),k,p.name+' · '+plural(p.on.size,'track'))).join('')+
+    if(state.mode==='trails'){
+      hits.innerHTML=X.find(input.value,8).map(i=>wikiTrailLink(i,X,DATA[i].t+' · '+primary(DATA[i]))).join('') ||
+        results.map(([k,p])=>wikiTrailLink(best(p),X,p.name+' · '+DATA[best(p)].t)).join('') || '<span>No matching track.</span>';
+    }else hits.innerHTML=(results.map(([k,p])=>wikiToWeb(best(p),k,p.name+' · '+plural(p.on.size,'track'))).join('')+
       studios+X.find(input.value,5).map(i=>wikiToWeb(i,'',DATA[i].t+' · '+primary(DATA[i]))).join(''))||'<span>No matching credit, studio or song.</span>';
     hits.hidden=false;input.setAttribute('aria-expanded','true');
   }
@@ -239,7 +247,7 @@ labViews.web=function(host,seed,s,X){
   const panel=q('.nw-content');
   function drawMap(){
     panel.innerHTML='<div class="nw-short"></div><div class="nw-drawing"></div><div class="nw-handoff">'+
-      X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
+      wikiTrailLink(seed,X)+X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
       X.link('parallel',seed,'Compare its year')+'</div>'+wikiFamily(idx,seed,X);
     const rels=new Map();
     for(const i of who?who.on.keys():[seed])for(const r of extra.acts.get(i)||[]){
@@ -497,7 +505,9 @@ labViews.web=function(host,seed,s,X){
   function paint(){
     if(close)close();close=null;queue.clear();
     q('.nw-tabs').innerHTML=pills('mode',modeNames,state.mode);
-    ({map:drawMap,songs:drawSongs,mine:drawMine,family:drawFamily,rooms:drawRooms})[state.mode]();
+    input.placeholder=state.mode==='trails'?'Start a trail from a track or artist…':'Find a player, artist, track, studio or city…';
+    input.setAttribute('aria-label',input.placeholder);
+    ({map:drawMap,trails:()=>{close=wikiTrail(panel,X,idx,seed,s);},songs:drawSongs,mine:drawMine,family:drawFamily,rooms:drawRooms})[state.mode]();
     q('.nw-foot').innerHTML=(extra.raw?'':'Extra catalogue unavailable. Showing local credits. ')+
       'Track roles refer to the recording or song. Sleeve roles apply to the release. Sources include '+
       crossSource('https://musicbrainz.org/','MusicBrainz')+', '+crossSource('https://www.discogs.com/','Discogs')+' and the linked label and artist credits.';
@@ -509,7 +519,7 @@ labViews.web=function(host,seed,s,X){
     const d=btn.dataset;
     if(d.nwSet){
       const ids=queue.get(+d.nwSet);
-      if(ids)X.open('studio',-1,{source:'route',route:ids.map(i=>trackKey(DATA[i]))});
+      if(ids)X.open('studio',-1,{source:'route',route:ids.map(wikiStudioKey)});
       return;
     }
     if(d.nwChain!=null){state.chain=(state.chain||0)+1;paint();q('[data-nw-chain]')?.focus({preventScroll:true});return;}

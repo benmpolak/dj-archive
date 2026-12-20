@@ -1,0 +1,57 @@
+/* Record trails */
+.rt{--rt-gold:#f6c475;--rt-paper:#fff3de;--rt-hair:#464039;--rt-soft:#c6bdb0;color:var(--rt-paper);overflow-wrap:anywhere}
+.rt button:not(.wk-icon):not(.rf-play){font:inherit;font-size:14px;font-weight:550;color:inherit;background:#212223;border:1px solid var(--rt-hair);border-radius:20px;padding:9px 14px;cursor:pointer;min-height:40px}
+.rt button[aria-pressed=true]:not(.wk-icon),.rt button:not(.wk-icon):hover{background:#3d3023;border-color:var(--rt-gold);color:var(--rt-gold)}
+.rt button:focus-visible{outline:2px solid var(--rt-paper);outline-offset:2px}
+.rt small,.rt p{font:400 14px/1.4 var(--rf-sans);color:var(--rt-soft);display:block}
+.rt h2{font-size:clamp(21px,2.4vw,29px);margin-right:auto;min-width:0}
+.rt h3{font-size:19px}
+.rt-line{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rt-top{scroll-margin:100px}
+.rt-strip,.rt-choices{display:grid;gap:8px;margin:12px 0 16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.rt-strip{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:5px}
+.rt .rt-strip button,.rt .rt-choices button{display:flex;align-items:center;text-align:left;gap:11px;min-width:0}
+.rt .rt-strip button:not(.wk-icon),.rt .rt-choices button:not(.wk-icon){border-radius:9px;padding:9px 10px}
+.rt .rt-strip button:not(.wk-icon){font-size:13px;padding:7px}
+.rt .rt-strip button>span:last-child,.rt .rt-choices button>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt .rt-strip small,.rt .rt-choices small{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.rt .rt-strip [aria-pressed=true] small,.rt .rt-choices small{color:#ebc58c}
+.rt-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.51fr) minmax(0,1fr);align-items:stretch;gap:0;background:linear-gradient(115deg,#29221e,#211f20 50%,#1c292a);border:1px solid var(--rt-hair);border-radius:14px;padding:18px}
+.rt-card{display:flex;align-items:center;gap:clamp(12px,1.5vw,24px);min-width:0}
+.rt-card>.wk-cover{box-shadow:0 5px 17px #0005;width:clamp(78px,9vw,132px)!important;height:auto!important;aspect-ratio:1}
+.rt-card>div{min-width:0}
+.rt-card h3{margin:5px 0;font-size:clamp(18px,1.9vw,25px)}
+.rt-card h3 .wk-link,.rt-bridge .wk-link:not(.nw-cite){font:inherit;color:inherit;line-height:1.17}
+.rt-role{display:block;font-size:15px;color:#efd6a9;margin:7px 0 2px}
+.rt-card small{margin:4px 0}
+.rt-card .rt-line{margin-top:7px}
+.rt-bridge{display:flex;justify-content:center;align-items:center;text-align:center;flex-direction:column;gap:6px;padding:0 14px;color:var(--rt-gold)}
+.rt-bridge h3{color:inherit;font-size:clamp(18px,1.8vw,24px)}
+.rt-bridge>small:first-child{display:flex;gap:8px;align-items:center;letter-spacing:.13em;text-transform:uppercase;font-size:11px}
+.rt-bridge>small:first-child:before,.rt-bridge>small:first-child:after{content:"";display:block;width:22px;height:1px;background:#b89666}
+.rt-move{justify-content:center;gap:18px;min-height:48px;margin:6px 0 16px}
+.rt-spot{border-top:1px solid var(--rt-hair);padding:22px 0 2px;margin-top:23px}
+.rt-spot p{margin:10px 0 14px}
+@media(max-width:1110px){
+ .rt-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rt-card{align-items:start;flex-direction:column}
+ .rt-pair{grid-template-columns:1fr minmax(120px,.65fr) 1fr}
+}
+@media(max-width:680px){
+ .rt h2{width:100%}
+ .rt-pair{display:flex;flex-direction:column;gap:10px;padding:12px}
+ .rt-card{flex-direction:row}
+ .rt-card>.wk-cover{width:clamp(58px,20vw,98px)!important}
+ .rt-bridge{flex-direction:row;flex-wrap:wrap;border-block:1px solid #ffffff20;padding:11px 0}
+ .rt-bridge>small:first-child:before,.rt-bridge>small:first-child:after{width:8px}
+ .rt .rt-strip button:not(.wk-icon){padding:3px;gap:3px;flex-direction:column;align-items:stretch}
+ .rt-strip button>.wk-cover{width:100%!important;height:auto!important;aspect-ratio:1;font-size:14px}
+ .rt-strip button>span:last-child,.rt-strip button small{font-size:11px;text-align:center}
+ .rt-strip button>span:last-child{max-width:100%}
+ .rt .rt-strip{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:3px}
+ .rt .rt-choices{grid-template-columns:1fr}
+ .rt button:not(.wk-icon):not(.rf-play){padding:8px 10px;min-height:44px;font-size:13px}
+ .rt-move{gap:6px}
+ .rt small{font-size:13px}
+ .rt-move small{font-size:11px}
+}

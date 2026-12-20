@@ -1438,7 +1438,7 @@
     displayedFloor = null;
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    return Promise.all([loadNotes(), /^(web|dig|links)$/.test(s.t)?loadWikiExtra():null, /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week' || isWiki(s.t)) ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), isWiki(s.t) ? loadArt() : null, isWiki(s.t) || /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    return Promise.all([loadNotes(), /^(web|dig|links|studio|wiki)$/.test(s.t)?loadWikiExtra():null, /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week' || isWiki(s.t)) ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), isWiki(s.t) ? loadArt() : null, isWiki(s.t) || /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       if (isWiki(s.t)) return mountWiki(s);
@@ -1448,6 +1448,7 @@
       if (html && s.via && (s.t === 'person' || s.t === 'artist')) html = html.replace('</h2>', '</h2><p class="rf-via">From ' + (s.via.rv ? '<a href="#" class="rf-l" data-go="record" data-v="' + E(s.via.rv) + '">' + E(s.via.rec) + '</a>' : E(s.via.rec)) + ', where the credit reads “' + E(s.via.role) + '”</p>');
       roomBody.innerHTML = html || '<p class="rf-loading">Nothing in the archive for ' + E(s.v) + '.</p>';
       if (html) wikiDoors(s);
+      if (html && s.t==='playlist') wikiPlaylistMount(s);
       $$('.rf-cr-key', roomBody).forEach(function (x, i) { if (i) x.remove(); });
       if (s.t === 'flip') mountBin();
       if (s.t === 'shop') mountShop();
@@ -2847,7 +2848,7 @@
     var tagHit = DATA.some(function (t) { return (t.tags || []).indexOf(real) >= 0; });
     var actions = (top.length ? playTopBtn(top) : '') + (tagHit ? '<button type="button" class="rf-btn" data-go="tag" data-v="' + E(real) + '">Filter the list to ' + E(real) + '</button>' : '');
     var arted = (played.length ? played : idxs).slice(0, 12).map(function (i) { return { i: i }; });
-    return head('Playlist', real, facts.join(dot()), actions, art4(arted), made) + fill +
+    return head('Playlist', real, facts.join(dot()), actions, art4(arted), made) + wikiPlaylistDoor(real,idxs) + fill +
       (top.length ? sec('Most played', '<ol class="rf-tracks">' + top.map(function (l) { return lineRow(l, tq, saved, { showArtist: true }); }).join('') + '</ol>') : '') +
       (nl.length ? sec('Last added', '<ol class="rf-tracks">' + nl.map(function (l) { return lineRow(l, nq, saved, { showArtist: true }); }).join('') + '</ol>', 'newest first') : '') +
       (arts.length ? sec('Artists', '<div class="rf-chips">' + chipList('artist', arts, 30) + '</div>') : '') +
@@ -7096,6 +7097,7 @@ var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
 function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web)$/.test(kind); }
 function wikiTitle(s) {
   var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
+  if(s.t==='web'&&s.v.startsWith('trail/'))return 'Record trails · '+DATA[wikiSeed(s)].t;
   if(s.t==='web'&&s.v.startsWith('rooms/'))return wikiDigIndex().extra.venues.get(s.v.slice(6))?.name||'Recording studios';
   if(s.t==='web'&&s.v.includes('~'))return name+' · '+s.v.split('~')[1];
   if(s.t==='parallel')return name+(/^\d{4}$/.test(s.v)?' · '+s.v:'');
@@ -7254,6 +7256,10 @@ var wikiApi = (function () {
 })();
 function wikiSeed(s) {
   if(s.t==='parallel' && (s.v==='all'||s.v.startsWith('first-')||/^\d{4}$/.test(s.v)))return -1;
+  if(s.t==='web' && s.v.startsWith('trail/')){
+    const i=trackIdx(s.v.slice(6));
+    if(DATA[i])return i;
+  }
   if(s.t==='web' && s.v.startsWith('rooms/')){
     const v=wikiDigIndex().extra.venues.get(s.v.slice(6));
     if(v)return [...v.on.keys()].sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0))[0];
@@ -7512,7 +7518,7 @@ labViews.mine = function (host,seed,s,X) {
 /* The listening room. Each suggestion carries an actual link to the starting
    recording, or a stated reason for a detour. DATA is never sorted or changed. */
 labViews.wiki = function (host, seed, s, X) {
-  const first = DATA[seed];
+  const first = DATA[seed], model=wikiSelector(), linked=model.links(seed);
   const labels = i => {
     const key = NOTES && NOTES.byTrack[i];
     return key ? (NOTES.labelOf[key] || []).map(l => l.name).filter(Boolean) : [];
@@ -7658,7 +7664,10 @@ labViews.wiki = function (host, seed, s, X) {
       const added = first.da && +t.da === +first.da;
       const heard = first.fp && +t.fp === +first.fp;
       const vintage = yr(t) && yr(first) && Math.abs(yr(t) - yr(first)) >= 20;
-      const relevance = (genre ? 8 : 0) + (crate ? 4 : 0) + (mood ? 3 : 0) + Math.max(0, 3 - delta / 3) + (label ? 4 : 0);
+      const relation=linked.get(i);
+      const boost=(relation?.weight||0)*.75+model.sound(seed,i)*2+(model.shared(seed,i)?.weight||0);
+      const explanation=relation?' · '+relation.label+' · '+relation.note:'';
+      const relevance = boost+(genre ? 8 : 0) + (crate ? 4 : 0) + (mood ? 3 : 0) + Math.max(0, 3 - delta / 3) + (label ? 4 : 0);
       const familiarity = Math.log2(1 + (+t.pc || 0));
       const picked=byEar.get(i);
       if (picked) routes.ear.rows.push({i,score:1000,detail:'By ear · hand-picked',reason:picked.note,group:'curated'});
@@ -7681,7 +7690,7 @@ labViews.wiki = function (host, seed, s, X) {
       if (month && +t[byMonth] === +month) companion.push({i, score: familiarity + (crate ? 0 : 1)});
       if (genre || crate) add('sound', relevance + familiarity / 4, genre ? 'Both filed as ' + genre : 'Both in ', genre ? '' : 'crate', genre ? '' : crate);
       if (label) add('label', relevance + familiarity / 3, 'Also on ', 'label', label);
-      if (nearby) add('tempo', relevance - delta * 2, pace(t) + (t.vb ? ' · ' + t.vb : ''));
+      if (nearby) add('tempo', relevance - delta * 2, pace(t) + (t.vb ? ' · ' + t.vb : '') + explanation);
       if (t.vy && (genre || label || crate)) {
         if (label) add('vinyl', relevance + familiarity / 3, 'On vinyl · ', 'label', label);
         else if (genre) add('vinyl', relevance + familiarity / 3, 'On vinyl · ' + genre);
@@ -7745,7 +7754,7 @@ labViews.wiki = function (host, seed, s, X) {
         '<p class="lr-by">' + names(first.a).map(n => link('artist', n, n)).join(', ') + '</p>' +
         '<p class="lr-meta">' + join([catalogue(seed),firstLabel && link('label', firstLabel, firstLabel)]) + '</p>' +
         (heroActions ? '<p class="lr-meta">' + heroActions + '</p>' : '') +
-        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + X.link('dig',seed,'Follow the credits ↗') + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
+        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + X.link('dig',seed,'Follow the credits ↗')+wikiTrailLink(seed,X) + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
       '</div>' + (stats.length ? '<dl class="lr-stats">' + stats.map(([value,key]) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' : '') +
     '</section><div class="lr-directions"></div><div class="lr-choices" aria-live="polite"></div>' +
     '<div class="lr-below"></div></div>';
@@ -8271,7 +8280,7 @@ labViews.studio = function (host, seed, s, X) {
   const KEY = 'dj_archive_studio_v1', MAX = 250;
   const directions = { rise: 'Build up', level: 'Hold steady', arch: 'Peak and ease', fall: 'Wind down' };
   const empty = () => ({ name: '', ids: [], pins: [], count: 10, direction: 'rise' });
-  const index = new Map(), keys = DATA.map(t => trackKey(t));
+  const index = new Map(), keys = DATA.map((t,i) => wikiStudioKey(i)), playKeys = DATA.map(trackKey);
   keys.forEach((k, i) => { if (!index.has(k)) index.set(k, i); });
   const idOf = i => keys[i], resolve = k => index.get(k);
   const playable = i => isSp(DATA[i]);
@@ -8307,13 +8316,18 @@ labViews.studio = function (host, seed, s, X) {
   } catch (_) { warning = 'Storage unavailable. This session is unsaved. Export a tracklist before leaving.'; }
 
   let selected = Math.max(0, work.ids.indexOf(idOf(seed))), mode = 'after', query = '', pool = 'all';
+  const playlistNames=[...(LEDGER?.names||[])].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  const initial=playlistNames.indexOf(s.o?.playlist);
+  pool=s.studioPool||(initial<0?'all':'pl'+initial);
+  const activePlaylist=()=>pool.startsWith('pl')?playlistNames[Number(pool.slice(2))]:null;
   let drag = -1, message = '', timer;
   const list = () => work.ids.map(resolve);
-  const has = i => work.ids.includes(idOf(i));
+  const has = i => work.ids.some(k=>k===idOf(i)||playKeys[resolve(k)]===playKeys[i]);
   const title = () => work.name.trim() || 'Untitled set';
   const pinned = n => work.pins.includes(work.ids[n]);
+  const rowOf=new Map(DATA.map((t,i)=>[t,i]));
   const archiveList = () => typeof filtered === 'undefined' ? [] : filtered;
-  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => resolve(trackKey(t))).filter(Number.isInteger);
+  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => DATA.includes(t)?DATA.indexOf(t):resolve(trackKey(t))).filter(Number.isInteger);
   const picks = () => X.picks().filter(i => DATA[i]);
   function status() {
     const el = $('.ws-status', host);
@@ -8356,7 +8370,10 @@ labViews.studio = function (host, seed, s, X) {
     save(); draw(); say(note);
   }
   function addMany(arr, initial = false) {
-    const incoming = [...new Set(arr.filter(i => DATA[i] && !has(i)).map(idOf))];
+    const taken=new Set(list().map(i=>playKeys[i])),incoming=[];
+    for (const i of arr) if (DATA[i]&&!taken.has(playKeys[i])) {
+      taken.add(playKeys[i]);incoming.push(idOf(i));
+    }
     if (!incoming.length) { if (!initial) say('No new tracks to add.'); return; }
     if (incoming.length + work.ids.length > MAX) { say('This would exceed 250 tracks. Choose fewer tracks.'); return; }
     mutate(() => {
@@ -8366,11 +8383,14 @@ labViews.studio = function (host, seed, s, X) {
   }
 
   // Rank against the adjoining tracks and the chosen contour. Missing readings never count as matches.
+  const model = wikiSelector();
+  const blends = {balanced:'Balanced',tight:'Tight mix',credits:'Follow credits'};
+  let blend = s.blend || 'balanced';
   const features = new Map();
   function facts(i) {
     if (!features.has(i)) {
       const t = DATA[i];
-      features.set(i, { artist: primary(t).toLowerCase(), crates: t.c || [], tags: t.tags || [], mood: t.vb });
+      features.set(i, { artist: primary(t).toLowerCase(), crates: (t.c || []).filter(c=>!/^uncategori[sz]ed$/i.test(c)), tags: t.tags || [], genre:model.records[i].features.filter(k=>k.startsWith('genre|')), mood: t.vb });
     }
     return features.get(i);
   }
@@ -8378,14 +8398,33 @@ labViews.studio = function (host, seed, s, X) {
   function affinity(a, b) {
     if (a == null || b == null) return 0;
     const x = facts(a), y = facts(b);
-    return (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
+    const history=model.shared(a,b);
+    return (overlap(x.genre,y.genre)?3:0)+model.sound(a,b)*2.4+(history?.weight||0)+
+      (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
       (x.mood && x.mood === y.mood ? 1.5 : 0) - (x.artist === y.artist ? 7 : 0);
   }
   const curve = p => ({ level: 0, rise: p, arch: Math.sin(Math.PI * p), fall: -p })[work.direction];
   function poolIndices() {
+    const name=activePlaylist();
+    if(name){
+      const si=sidIndex();
+      return Object.keys(LEDGER.byName[name]).map(k=>si[k]).filter(i=>model.records[i]?.eligible);
+    }
+    if (pool === 'vinyl') return DATA.flatMap((t,i)=>t.vy?[i]:[]);
     if (pool === 'picks') return picks();
-    if (pool === 'list') return archiveList().map(t => resolve(trackKey(t))).filter(Number.isInteger);
+    if (pool === 'list') return archiveList().map(t => rowOf.get(t)??resolve(trackKey(t))).filter(Number.isInteger);
     return DATA.map((_, i) => i);
+  }
+  function pairReason(a,b){
+    if(!DATA[a]||!DATA[b])return null;
+    const e=model.links(a).get(b),history=model.shared(a,b);
+    if(e)return {...e,note:e.note+(history?' · '+history.note:'')};
+    if(history)return history;
+    const x=facts(a),y=facts(b);
+    const hit=x.genre.find(g=>y.genre.includes(g))?.slice(6)||x.tags.find(k=>y.tags.includes(k))||x.crates.find(k=>y.crates.includes(k));
+    if(hit)return {label:'Filed together',note:hit};
+    if(x.mood&&x.mood===y.mood)return {label:'Same mood',note:x.mood};
+    return null;
   }
   function pairings(...ends) {
     const cues = new Map();
@@ -8397,6 +8436,9 @@ labViews.studio = function (host, seed, s, X) {
           for(const to of neighbour.ids) if(!cues.has(to)) cues.set(to,{note:group.name+' · '+group.label+' / '+neighbour.name+' · '+neighbour.label,label:p.name, weight:2});
         }
       }
+      for(const [to,cue] of model.links(i)){
+        if(!cues.has(to)||cues.get(to).weight<cue.weight)cues.set(to,cue);
+      }
       for (const {to, note} of X.ear(i)) if (DATA[to]) cues.set(to, {note, label:'By ear', weight:10});
       for (const {to, note} of X.notes(i)) if (DATA[to]) cues.set(to, {note, label:'Your connection', weight:14});
     }
@@ -8404,21 +8446,33 @@ labViews.studio = function (host, seed, s, X) {
   }
   function ranked(left, right, excluded, used, targetBpm, targetEnergy, options, limit, bridge = false) {
     const results = [], seen = new Set(), cues = pairings(left,right);
+    const already = new Set([...excluded].map(k=>playKeys[resolve(k)]));
+    const titles = new Set([...excluded].map(resolve).filter(Number.isInteger).map(i=>model.records[i].song));
     for (const i of options) {
-      if (i == null || excluded.has(keys[i]) || seen.has(keys[i]) || !wikiPanelTrack(DATA[i])) continue;
-      seen.add(keys[i]);
+      if (i == null || !model.records[i]?.eligible || titles.has(model.records[i].song) || already.has(playKeys[i]) || seen.has(playKeys[i])) continue;
+      seen.add(playKeys[i]);
       const before = gap(left, i), after = gap(i, right);
       if (bridge && (before == null || after == null ||
         Math.max(Math.abs(before), Math.abs(after)) >= Math.abs(gap(left, right)))) continue;
       const tempo = bpm(i), power = energy(i);
+      // Bridge mode must improve BOTH jumps. A tight mix also requires
+      // a known tempo within three BPM of each known neighbour.
+      const biggest=Math.max(Math.abs(before||0),Math.abs(after||0));
+      if (blend==='tight' && (!tempo || biggest>3.001 || [left,right].some(j=>j!=null&&!bpm(j)))) continue;
       let score = affinity(left, i) + affinity(right, i) - (used.has(facts(i).artist) ? 3 : 0);
-      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * 1.45 : 14;
+      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * (blend==='credits'? .85:1.45) : blend==='credits'?9:14;
       if (targetEnergy != null) score -= power ? Math.abs(power - targetEnergy) * 12 : 3;
       if (before != null) score -= Math.abs(before) * .55;
       if (after != null) score -= Math.abs(after) * .55;
       if (bridge) score -= Math.max(Math.abs(before), Math.abs(after));
       if (DATA[i].tq) score -= .4;
-      if (cues.has(i)) score += cues.get(i).weight;
+      if (cues.has(i)) {
+        const cue=cues.get(i);
+        const credit=cue.kind==='person'||cue.kind==='group'||cue.kind==='song';
+        const weight=credit&&blend==='credits'?1.85:blend==='tight'?.6:1;
+        score+=cue.weight*weight*(biggest>8?.35:1);
+        if(credit&&left!=null&&right!=null&&model.links(left).has(i)&&model.links(right).has(i))score+=2.5;
+      }
       results.push({ i, score });
     }
     results.sort((a, b) => b.score - a.score);
@@ -8437,6 +8491,14 @@ labViews.studio = function (host, seed, s, X) {
     if (tracks.some((i, j) => j >= n && pinned(j))) return say('Increase the count to include every pin.');
     const plan = Array.from({length:n}, (_, j) => j === 0 || pinned(j) ? tracks[j] : null);
     const fixed = plan.filter(i => i != null);
+    if(blend==='tight'){
+      let last=-1;
+      for(let j=0;j<n;j++)if(plan[j]!=null){
+        if(!bpm(plan[j]))return say('Track '+(j+1)+' has no tempo. Try Balanced or change the fixed track.');
+        if(last>=0&&Math.abs(gap(plan[last],plan[j]))>3.001*(j-last))return say('Tracks '+(last+1)+' and '+(j+1)+' are too far apart to stay within 3 BPM. Move a pin or try Balanced.');
+        last=j;
+      }
+    }
     const used = new Set(fixed.map(i => facts(i).artist)), excluded = new Set(fixed.map(idOf));
     const options = poolIndices(), anchor = tracks[0];
     const previous = new Set(work.ids);
@@ -8452,9 +8514,10 @@ labViews.studio = function (host, seed, s, X) {
         if (b != null) return a + (b - a) * (j - start) / (end - start);
         return a + range * (curve(j / (n-1)) - curve(start / (n-1)));
       }
-      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, 6);
-      const best = rankedTracks.find(i => !previous.has(idOf(i))) ?? rankedTracks[0];
-      if (best == null) return say('Too few different tracks. Try the whole archive or a shorter set.');
+      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, blend==='tight'&&end>=0?90:6);
+      const reachable=blend==='tight'&&end>=0?rankedTracks.filter(i=>Math.abs(gap(i,plan[end]))<=3.001*(end-j)):rankedTracks;
+      const best = reachable.find(i => !previous.has(idOf(i))) ?? reachable[0];
+      if (best == null) return say(blend==='tight'?'No route within 3 BPM. Try Balanced or choose closer pins.':'Too few different tracks. Try the whole archive or a shorter set.');
       plan[j] = best; excluded.add(idOf(best)); used.add(facts(best).artist);
     }
     mutate(() => { work.ids = plan.map(idOf); selected = 0; }, 'Opening track and pins kept. Undo to go back.');
@@ -8526,10 +8589,19 @@ labViews.studio = function (host, seed, s, X) {
     const [left, right] = neighbours(), tracks = list();
     if (mode === 'search') return X.find(query.trim(), 20).filter(i => !has(i)).slice(0, 9);
     if (tracks.length === 0) {
-      const options = pool === 'all' ? archiveList().map(t => resolve(trackKey(t))) : poolIndices();
+      const options = pool === 'all' ? archiveList().map(t => rowOf.get(t)??resolve(trackKey(t))) : poolIndices();
+      if(activePlaylist()){
+        // Offer an opener that leaves room for the chosen curve.
+        const opener=i=>{
+          const value=energy(i);
+          const aim={rise:.4,level:.55,arch:.4,fall:.75}[work.direction];
+          return Math.log2(1+(DATA[i].pc||0))*.35-(value?Math.abs(value-aim)*4:1.2);
+        };
+        options.sort((a,b)=>opener(b)-opener(a));
+      }
       const artists = new Set(), starters = [];
       for (const i of options) {
-        if (!DATA[i] || !bpm(i) || artists.has(primary(DATA[i]))) continue;
+        if (!model.records[i]?.eligible || !bpm(i) || artists.has(primary(DATA[i]))) continue;
         artists.add(primary(DATA[i])); starters.push(i);
         if (starters.length === 5) break;
       }
@@ -8545,11 +8617,6 @@ labViews.studio = function (host, seed, s, X) {
     const options = poolIndices();
     const matches = ranked(left, right, new Set(work.ids), new Set(tracks.filter(i => DATA[i]).map(i => facts(i).artist)),
       target(bpm,10), target(energy,.25), options, 5, mode === 'bridge');
-    if (mode !== 'bridge') {
-      // Leave a place for a musical connection even when its tempo is a long way off.
-      const linked = [...pairings(left,right).keys()].find(i => !has(i) && options.includes(i));
-      if (linked != null && !matches.includes(linked)) matches.splice(1,0,linked);
-    }
     return matches;
   }
   function candidates() {
@@ -8565,20 +8632,22 @@ labViews.studio = function (host, seed, s, X) {
       const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
       const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
       const queue = [left, i, right].filter(k => k != null);
-      const cue = cues.get(i);
-      const reason = cue ? '<p class="ws-reason"><b>' + E(cue.label) + '</b> ' + E(cue.note) + '</p>' : '';
+      const cue = mode==='search'?null:cues.get(i)||pairReason(left,i)||pairReason(right,i);
+      const reason = cue ? '<p class="ws-reason"><b>' + (cue.key?wikiToWeb(i,cue.key,cue.label):E(cue.label)) + '</b> ' +
+        (cue.i!=null?'With '+E(DATA[cue.i].t)+' · ':'') + E(cue.note) + '</p>' : '';
       return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
         '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
         '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
         (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
     }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
-      mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
+      blend==='tight'?'No fit within 3 BPM of each neighbour. Try Balanced or change the pool.':mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
   }
 
   function inspector() {
     const current = list()[selected], t = DATA[current], n = selected + 1;
     const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
     if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
+    const connection=pairReason(prev,current);
     const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
     const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
       mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
@@ -8590,6 +8659,7 @@ labViews.studio = function (host, seed, s, X) {
         '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
         (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
           (d == null ? ' · Check by ear' : Math.abs(d)>6 ? ' · Check the change' : '') + '</div>' : '') +
+        (connection?'<p class="ws-why">'+(connection.key?wikiToWeb(current,connection.key,connection.label):E(connection.label))+' · '+E(connection.note)+'</p>':'')+
         '<div class="ws-tabs" role="group" aria-label="Try a change">' + tabs.map(([k, label]) =>
           btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
             (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
@@ -8611,8 +8681,10 @@ labViews.studio = function (host, seed, s, X) {
     const jumps = tracks.map((i, j) => [j, gap(tracks[j-1], i)]).filter(pair => pair[1] != null && Math.abs(pair[1])>6);
     jumps.sort((a,b) => Math.abs(b[1])-Math.abs(a[1]));
     const unknown = tracks.filter(i => !bpm(i)).length, available = tracks.filter(playable).length;
-    const poolNames = {all:'Whole archive',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
+    const poolNames = {all:'Whole archive',vinyl:'On vinyl',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
     const opts = (obj,val) => Object.entries(obj).map(([k,label]) => '<option value="' + k + '"' + (k===val ? ' selected' : '') + '>' + E(label) + '</option>').join('');
+    const playlists=playlistNames.length?'<optgroup label="Your playlists">'+playlistNames.map((name,k)=>
+      '<option value="pl'+k+'"'+(pool==='pl'+k?' selected':'')+'>'+E(name)+'</option>').join('')+'</optgroup>':'';
     const timer = times.length ? time(times.reduce((sum,x)=>sum+x,0)) + (times.length===n ? ' total' : ' across ' + times.length + ' of ' + n + ' timed tracks') : '';
     const sleeves = !n ? archiveList().slice(0,100).map(t=>resolve(trackKey(t))).filter(i=>DATA[i] && X.art(i)).slice(0,4) : [];
     const useSeed = DATA[seed] && !has(seed);
@@ -8632,6 +8704,8 @@ labViews.studio = function (host, seed, s, X) {
         (usePicks ? btn('picks','+ Add picks (' + picks().filter(i => !has(i)).length + ')') : '') +
         (useDraft ? btn('draft','+ Add current draft (' + draft().filter(i => !has(i)).length + ')') : '') + '</div>' : '') +
       (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
+      (activePlaylist()?'<p class="ws-hint ws-pool">Choosing from '+X.jump('playlist',activePlaylist(),activePlaylist())+
+        '. '+(n?'Build uses this playlist around your opener and pins.':'Pick an opener, then build the set from this playlist.')+' Search still covers the whole archive.</p>':'')+
       '<div class="ws-grid"><div class="ws-main">' +
       (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
         (timer ? '<span>' + timer + '</span>' : '') +
@@ -8644,8 +8718,12 @@ labViews.studio = function (host, seed, s, X) {
         '<p>This working set is separate from your set builder draft.</p></div>') +
       '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
       '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
-      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + '</select></label>' +
+      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + playlists + '</select></label>' +
       btn('build', n > 1 ? 'Rebuild' : 'Build set', !n || missing ? 'disabled' : '') + '</div>' +
+      '<div class="ws-blends" role="group" aria-label="How to select tracks">'+Object.entries(blends).map(([k,v])=>
+        btn('blend',v,'data-blend="'+k+'" aria-pressed="'+(k===blend)+'"')).join('')+'</div>'+
+      '<p class="ws-hint">'+(blend==='tight'?'Up to 3 BPM either side. Check estimated tempos by ear.':blend==='credits'?
+        'Give more weight to shared players, writers, bands and versions.':'Balance tempo, energy and feel with your playlists and the credits.')+'</p>'+
       '<p class="ws-hint">Build keeps the opener and pinned tracks in place. Other slots are filled with suggestions. You can undo.</p>' +
       (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
         btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
@@ -8698,6 +8776,9 @@ labViews.studio = function (host, seed, s, X) {
     }
     const act = b.dataset.ws, i = +b.dataset.idx;
     if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'blend') {
+      s.blend=blend=b.dataset.blend;draw();$('[data-blend="'+blend+'"]',host)?.focus({preventScroll:true});return;
+    }
     if (act === 'mode') select(selected, b.dataset.mode);
     if (act === 'order') $('.ws-orderhead',host)?.scrollIntoView({block:'start'});
     if (act === 'undo') historyStep(undo,redo,'Change undone');
@@ -8774,7 +8855,10 @@ labViews.studio = function (host, seed, s, X) {
       e.target.value = work.count;
     }
     if (field === 'direction') work.direction = e.target.value;
-    if (field === 'pool') pool = e.target.value;
+    if (field === 'pool'){
+      s.studioPool=pool=e.target.value;
+      query='';mode='after';draw();$('[data-field=pool]',host)?.focus({preventScroll:true});return;
+    }
     save(); candidates();
   }
   function startDrag(e) {
@@ -8814,7 +8898,9 @@ labViews.studio = function (host, seed, s, X) {
   for (const k in handlers) host.addEventListener(k, handlers[k]);
   const routeIds=Array.isArray(s.o?.route)?s.o.route.map(resolve).filter(i=>DATA[i]):[];
   const source = s.o?.source, start = source==='route'?routeIds:source === 'picks' ? picks() : source === 'draft' ? draft() : DATA[seed] ? [seed] : [];
-  if (!work.ids.length && start.length && start.length <= MAX) addMany(start,true);
+  const incoming=!s.studioVisited&&start.length&&start.length<=MAX;
+  s.studioVisited=true;
+  if (!work.ids.length && incoming) addMany(start,true);
   else draw();
   doc.addEventListener('wiki-picks',draw);
   return () => { doc.removeEventListener('wiki-picks',draw); clearTimeout(timer); for (const k in handlers) host.removeEventListener(k, handlers[k]); };
@@ -9609,7 +9695,7 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     if(k==='city'&&own.countries){move(place.key);return;}
     if(k==='visit'){move(centre.p.key);return;}
     if(k==='pick'){X.collect(choices());b.textContent='Picked ✓';return;}
-    if(k==='studio'){X.open('studio',-1,{source:'route',route:choices().map(i=>trackKey(DATA[i]))});return;}
+    if(k==='studio'){X.open('studio',-1,{source:'route',route:choices().map(wikiStudioKey)});return;}
     if(k==='next'||k==='prev'){state.at=Math.max(0,state.at+(k==='next'?size():-size()));render();$('.wn-page [data-net='+k+']:enabled',root)?.focus({preventScroll:true});return;}
     state.who=k==='focus'?shown[+b.dataset.n].a.id:'';
     if(k==='country'||k==='city')state.country=k==='country';
@@ -10329,7 +10415,7 @@ function wikiDigIndex() {
   DATA.forEach((t,i)=>{
     const key=NOTES?.byTrack[i], note=raw[key], title=normTitle(t.t);
     function add(who,role,scope,source){
-      let name=cleanName(who), k=norm(name);
+      let name=cleanName(who), k=wikiMusicKey(name);
       const identity=extra.identities.get(i)?.get(k);
       if(identity){
         name=identity.name;k=norm(name);
@@ -10339,7 +10425,7 @@ function wikiDigIndex() {
       if(alias && NOTES?.people[alias]){k=alias;name=NOTES.people[alias].name;}
       if(!k || /^(?:various(?: artists)?|unknown(?: artist)?|anonymous|uncredited|traditional|public domain|va|none)$/.test(k))return;
       // Don't guess which Jones, J. Smith, or anonymised writer is meant.
-      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
+      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k) && !(name==='A-Plus' && source?.url)) && !rows[i].has(k)) return;
       const person=people.get(k)||{name,on:new Map()};
       people.set(k,person);
       let entry=rows[i].get(k);
@@ -10462,7 +10548,7 @@ labViews.dig=function(host,seed,s,X){
   }
   host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
     aside()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
-    wikiToWeb(seed,'','See the network')+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
+    wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));
@@ -10903,7 +10989,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
 var wikiExtra, wikiPending;
 function loadWikiExtra(){
   if(wikiExtra)return Promise.resolve(wikiExtra);
-  if(!wikiPending)wikiPending=loadJSON('wiki/constellation.json?v=610a1ece5300').then(raw=>{
+  if(!wikiPending)wikiPending=loadJSON('wiki/constellation.json?v=a4971a04a146').then(raw=>{
     if(raw?.tracks)wikiExtra=raw;
     return wikiExtra;
   }).finally(()=>{wikiPending=null;});
@@ -10944,7 +11030,12 @@ function wikiCrosswalk(){
     });
     for(const [n,k] of Object.entries(raw.tracks)){
       const copy=raw.copies?.[n];
-      const i=copy?edition.get(JSON.stringify([...k,...copy])):ids.get(JSON.stringify(k));
+      let i=copy?edition.get(JSON.stringify([...k,...copy])):ids.get(JSON.stringify(k));
+      // The page removes a misfiled composer from the artist display on
+      // Blue Note Sessions. Apply only that same correction to the join.
+      if(i==null&&!copy&&k[3]==='Blue Note Sessions'&&k[1].startsWith('Duke Pearson;Nigel Kennedy;')){
+        i=ids.get(JSON.stringify([k[0],k[1].slice('Duke Pearson;'.length),k[2],k[3]]));
+      }
       if(i!=null&&i>=0)map.set(+n,i);
     }
     // Keep a name shared by unrelated performers separate at the source.
@@ -10955,9 +11046,9 @@ function wikiCrosswalk(){
       identities.get(i).set(norm(artist),{name:artist+' ('+qualifier+')',url:mb+'artist/'+gid,label:'MusicBrainz'});
     }
     const refs=raw.sources.map(([k,id])=>({
-      scope:/^[sv]$/.test(k)?'Sleeve':'Track',
-      url:k==='u'?id.slice(id.indexOf('|')+1):k==='t'?'https://open.spotify.com/track/'+id:/^[dva]$/.test(k)?dg+id:mb+(k==='s'?'release/':'recording/')+id,
-      label:k==='u'?id.split('|')[0]:k==='t'?'Spotify · version title':k==='a'?'Discogs · same track on another release':/^[dv]$/.test(k)?'Discogs':k==='w'?'MusicBrainz · song':'MusicBrainz'
+      scope:/^[svb]$/.test(k)?'Sleeve':'Track',
+      url:/^[ub]$/.test(k)?id.slice(id.indexOf('|')+1):k==='t'?'https://open.spotify.com/track/'+id:/^[dva]$/.test(k)?dg+id:mb+(k==='s'?'release/':'recording/')+id,
+      label:/^[ub]$/.test(k)?id.split('|')[0]:k==='t'?'Spotify · version title':k==='a'?'Discogs · same track on another release':/^[dv]$/.test(k)?'Discogs':k==='w'?'MusicBrainz · song':'MusicBrainz'
     }));
     for(const [idx,s,cr] of raw.credits)if(map.has(idx)&&refs[s])put(additions,map.get(idx),[refs[s],cr]);
     const types={9002:['Solo project of a member of','Member’s solo project'],9001:['Also records as','Also records as'],103:['Member of','Member'],108:['Performs as','Also known as'],895:['Founded','Founded by'],1079:['Renamed','Previously'],722:['Part of','Subgroup']};
@@ -11045,12 +11136,12 @@ function wikiFamily(index,i,X){
 labViews.web=function(host,seed,s,X){
   const idx=wikiDigIndex(),{people,rows,extra}=idx;
   const q=sel=>$(sel,host), state=s.networkState||(s.networkState={
-    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
+    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
   });
   const focus=s.v==='all'?'leon ware':s.v.split('~')[1]||'';
   const who=people.get(focus);
   const memo=()=>roomBody.scrollTop;
-  const modeNames={map:'Credit map',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels',rooms:'Recording studios'};
+  const modeNames={map:'Credit map',trails:'Record trails',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels',rooms:'Recording studios'};
   const queue=new Map();
   let close, seq=0;
   const order=i=>(isSp(DATA[i])?6:0)+Math.log2(1+(DATA[i].pc||0))*3+(DATA[i].vy?3:0);
@@ -11114,7 +11205,10 @@ labViews.web=function(host,seed,s,X){
     const rooms=[...extra.venues.values()].filter(v=>norm(v.name+' '+(v.location?.name||'')).includes(term))
       .sort((a,b)=>Number(norm(b.name).startsWith(term))-Number(norm(a.name).startsWith(term))||b.on.size-a.on.size).slice(0,4);
     const studios=rooms.map(v=>X.jump('web','rooms/'+v.key,'Studio · '+v.name+(v.location?' · '+v.location.name:''))).join('');
-    hits.innerHTML=(results.map(([k,p])=>wikiToWeb(best(p),k,p.name+' · '+plural(p.on.size,'track'))).join('')+
+    if(state.mode==='trails'){
+      hits.innerHTML=X.find(input.value,8).map(i=>wikiTrailLink(i,X,DATA[i].t+' · '+primary(DATA[i]))).join('') ||
+        results.map(([k,p])=>wikiTrailLink(best(p),X,p.name+' · '+DATA[best(p)].t)).join('') || '<span>No matching track.</span>';
+    }else hits.innerHTML=(results.map(([k,p])=>wikiToWeb(best(p),k,p.name+' · '+plural(p.on.size,'track'))).join('')+
       studios+X.find(input.value,5).map(i=>wikiToWeb(i,'',DATA[i].t+' · '+primary(DATA[i]))).join(''))||'<span>No matching credit, studio or song.</span>';
     hits.hidden=false;input.setAttribute('aria-expanded','true');
   }
@@ -11138,7 +11232,7 @@ labViews.web=function(host,seed,s,X){
   const panel=q('.nw-content');
   function drawMap(){
     panel.innerHTML='<div class="nw-short"></div><div class="nw-drawing"></div><div class="nw-handoff">'+
-      X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
+      wikiTrailLink(seed,X)+X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
       X.link('parallel',seed,'Compare its year')+'</div>'+wikiFamily(idx,seed,X);
     const rels=new Map();
     for(const i of who?who.on.keys():[seed])for(const r of extra.acts.get(i)||[]){
@@ -11396,7 +11490,9 @@ labViews.web=function(host,seed,s,X){
   function paint(){
     if(close)close();close=null;queue.clear();
     q('.nw-tabs').innerHTML=pills('mode',modeNames,state.mode);
-    ({map:drawMap,songs:drawSongs,mine:drawMine,family:drawFamily,rooms:drawRooms})[state.mode]();
+    input.placeholder=state.mode==='trails'?'Start a trail from a track or artist…':'Find a player, artist, track, studio or city…';
+    input.setAttribute('aria-label',input.placeholder);
+    ({map:drawMap,trails:()=>{close=wikiTrail(panel,X,idx,seed,s);},songs:drawSongs,mine:drawMine,family:drawFamily,rooms:drawRooms})[state.mode]();
     q('.nw-foot').innerHTML=(extra.raw?'':'Extra catalogue unavailable. Showing local credits. ')+
       'Track roles refer to the recording or song. Sleeve roles apply to the release. Sources include '+
       crossSource('https://musicbrainz.org/','MusicBrainz')+', '+crossSource('https://www.discogs.com/','Discogs')+' and the linked label and artist credits.';
@@ -11408,7 +11504,7 @@ labViews.web=function(host,seed,s,X){
     const d=btn.dataset;
     if(d.nwSet){
       const ids=queue.get(+d.nwSet);
-      if(ids)X.open('studio',-1,{source:'route',route:ids.map(i=>trackKey(DATA[i]))});
+      if(ids)X.open('studio',-1,{source:'route',route:ids.map(wikiStudioKey)});
       return;
     }
     if(d.nwChain!=null){state.chain=(state.chain||0)+1;paint();q('[data-nw-chain]')?.focus({preventScroll:true});return;}
@@ -11436,6 +11532,520 @@ labViews.web=function(host,seed,s,X){
   host.addEventListener('click',click);paint();
   return ()=>{close?.();host.removeEventListener('click',click);doc.removeEventListener('pointerdown',outside);doc.removeEventListener('focusin',outside);};
 };
+
+/* A trail is local to this visit. Keep the proof for each hop, including after
+   a fork. Never promote album credits or playlist overlap to track credits. */
+function wikiTrailLink(i,X,label='Start a record trail'){
+  return X.jump('web','trail/'+trackRef(DATA[i],i),label);
+}
+function wikiTrail(panel,X,idx,seed,s){
+  const {rows,people,extra}=idx;
+  const st=s.trailState||(s.trailState={ids:[seed],links:[],step:0,lens:'p1',offset:0});
+  const lead=i=>wikiMusicKey(primary(DATA[i])), id=i=>trackKey(DATA[i]);
+  const exact=e=>e.parts.find(p=>/track/i.test(p.scope));
+  const bill=e=>e.parts.find(p=>p.scope==='Artist');
+  const part=e=>exact(e)||bill(e);
+  const album=i=>DATA[i].al?slvKey(DATA[i]):id(i);
+  const btn=(key,val,label,on)=>'<button type="button" data-rt-'+key+'="'+E(String(val))+'"'+
+    (on==null?'':' aria-pressed="'+on+'"')+'>'+label+'</button>';
+  const cite=(u,n)=>/^https:\/\//i.test(u)?crossSource(u,n):'';
+  function proof(p){
+    if(!p)return '';
+    const src=p.source;
+    const ref=typeof src==='object'?null:idx.notes?.raw?.notes?.[src]?.u;
+    const url=Array.isArray(src)?src[3]:src?.url||(/^\d+$/.test(ref)?'https://www.discogs.com/release/'+ref:'');
+    const name=Array.isArray(src)?src[4]:src?.label||'Discogs';
+    return '<span class="rt-role">'+E((p.scope==='Original track'?'Original · ':'')+p.roles.join(' / '))+'</span>'+cite(url,name);
+  }
+  // Rank direct credits ahead of connections that only exist in this library.
+  // A given person can anchor one hop. A spotlight deliberately follows one
+  // contributor through several artists instead.
+  function choices(n){
+    const past=st.ids.slice(0,n+1), i=past[n], blocked=new Set(past.map(id)), albums=new Set(past.map(album));
+    const artists=new Set(past.map(lead)), used=new Set(st.links.slice(0,n).map(e=>e.key));
+    const candidates=new Map();
+    function offer(j,link,score){
+      if(!wikiPanelTrack(DATA[j])||blocked.has(id(j))||albums.has(album(j))||used.has(link.key))return;
+      if(!lead(j)||artists.has(lead(j))&&link.type!=='Song')return;
+      score+=Math.min(12,Math.log2(1+(+DATA[j].pc||0))*2)+(DATA[j].vy?3:0)+Math.min(6,rows[j].size);
+      if(artists.has(lead(j)))score-=35;
+      if(!candidates.has(id(j))||score>candidates.get(id(j)).score)candidates.set(id(j),{...link,j,score});
+    }
+    for(const a of rows[i].values()){
+      if(!part(a))continue;
+      const who=people.get(a.key);
+      for(const b of who.on.values()){
+        if(!part(b)||!exact(a)&&!exact(b))continue;
+        // A repeated lead writing their own material is a poor bridge.
+        if(bill(a)&&bill(b)&&lead(i)===lead(b.i))continue;
+        const shift=part(a).roles[0]!==part(b).roles[0];
+        offer(b.i,{key:'p'+a.key,type:'Credit',name:a.name,k:a.key,left:part(a),right:part(b)},
+          80+(shift?11:0)+(exact(a)&&exact(b)?6:0)-Math.log2(who.on.size));
+      }
+    }
+    for(const e of extra.relations.get(i)||[]){
+      const from=e.i===i;
+      offer(from?e.j:e.i,{key:'r'+e.i+'-'+e.j,type:'Song',name:from?e.kind:e.inverse||e.kind,
+        url:e.url,source:e.label,detail:e.detail||e.caption},/remaster|edition/i.test(e.kind)?57:93);
+    }
+    for(const e of extra.acts.get(i)||[]){
+      const from=e.l.includes(i);
+      for(const j of from?e.r:e.l)offer(j,{key:'a'+e.url,type:'Artists',name:(from?e.a:e.b)+' · '+(from?e.kind:e.inverse)+' · '+(from?e.b:e.a),url:e.url,source:e.source},68);
+    }
+    if(!candidates.size){
+      for(const l of extra.imprints.get(i)||[]){
+        const label=extra.labels.get(l.k);
+        for(const [j,r] of label.on)offer(j,{key:'l'+l.k,type:'Label',name:l.name,
+          leftRef:l,rightRef:r},40-Math.log2(label.on.size));
+      }
+      const lists=plOf(DATA[i]).map(([name])=>name);
+      if(lists.length){
+        if(!idx.trailLists){
+          idx.trailLists=new Map();
+          DATA.forEach((t,j)=>{for(const [name] of plOf(t)){
+            if(!idx.trailLists.has(name))idx.trailLists.set(name,new Set());
+            idx.trailLists.get(name).add(j);
+          }});
+        }
+        for(const name of lists){
+          const group=idx.trailLists.get(name);
+          for(const j of group)offer(j,{key:'m'+name,type:'Your playlist',name},42-Math.log2(group.size));
+        }
+      }
+    }
+    const sorted=[...candidates.values()].sort((a,b)=>b.score-a.score||a.j-b.j);
+    const seen=new Set(),out=[],more=[];
+    for(const e of sorted){(seen.has(e.key)?more:out).push(e);seen.add(e.key);}
+    return out.concat(more);
+  }
+  function extend(){
+    while(st.ids.length<6){
+      const e=choices(st.ids.length-1)[0];
+      if(!e)break;
+      st.links.push(e);st.ids.push(e.j);
+    }
+  }
+  if(!st.links.length)extend();
+  function note(i){
+    const t=DATA[i],list=plOf(t)[0];
+    return [t.pc?plural(t.pc,'Spotify play'):'',t.vy?'Vinyl':'',list?.[0]].filter(Boolean).join(' · ');
+  }
+  function card(i,role,ref){
+    const t=DATA[i];
+    return '<article class="rt-card">'+X.cover(i,132)+'<div><small>'+E([primary(t),yr(t)].filter(Boolean).join(' · '))+'</small>'+
+      '<h3>'+X.link('dig',i,t.t)+'</h3>'+proof(role)+(ref?cite(ref.url,ref.type):'')+
+      '<small>'+E(note(i))+'</small><div class="rt-line">'+X.play(i)+X.pick(i)+wikiToWeb(i,'','Credits')+'</div></div></article>';
+  }
+  function spotlight(){
+    // Only count each Spotify item once. Catalogue ownership alone carries no play weight.
+    const cache=idx.trailRank||(idx.trailRank={});
+    if(!cache[st.lens]){
+      const result=[];
+      for(const [key,p] of people){
+        if(p.on.size<2)continue;
+        const songs=new Map(),artists=new Set();
+        let count=0;
+        for(const e of p.on.values()){
+          const i=e.i,t=DATA[i];
+          if(!exact(e)||bill(e)||!wikiPanelTrack(t)||songs.has(id(i))||!lead(i))continue;
+          const v=st.lens==='vy'?(t.vy?1:0):isSp(t)?+t[st.lens]||0:0;
+          if(!v)continue;
+          songs.set(id(i),{i,v});count+=v;artists.add(lead(i));
+        }
+        if(artists.size>=2)result.push({key,p,count,artists:artists.size,songs:[...songs.values()].sort((a,b)=>b.v-a.v||a.i-b.i)});
+      }
+      cache[st.lens]=result.sort((a,b)=>b.count-a.count||b.artists-a.artists||a.p.name.localeCompare(b.p.name));
+    }
+    return cache[st.lens];
+  }
+  function follow(row){
+    const used=new Set(),ids=[],cuts=new Set();
+    for(const {i} of row.songs){
+      if(used.has(lead(i))||cuts.has(id(i)))continue;
+      cuts.add(id(i));
+      used.add(lead(i));ids.push(i);
+      if(ids.length>=6)break;
+    }
+    st.ids=ids;st.step=0;st.spot=row.key;
+    st.links=ids.slice(1).map((j,k)=>({key:'p'+row.key,type:'Credit',name:row.p.name,k:row.key,
+      left:exact(row.p.on.get(ids[k])),right:exact(row.p.on.get(j)),j}));
+  }
+  let options=[],ranked=[];
+  function draw(){
+    const {ids,links,step:n}=st, edge=links[n], i=ids[n];
+    const queue=ids.filter(j=>isSp(DATA[j])).map(j=>DATA[j].sid);
+    const bridge=edge?'<div class="rt-bridge"><small>'+E(edge.type)+'</small><h3>'+
+      (edge.k?wikiToWeb(i,edge.k,edge.name):E(edge.name))+'</h3>'+
+      (edge.detail?'<small>'+E(edge.detail)+'</small>':'')+(edge.type==='Your playlist'?X.jump('playlist',edge.name,'Open playlist'):cite(edge.url,edge.source))+'</div>':'';
+    options=choices(n).filter(e=>e.j!==edge?.j);
+    ranked=spotlight();
+    panel.innerHTML='<section class="rt"><div class="rt-line rt-top"><h2>'+(st.spot?'Following '+E(people.get(st.spot).name):'From '+E(DATA[ids[0]].t))+'</h2>'+
+      (st.undo?btn('undo','','Undo change'):'')+
+      (queue.length?'<button type="button" class="wk-button rf-play" data-q="'+E(JSON.stringify(queue))+'">'+
+        (queue.length===ids.length?'Play in order':'Play '+queue.length+' on Spotify')+'</button>':'')+
+      (ids.length>1?btn('set','','Open '+ids.length+' in Set studio'):'')+'</div>'+
+      '<div class="rt-strip" aria-label="Records in order">'+ids.map((j,h)=>
+        btn('step',h,X.cover(j,42)+'<span><small>'+('0'+(h+1))+' · '+E(primary(DATA[j]))+'</small>'+E(DATA[j].t)+'</span>',h===n||h===n+1)).join('')+'</div>'+
+      '<div class="rt-pair" aria-live="polite">'+card(i,edge?.left,edge?.leftRef)+bridge+(edge?card(edge.j,edge.right,edge.rightRef):
+        '<p>No further link here yet. Start from a name below or search for another track.</p>')+'</div>'+
+      (edge?'<div class="rt-line rt-move">'+(n>0?btn('move',-1,'← Previous'):'')+'<small>Link '+(n+1)+' of '+links.length+'</small>'+
+      (n+1<links.length?btn('move',1,'Next link →'):btn('start',edge.j,'Start from here →'))+'</div>':'')+
+      (options.length?'<div class="rt-line"><h3>Go another way</h3><small>Change the trail after '+E(DATA[i].t)+'</small>'+
+        (options.length>3?btn('more','','More choices ↻'):'')+'</div><div class="rt-choices">'+options.slice(st.page||0,(st.page||0)+3).map((e,z)=>
+          btn('fork',z+(st.page||0),X.cover(e.j,42)+'<span><small>'+E(e.type+' · '+e.name)+'</small>'+E(primary(DATA[e.j])+' - '+DATA[e.j].t)+'</span>')).join('')+'</div>':'')+
+      '<section class="rt-spot"><div class="rt-line"><h2>Who keeps turning up?</h2>'+
+        [['p1','Last 12 months'],['pc','All plays'],['vy','On vinyl']].map(([key,name])=>btn('lens',key,name,key===st.lens)).join('')+'</div>'+
+      '<p>People credited on tracks by different artists '+(st.lens==='vy'?'in your vinyl collection':'you’ve played on Spotify')+'. Choose a name to hear one track per artist.</p>'+
+      '<div class="rt-choices">'+(ranked.slice(st.offset,st.offset+3).map((row,z)=>btn('person',z+st.offset,
+        X.cover(row.songs[0].i,48)+'<span>'+E(row.p.name)+'<small>'+E(plural(row.count,st.lens==='vy'?'track':'play')+' · '+plural(row.artists,'artist'))+'</small></span>',st.spot===row.key)).join('')||
+        '<p>No cross-artist credits in this selection.</p>')+'</div>'+(ranked.length>3?btn('names','','More names ↻'):'')+'</section></section>';
+    markPlaying();
+  }
+  function remember(){
+    st.undo={ids:st.ids.slice(),links:st.links.slice(),step:st.step,spot:st.spot};
+  }
+  function click(ev){
+    const b=ev.target.closest('button');
+    if(!b)return;
+    const d=b.dataset;
+    let focus='[data-rt-step][aria-pressed=true]',top=false;
+    if(d.rtSet!=null){X.open('studio',-1,{source:'route',route:st.ids.map(wikiStudioKey)});return;}
+    if(d.rtMove!=null)st.step+=+d.rtMove;
+    else if(d.rtStep!=null)st.step=Math.max(0,Math.min(+d.rtStep,st.links.length-1));
+    else if(d.rtMore!=null){st.page=((st.page||0)+3)<options.length?(st.page||0)+3:0;focus='[data-rt-more]';}
+    else if(d.rtFork!=null){
+      remember();
+      const e=options[+d.rtFork];
+      st.spot='';st.ids=st.ids.slice(0,st.step+1).concat(e.j);st.links=st.links.slice(0,st.step).concat(e);
+      extend();top=true;
+    }else if(d.rtStart!=null){
+      remember();st.ids=[+d.rtStart];st.links=[];st.spot='';st.step=0;extend();top=true;
+    }else if(d.rtUndo!=null){Object.assign(st,st.undo);st.undo=null;top=true;}
+    else if(d.rtLens!=null){st.lens=d.rtLens;st.offset=0;focus='[data-rt-lens][aria-pressed=true]';}
+    else if(d.rtNames!=null){st.offset=st.offset+3<ranked.length?st.offset+3:0;focus='[data-rt-names]';}
+    else if(d.rtPerson!=null){remember();follow(ranked[+d.rtPerson]);top=true;}
+    else return;
+    if(d.rtMore==null)st.page=0;
+    draw();
+    panel.querySelector(focus)?.focus({preventScroll:true});
+    if(top)panel.querySelector('.rt-top').scrollIntoView({block:'nearest'});
+  }
+  panel.addEventListener('click',click);draw();
+  return ()=>panel.removeEventListener('click',click);
+}
+
+function wikiMusicKey(s){
+  return norm(s)||String(s||'').normalize('NFKC').trim().toLowerCase();
+}
+/* The old saved key is a playback ID. If an import reuses it on a
+   different cut, carry that edition explicitly into Set studio. */
+var wikiEditionKeys;
+function wikiStudioKey(i){
+  if(!wikiEditionKeys){
+    const ids=new Set();
+    wikiEditionKeys=DATA.map(t=>{
+      const key=trackKey(t);
+      if(!ids.has(key)){ids.add(key);return key;}
+      return 'edition:'+JSON.stringify([t.sid,t.a,t.t,t.al,String(t.did||''),!!t.vy]);
+    });
+  }
+  return wikiEditionKeys[i];
+}
+
+/* All selection happens in this browser. A record can be a musical relation
+   without being a plausible transition. Keep the two judgements separate. */
+function wikiSelector(){
+  const index=wikiDigIndex();
+  if(index.selector&&index.selector.ledger===LEDGER)return index.selector;
+  const {rows,people,extra}=index;
+  const lists=new Map(),counts=new Map();
+  const track=e=>e.parts.find(p=>/track/i.test(p.scope));
+  const front=e=>e.parts.find(p=>p.scope==='Artist');
+  const clean=a=>[...new Set(a.map(x=>String(x).trim()).filter(x=>x&&!/^uncategori[sz]ed$|^unknown$/i.test(x)))];
+  const field=(name,items)=>clean(items).map(s=>name+'|'+s.toLowerCase());
+  const present=n=>n>0&&n<=1?n:null;
+  const records=DATA.map((t,i)=>{
+    const lead=wikiMusicKey(primary(t));
+    const features=[...field('genre',String(t.g||'').split(',')),...field('tag',t.tags||[]),
+      ...field('crate',t.c||[]),...field('mood',[t.vb||''])];
+    for(const key of features)counts.set(key,(counts.get(key)||0)+1);
+    const playlists=clean(plOf(t).map(([name])=>name));
+    for(const name of playlists){
+      if(!lists.has(name))lists.set(name,[]);
+      lists.get(name).push(i);
+    }
+    const song=lead+'|'+wikiMusicKey(t.t.replace(/\s*(?:\(|\[| - )(?:(?:\d{4} )?remaster(?:ed)?(?: \d{4})?|radio edit|album version|original mix|explicit)\s*[\])]?\s*$/i,''));
+    return {lead,features,playlists,song,eligible:!!(lead&&t.t&&wikiPanelTrack(t)),
+      tempo:+t.tp>0?+t.tp:0,energy:present(t.e),dance:present(t.d),valence:present(t.v)};
+  });
+  function sound(a,b){
+    const x=records[a],y=records[b];
+    if(!x||!y)return 0;
+    let total=0,n=0;
+    for(const key of ['energy','dance','valence']){
+      if(x[key]==null||y[key]==null)continue;
+      const weight=key==='valence'?.5:1;
+      total+=weight*(1-Math.min(2,Math.abs(x[key]-y[key])*4));n+=weight;
+    }
+    return n?total/n:0;
+  }
+  function roles(e){
+    const p=track(e)||front(e);
+    return p.roles[0].replace(/^Written[- ]By$/i,'Writer').replace(/^Composed By$/i,'Composer').replace(/^Arranged By$/i,'Arranger');
+  }
+  const cache=new Map();
+  function links(i){
+    if(cache.has(i))return cache.get(i);
+    const result=new Map(), x=records[i];
+    if(!x)return result;
+    function put(j,kind,label,note,weight,key=''){
+      if(!records[j]?.eligible || records[j].song===x.song)return;
+      const item=result.get(j);
+      if(!item||item.weight<weight)result.set(j,{i,j,kind,label,note,weight,key});
+    }
+    for(const a of rows[i].values()){
+      if(!track(a)&&!front(a))continue;
+      const person=people.get(a.key);
+      for(const b of person.on.values()){
+        if(!(track(a)&&track(b)||track(a)&&front(b)||front(a)&&track(b)))continue;
+        if(x.lead===records[b.i].lead)continue;
+        const l=roles(a),r=roles(b);
+        const technical=/master|mix(?:ed|ing)|engineer|recorded by|assist/i.test(l+' '+r);
+        const weight=(technical?2:6.2)*Math.max(.45,1-Math.log2(person.on.size)/20);
+        put(b.i,'person',person.name,l===r?l+' on both':l+' → '+r,weight,a.key);
+      }
+    }
+    for(const e of extra.relations.get(i)||[]){
+      const from=e.i===i;
+      put(from?e.j:e.i,'song',from?e.kind:e.inverse||e.kind,e.caption||e.detail||DATA[i].t,4.4);
+    }
+    for(const e of extra.acts.get(i)||[]){
+      const from=e.l.includes(i);
+      for(const j of from?e.r:e.l)put(j,'group',from?e.kind:e.inverse,(from?e.a:e.b)+' → '+(from?e.b:e.a),3.3);
+    }
+    for(const e of wikiApi.ear(i))put(e.to,'ear','By ear',e.note,8);
+    for(const e of wikiApi.notes(i))put(e.to,'mine','Your connection',e.note,11);
+    if(cache.size>80)cache.delete(cache.keys().next().value);
+    cache.set(i,result);
+    return result;
+  }
+  function shared(a,b,omit){
+    const x=records[a],y=records[b];
+    if(!x||!y)return null;
+    let best='';
+    for(const l of x.playlists){
+      if(l===omit||!y.playlists.includes(l))continue;
+      if(!best||lists.get(l).length<lists.get(best).length)best=l;
+    }
+    return best?{label:'Filed together',note:best,weight:Math.max(.4,4.3-Math.log2(lists.get(best).length)*.42)}:null;
+  }
+  function playlist(name,ids){
+    const anchors=[],sids=new Set(),songs=new Set(),leads=new Set();
+    for(const i of ids){
+      const x=records[i];
+      if(!x||sids.has(DATA[i].sid))continue;
+      sids.add(DATA[i].sid);songs.add(x.song);leads.add(x.lead);
+      if(x.eligible)anchors.push(i);
+    }
+    if(!anchors.length)return [];
+    const months=new Map(),years=new Map(),eras=new Map();
+    const tally=(map,k)=>{if(k)map.set(k,1+(map.get(k)||0));};
+    const profile=new Map(),touch=new Map(),related=new Map(),buckets=new Map();
+    const ignore=wikiMusicKey(name.replace(/&/g,'')),n=anchors.length;
+    for(const i of anchors){
+      const x=records[i],t=DATA[i];
+      tally(months,t.fp);tally(years,Math.floor(+t.fp/100));tally(eras,t.era);
+      for(const k of x.features)if(!k.startsWith('tag|')||wikiMusicKey(k.slice(4).replace(/&/g,''))!==ignore)profile.set(k,(profile.get(k)||0)+1);
+      for(const l of x.playlists)if(l!==name)related.set(l,(related.get(l)||0)+1);
+      for(const [j,e] of links(i)){
+        if(!touch.has(j))touch.set(j,{best:e,hits:0});
+        const v=touch.get(j);v.hits++;
+        if(e.weight>v.best.weight)v.best=e;
+      }
+      if(x.tempo){
+        const k=Math.round(x.tempo/5);
+        buckets.set(k,(buckets.get(k)||0)+1);
+      }
+    }
+    const weight={tag:4.2,genre:4,crate:2,mood:1.7};
+    const values=new Map();
+    for(const [k,hits] of profile){
+      const freq=counts.get(k)/records.length,ratio=hits/n;
+      const lift=(hits+2*freq)/(n+2)/freq;
+      values.set(k,weight[k.split('|')[0]]*Math.sqrt(ratio)*Math.max(.15,Math.min(2.6,Math.log2(lift+1)-.65)));
+    }
+    const monthPeak=Math.max(1,...months.values()),yearPeak=Math.max(1,...years.values());
+    const peak=Math.max(1,...buckets.values());
+    const palette=anchors.length<=48?anchors:Array.from({length:48},(_,j)=>anchors[Math.floor(j*n/48)]);
+    const out=[];
+    for(let i=0;i<records.length;i++){
+      const t=DATA[i],x=records[i];
+      if(!isSp(t)||!x.eligible||sids.has(t.sid)||songs.has(x.song))continue;
+      const ranks=x.features.filter(k=>values.has(k)).sort((a,b)=>values.get(b)-values.get(a));
+      const touchpoint=touch.get(i),cue=touchpoint?.best;
+      let other='',history=0;
+      for(const l of x.playlists){
+        if(!related.has(l))continue;
+        const count=related.get(l),size=lists.get(l).length;
+        const value=9*count/Math.sqrt(n*(size+2));
+        if(value>history){history=value;other=l;}
+      }
+      if(!ranks.length&&!cue&&!other&&!leads.has(x.lead))continue;
+      const featureScore=ranks.slice(0,4).reduce((a,k,j)=>a+values.get(k)*(j?.65:1),0);
+      const bin=Math.round(x.tempo/5);
+      const tempo=x.tempo?Math.max(buckets.get(bin)||0,(buckets.get(bin-1)||0)*.6,(buckets.get(bin+1)||0)*.6)/peak:0;
+      const similarity=palette.reduce((v,j)=>v+sound(i,j),0)/palette.length;
+      const backing=cue?cue.weight*.78+Math.min(2.5,Math.log2(touchpoint.hits)):0;
+      const same=leads.has(x.lead);
+      const fit=featureScore+Math.min(history*1.7,5.5)+tempo*2.6+similarity*2.5;
+      // Allow a hand-picked connection to venture further. A sole technical
+      // credit or a shared birthplace never suffices for a suggestion.
+      if(fit<1.35&&cue?.kind!=='mine'&&cue?.kind!=='ear')continue;
+      const reason=ranks.slice(0,2).map(k=>k.split('|')[1]).join(' · ');
+      // A month in the playlist title isn't evidence of a listen. Use the
+      // distribution of logged first plays for the *other* tracks instead.
+      const hits=months.get(t.fp)||0, yearly=years.get(Math.floor(+t.fp/100))||0;
+      const sameEra=eras.get(t.era)||0;
+      const chronology=(monthPeak>=Math.max(3,n*.12)?8*hits/monthPeak:0)+
+        (yearPeak>=Math.max(4,n*.35)?3*yearly/yearPeak:0)+
+        (sameEra>=Math.max(3,n*.3)?1.8*sameEra/n:0);
+      const period=chronology>=3&&t.fp?'First played '+ym(t.fp):'';
+      const score=fit+Math.min(history,3)+chronology+backing*(cue?.kind==='mine'||cue?.kind==='ear'?.75:.16)+(same?2.5:0);
+      out.push({i,same,cue,score,fit,backing,history,chronology,period,reason,other,song:x.song,lead:x.lead});
+    }
+    return out.sort((a,b)=>b.score-a.score||a.i-b.i);
+  }
+  const model=index.selector={ledger:LEDGER,records,links,shared,sound,playlist};
+  index.selectorOff?.();
+  index.selectorOff=wikiApi.onLinks(()=>cache.clear());
+  return model;
+}
+
+function wikiPlaylistDoor(name,ids){
+  if(!ids.length)return '';
+  return '<section class="wp-shelf" data-wp-name="'+E(name)+'"><button type="button" data-wp="open" class="rf-btn">Find more for this playlist →</button> <button type="button" class="rf-btn" data-wp="from">Use this playlist in Set studio</button></section>';
+}
+function wikiPlaylistMount(s){
+  const box=$('.wp-shelf',roomBody);
+  if(!box)return;
+  const name=box.dataset.wpName;
+  const st=s.playlistState||(s.playlistState={mode:'fit',page:0});
+  let entries,shown=[];
+  const modes={fit:'Closest fit',credits:'Through the credits',fresh:'Different lead artists'};
+  const act=(k,text,sel)=>'<button type="button" class="rf-btn" data-wp="'+k+'"'+(sel==null?'':' aria-pressed="'+sel+'"')+'>'+text+'</button>';
+  function paint(){
+    const X=wikiApi;
+    const items=st.mode==='credits'?entries.filter(e=>e.cue&&['person','group','song'].includes(e.cue.kind))
+      .sort((a,b)=>b.fit+b.backing*2-a.fit-a.backing*2):st.mode==='fresh'?entries.filter(e=>!e.same):entries;
+    const used=new Set(),songs=new Set(),sids=new Set(),unique=[];
+    for(const e of items){
+      if(used.has(e.lead)||songs.has(e.song)||sids.has(DATA[e.i].sid))continue;
+      sids.add(DATA[e.i].sid);
+      unique.push(e);used.add(e.lead);songs.add(e.song);
+    }
+    if(st.page>=unique.length)st.page=0;
+    shown=unique.slice(st.page,st.page+6);
+    const controls=Object.entries(modes).map(([k,m])=>act(k,m,st.mode===k)).join('');
+    box.innerHTML='<div class="wp-top"><h3>Try these next</h3>'+controls+act('from','Use original in Set studio')+'</div>'+
+      '<p>From your archive, outside this playlist. Your original stays as it is.</p>'+
+      '<div class="wp-grid">'+(shown.map(({i,cue,reason,other,period})=>{
+        const a=DATA[i], anchor=cue?.i;
+        const link=cue?X.link('dig',anchor,DATA[anchor].t)+' → '+(cue.key?wikiToWeb(i,cue.key,cue.label):E(cue.label))+' · '+E(cue.note):'';
+        return '<article data-wp-track="'+i+'">'+X.cover(i,56)+'<div><h4>'+X.track(i)+'</h4>'+X.artist(i)+
+          '<small>'+E([reason,period,a.tp?bpmTxt(a)+' BPM':'',!link&&other?'Also on '+other:''].filter(Boolean).join(' · '))+'</small>'+
+          (link?'<div class="wp-proof">'+link+'</div>':'')+'</div><div>'+X.play(i)+X.pick(i)+'</div></article>';
+      }).join('')||'<p>No matches on this setting. Try Closest fit.</p>')+'</div>'+
+      '<div class="wp-top">'+(shown.length?'<button type="button" class="rf-btn rf-play" data-q="'+E(JSON.stringify(shown.map(v=>DATA[v.i].sid)))+'">Play suggestions</button>'+
+      act('studio','Try suggestions in Set studio')+act('picks','Keep in picks'):'')+
+      (unique.length>6?act('more',st.page+6>=unique.length?'First six':'More suggestions →'):'')+'</div><small role="status"></small>';
+    markPlaying();
+  }
+  async function start(){
+    box.setAttribute('aria-busy','true');
+    const open=$('[data-wp=open]',box);
+    open.textContent='Checking your records…';open.disabled=true;
+    await loadWikiExtra();
+    if(!box.isConnected)return;
+    const si=sidIndex(), ids=Object.keys(LEDGER.byName[name]).map(k=>si[k]).filter(Number.isInteger);
+    entries=wikiSelector().playlist(name,ids);
+    st.open=true;box.removeAttribute('aria-busy');paint();
+  }
+  box.onclick=ev=>{
+    const b=ev.target.closest('[data-wp]');
+    if(!b)return;
+    const k=b.dataset.wp;
+    if(k==='from'){wikiApi.open('studio',-1,{source:'playlist',playlist:name});return;}
+    if(k==='open'){start();return;}
+    if(k==='studio'){wikiApi.open('studio',-1,{source:'route',route:shown.map(e=>wikiStudioKey(e.i))});return;}
+    if(k==='picks'){
+      const n=wikiApi.collect(shown.map(e=>e.i));
+      $('[role=status]',box).textContent=n?plural(n,'track')+' added to picks.':'Already in picks.';return;
+    }
+    if(k==='more')st.page+=6;
+    else{st.mode=k;st.page=0;}
+    paint();
+    box.querySelector('[data-wp][aria-pressed=true]')?.focus({preventScroll:true});
+  };
+  if(st.open)start();
+}
+
+/* Keep the older mix buttons synchronous once ready. Build all indices outside
+   withPool, which temporarily limits the table's map method to filtered rows. */
+(function(){
+  let currentMix,preparing,version=0;
+  const prepare=()=>{
+    if(!preparing)preparing=Promise.all([loadNotes(),loadLedger(),loadWikiExtra()]).then(()=>{
+      const model=wikiSelector(),lookup=new WeakMap();
+      DATA.forEach((t,i)=>lookup.set(t,i));
+      currentMix={model,lookup};
+    }).catch(()=>{preparing=null;});
+    return preparing;
+  };
+  window.archiveMixAffinity=function(seed){
+    if(!currentMix){
+      prepare();
+      return null;
+    }
+    const {model,lookup}=currentMix;
+    const i=lookup.get(seed);
+    if(i==null)return null;
+    const relations=model.links(i), base=model.records[i];
+    return t=>{
+      const j=lookup.get(t);
+      if(j==null)return 0;
+      const next=model.records[j];
+      if(!next.eligible||base.song===next.song||seed.sid&&seed.sid===t.sid)return -Infinity;
+      const gap=base.tempo&&next.tempo?Math.abs(base.tempo-next.tempo):null;
+      const cue=relations.get(j);
+      const weight=Math.min(6,(cue?.weight||0)*.72+(model.shared(i,j)?.weight||0));
+      return weight*(gap==null?.4:gap<=5?1:gap<=10?.55:.15)+model.sound(i,j)-Math.min(3,(gap||0)*.18);
+    };
+  };
+  const transitions=window._renderTransitions;
+  let lastRequest=0;
+  if(typeof transitions==='function')window._renderTransitions=function(){
+    const request=++lastRequest;
+    if(currentMix||!djSet.length)return transitions.apply(this,arguments);
+    const end=djSet[djSet.length-1];
+    Promise.race([prepare(),new Promise(resolve=>setTimeout(resolve,2400))]).then(()=>{
+      if(request===lastRequest&&djSet.length&&djSet[djSet.length-1]===end)transitions.call(this);
+    });
+  };
+  for(const key of ['buildSetFrom','instantMix','extendSetlist']){
+    const action=window[key];
+    if(typeof action!=='function')continue;
+    window[key]=function(...args){
+      const token=++version;
+      if(currentMix)return action.apply(this,args);
+      const draft=djSet, before=draft.slice();
+      // A slow or unavailable catalogue should never block an offline mix.
+      return Promise.race([prepare(),new Promise(resolve=>setTimeout(resolve,2400))]).then(()=>{
+        if(token===version&&djSet===draft&&before.length===draft.length&&before.every((t,j)=>draft[j]===t))
+          return action.apply(this,args);
+      });
+    };
+  }
+})();
 
 var wikiPairList = [
   ["7k6phfGndOSCfL4TZRtLft", "4rS4K30qVDExdjeU4feF4c", "A second wind", "Bileo sounds like everyone in the room is willing you on. Give the last chorus a full run, then let Gwen McCrae take over the cheering on her own."],

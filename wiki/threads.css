@@ -103,7 +103,6 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
 .nw-handoff [data-go=web],.nw-handoff [data-go=globe],.nw-cards .wk-link:hover,.wg-song [data-go=web]{color:var(--wk-accent)}
 .wg-song [data-go=web]{display:block;margin:5px 0;font-size:13px}
 @media(max-width:790px){
- .nw-tabs button[data-nw-mode=rooms]{grid-column:1/-1}
  .nw-venue-select{gap:6px}
  .nw-venue-head>div:last-child{width:100%}
 }

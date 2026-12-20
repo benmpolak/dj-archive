@@ -26,7 +26,7 @@ function wikiDigIndex() {
   DATA.forEach((t,i)=>{
     const key=NOTES?.byTrack[i], note=raw[key], title=normTitle(t.t);
     function add(who,role,scope,source){
-      let name=cleanName(who), k=norm(name);
+      let name=cleanName(who), k=wikiMusicKey(name);
       const identity=extra.identities.get(i)?.get(k);
       if(identity){
         name=identity.name;k=norm(name);
@@ -36,7 +36,7 @@ function wikiDigIndex() {
       if(alias && NOTES?.people[alias]){k=alias;name=NOTES.people[alias].name;}
       if(!k || /^(?:various(?: artists)?|unknown(?: artist)?|anonymous|uncredited|traditional|public domain|va|none)$/.test(k))return;
       // Don't guess which Jones, J. Smith, or anonymised writer is meant.
-      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
+      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k) && !(name==='A-Plus' && source?.url)) && !rows[i].has(k)) return;
       const person=people.get(k)||{name,on:new Map()};
       people.set(k,person);
       let entry=rows[i].get(k);
@@ -159,7 +159,7 @@ labViews.dig=function(host,seed,s,X){
   }
   host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
     aside()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
-    wikiToWeb(seed,'','See the network')+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
+    wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));

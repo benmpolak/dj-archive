@@ -3,7 +3,7 @@ labViews.studio = function (host, seed, s, X) {
   const KEY = 'dj_archive_studio_v1', MAX = 250;
   const directions = { rise: 'Build up', level: 'Hold steady', arch: 'Peak and ease', fall: 'Wind down' };
   const empty = () => ({ name: '', ids: [], pins: [], count: 10, direction: 'rise' });
-  const index = new Map(), keys = DATA.map(t => trackKey(t));
+  const index = new Map(), keys = DATA.map((t,i) => wikiStudioKey(i)), playKeys = DATA.map(trackKey);
   keys.forEach((k, i) => { if (!index.has(k)) index.set(k, i); });
   const idOf = i => keys[i], resolve = k => index.get(k);
   const playable = i => isSp(DATA[i]);
@@ -39,13 +39,18 @@ labViews.studio = function (host, seed, s, X) {
   } catch (_) { warning = 'Storage unavailable. This session is unsaved. Export a tracklist before leaving.'; }
 
   let selected = Math.max(0, work.ids.indexOf(idOf(seed))), mode = 'after', query = '', pool = 'all';
+  const playlistNames=[...(LEDGER?.names||[])].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  const initial=playlistNames.indexOf(s.o?.playlist);
+  pool=s.studioPool||(initial<0?'all':'pl'+initial);
+  const activePlaylist=()=>pool.startsWith('pl')?playlistNames[Number(pool.slice(2))]:null;
   let drag = -1, message = '', timer;
   const list = () => work.ids.map(resolve);
-  const has = i => work.ids.includes(idOf(i));
+  const has = i => work.ids.some(k=>k===idOf(i)||playKeys[resolve(k)]===playKeys[i]);
   const title = () => work.name.trim() || 'Untitled set';
   const pinned = n => work.pins.includes(work.ids[n]);
+  const rowOf=new Map(DATA.map((t,i)=>[t,i]));
   const archiveList = () => typeof filtered === 'undefined' ? [] : filtered;
-  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => resolve(trackKey(t))).filter(Number.isInteger);
+  const draft = () => typeof djSet === 'undefined' ? [] : djSet.map(t => DATA.includes(t)?DATA.indexOf(t):resolve(trackKey(t))).filter(Number.isInteger);
   const picks = () => X.picks().filter(i => DATA[i]);
   function status() {
     const el = $('.ws-status', host);
@@ -88,7 +93,10 @@ labViews.studio = function (host, seed, s, X) {
     save(); draw(); say(note);
   }
   function addMany(arr, initial = false) {
-    const incoming = [...new Set(arr.filter(i => DATA[i] && !has(i)).map(idOf))];
+    const taken=new Set(list().map(i=>playKeys[i])),incoming=[];
+    for (const i of arr) if (DATA[i]&&!taken.has(playKeys[i])) {
+      taken.add(playKeys[i]);incoming.push(idOf(i));
+    }
     if (!incoming.length) { if (!initial) say('No new tracks to add.'); return; }
     if (incoming.length + work.ids.length > MAX) { say('This would exceed 250 tracks. Choose fewer tracks.'); return; }
     mutate(() => {
@@ -98,11 +106,14 @@ labViews.studio = function (host, seed, s, X) {
   }
 
   // Rank against the adjoining tracks and the chosen contour. Missing readings never count as matches.
+  const model = wikiSelector();
+  const blends = {balanced:'Balanced',tight:'Tight mix',credits:'Follow credits'};
+  let blend = s.blend || 'balanced';
   const features = new Map();
   function facts(i) {
     if (!features.has(i)) {
       const t = DATA[i];
-      features.set(i, { artist: primary(t).toLowerCase(), crates: t.c || [], tags: t.tags || [], mood: t.vb });
+      features.set(i, { artist: primary(t).toLowerCase(), crates: (t.c || []).filter(c=>!/^uncategori[sz]ed$/i.test(c)), tags: t.tags || [], genre:model.records[i].features.filter(k=>k.startsWith('genre|')), mood: t.vb });
     }
     return features.get(i);
   }
@@ -110,14 +121,33 @@ labViews.studio = function (host, seed, s, X) {
   function affinity(a, b) {
     if (a == null || b == null) return 0;
     const x = facts(a), y = facts(b);
-    return (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
+    const history=model.shared(a,b);
+    return (overlap(x.genre,y.genre)?3:0)+model.sound(a,b)*2.4+(history?.weight||0)+
+      (overlap(x.crates, y.crates) ? 3 : 0) + (overlap(x.tags, y.tags) ? 2 : 0) +
       (x.mood && x.mood === y.mood ? 1.5 : 0) - (x.artist === y.artist ? 7 : 0);
   }
   const curve = p => ({ level: 0, rise: p, arch: Math.sin(Math.PI * p), fall: -p })[work.direction];
   function poolIndices() {
+    const name=activePlaylist();
+    if(name){
+      const si=sidIndex();
+      return Object.keys(LEDGER.byName[name]).map(k=>si[k]).filter(i=>model.records[i]?.eligible);
+    }
+    if (pool === 'vinyl') return DATA.flatMap((t,i)=>t.vy?[i]:[]);
     if (pool === 'picks') return picks();
-    if (pool === 'list') return archiveList().map(t => resolve(trackKey(t))).filter(Number.isInteger);
+    if (pool === 'list') return archiveList().map(t => rowOf.get(t)??resolve(trackKey(t))).filter(Number.isInteger);
     return DATA.map((_, i) => i);
+  }
+  function pairReason(a,b){
+    if(!DATA[a]||!DATA[b])return null;
+    const e=model.links(a).get(b),history=model.shared(a,b);
+    if(e)return {...e,note:e.note+(history?' · '+history.note:'')};
+    if(history)return history;
+    const x=facts(a),y=facts(b);
+    const hit=x.genre.find(g=>y.genre.includes(g))?.slice(6)||x.tags.find(k=>y.tags.includes(k))||x.crates.find(k=>y.crates.includes(k));
+    if(hit)return {label:'Filed together',note:hit};
+    if(x.mood&&x.mood===y.mood)return {label:'Same mood',note:x.mood};
+    return null;
   }
   function pairings(...ends) {
     const cues = new Map();
@@ -129,6 +159,9 @@ labViews.studio = function (host, seed, s, X) {
           for(const to of neighbour.ids) if(!cues.has(to)) cues.set(to,{note:group.name+' · '+group.label+' / '+neighbour.name+' · '+neighbour.label,label:p.name, weight:2});
         }
       }
+      for(const [to,cue] of model.links(i)){
+        if(!cues.has(to)||cues.get(to).weight<cue.weight)cues.set(to,cue);
+      }
       for (const {to, note} of X.ear(i)) if (DATA[to]) cues.set(to, {note, label:'By ear', weight:10});
       for (const {to, note} of X.notes(i)) if (DATA[to]) cues.set(to, {note, label:'Your connection', weight:14});
     }
@@ -136,21 +169,33 @@ labViews.studio = function (host, seed, s, X) {
   }
   function ranked(left, right, excluded, used, targetBpm, targetEnergy, options, limit, bridge = false) {
     const results = [], seen = new Set(), cues = pairings(left,right);
+    const already = new Set([...excluded].map(k=>playKeys[resolve(k)]));
+    const titles = new Set([...excluded].map(resolve).filter(Number.isInteger).map(i=>model.records[i].song));
     for (const i of options) {
-      if (i == null || excluded.has(keys[i]) || seen.has(keys[i]) || !wikiPanelTrack(DATA[i])) continue;
-      seen.add(keys[i]);
+      if (i == null || !model.records[i]?.eligible || titles.has(model.records[i].song) || already.has(playKeys[i]) || seen.has(playKeys[i])) continue;
+      seen.add(playKeys[i]);
       const before = gap(left, i), after = gap(i, right);
       if (bridge && (before == null || after == null ||
         Math.max(Math.abs(before), Math.abs(after)) >= Math.abs(gap(left, right)))) continue;
       const tempo = bpm(i), power = energy(i);
+      // Bridge mode must improve BOTH jumps. A tight mix also requires
+      // a known tempo within three BPM of each known neighbour.
+      const biggest=Math.max(Math.abs(before||0),Math.abs(after||0));
+      if (blend==='tight' && (!tempo || biggest>3.001 || [left,right].some(j=>j!=null&&!bpm(j)))) continue;
       let score = affinity(left, i) + affinity(right, i) - (used.has(facts(i).artist) ? 3 : 0);
-      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * 1.45 : 14;
+      if (targetBpm != null) score -= tempo ? Math.abs(tempo - targetBpm) * (blend==='credits'? .85:1.45) : blend==='credits'?9:14;
       if (targetEnergy != null) score -= power ? Math.abs(power - targetEnergy) * 12 : 3;
       if (before != null) score -= Math.abs(before) * .55;
       if (after != null) score -= Math.abs(after) * .55;
       if (bridge) score -= Math.max(Math.abs(before), Math.abs(after));
       if (DATA[i].tq) score -= .4;
-      if (cues.has(i)) score += cues.get(i).weight;
+      if (cues.has(i)) {
+        const cue=cues.get(i);
+        const credit=cue.kind==='person'||cue.kind==='group'||cue.kind==='song';
+        const weight=credit&&blend==='credits'?1.85:blend==='tight'?.6:1;
+        score+=cue.weight*weight*(biggest>8?.35:1);
+        if(credit&&left!=null&&right!=null&&model.links(left).has(i)&&model.links(right).has(i))score+=2.5;
+      }
       results.push({ i, score });
     }
     results.sort((a, b) => b.score - a.score);
@@ -169,6 +214,14 @@ labViews.studio = function (host, seed, s, X) {
     if (tracks.some((i, j) => j >= n && pinned(j))) return say('Increase the count to include every pin.');
     const plan = Array.from({length:n}, (_, j) => j === 0 || pinned(j) ? tracks[j] : null);
     const fixed = plan.filter(i => i != null);
+    if(blend==='tight'){
+      let last=-1;
+      for(let j=0;j<n;j++)if(plan[j]!=null){
+        if(!bpm(plan[j]))return say('Track '+(j+1)+' has no tempo. Try Balanced or change the fixed track.');
+        if(last>=0&&Math.abs(gap(plan[last],plan[j]))>3.001*(j-last))return say('Tracks '+(last+1)+' and '+(j+1)+' are too far apart to stay within 3 BPM. Move a pin or try Balanced.');
+        last=j;
+      }
+    }
     const used = new Set(fixed.map(i => facts(i).artist)), excluded = new Set(fixed.map(idOf));
     const options = poolIndices(), anchor = tracks[0];
     const previous = new Set(work.ids);
@@ -184,9 +237,10 @@ labViews.studio = function (host, seed, s, X) {
         if (b != null) return a + (b - a) * (j - start) / (end - start);
         return a + range * (curve(j / (n-1)) - curve(start / (n-1)));
       }
-      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, 6);
-      const best = rankedTracks.find(i => !previous.has(idOf(i))) ?? rankedTracks[0];
-      if (best == null) return say('Too few different tracks. Try the whole archive or a shorter set.');
+      const rankedTracks = ranked(plan[j-1], plan[j+1], excluded, used, target(bpm, 10), target(energy, .25), options, blend==='tight'&&end>=0?90:6);
+      const reachable=blend==='tight'&&end>=0?rankedTracks.filter(i=>Math.abs(gap(i,plan[end]))<=3.001*(end-j)):rankedTracks;
+      const best = reachable.find(i => !previous.has(idOf(i))) ?? reachable[0];
+      if (best == null) return say(blend==='tight'?'No route within 3 BPM. Try Balanced or choose closer pins.':'Too few different tracks. Try the whole archive or a shorter set.');
       plan[j] = best; excluded.add(idOf(best)); used.add(facts(best).artist);
     }
     mutate(() => { work.ids = plan.map(idOf); selected = 0; }, 'Opening track and pins kept. Undo to go back.');
@@ -258,10 +312,19 @@ labViews.studio = function (host, seed, s, X) {
     const [left, right] = neighbours(), tracks = list();
     if (mode === 'search') return X.find(query.trim(), 20).filter(i => !has(i)).slice(0, 9);
     if (tracks.length === 0) {
-      const options = pool === 'all' ? archiveList().map(t => resolve(trackKey(t))) : poolIndices();
+      const options = pool === 'all' ? archiveList().map(t => rowOf.get(t)??resolve(trackKey(t))) : poolIndices();
+      if(activePlaylist()){
+        // Offer an opener that leaves room for the chosen curve.
+        const opener=i=>{
+          const value=energy(i);
+          const aim={rise:.4,level:.55,arch:.4,fall:.75}[work.direction];
+          return Math.log2(1+(DATA[i].pc||0))*.35-(value?Math.abs(value-aim)*4:1.2);
+        };
+        options.sort((a,b)=>opener(b)-opener(a));
+      }
       const artists = new Set(), starters = [];
       for (const i of options) {
-        if (!DATA[i] || !bpm(i) || artists.has(primary(DATA[i]))) continue;
+        if (!model.records[i]?.eligible || !bpm(i) || artists.has(primary(DATA[i]))) continue;
         artists.add(primary(DATA[i])); starters.push(i);
         if (starters.length === 5) break;
       }
@@ -277,11 +340,6 @@ labViews.studio = function (host, seed, s, X) {
     const options = poolIndices();
     const matches = ranked(left, right, new Set(work.ids), new Set(tracks.filter(i => DATA[i]).map(i => facts(i).artist)),
       target(bpm,10), target(energy,.25), options, 5, mode === 'bridge');
-    if (mode !== 'bridge') {
-      // Leave a place for a musical connection even when its tempo is a long way off.
-      const linked = [...pairings(left,right).keys()].find(i => !has(i) && options.includes(i));
-      if (linked != null && !matches.includes(linked)) matches.splice(1,0,linked);
-    }
     return matches;
   }
   function candidates() {
@@ -297,20 +355,22 @@ labViews.studio = function (host, seed, s, X) {
       const neighbour = DATA[left] || DATA[right], sameCrate = neighbour && DATA[i].c.find(c => neighbour.c.includes(c));
       const shared = sameCrate && mode !== 'search' ? ' · ' + E(sameCrate) : '';
       const queue = [left, i, right].filter(k => k != null);
-      const cue = cues.get(i);
-      const reason = cue ? '<p class="ws-reason"><b>' + E(cue.label) + '</b> ' + E(cue.note) + '</p>' : '';
+      const cue = mode==='search'?null:cues.get(i)||pairReason(left,i)||pairReason(right,i);
+      const reason = cue ? '<p class="ws-reason"><b>' + (cue.key?wikiToWeb(i,cue.key,cue.label):E(cue.label)) + '</b> ' +
+        (cue.i!=null?'With '+E(DATA[cue.i].t)+' · ':'') + E(cue.note) + '</p>' : '';
       return '<article class="ws-choice">' + X.cover(i,42) + '<div class="ws-name">' + X.track(i) + '<span>' + X.artist(i) + '</span>' +
         '<small>' + info(i) + shared + '</small>' + (deltas.length ? '<small class="ws-jump">' + deltas.join(' · ') + '</small>' : '') +
         '</div><div class="ws-offer">' + X.play(i) + btn('accept', act, ix(i)) + '</div>' + reason +
         (queue.length > 1 && queue.every(playable) && mode !== 'search' ? btn('audition', 'Play in sequence', ix(i)) : '') + '</article>';
     }).join('') || '<p class="ws-hint">' + (mode === 'search' ? 'No other matches. Try an artist, track or album.' :
-      mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
+      blend==='tight'?'No fit within 3 BPM of each neighbour. Try Balanced or change the pool.':mode === 'bridge' ? 'No track in this pool reduces both tempo steps. Try a wider pool.' : 'No more suggestions here. Try another pool or search the archive.') + '</p>';
   }
 
   function inspector() {
     const current = list()[selected], t = DATA[current], n = selected + 1;
     const prev = list()[selected-1], d = gap(prev, current), canBridge = d != null && Math.abs(d) > .1;
     if ((mode === 'bridge' && !canBridge) || (mode === 'swap' && pinned(selected))) mode = 'after';
+    const connection=pairReason(prev,current);
     const tabs = [['after','Insert after'], ['swap','Swap'], ['bridge','Bridge in']];
     const summary = mode === 'swap' ? 'Alternatives for track ' + n + ', scored against its neighbours.' :
       mode === 'bridge' ? 'Each suggestion makes both tempo steps smaller than the original ' + changeText(prev,current) + ' jump.' :
@@ -322,6 +382,7 @@ labViews.studio = function (host, seed, s, X) {
         '<div class="ws-meta">' + X.link('wiki', current, 'Track guide') + X.record(current) + X.pick(current) + '</div>' +
         (selected && DATA[prev] ? '<div class="ws-delta">From ' + E(primary(DATA[prev])) + ' · ' + changeText(prev,current) +
           (d == null ? ' · Check by ear' : Math.abs(d)>6 ? ' · Check the change' : '') + '</div>' : '') +
+        (connection?'<p class="ws-why">'+(connection.key?wikiToWeb(current,connection.key,connection.label):E(connection.label))+' · '+E(connection.note)+'</p>':'')+
         '<div class="ws-tabs" role="group" aria-label="Try a change">' + tabs.map(([k, label]) =>
           btn('mode', label, 'data-mode="' + k + '" aria-pressed="' + (mode === k) + '"' +
             (k === 'swap' && pinned(selected) || k === 'bridge' && !canBridge ? ' disabled' : ''),
@@ -343,8 +404,10 @@ labViews.studio = function (host, seed, s, X) {
     const jumps = tracks.map((i, j) => [j, gap(tracks[j-1], i)]).filter(pair => pair[1] != null && Math.abs(pair[1])>6);
     jumps.sort((a,b) => Math.abs(b[1])-Math.abs(a[1]));
     const unknown = tracks.filter(i => !bpm(i)).length, available = tracks.filter(playable).length;
-    const poolNames = {all:'Whole archive',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
+    const poolNames = {all:'Whole archive',vinyl:'On vinyl',list:'Current list · ' + fmt(archiveList().length),picks:'Picks · ' + fmt(picks().length)};
     const opts = (obj,val) => Object.entries(obj).map(([k,label]) => '<option value="' + k + '"' + (k===val ? ' selected' : '') + '>' + E(label) + '</option>').join('');
+    const playlists=playlistNames.length?'<optgroup label="Your playlists">'+playlistNames.map((name,k)=>
+      '<option value="pl'+k+'"'+(pool==='pl'+k?' selected':'')+'>'+E(name)+'</option>').join('')+'</optgroup>':'';
     const timer = times.length ? time(times.reduce((sum,x)=>sum+x,0)) + (times.length===n ? ' total' : ' across ' + times.length + ' of ' + n + ' timed tracks') : '';
     const sleeves = !n ? archiveList().slice(0,100).map(t=>resolve(trackKey(t))).filter(i=>DATA[i] && X.art(i)).slice(0,4) : [];
     const useSeed = DATA[seed] && !has(seed);
@@ -364,6 +427,8 @@ labViews.studio = function (host, seed, s, X) {
         (usePicks ? btn('picks','+ Add picks (' + picks().filter(i => !has(i)).length + ')') : '') +
         (useDraft ? btn('draft','+ Add current draft (' + draft().filter(i => !has(i)).length + ')') : '') + '</div>' : '') +
       (missing ? '<p class="ws-warn">Some tracks are unavailable in this archive. Their places are kept.</p>' : '') +
+      (activePlaylist()?'<p class="ws-hint ws-pool">Choosing from '+X.jump('playlist',activePlaylist(),activePlaylist())+
+        '. '+(n?'Build uses this playlist around your opener and pins.':'Pick an opener, then build the set from this playlist.')+' Search still covers the whole archive.</p>':'')+
       '<div class="ws-grid"><div class="ws-main">' +
       (n ? '<div class="ws-summary"><strong>' + plural(n,'track') + '</strong>' +
         (timer ? '<span>' + timer + '</span>' : '') +
@@ -376,8 +441,12 @@ labViews.studio = function (host, seed, s, X) {
         '<p>This working set is separate from your set builder draft.</p></div>') +
       '<div class="ws-plan"><label>Shape<select data-field="direction">' + opts(directions,work.direction) + '</select></label>' +
       '<label>Tracks<input data-field="count" type="number" min="2" max="32" value="' + work.count + '"></label>' +
-      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + '</select></label>' +
+      '<label>Draw from<select data-field="pool">' + opts(poolNames,pool) + playlists + '</select></label>' +
       btn('build', n > 1 ? 'Rebuild' : 'Build set', !n || missing ? 'disabled' : '') + '</div>' +
+      '<div class="ws-blends" role="group" aria-label="How to select tracks">'+Object.entries(blends).map(([k,v])=>
+        btn('blend',v,'data-blend="'+k+'" aria-pressed="'+(k===blend)+'"')).join('')+'</div>'+
+      '<p class="ws-hint">'+(blend==='tight'?'Up to 3 BPM either side. Check estimated tempos by ear.':blend==='credits'?
+        'Give more weight to shared players, writers, bands and versions.':'Balance tempo, energy and feel with your playlists and the credits.')+'</p>'+
       '<p class="ws-hint">Build keeps the opener and pinned tracks in place. Other slots are filled with suggestions. You can undo.</p>' +
       (n ? '<div class="ws-orderhead"><h3>Running order</h3>' + (jumps.length ?
         btn('jump','Check biggest jump · ' + changeText(tracks[jumps[0][0]-1],tracks[jumps[0][0]]), ix(jumps[0][0])) : '<small>Drag or use ↑ ↓ to reorder</small>') +
@@ -430,6 +499,9 @@ labViews.studio = function (host, seed, s, X) {
     }
     const act = b.dataset.ws, i = +b.dataset.idx;
     if (act === 'select' || act === 'jump') select(i, act === 'jump' ? 'bridge' : 'after');
+    if (act === 'blend') {
+      s.blend=blend=b.dataset.blend;draw();$('[data-blend="'+blend+'"]',host)?.focus({preventScroll:true});return;
+    }
     if (act === 'mode') select(selected, b.dataset.mode);
     if (act === 'order') $('.ws-orderhead',host)?.scrollIntoView({block:'start'});
     if (act === 'undo') historyStep(undo,redo,'Change undone');
@@ -506,7 +578,10 @@ labViews.studio = function (host, seed, s, X) {
       e.target.value = work.count;
     }
     if (field === 'direction') work.direction = e.target.value;
-    if (field === 'pool') pool = e.target.value;
+    if (field === 'pool'){
+      s.studioPool=pool=e.target.value;
+      query='';mode='after';draw();$('[data-field=pool]',host)?.focus({preventScroll:true});return;
+    }
     save(); candidates();
   }
   function startDrag(e) {
@@ -546,7 +621,9 @@ labViews.studio = function (host, seed, s, X) {
   for (const k in handlers) host.addEventListener(k, handlers[k]);
   const routeIds=Array.isArray(s.o?.route)?s.o.route.map(resolve).filter(i=>DATA[i]):[];
   const source = s.o?.source, start = source==='route'?routeIds:source === 'picks' ? picks() : source === 'draft' ? draft() : DATA[seed] ? [seed] : [];
-  if (!work.ids.length && start.length && start.length <= MAX) addMany(start,true);
+  const incoming=!s.studioVisited&&start.length&&start.length<=MAX;
+  s.studioVisited=true;
+  if (!work.ids.length && incoming) addMany(start,true);
   else draw();
   doc.addEventListener('wiki-picks',draw);
   return () => { doc.removeEventListener('wiki-picks',draw); clearTimeout(timer); for (const k in handlers) host.removeEventListener(k, handlers[k]); };

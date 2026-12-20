@@ -1224,10 +1224,12 @@ function _renderTransitions(){
     recentArtists[a]=(recentArtists[a]||0)+1;
   });
   /* Score every track */
+  const affinity=window.archiveMixAffinity?.(last);
   var scored=DATA.map(function(t){
     if(inSet.has(t.a+'|'+t.t))return null;
     if(!t.sid||t.sid.length!==22)return null;/* must be playable */
-    var s=0;
+    var s=affinity?affinity(t):0;
+    if(s===-Infinity)return null;
     /* BPM proximity — tightest weight, DJs care most about this */
     if(lastBpm>0&&t.tp>0){
       var diff=Math.abs(t.tp-lastBpm);
@@ -1340,9 +1342,11 @@ function findSimilarTracks(seed,count){
   const seedBpm=seed.tp||0;const seedE=seed.e;const seedV=seed.v;const seedD=seed.d;
   const seedTags=new Set(seed.tags||[]);const seedGenres=seed.g?seed.g.toLowerCase().split(',').map(g=>g.trim()):[];
   const seedCrates=new Set(seed.c||[]);
+  const affinity=window.archiveMixAffinity?.(seed);
   return DATA.map(t=>{
     if(t.a===seed.a&&t.t===seed.t)return null;
-    let s=0;
+    let s=affinity?affinity(t):0;
+    if(s===-Infinity)return null;
     /* BPM proximity */
     if(seedBpm>0&&t.tp>0){const diff=Math.abs(t.tp-seedBpm);if(diff<=3)s+=4;else if(diff<=8)s+=2;else if(diff<=15)s+=0.5;else s-=2}
     /* Energy/valence/dance proximity */
@@ -1501,9 +1505,11 @@ function buildSetFrom(seed){
   /* Seed era — use release year (may be string or int), fall back to da (YYYYMM) */
   const seedYear=parseInt(seed.r)>1900?parseInt(seed.r):(seed.da?Math.floor(seed.da/100):2020);
   const used=new Set([seed.a+'|'+seed.t]);
+  const affinity=window.archiveMixAffinity?.(seed);
   const scored=pool.map(t=>{
     if(t.a===seed.a&&t.t===seed.t)return null;if(t.tp<=0)return null;
-    let s=0;
+    let s=affinity?affinity(t):0;
+    if(s===-Infinity)return null;
     /* Genre matching — strongest signal, weighted by artist profile */
     if(t.g){const tg=t.g.toLowerCase();Object.keys(sg).forEach(g=>{if(tg.includes(g))s+=sg[g]*6})}
     /* Tag matching — strong signal */
@@ -2486,6 +2492,7 @@ function _findNextForMix(cur,used,usedSids){
   var seedCrates=new Set(cur.c||[]);
   var usedArtists=new Set();
   djSet.forEach(function(t){usedArtists.add(t.a.split(';')[0].toLowerCase())});
+  const affinity=window.archiveMixAffinity?.(cur);
   var candidates=[];
   for(var i=0;i<DATA.length;i++){
     var t=DATA[i];
@@ -2495,7 +2502,8 @@ function _findNextForMix(cur,used,usedSids){
     if(t.tp<=0)continue;
     /* Artist diversity — no repeats in a 12-track mix */
     if(usedArtists.has(t.a.split(';')[0].toLowerCase()))continue;
-    var s=0;
+    var s=affinity?affinity(t):0;
+    if(s===-Infinity)continue;
     /* BPM: tight window */
     if(cur.tp>0){var diff=Math.abs(t.tp-cur.tp);if(diff<=5)s+=5;else if(diff<=12)s+=2;else if(diff<=20)s+=0;else continue}
     /* Energy/vibe proximity */
@@ -7388,7 +7396,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js?v=589f04fe76"></script>
 <script src="music-home.js?v=9f166e2cfd"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=7f877d1fd0"><script src="refresh.js?v=32891761a5"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=e0fb1d7797"><script src="refresh.js?v=d7c1e39384"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>
