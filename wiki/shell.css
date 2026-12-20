@@ -44,19 +44,24 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
 .wk-pitems>.wk-button{margin:0 0 12px}
 .wk-shell :focus-visible,.wk-dialog :focus-visible,.wk-doors :focus-visible{outline:2px solid var(--wk-accent);outline-offset:2px}
 @media(max-width:1150px){body .music-nav a.wk-studio-nav{display:none!important}.wk-bar nav button{padding:9px}.wk-bar{gap:10px}}
-@media(max-width:1240px){
+@media(max-width:1320px){
  .wk-bar{flex-wrap:wrap;gap:6px 10px;padding:9px 0;margin-bottom:18px;position:relative}
- .wk-bar nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(9,auto)}
+ .wk-bar nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(10,auto)}
  .wk-bar nav button{font-size:13px;padding:6px 4px}
  .wk-search{max-width:none;position:static}
  #wk-hits{left:0;top:52px;width:100%;z-index:2}
  .wk-search input,.wk-dialog textarea,.wk-dialog input{font-size:16px}
  .wk-icon{width:40px;height:40px;min-width:40px}
 }
-@media(max-width:820px){
+@media(max-width:900px){
  .wk-bar nav{grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
  .wk-bar nav button{grid-column:span 4;padding:6px 2px;font-size:13px}
  .wk-bar nav button{min-height:34px;line-height:1.1}
+ .wk-bar nav button:nth-child(-n+4){grid-column:span 3}
+ .wk-bar nav button[data-wk-open="links"]{font-size:0}
+ .wk-bar nav button[data-wk-open="links"]::after{content:"Paths";font-size:13px}
+ .wk-bar nav button[data-wk-open="mine"]{font-size:0}
+ .wk-bar nav button[data-wk-open="mine"]::after{content:"History";font-size:13px}
  .wk-bar nav button[data-wk-open="parallel"]{font-size:0}
  .wk-bar nav button[data-wk-open="parallel"]::after{content:"Universes";font-size:13px}
  .wk-search input{padding:10px 9px}

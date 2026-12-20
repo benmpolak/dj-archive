@@ -2,7 +2,8 @@
    credit into a part on a particular song or add a missing album track. */
 var digCache;
 function wikiDigIndex() {
-  if (digCache && digCache.notes===NOTES) return digCache;
+  if (digCache && digCache.notes===NOTES && digCache.extra.raw===wikiExtra) return digCache;
+  const extra=wikiCrosswalk();
   const people=new Map(), rows=DATA.map(()=>new Map()), albumKeys=new Map();
   const raw=NOTES?.raw?.notes||{}, seen=new Set(), clashes=new Set();
   const verified=new Map(wikiVerifiedCredits.map(row=>[row[0],row]));
@@ -30,7 +31,7 @@ function wikiDigIndex() {
       if(alias && NOTES?.people[alias]){k=alias;name=NOTES.people[alias].name;}
       if(!k || /^(?:various(?: artists)?|unknown(?: artist)?|anonymous|uncredited|traditional|public domain|va|none)$/.test(k))return;
       // Don't guess which Jones, J. Smith, or anonymised writer is meant.
-      if (scope!=='Artist' && ((!Array.isArray(source) && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
+      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
       const person=people.get(k)||{name,on:new Map()};
       people.set(k,person);
       let entry=rows[i].get(k);
@@ -44,14 +45,15 @@ function wikiDigIndex() {
     }
     function scan(credits,scope,source) {
       for(const [role,list] of credits||[]) {
-        if (NONMUSIC.test(role)||/reissue|compil|presented by|supervis|research|publis|thanks|translat|interview|sélection/i.test(role))continue;
-        for (const name of creditNames(list)) add(name,role,scope,source);
+        if ((NONMUSIC.test(role)&&!/^remix(?:er)?$/i.test(role))||/reissue|compil|presented by|supervis|research|publis|thanks|translat|interview|sélection/i.test(role))continue;
+        for (const name of source?.url?list:creditNames(list)) add(name,role,scope,source);
       }
     }
     for (const name of names(t.a)) add(name,'Artist','Artist',null);
     const checked=verified.get(t.sid);
     const proven=checked && checked[1]===t.t && checked[2]===t.a;
     if (proven) scan(checked[5],'Track',checked);
+    for(const [source,cr] of extra.additions.get(i)||[])scan(cr,source.scope,source);
     if (!note || excluded.has(i) || clashes.has(t.sid) && !t.did) return;
     const exact=title && title===String(t.t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
     if(exact && !proven){
@@ -80,7 +82,7 @@ function wikiDigIndex() {
     const i=sidIndex()[sid];
     if(DATA[i] && !clashes.has(sid))stories.set(i,note);
   }
-  return digCache={notes:NOTES,people,rows,stories,clashes,excluded};
+  return digCache={notes:NOTES,people,rows,stories,clashes,excluded,extra};
 }
 
 labViews.dig=function(host,seed,s,X){
@@ -100,6 +102,7 @@ labViews.dig=function(host,seed,s,X){
     return entry.parts.map(p=>{
       if(p.scope==='Artist')return '<span>Artist</span>';
       if (Array.isArray(p.source))return '<span>'+out(p.source[3],'Track · '+p.source[4])+' · '+E(badge(p))+'</span>';
+      if(p.source?.url)return '<span>'+crossSource(p.source.url,p.scope+' · '+p.source.label)+' · '+E(badge(p))+'</span>';
       const id=source(p.source);
       const label=/^\d+$/.test(id)?out('https://www.discogs.com/release/'+id,p.scope):E(p.scope);
       return '<span>'+label+' · '+E(badge(p))+'</span>';
@@ -150,8 +153,8 @@ labViews.dig=function(host,seed,s,X){
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
   host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
-    aside()+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
-    X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
+    aside()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
+    wikiToWeb(seed,'','See the network')+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));
@@ -195,7 +198,7 @@ labViews.dig=function(host,seed,s,X){
     const playable=selection.filter(i=>isSp(DATA[i]));
     q('.da-results').innerHTML='<div class="da-lead"><div><h3>'+(artistIndex()[via.key]||NOTES?.people[via.key]?X.jump('person',via.name,via.name):E(via.name))+'</h3>'+
       '<div class="da-proof"><span>On this record</span>'+proof(via)+'</div></div><div class="da-actions">'+
-      (playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
+      wikiToWeb(seed,st.via,'Map '+via.name+' →')+(playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
       '<button class="wk-button primary" data-da-set="group">Open '+selection.length+' in Set studio</button></div></div>'+
       '<div class="da-count">Also in your archive · '+fmt(list.length)+(list.length===1?' track':' tracks')+'</div>'+
       (kinds.length>1?'<div class="da-filters">'+kinds.map(([kind,items])=>'<button type="button" data-da-kind="'+kind+

@@ -1,8 +1,9 @@
 /* Music wiki. This lives inside the archive's room controller. */
 var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
-function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig)$/.test(kind); }
+function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web)$/.test(kind); }
 function wikiTitle(s) {
-  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology'}[s.t];
+  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
+  if(s.t==='web'&&s.v.includes('~'))return name+' · '+s.v.split('~')[1];
   if(s.t==='parallel')return name+(/^\d{4}$/.test(s.v)?' · '+s.v:'');
   var i = trackIdx(s.v.split('~')[0]);
   return name + (DATA[i] && s.t !== 'studio' ? ' · ' + DATA[i].t : '');
@@ -159,6 +160,7 @@ var wikiApi = (function () {
 })();
 function wikiSeed(s) {
   if(s.t==='parallel' && (s.v==='all'||s.v.startsWith('first-')||/^\d{4}$/.test(s.v)))return -1;
+  if(s.t==='web' && trackIdx(s.v.split('~')[0])<0)return sidIndex()['5J5OBEBN7EIbwI6zvqfquG']??0;
   if(s.t==='dig' && (s.v==='all'||trackIdx(s.v)<0))return sidIndex()['5J5OBEBN7EIbwI6zvqfquG']??0;
   const arg=s.v.split('~')[0], idx=/^\d+$/.test(arg)?+arg:trackIdx(arg);
   if (DATA[idx]) return idx;
@@ -167,9 +169,9 @@ function wikiSeed(s) {
 }
 function mountWiki(s) {
   const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
-  if (to) s.o=Object.assign({},s.o,{to:trackIdx(to)});
+  if (to && s.t==='links') s.o=Object.assign({},s.o,{to:trackIdx(to)});
   if (i>=0) wikiLast=i;
-  const tabs=[['wiki','Discover'],['mine','My history'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
+  const tabs=[['wiki','Discover'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
   room.classList.add('wk-active'); room.classList.remove('rf-tinted');
   roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
     tabs.filter(([kind])=>labViews[kind]).map(([kind,text])=>'<button type="button" data-wk-open="'+kind+'" data-idx="'+(kind==='studio'||kind==='parallel'?-1:wikiLast)+'"'+(s.t===kind?' aria-current="page"':'')+'>'+text+'</button>').join('')+
@@ -183,7 +185,7 @@ function mountWiki(s) {
       [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
     const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
     hits.hidden=false; input.setAttribute('aria-expanded','true');
-    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
+    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel|web)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
     hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
   }
   input.oninput=search; input.onfocus=search;
@@ -213,7 +215,7 @@ function wikiDoors(s) {
   if (i==null) return;
   const X=wikiApi;
   const dig=s.t==='artist'?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>':X.link('dig',i,'Record Archaeology');
-  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
+  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+wikiToWeb(i,s.t==='artist'?norm(s.v):'','Network')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');

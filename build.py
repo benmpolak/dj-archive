@@ -14,11 +14,15 @@ def assemble_wiki():
         target = ROOT / ('refresh.' + ext)
         source = target.read_text()
         begin, end = '/* BEGIN MUSIC WIKI (generated from wiki/) */', '/* END MUSIC WIKI */'
-        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network', 'parallel', 'scan', 'dig']
+        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network', 'parallel', 'scan', 'dig', 'web', 'threads']
         if ext == 'js':
-            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'sphere', 'stories', 'credits', 'lookup'])
+            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'sphere', 'stories', 'credits', 'lookup', 'lineage'])
         parts = [(ROOT / 'wiki' / (module + '.' + ext)).read_text().rstrip() for module in modules]
         body = '\n\n'.join([begin, *parts, end])
+        if ext == 'js':
+            graph = ROOT / 'wiki' / 'constellation.json'
+            rev = hashlib.sha256(graph.read_bytes()).hexdigest()[:12]
+            body = body.replace('__CREDITS_REV__', rev)
         if source.count(begin) != 1 or source.count(end) != 1:
             raise RuntimeError('Missing wiki markers in ' + target.name)
         updated = source[:source.index(begin)] + body + source[source.index(end) + len(end):]

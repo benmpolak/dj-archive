@@ -4,7 +4,7 @@ const path = require('node:path'), assert = require('node:assert/strict');
 const root = process.env.ARCHIVE_REVIEW_ROOT || path.resolve(__dirname,'..');
 const base = 'https://archive.test';
 const files = new Set(['index.html','music-home.css','music-home.js','music-core.js','refresh.js','refresh.css',
-  'sleeve-notes.json','guest-art.json','discogs-covers.json','sleeves.json','add-ledger.json',
+  'wiki/constellation.json','sleeve-notes.json','guest-art.json','discogs-covers.json','sleeves.json','add-ledger.json',
   'enrichment/discogs-connections.json','enrichment/discogs-artists.json','vinyl-records.json']);
 async function run(browser,width) {
   const page = await browser.newPage({viewport:{width,height:860},reducedMotion:'reduce'});

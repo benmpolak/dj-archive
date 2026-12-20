@@ -1435,7 +1435,7 @@
     displayedFloor = null;
     roomBody.innerHTML = '<p class="rf-loading">Pulling the sleeve…</p>';
     paintCrumbs();
-    return Promise.all([loadNotes(), /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week' || isWiki(s.t)) ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), isWiki(s.t) ? loadArt() : null, isWiki(s.t) || /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
+    return Promise.all([loadNotes(), /^(web|dig|links)$/.test(s.t)?loadWikiExtra():null, /^(shop|flip)$/.test(s.t) ? loadShelfCredits() : null, (s.t === 'day' || s.t === 'week' || isWiki(s.t)) ? loadOtd() : null, s.t === 'artist' ? loadGigs() : null, loadBought(), isWiki(s.t) ? loadArt() : null, isWiki(s.t) || /^(track|artist|record|playlist|drift|lyear|index)$/.test(s.t) ? loadLedger() : null]).then(function () {
       if (current !== s) return;
       pageRecs = [];
       if (isWiki(s.t)) return mountWiki(s);
@@ -1457,7 +1457,7 @@
   function label(e) { if (isWiki(e.t)) return wikiTitle(e); if(e.t === "take") return "The long take"; if (e.t === 'wall') { var featured = sleeveWallCache && sleeveWallCache.byId.get(String(e.v)); if (featured && String(featured.al).length < 4) return featured.a + ' · ' + featured.al; return featured ? featured.al : 'The sleeve wall'; } if (e.t === 'deck') return 'On the deck'; if (e.t === 'jacket') return 'Sleeve notes'; if (e.t === 'shop' && e.v !== 'all' && floorWalls && floorWalls[e.v]) return floorWalls[e.v]; if (e.t === 'day') return dayLabel(e.v); if (e.t === 'week') return 'Week of ' + dayLabel(e.v); if (e.t === 'month') return 'Your ' + MONL[+e.v - 1] + 's'; if (e.t === 'season') return 'Your ' + e.v + 's'; if (e.t === 'lyear') return 'Your ' + e.v; if (e.t === 'remember') return 'Remember these?'; if (e.t === 'drift') return 'Taste drift'; if (e.t === 'issues') return 'Your years'; if (e.t === 'start') return 'Start here'; if (e.t === 'contents') return 'Contents'; if (e.t === 'flip') return e.v && e.v !== 'all' ? e.v + ' bin' : 'Flip the crate'; if (e.t === 'shop') return 'The shop floor'; if (e.t === 'index') return ((IDX || {})[e.v] || ['Browse'])[0]; if (e.t === 'night') return (NIGHT && NIGHT.built && NIGHT.built.name) || 'Build a night'; if (e.t === 'track') { var tk = DATA[trackIdx(e.v)]; return tk ? tk.t : 'Track'; } return e.t === 'record' ? e.v.split('|')[0] : e.v; }
   function paintCrumbs() {
     var path = stack;
-    var KIND = { parallel: 'Years', dig: 'Credits', artist: 'Artist', record: 'Record', person: 'Credits', label: 'Label', year: 'Released', track: 'Track', playlist: 'Playlist', crate: 'Crate', lyear: 'Your year', day: 'Day', week: 'Week', month: 'Month', season: 'Season', drift: 'Chart', issues: 'Your years', index: 'Browse', remember: 'Remember', night: 'Plan', wall: 'Wall', flip: 'Shelf', shop: 'Shelf' };
+    var KIND = { web: 'Network', parallel: 'Years', dig: 'Credits', artist: 'Artist', record: 'Record', person: 'Credits', label: 'Label', year: 'Released', track: 'Track', playlist: 'Playlist', crate: 'Crate', lyear: 'Your year', day: 'Day', week: 'Week', month: 'Month', season: 'Season', drift: 'Chart', issues: 'Your years', index: 'Browse', remember: 'Remember', night: 'Plan', wall: 'Wall', flip: 'Shelf', shop: 'Shelf' };
     crumbs.innerHTML = '<a href="#" class="rf-c rf-c-list" title="Back to the list">List</a>' + path.map(function (c, i) {
       var k = KIND[c.t] ? '<i class="rf-ck">' + KIND[c.t] + '</i>' : '';
       return '<span class="rf-cs' + (i > pos ? ' is-ahead' : '') + '">/</span>' + (i === pos ? '<span class="rf-c is-on" aria-current="page">' + k + E(label(c)) + '</span>' : '<a href="#" class="rf-c' + (i > pos ? ' is-ahead' : '') + '" data-pos="' + i + '" title="' + (i > pos ? 'Forward to ' : 'Back to ') + E(label(c)) + '">' + k + E(label(c)) + '</a>');
@@ -7090,9 +7090,10 @@
 
 /* Music wiki. This lives inside the archive's room controller. */
 var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
-function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig)$/.test(kind); }
+function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web)$/.test(kind); }
 function wikiTitle(s) {
-  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology'}[s.t];
+  var name = {wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
+  if(s.t==='web'&&s.v.includes('~'))return name+' · '+s.v.split('~')[1];
   if(s.t==='parallel')return name+(/^\d{4}$/.test(s.v)?' · '+s.v:'');
   var i = trackIdx(s.v.split('~')[0]);
   return name + (DATA[i] && s.t !== 'studio' ? ' · ' + DATA[i].t : '');
@@ -7249,6 +7250,7 @@ var wikiApi = (function () {
 })();
 function wikiSeed(s) {
   if(s.t==='parallel' && (s.v==='all'||s.v.startsWith('first-')||/^\d{4}$/.test(s.v)))return -1;
+  if(s.t==='web' && trackIdx(s.v.split('~')[0])<0)return sidIndex()['5J5OBEBN7EIbwI6zvqfquG']??0;
   if(s.t==='dig' && (s.v==='all'||trackIdx(s.v)<0))return sidIndex()['5J5OBEBN7EIbwI6zvqfquG']??0;
   const arg=s.v.split('~')[0], idx=/^\d+$/.test(arg)?+arg:trackIdx(arg);
   if (DATA[idx]) return idx;
@@ -7257,9 +7259,9 @@ function wikiSeed(s) {
 }
 function mountWiki(s) {
   const X=wikiApi, i=wikiSeed(s), to=s.v.split('~')[1];
-  if (to) s.o=Object.assign({},s.o,{to:trackIdx(to)});
+  if (to && s.t==='links') s.o=Object.assign({},s.o,{to:trackIdx(to)});
   if (i>=0) wikiLast=i;
-  const tabs=[['wiki','Discover'],['mine','My history'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
+  const tabs=[['wiki','Discover'],['mine','My history'],['web','Network'],['links','Connections'],['ear','By ear'],['finds','Finds'],['globe','Globe'],['parallel','Parallel Universes'],['dig','Archaeology'],['studio','Set studio']];
   room.classList.add('wk-active'); room.classList.remove('rf-tinted');
   roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar"><nav aria-label="Music wiki">'+
     tabs.filter(([kind])=>labViews[kind]).map(([kind,text])=>'<button type="button" data-wk-open="'+kind+'" data-idx="'+(kind==='studio'||kind==='parallel'?-1:wikiLast)+'"'+(s.t===kind?' aria-current="page"':'')+'>'+text+'</button>').join('')+
@@ -7273,7 +7275,7 @@ function mountWiki(s) {
       [['records','Sleeve notes'],['walk','Artists and players'],['labels','Labels'],['playlists','Playlists'],['crates','Crates']].map(([v,n])=>({v,n,t:'index'}));
     const results=pages.map(item=>'<button type="button" data-go="'+(item.t==='crate'?'cratepage':item.t)+'" data-v="'+E(item.v)+'"><span class="wk-kind">'+E(SGKIND[item.t])+'</span><span>'+E(item.n)+'</span></button>').join('');
     hits.hidden=false; input.setAttribute('aria-expanded','true');
-    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
+    const tracks=ids.map(j=>'<button type="button" data-wk-open="'+(/^(links|mine|ear|finds|globe|dig|parallel|web)$/.test(s.t)?s.t:'wiki')+'" data-idx="'+j+'">'+X.cover(j,40)+'<span>'+E(DATA[j].t)+'<small>'+E(primary(DATA[j]))+' · '+E(DATA[j].al)+'</small></span></button>').join('');
     hits.innerHTML=(results+tracks)||'<p>No results. Try a title, artist or label.</p>';
   }
   input.oninput=search; input.onfocus=search;
@@ -7303,7 +7305,7 @@ function wikiDoors(s) {
   if (i==null) return;
   const X=wikiApi;
   const dig=s.t==='artist'?'<button class="wk-link da-door" data-wk-open="dig" data-idx="'+i+'" data-via="'+E(norm(s.v))+'">Follow '+E(s.v)+'’s credits</button>':X.link('dig',i,'Record Archaeology');
-  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
+  actions.insertAdjacentHTML('afterend','<div class="wk-doors"><div class="wk-kicker">Music wiki'+(s.t!=='track'?' · '+E(DATA[i].t):'')+'</div><div>'+X.link('wiki',i,'Discover')+X.link('mine',i,'My history')+wikiToWeb(i,s.t==='artist'?norm(s.v):'','Network')+X.link('links',i,'Connections')+dig+X.link('parallel',i,'Parallel Universes')+X.pick(i)+wikiTrayButton()+'</div></div>');
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');
@@ -7859,9 +7861,15 @@ labViews.links = function(host, seed, s, X) {
       // Use the same song-specific sources as Record Archaeology. Never
       // give every mix a credit whose key dropped a version suffix.
       for(const e of dig.rows[i].values())for(const p of e.parts){
+        if(/sleeve/i.test(p.scope)&&p.source?.url){
+          for(const role of p.roles)if(rolePriority(role)<=5)person(rec,e.name,role,i,false,false,p.source);
+        }
         if(!/track/i.test(p.scope))continue;
         for(const role of p.roles)if(rolePriority(role)<=5 || /^remix/i.test(role))
           person(rec,e.name,role,i,true,p.scope==='Original track',p.source);
+      }
+      for(const label of dig.extra.imprints.get(i)||[]){
+        if(label.k.length>=3)member(rec,'label',label.k,label.name,{i,cat:label.cat,rank:2,source:{url:label.url,label:label.type}});
       }
       plOf(t).forEach(([name,date])=>member(rec,'playlist',name,name,{i,date,rank:0}));
     });
@@ -7899,6 +7907,13 @@ labViews.links = function(host, seed, s, X) {
         });
       });
     });
+    // Two specific saved tracks, connected by a source. Keep the exact
+    // endpoints even when the surrounding path is displayed at album level.
+    dig.extra.series.forEach((edge,n)=>{
+      const a=byTrack[edge.i],b=byTrack[edge.j];
+      if(a===b||!a||!b)return;
+      for(const i of [edge.i,edge.j])member(byTrack[i],'song',String(n),edge.kind,{i,rank:-1,edge,cue:true});
+    });
     records.forEach(rec=>{
       rec.groups = rec.groups.filter(g=>g.entries.size>1);
       // Break equal-distance ties in favour of the record's own artist.
@@ -7909,7 +7924,7 @@ labViews.links = function(host, seed, s, X) {
     return {byTrack,notes:NOTES,ledger:LEDGER};
   }
   let index = labViews.links.cache;
-  if (!index || index.notes!==NOTES || index.ledger!==LEDGER) index = labViews.links.cache = buildIndex();
+  if (!index || index.notes!==NOTES || index.ledger!==LEDGER || index.rawNetwork!==wikiExtra) index = labViews.links.cache = Object.assign(buildIndex(),{rawNetwork:wikiExtra});
   const byTrack = index.byTrack;
   const examples = [
     ['0sCeNwt8xRCMR4NhKpMyBe','65a0UfvZLC3awOCB9ZlmbV'],
@@ -7953,7 +7968,7 @@ labViews.links = function(host, seed, s, X) {
     });
   }
   function groupsOf(rec) {return (extraGroups.get(rec)||[]).concat(rec.groups);}
-  const costs = {mine:1,ear:2,music:2,label:7,place:9,playlist:13};
+  const costs = {song:2,mine:1,ear:2,music:2,label:7,place:9,playlist:13};
   const modes = {music:'Artists & credits',label:'Include labels',playlist:'Include playlists',place:'Include places'};
   // Geography is opt-in. Playlist searches never broaden to city links.
   const eligible=(g,limit)=>(g.kind!=='place'||limit==='place') && costs[g.kind]<=costs[limit];
@@ -8023,10 +8038,10 @@ labViews.links = function(host, seed, s, X) {
       return (item.kind==='session'?'Recording session':'Artist origin')+' · '+E(item.name)+' · '+
         '<a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(item.url)+'">'+E(item.label)+' ↗</a>';
     }
-    if (g.kind==='label') return E(p.cat||'Label credit');
+    if (g.kind==='label') return E(p.cat||'Label credit')+(p.source?' · '+crossSource(p.source.url,p.source.label):'');
     let role = p.role==='Artist'?'Artist':p.role.replace(/^Written[- ]By$/i,'Writer').replace(/ By$/,'');
     const on = p.cue && (p.role!=='Artist' || norm(nameOf(rec.best))!==norm(g.name));
-    const citation=Array.isArray(p.source)?' · <a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(p.source[3])+'">'+E(p.source[4])+' ↗</a>':'';
+    const citation=p.source?.url?' · '+crossSource(p.source.url,p.source.label):Array.isArray(p.source)?' · <a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(p.source[3])+'">'+E(p.source[4])+' ↗</a>':'';
     return E(role)+(on?' on '+X.track(p.i):!p.cue?' · sleeve':'')+(p.original?' · original release':'')+citation;
   }
   function groupName(g,rec) {
@@ -8036,14 +8051,21 @@ labViews.links = function(host, seed, s, X) {
     }
     if (g.kind==='mine'||g.kind==='ear') return g.name;
     const kind=g.kind==='music'?(artistIndex()[norm(g.name)]?'artist':'person'):g.kind;
+    if(kind==='label' && !NOTES?.labels[norm(g.name)])return E(g.name);
     if (kind==='person' && !NOTES.people[norm(g.name)]) return E(g.name);
     return X.jump(kind,g.name,g.name);
   }
   function proof(g,a,b) {
+    if(g.kind==='song'){
+      const x=g.entries.get(a), y=g.entries.get(b), e=x.edge;
+      return '<div class="cx-proof"><span class="cx-type">Song</span><span class="cx-proof-name">'+
+        E(x.i===e.i?e.kind:e.inverse)+'</span><span class="cx-credit">'+X.track(x.i)+' → '+X.track(y.i)+
+        ' · '+crossSource(e.url,e.label)+(e.detail?'<span class="cx-note">'+E(e.detail)+'</span>':'')+'</span></div>';
+    }
     const p=evidence(g,a), q=evidence(g,b);
     const type={music:'Credit',label:'Label',playlist:'Playlist',place:'Place',mine:'Private',ear:'Listening note'}[g.kind];
     const follow=g.kind==='music' && index.byTrack[g.entries.get(a).i] && wikiDigIndex().rows[g.entries.get(a).i].has(norm(g.name)) ?
-      ' · <button class="cx-evidence" type="button" data-wk-open="dig" data-idx="'+g.entries.get(a).i+'" data-via="'+E(norm(g.name))+'">Follow this credit →</button>':'';
+      ' · '+wikiToWeb(g.entries.get(a).i,norm(g.name),'Map')+' · <button class="cx-evidence" type="button" data-wk-open="dig" data-idx="'+g.entries.get(a).i+'" data-via="'+E(norm(g.name))+'">Follow this credit →</button>':'';
     return '<div class="cx-proof"><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
       (p===q && g.kind==='music'?p+' on both':p+' <span aria-label="then">→</span> '+q)+
       ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+follow+'</span></div>';
@@ -8077,8 +8099,8 @@ labViews.links = function(host, seed, s, X) {
       }
       if (!match) continue;
       seen.add(match);
-      const i=match.best;
-      const hint={music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
+      const i=g.kind==='song'?g.entries.get(match).i:match.best;
+      const hint={song:'Song · ',music:'',label:'Label · ',playlist:'Playlist · ',place:'Place · ',mine:'',ear:''}[g.kind];
       choices.push(button('destination',art(i,46)+'<span><b>'+E(titleOf(i))+'</b><em>'+E(nameOf(i))+'</em><small>'+hint+E(g.name)+'</small></span><span aria-hidden="true">→</span>','','data-i="'+i+'"'));
       if (choices.length===4) break;
     }
@@ -10231,7 +10253,8 @@ function wikiScanner(host, X, onSelect, onText) {
    credit into a part on a particular song or add a missing album track. */
 var digCache;
 function wikiDigIndex() {
-  if (digCache && digCache.notes===NOTES) return digCache;
+  if (digCache && digCache.notes===NOTES && digCache.extra.raw===wikiExtra) return digCache;
+  const extra=wikiCrosswalk();
   const people=new Map(), rows=DATA.map(()=>new Map()), albumKeys=new Map();
   const raw=NOTES?.raw?.notes||{}, seen=new Set(), clashes=new Set();
   const verified=new Map(wikiVerifiedCredits.map(row=>[row[0],row]));
@@ -10259,7 +10282,7 @@ function wikiDigIndex() {
       if(alias && NOTES?.people[alias]){k=alias;name=NOTES.people[alias].name;}
       if(!k || /^(?:various(?: artists)?|unknown(?: artist)?|anonymous|uncredited|traditional|public domain|va|none)$/.test(k))return;
       // Don't guess which Jones, J. Smith, or anonymised writer is meant.
-      if (scope!=='Artist' && ((!Array.isArray(source) && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
+      if (scope!=='Artist' && ((!Array.isArray(source) && !source?.url && !nameTokens(name.toLowerCase())) || /^[a-z] /.test(k)) && !rows[i].has(k)) return;
       const person=people.get(k)||{name,on:new Map()};
       people.set(k,person);
       let entry=rows[i].get(k);
@@ -10273,14 +10296,15 @@ function wikiDigIndex() {
     }
     function scan(credits,scope,source) {
       for(const [role,list] of credits||[]) {
-        if (NONMUSIC.test(role)||/reissue|compil|presented by|supervis|research|publis|thanks|translat|interview|sélection/i.test(role))continue;
-        for (const name of creditNames(list)) add(name,role,scope,source);
+        if ((NONMUSIC.test(role)&&!/^remix(?:er)?$/i.test(role))||/reissue|compil|presented by|supervis|research|publis|thanks|translat|interview|sélection/i.test(role))continue;
+        for (const name of source?.url?list:creditNames(list)) add(name,role,scope,source);
       }
     }
     for (const name of names(t.a)) add(name,'Artist','Artist',null);
     const checked=verified.get(t.sid);
     const proven=checked && checked[1]===t.t && checked[2]===t.a;
     if (proven) scan(checked[5],'Track',checked);
+    for(const [source,cr] of extra.additions.get(i)||[])scan(cr,source.scope,source);
     if (!note || excluded.has(i) || clashes.has(t.sid) && !t.did) return;
     const exact=title && title===String(t.t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
     if(exact && !proven){
@@ -10309,7 +10333,7 @@ function wikiDigIndex() {
     const i=sidIndex()[sid];
     if(DATA[i] && !clashes.has(sid))stories.set(i,note);
   }
-  return digCache={notes:NOTES,people,rows,stories,clashes,excluded};
+  return digCache={notes:NOTES,people,rows,stories,clashes,excluded,extra};
 }
 
 labViews.dig=function(host,seed,s,X){
@@ -10329,6 +10353,7 @@ labViews.dig=function(host,seed,s,X){
     return entry.parts.map(p=>{
       if(p.scope==='Artist')return '<span>Artist</span>';
       if (Array.isArray(p.source))return '<span>'+out(p.source[3],'Track · '+p.source[4])+' · '+E(badge(p))+'</span>';
+      if(p.source?.url)return '<span>'+crossSource(p.source.url,p.scope+' · '+p.source.label)+' · '+E(badge(p))+'</span>';
       const id=source(p.source);
       const label=/^\d+$/.test(id)?out('https://www.discogs.com/release/'+id,p.scope):E(p.scope);
       return '<span>'+label+' · '+E(badge(p))+'</span>';
@@ -10379,8 +10404,8 @@ labViews.dig=function(host,seed,s,X){
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
   host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
-    aside()+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
-    X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
+    aside()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
+    wikiToWeb(seed,'','See the network')+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
   const lookup=wikiRecordLookup(q('.da-search'),X,index);
   const closeScan=wikiScanner(q('.da-scan'),X,i=>X.open('dig',i),text=>lookup.search(text));
@@ -10424,7 +10449,7 @@ labViews.dig=function(host,seed,s,X){
     const playable=selection.filter(i=>isSp(DATA[i]));
     q('.da-results').innerHTML='<div class="da-lead"><div><h3>'+(artistIndex()[via.key]||NOTES?.people[via.key]?X.jump('person',via.name,via.name):E(via.name))+'</h3>'+
       '<div class="da-proof"><span>On this record</span>'+proof(via)+'</div></div><div class="da-actions">'+
-      (playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
+      wikiToWeb(seed,st.via,'Map '+via.name+' →')+(playable.length?'<button class="wk-button" data-da-play>Play '+playable.length+'</button>':'')+
       '<button class="wk-button primary" data-da-set="group">Open '+selection.length+' in Set studio</button></div></div>'+
       '<div class="da-count">Also in your archive · '+fmt(list.length)+(list.length===1?' track':' tracks')+'</div>'+
       (kinds.length>1?'<div class="da-filters">'+kinds.map(([kind,items])=>'<button type="button" data-da-kind="'+kind+
@@ -10467,6 +10492,738 @@ labViews.dig=function(host,seed,s,X){
   }
   host.addEventListener('click',click);
   return ()=>{host.removeEventListener('click',click);closeScan();lookup();};
+};
+
+/* The web has two forms: person → record → another credit, or record →
+   person → another record. Each edge must come from the credit index. */
+function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
+  const {people,rows}=index;
+  const focus=people.get(personKey), byPerson=!!focus;
+  const eligible=i=>DATA[i] && (i===seed || wikiPanelTrack(DATA[i]));
+  const key=i=>trackKey(DATA[i]);
+  const front=e=>e.parts.some(p=>p.scope==='Artist');
+  const exact=e=>e.parts.some(p=>/track/i.test(p.scope));
+  const direct=e=>front(e)||exact(e);
+  const person=e=>({type:'person',e}), record=e=>({type:'record',e});
+  const id=node=>node.type==='person'?node.e.key:key(node.e.i);
+  const creditScore=e=>(exact(e)?80:0)+(front(e)?55:0);
+  const recordScore=e=>creditScore(e)+(index.stories?.has(e.i)?36:0)+
+    Math.min(25,Math.log2(1+(DATA[e.i].pc||0))*4)+(isSp(DATA[e.i])?5:0);
+  const reach=e=>people.get(e.key)?.on.size||0;
+  const personScore=e=>creditScore(e)+Math.min(25,Math.log2(reach(e))*5);
+  const rank=score=>(a,b)=>score(b)-score(a);
+  const role=r=>r.replace(/^written[- ]by$/i,'Writer').replace(/^arranged by$/i,'Arranger')
+    .replace(/^rhythm arranged by$/i,'Rhythm arranger').replace(/^lyrics by$/i,'Lyrics').replace(/^composed by$/i,'Composer');
+  const group=p=>p.scope==='Artist'?'Artist':/track/i.test(p.scope)?'Track':'Sleeve';
+  const short=e=>{
+    const p=e.parts.find(p=>/track/i.test(p.scope))||e.parts.find(p=>p.scope==='Artist')||e.parts[0];
+    return p.scope==='Artist'?'Artist':group(p)+' · '+role(p.roles[0]||'Credit');
+  };
+  const unique=(items,as)=>{
+    const used=new Set();
+    return items.filter(item=>{const k=as(item);if(used.has(k))return false;used.add(k);return true;});
+  };
+  // Prefer separate releases and different lead artists over a run of
+  // tracks from the same album. The rest stay available on subsequent pages.
+  function order(list,anchor){
+    const lead=new Set(),albums=new Set(),top=[],more=[],rest=[];
+    for(const e of unique(list,keyOfEntry)){
+      const t=DATA[e.i], a=norm(primary(t)), album=slvKey(t);
+      const bin=anchor!=null && slvKey(DATA[anchor])===album?rest:
+        albums.has(album)?rest:lead.has(a)?more:top;
+      bin.push(e);lead.add(a);albums.add(album);
+    }
+    return top.concat(more,rest);
+  }
+  function keyOfEntry(e){return key(e.i);}
+  const noop=()=>{};
+  if(!byPerson && !DATA[seed]){
+    host.innerHTML='<p>Choose a record or a credited name to start.</p>';return noop;
+  }
+  const header=byPerson?focus.name:DATA[seed].t;
+  const hub=byPerson?{type:'person',e:{key:personKey,name:header,i:seed}}:{type:'record',e:{i:seed}};
+  const blank={page:0,chosen:0,direct:false,turns:{}};
+  // A room entry survives Back. Keep stable keys and small offsets only.
+  const memo=typeof current!=='undefined' && current?.t==='web'?current:null;
+  const stateKey=JSON.stringify([seed,personKey]);
+  // When following a musician to a track, offer a different name first.
+  // Keep the previous person in the graph and preserve the order on Back.
+  const prior=memo?.webDrawing || (memo && typeof stack!=='undefined' && pos>0 ? stack[pos-1]?.webDrawing : null);
+  const st=memo?.webDrawing?.key===stateKey?memo.webDrawing:
+    {...blank,key:stateKey,centre:personKey,via:prior?.centre};
+  if(memo)memo.webDrawing=st;
+  let paths=[],visible=[],shown=[],extras=[],compact=host.clientWidth<800,frame,stop=false;
+  const limit=()=>compact?4:6;
+  const allowed=e=>eligible(e.i)&&(!st.direct||direct(e));
+  function gather(){
+    const entries=byPerson?[...focus.on.values()]:[...rows[seed].values()];
+    const valid=entries.filter(allowed);
+    if(byPerson){
+      const top=valid.sort(rank(e=>(e.i===seed?1e6:0)+recordScore(e)));
+      paths=order(top).map(record);
+    }else{
+      paths=valid.sort(rank(e=>personScore(e)-(e.key===st.via?200:0))).map(person);
+    }
+    st.page=Math.min(Math.max(0,Math.ceil(paths.length/limit())-1),st.page);
+  }
+  function neighbours(node){
+    const e=node.e;
+    if(byPerson){
+      return [...rows[e.i].values()].filter(c=>c.key!==personKey && allowed(c))
+        .sort(rank(p=>personScore(p)+(front(p)?60:0))).map(person);
+    }
+    const candidates=[...people.get(e.key).on.values()].filter(c=>key(c.i)!==key(seed)&&allowed(c));
+    // Prefer a record with a further credit to follow over a dead end.
+    const through=e=>recordScore(e)+([...rows[e.i].values()].some(c=>c.key!==e.key && allowed(c))?28:0);
+    return order(candidates.sort(rank(through)),seed).map(record);
+  }
+  function branches(){
+    const used=new Set();
+    const slots=paths.slice(st.page*limit(),(st.page+1)*limit());
+    visible=slots.map(mid=>({mid,all:neighbours(mid)}));
+    // Honour explicit choices. Give the least-connected branches first
+    // pick of any remaining credits so a popular artist cannot crowd them out.
+    for(const arm of visible){
+      const chosen=arm.all.find(n=>id(n)===st.turns[id(arm.mid)] && !used.has(id(n)));
+      if(chosen){arm.end=chosen;used.add(id(chosen));}
+    }
+    for(const arm of visible.slice().sort((a,b)=>a.all.length-b.all.length)){
+      if(arm.end)continue;
+      arm.end=arm.all.find(o=>!used.has(id(o)));
+      if(arm.end)used.add(id(arm.end));
+    }
+    st.chosen=Math.min(Math.max(0,visible.length-1),st.chosen);
+    shown=unique([hub,...visible.flatMap(a=>[a.mid,a.end])].filter(n=>n?.type==='record').map(n=>n.e.i),key);
+  }
+  function proof(e){
+    return e.parts.filter(p=>!st.direct||p.scope==='Artist'||/track/i.test(p.scope)).map(p=>{
+      if(p.scope==='Artist')return '<span>Artist on this track</span>';
+      const source=p.source, data=Array.isArray(source);
+      const ref=typeof source==='object'?null:index.notes?.raw?.notes?.[source]?.u;
+      const url=data?source[3]:source?.url||(/^\d+$/.test(ref)?'https://www.discogs.com/release/'+ref:'');
+      const publisher=data?source[4]:source?.label;
+      const label=E(p.scope+(publisher?' · '+publisher:''));
+      return '<span>'+(/^https:\/\//i.test(url)?'<a rel="noopener noreferrer" target="_blank" href="'+E(url)+'">'+label+' ↗</a>':label)+
+        ' · '+E(p.roles.map(role).join(', '))+'</span>';
+    }).join('');
+  }
+  const action=(k,label,cls='wk-button',extra='')=>'<button type="button" class="'+cls+'" data-ww="'+k+'" '+extra+'>'+label+'</button>';
+  const q=s=>host.querySelector(s);
+  host.innerHTML='<section class="ww-wrap" aria-label="Credit network"><div class="ww-top"></div>'+
+    '<div class="ww-field" role="group" aria-label="Choose a connection">'+
+    '<svg class="ww-edges" aria-hidden="true" preserveAspectRatio="none"></svg><div class="ww-nodes"></div></div>'+
+    '<div class="ww-detail" aria-live="polite"></div><div class="ww-bottom"></div></section>';
+  const shell=q('.ww-wrap'),field=q('.ww-field'),lines=q('.ww-edges');
+  function controls(){
+    const num=limit(), last=Math.min(paths.length,(st.page+1)*num), many=paths.length>num;
+    q('.ww-top').innerHTML='<div class="ww-count">'+(many?'Showing '+(st.page*num+1)+'–'+last+' of ':'')+
+      plural(paths.length,byPerson?'track':'credited name')+'</div>'+
+      '<div class="ww-actions">'+action('filter','Track credits only','wk-button','aria-pressed="'+st.direct+'"')+
+      (many?action('prev','←','wk-icon','aria-label="Previous connections"')+
+        action('next',byPerson?'Next records →':'Next people →'):'')+'</div>';
+    const queue=shown.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid);
+    q('.ww-bottom').innerHTML='<div class="ww-caption"><span class="ww-dot"></span> Person or group <span class="ww-tile"></span> Track'+
+      '<small>Sleeve roles cover the release. Select a branch to check its credits.</small></div>'+
+      (shown.length?'<div class="ww-actions">'+(queue.length?'<button type="button" class="wk-button rf-play" data-q="'+E(JSON.stringify(queue))+'">Play '+queue.length+'</button>':'')+
+       action('pick','Pick '+shown.length)+action('set','Set studio →','wk-button primary')+'</div>':'');
+  }
+  function node(n,j,kind){
+    const centre=kind==='hub', song=n.type==='record', e=n.e, t=DATA[e.i];
+    const title=song?t.t:e.name;
+    const sub=centre?(song?primary(t):'In focus'):(song?primary(t):short(e));
+    const face=song?'<span class="ww-cover">'+X.cover(e.i,centre?114:76)+'</span>':'';
+    const label='<span class="ww-copy"><span>'+E(title)+'</span><small>'+E(sub)+'</small></span>';
+    const attrs=' data-ww-node="'+kind+'" data-slot="'+j+'" class="ww-node ww-'+n.type+' ww-'+kind+'"';
+    if(centre)return '<div'+attrs+'>'+face+label+'</div>';
+    return '<button type="button"'+attrs+(song?' data-row="'+e.i+'"':' data-person="'+E(e.key)+'"')+
+      ' aria-label="Inspect '+E(title)+' · '+E(sub)+'" title="'+E(title)+' · '+E(sub)+'">'+face+label+'</button>';
+  }
+  function layout(){
+    if(stop||!field.isConnected)return;
+    const box=lines.getBoundingClientRect(), w=box.width, h=box.height;
+    if(!w||!h)return;
+    lines.setAttribute('viewBox','0 0 '+w+' '+h);
+    function point(btn){
+      const rect=(btn.querySelector('.ww-cover')||btn).getBoundingClientRect();
+      return {x:rect.left+rect.width/2-box.left,y:rect.top+rect.height/2-box.top};
+    }
+    const c=point(q('.ww-hub'));
+    let ink='';
+    function line(a,z,k,active,fromHub){
+      const mid=(a.x+z.x)/2;
+      let d='M'+a.x+','+a.y+' C'+mid+','+a.y+' '+mid+','+z.y+' '+z.x+','+z.y;
+      if(compact && fromHub){
+        const x=12, turn=Math.min(z.y-12,a.y+43);
+        d='M'+a.x+','+a.y+' C'+a.x+','+turn+' '+x+','+turn+' '+x+','+(turn+12)+
+          ' L'+x+','+(z.y-10)+' Q'+x+','+z.y+' '+(x+10)+','+z.y+' H'+z.x;
+      }
+      ink+='<path data-branch="'+k+'" class="'+(active?'ww-on':'')+'" d="'+d+'"/>';
+    }
+    visible.forEach((a,j)=>{
+      const root=q('.ww-arm[data-arm="'+j+'"]'), mid=point(root.querySelector('.ww-mid'));
+      line(c,mid,j,st.chosen===j,true);
+      if(a.end)line(mid,point(root.querySelector('.ww-end')),j,st.chosen===j,false);
+    });
+    // Highlight only the selected person's other verified links. On narrow
+    // screens the dotted line travels in the gap between the two columns.
+    for(const item of extras.slice(0,3)){
+      const a=point(q('.ww-selected .ww-person'));
+      const z=point(q('[data-arm="'+item.slot+'"] .ww-record'));
+      let d;
+      if(compact){
+        const x=(w+17)/2;
+        d='M'+a.x+','+a.y+' C'+x+','+a.y+' '+x+','+z.y+' '+z.x+','+z.y;
+      }else if((a.x-w/2)*(z.x-w/2)>0){
+        const x= Math.abs(a.x-w/2)>Math.abs(z.x-w/2)?a.x:z.x;
+        d='M'+a.x+','+a.y+' C'+x+','+z.y+' '+z.x+','+a.y+' '+z.x+','+z.y;
+      }else{
+        const y=a.y+z.y<h?10:h-10;
+        d='M'+a.x+','+a.y+' Q'+a.x+','+y+' '+(a.x+w/2)/2+','+y+' H'+(z.x+w/2)/2+
+          ' Q'+z.x+','+y+' '+z.x+','+z.y;
+      }
+      ink+='<path class="ww-cross" d="'+d+'"/>';
+    }
+    lines.innerHTML=ink;
+  }
+  function queueLayout(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}
+  function draw(){
+    branches();
+    shell.classList.toggle('ww-compact',compact);
+    shell.classList.toggle('ww-empty',!visible.length);
+    shell.classList.toggle('ww-single',visible.length===1);
+    controls();
+    q('.ww-nodes').style.setProperty('--ww-rows',Math.max(1,Math.ceil(visible.length/2)));
+    q('.ww-nodes').innerHTML=node(hub,-1,'hub')+visible.map(({mid,end},j)=>
+      '<div data-arm="'+j+'" class="ww-arm">'+node(mid,j,'mid')+(end?node(end,j,'end'):'')+'</div>').join('');
+    show();
+  }
+  function sleeve(i){
+    const t=DATA[i];
+    return '<div class="ww-sleeve" data-sid="'+E(t.sid)+'">'+X.cover(i,56)+'<div class="ww-info"><b>'+X.track(i)+'</b>'+
+      '<small>'+X.artist(i)+(yr(t)?' · '+yr(t):'')+(t.pc?' · '+plural(t.pc,'play'):'')+'</small></div>'+X.play(i)+X.pick(i)+'</div>';
+  }
+  function evidence(e){
+    return '<div class="ww-proof" data-credit="'+E(e.key)+'"><b>'+E(e.name)+'</b>'+proof(e)+'</div>';
+  }
+  function shared(i){
+    if(!DATA[seed]||i===seed)return '';
+    const here=new Set(plOf(DATA[seed]).map(p=>p[0]));
+    const playlist=plOf(DATA[i]).find(p=>p[0]&&here.has(p[0]));
+    return playlist?'<p class="ww-together">With '+X.track(seed)+' on '+X.jump('playlist',playlist[0],playlist[0])+'</p>':'';
+  }
+  function tile(e,other){
+    return '<div class="ww-card">'+sleeve(e.i)+evidence(e)+(other?evidence(other):'')+
+      shared(e.i)+'<div class="ww-jump">'+X.link('dig',e.i,'Full credits ↗')+
+      (DATA[e.i].al?X.record(e.i):'')+'</div></div>';
+  }
+  function spares({end,all}){
+    if(visible.length!==1||!end||all.length<2)return '';
+    const offset=all.findIndex(n=>id(n)===id(end));
+    const list=all.slice(offset+1).concat(all.slice(0,offset)).slice(0,4);
+    return '<div class="ww-spares"><span class="wk-kicker">'+(byPerson?'Other names on this record':'Other tracks on this branch')+'</span><div>'+
+      list.map(n=>{
+        const text=byPerson?n.e.name:DATA[n.e.i].t;
+        return action('spare',(byPerson?'':X.cover(n.e.i,40))+'<span>'+E(text)+'<small>'+E(short(n.e))+'</small></span>',
+          'ww-spare','data-option="'+all.indexOf(n)+'"');
+      }).join('')+'</div></div>';
+  }
+  function moreCredits(personNode){
+    if(!personNode)return '';
+    visible.forEach(({mid,end},slot)=>{
+      if(slot===st.chosen)return;
+      const node=byPerson?mid:end;
+      if(!node)return;
+      const e=rows[node.e.i].get(personNode.e.key);
+      if(e&&allowed(e)){
+        extras.push({slot,e});
+        q('[data-arm="'+slot+'"] .ww-record').classList.add('ww-other');
+      }
+    });
+    if(!extras.length)return '';
+    return '<div class="ww-echo"><p>'+E(personNode.e.name)+' also has credits here</p>'+
+      extras.map(({e})=>'<div>'+X.track(e.i)+proof(e)+
+        action('jump','Centre here','wk-button','data-row="'+e.i+'"')+'</div>').join('')+'</div>';
+  }
+  function show(){
+    extras=[];
+    host.querySelectorAll('.ww-other').forEach(n=>n.classList.remove('ww-other'));
+    host.querySelectorAll('.ww-arm').forEach((arm,j)=>{
+      arm.classList.toggle('ww-selected',j===st.chosen);
+      arm.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(j===st.chosen)));
+    });
+    const picked=visible[st.chosen];
+    if(!picked){
+      q('.ww-detail').innerHTML='<p>'+(st.direct?'No track-level credits in this view. '+action('filter','Include sleeve credits'):
+        'No further credits indexed for this selection.'+(DATA[seed]?' '+X.link('dig',seed,'Open Record Archaeology →'):''))+'</p>';
+      queueLayout();return;
+    }
+    const {mid,end,all}=picked, e=mid.e;
+    const personNode=byPerson?end:mid, recordNode=byPerson?mid:end;
+    const alt=all.some(n=>!visible.some(a=>a.end&&id(a.end)===id(n)));
+    const doors=(personNode?action('person','Follow '+E(personNode.e.name)+' →','wk-button primary'):'')+
+      (recordNode?action('record','Centre on '+E(DATA[recordNode.e.i].t)):'')+
+      (alt?action('another',byPerson?'Another name':'Another track'):'');
+    q('.ww-detail').innerHTML='<div class="ww-path"><span class="wk-kicker">'+(visible.length>1?'Connection '+(st.chosen+1)+' / '+visible.length:'Credit details')+'</span>'+
+      (compact?action('return','Back to graph ↑','ww-back'):'')+
+      '<div class="ww-actions">'+doors+'</div></div><div class="ww-facts">'+
+      tile(e,byPerson?end?.e:null)+(!byPerson&&end?tile(end.e):'')+'</div>'+
+      spares(picked)+moreCredits(personNode)+(!end?'<small class="ww-tip">'+(byPerson?'No other distinct credit on this branch.':'No other distinct track on this branch.')+'</small>':'');
+    queueLayout();markPlaying();
+  }
+  function select(btn){
+    st.chosen=+btn.dataset.slot;show();
+    const detail=q('.ww-detail');
+    if(compact && detail.getBoundingClientRect().bottom>innerHeight)detail.scrollIntoView({block:'start'});
+  }
+  function handle(ev){
+    const btn=ev.target.closest('[data-ww],button[data-ww-node]');
+    if(!btn||!host.contains(btn))return;
+    if(btn.dataset.slot!=null){select(btn);return;}
+    const which=btn.dataset.ww, a=visible[st.chosen];
+    if(which==='return'){
+      q('.ww-selected button')?.focus({preventScroll:true});
+      field.scrollIntoView({block:'start'});return;
+    }
+    if(which==='person'){
+      const e=(byPerson?a.end:a.mid).e;
+      onPerson(e.key,e.i);return;
+    }
+    if(which==='jump'){onRecord(+btn.dataset.row);return;}
+    if(which==='record'){onRecord((byPerson?a.mid:a.end).e.i);return;}
+    if(which==='pick'){X.collect(shown);btn.textContent='Picked ✓';return;}
+    if(which==='set'){X.open('studio',-1,{source:'route',route:shown.map(key)});return;}
+    if(which==='filter'){st.direct=!st.direct;st.page=0;st.chosen=0;st.turns={};gather();}
+    if(which==='next'||which==='prev'){
+      const pages=Math.ceil(paths.length/limit());
+      st.page=(st.page+pages+(which==='next'?1:-1))%pages;st.chosen=0;
+    }
+    if(which==='spare')st.turns[id(a.mid)]=id(a.all[+btn.dataset.option]);
+    if(which==='another'){
+      const free=a.all.filter(n=>!visible.some(v=>v!==a&&v.end&&id(v.end)===id(n)));
+      const pos=free.findIndex(n=>a.end&&id(a.end)===id(n));
+      if(!free.length)return;
+      st.turns[id(a.mid)]=id(free[(pos+1)%free.length]);
+    }
+    draw();
+    if(which==='spare'){
+      q('.ww-selected .ww-end').focus({preventScroll:true});
+      field.scrollIntoView({block:'nearest'});
+    }else (q('[data-ww="'+which+'"]')||q('.ww-selected button'))?.focus({preventScroll:true});
+  }
+  function keys(e){
+    const b=e.target.closest('button[data-ww-node]');
+    if(!b||!/^Arrow(Left|Right|Up|Down)$/.test(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    const all=Array.from(host.querySelectorAll('button[data-ww-node]'));
+    // Move in the same physical direction as the arrow, including mirrored arms.
+    const rect=b.getBoundingClientRect(), x=rect.x+rect.width/2, y=rect.y+rect.height/2;
+    const horizontal=/Left|Right/.test(e.key), sign=/Left|Up/.test(e.key)?-1:1;
+    const projected=all.map(button=>{
+      const r=button.getBoundingClientRect(), dx=r.x+r.width/2-x, dy=r.y+r.height/2-y;
+      const along=sign*(horizontal?dx:dy), across=Math.abs(horizontal?dy:dx);
+      return {button,along,rank:along+across*3};
+    }).filter(a=>a.along>16).sort((a,b)=>a.rank-b.rank);
+    const next=projected[0]?.button;
+    if(next){next.focus();st.chosen=+next.dataset.slot;show();}
+  }
+  host.addEventListener('click',handle);host.addEventListener('keydown',keys);
+  gather();draw();
+  const resize=new ResizeObserver(()=>{
+    const narrow=host.clientWidth<800;
+    if(narrow!==compact){
+      const slot=st.page*limit()+st.chosen;
+      compact=narrow;st.page=Math.floor(slot/limit());st.chosen=slot%limit();draw();
+    }else queueLayout();
+  });
+  resize.observe(field);
+  doc.fonts?.ready.then(()=>{if(!stop)queueLayout();});
+  return ()=>{stop=true;cancelAnimationFrame(frame);resize.disconnect();host.removeEventListener('click',handle);host.removeEventListener('keydown',keys);};
+}
+
+/* Data has its own request and revision. No listening history is sent.
+   Resolve against the full artist, track, album and stable identifier so a
+   subsequent import or a duplicate Spotify ID cannot silently move an edge. */
+var wikiExtra, wikiPending;
+function loadWikiExtra(){
+  if(wikiExtra)return Promise.resolve(wikiExtra);
+  if(!wikiPending)wikiPending=loadJSON('wiki/constellation.json?v=bb0dfb47bf6b').then(raw=>{
+    if(raw?.tracks)wikiExtra=raw;
+    return wikiExtra;
+  }).finally(()=>{wikiPending=null;});
+  return wikiPending;
+}
+function wikiCrosswalk(){
+  const additions=new Map(),acts=new Map(),relations=new Map(),imprints=new Map(),labels=new Map(),series=[],seen=new Set();
+  const put=(map,i,item)=>{if(!map.has(i))map.set(i,[]);map.get(i).push(item);};
+  const mb='https://musicbrainz.org/', dg='https://www.discogs.com/release/';
+  const from=(i,j,kind,detail,url,label,inverse,caption)=>{
+    if(!DATA[i]||!DATA[j]||i===j||trackKey(DATA[i])===trackKey(DATA[j]))return;
+    const key=Math.min(i,j)+'/'+Math.max(i,j);
+    if(seen.has(key))return;
+    seen.add(key);
+    const edge={i,j,kind,detail,url,label,inverse,caption};
+    put(relations,i,edge);put(relations,j,edge);series.push(edge);
+  };
+  const inv={Sample:'Sampled by',Cover:'Covered by',Remix:'Remixed as',Interpolation:'Interpolated by',Version:'Another version',Remaster:'Remastered as',Edit:'Edited as','A cappella':'A cappella version','Instrumental':'Instrumental version'};
+  const sids=new Map();
+  DATA.forEach((t,i)=>{if(isSp(t))sids.set(t.sid,sids.has(t.sid)?-1:i);});
+  for(const [a,b,k,desc,u,l] of wikiLineage)from(sids.get(a),sids.get(b),k,desc,u,l,inv[k]);
+  const raw=wikiExtra;
+  if(raw){
+    const map=new Map(), ids=new Map();
+    DATA.forEach((t,i)=>ids.set(JSON.stringify([t.sid,t.a,t.t,t.al]),i));
+    for(const [n,k] of Object.entries(raw.tracks)){
+      const i=ids.get(JSON.stringify(k));
+      if(i!=null)map.set(+n,i);
+    }
+    const refs=raw.sources.map(([k,id])=>({
+      scope:/^[sv]$/.test(k)?'Sleeve':'Track',
+      url:/^[dv]$/.test(k)?dg+id:mb+(k==='s'?'release/':'recording/')+id,
+      label:/^[dv]$/.test(k)?'Discogs':k==='w'?'MusicBrainz · song':'MusicBrainz'
+    }));
+    for(const [idx,s,cr] of raw.credits)if(map.has(idx)&&refs[s])put(additions,map.get(idx),[refs[s],cr]);
+    const types={103:['Member of','Member'],108:['Performs as','Also known as'],895:['Founded','Founded by'],1079:['Renamed','Previously'],722:['Part of','Subgroup']};
+    for(const [a,b,lt,gid,left,right] of raw.acts){
+      const l=left.map(v=>map.get(v)).filter(Number.isInteger), r=right.map(v=>map.get(v)).filter(Number.isInteger);
+      if(!l.length||!r.length||!types[lt])continue;
+      const url=mb+'artist/'+gid+'/relationships';
+      const pair={a,b,url,kind:types[lt][0],inverse:types[lt][1],l,r};
+      for(const i of new Set([...l,...r]))put(acts,i,pair);
+    }
+    for(const [i,j,k,id] of raw.links)from(map.get(i),map.get(j),k,'',mb+'recording/'+id,'MusicBrainz',inv[k]);
+    for(const [name,id,cuts] of raw.works){
+      for(let a=0;a<cuts.length;a++)for(let b=0;b<a;b++){
+        let [i]=cuts[a],[j]=cuts[b];
+        from(map.get(i),map.get(j),'Same composition','',mb+'work/'+id,'MusicBrainz','Same composition',name);
+      }
+    }
+    function addLabel(i,n,did,cat){
+      if(!DATA[i]||!n||NOT_LABEL.test(n)||NOT_LABEL2.test(n)||/not on label|unknown label|^self.released|^independent$|^unsigned$|^various$|^none$/i.test(n))return;
+      const k=norm(cleanLabel(n));
+      if(!k||k.length<2)return;
+      if(!labels.has(k))labels.set(k,{name:n,on:new Map()});
+      const group=labels.get(k);
+      if(group.on.has(i))return;
+      const item={k,i,name:n,cat,url:did?dg+did:isSp(DATA[i])?'https://open.spotify.com/track/'+DATA[i].sid:'',type:did?'Discogs':'Spotify edition'};
+      group.on.set(i,item);put(imprints,i,item);
+    }
+    for(const [idx,n,did,cat] of raw.labels)addLabel(map.get(idx),n,did,cat);
+    for(const [idx,key] of Object.entries(NOTES?.byTrack||{})){
+      const i=+idx,t=DATA[i],d=NOTES.raw?.notes?.[key];
+      if(!t||!d?.u||wikiVerifiedCredits.some(r=>r[0]===t.sid&&r[6]))continue;
+      if(NOTES.tracksOf[key].some(j=>DATA[j].al!==t.al))continue;
+      for(const l of NOTES.labelOf[key]||[])addLabel(i,l.name,d.u,l.cat);
+    }
+  }
+  return {raw,additions,acts,relations,imprints,labels,series};
+}
+
+function crossSource(url,label){
+  return '<a class="wk-link nw-cite" target="_blank" rel="noreferrer noopener" href="'+E(url)+'">'+E(label)+' ↗</a>';
+}
+function wikiToWeb(i,k,text){
+  const v=trackRef(DATA[i],i)+(k?'~'+k:'');
+  return '<a class="wk-link nw-open" data-go="web" data-v="'+E(v)+'" href="'+E(pageUrl({t:'web',v}))+'">'+E(text)+'</a>';
+}
+function wikiFamily(index,i,X){
+  const cuts=index.extra.relations.get(i)||[];
+  if(!cuts.length)return '';
+  return '<section class="nw-family"><h3>Other versions and sources in your archive</h3>'+cuts.slice(0,8).map(e=>{
+    const j=i===e.i?e.j:e.i;
+    return '<div class="nw-relative">'+X.cover(j,52)+'<div><div class="wk-kicker">'+E(i===e.i?e.kind:e.inverse)+'</div>'+
+      wikiToWeb(j,'',primary(DATA[j])+' · '+DATA[j].t)+(e.detail?'<p>'+E(e.detail)+'</p>':'')+' '+crossSource(e.url,e.label)+'</div>'+X.play(j)+X.pick(j)+'</div>';
+  }).join('')+'</section>';
+}
+/* Several views of the same index. Stable hashes open a selected name, a
+   specific song or the hand-picked samples directly, even after a refresh. */
+labViews.web=function(host,seed,s,X){
+  const idx=wikiDigIndex(),{people,rows,extra}=idx;
+  const q=sel=>$(sel,host), state=s.networkState||(s.networkState={
+    mode:s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
+  });
+  const focus=s.v==='all'?'leon ware':s.v.split('~')[1]||'';
+  const who=people.get(focus);
+  const memo=()=>roomBody.scrollTop;
+  const modeNames={map:'Credit map',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels'};
+  const queue=new Map();
+  let close, seq=0;
+  const order=i=>(isSp(DATA[i])?6:0)+Math.log2(1+(DATA[i].pc||0))*3+(DATA[i].vy?3:0);
+  const trail=(ids,label)=>{
+    const id=++seq;
+    queue.set(id,ids);
+    return '<button type="button" class="wk-button" data-nw-set="'+id+'">'+E(label)+'</button>';
+  };
+  function target(k,i){go('web',trackRef(DATA[i],i)+(k?'~'+k:''),{});}
+  function best(p){
+    const pinned=p?.on.has(seed)?seed:null;
+    return pinned??[...p.on.keys()].sort((a,b)=>order(b)-order(a))[0];
+  }
+  const mapLink=(e,text)=>wikiToWeb(e.i,e.key,text||e.name);
+  const direct=e=>e.parts.some(p=>p.scope==='Artist'||/track/i.test(p.scope));
+  const role=e=>{
+    const p=e.parts.find(p=>/track/i.test(p.scope))||e.parts.find(p=>p.scope==='Artist')||e.parts[0];
+    return (direct(e)?'':'Sleeve · ')+p.roles.slice(0,3).join(', ').replace(/Written[- ]By/ig,'Writer').replace(/Arranged By/ig,'Arranger');
+  };
+  function mini(i,sub=''){
+    return '<div class="nw-mini">'+X.cover(i,48)+'<div>'+wikiToWeb(i,'',DATA[i].t)+'<small>'+E(primary(DATA[i]))+
+      (yr(DATA[i])?' · '+yr(DATA[i]):'')+'</small>'+(sub?'<small class="nw-role">'+E(sub)+'</small>':'')+'</div>'+X.play(i)+X.pick(i)+'</div>';
+  }
+  function more(n){
+    return n<=state.limit?'':'<button class="wk-button nw-more" data-nw-more>Show '+Math.min(12,n-state.limit)+' more</button>';
+  }
+  function pills(field,options,on){
+    return '<div class="nw-pills">'+Object.entries(options).map(([key,label])=>'<button type="button" data-nw-'+field+'="'+E(key)+'" aria-pressed="'+(key===on)+'">'+E(label)+'</button>').join('')+'</div>';
+  }
+  const star=()=>[...people].filter(([,p])=>p.on.size>=5).map(([k,p])=>{
+    const across=new Set(),roles=new Set();
+    let known=0;
+    for(const e of p.on.values()){
+      if(!direct(e))continue;
+      across.add(norm(primary(DATA[e.i])));
+      if(e.parts.some(part=>/track/i.test(part.scope)))known++;
+      e.parts.forEach(part=>part.roles.forEach(r=>roles.add(r)));
+    }
+    return {k,p,n:across.size,score:across.size+Math.min(roles.size,5)+Math.min(known,6)};
+  }).filter(r=>r.n>2).sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name));
+  const stars=idx.stars||(idx.stars=star());
+  function shortcuts(){
+    const top=stars.slice(0,90),from=state.shuffle%Math.max(1,top.length);
+    const names=top.slice(from).concat(top.slice(0,from)).filter(e=>e.k!==focus).slice(0,5);
+    q('.nw-short').innerHTML='<span>Across artists</span>'+names.map(({k,p,n})=>wikiToWeb(best(p),k,p.name+' · '+n)).join('')+
+      '<button data-nw-shuffle type="button" class="wk-button">More names ↻</button>';
+  }
+  host.innerHTML='<div class="nw-main"><div class="nw-head"><h1>The network</h1><div class="nw-search">'+
+    '<input type="search" autocomplete="off" placeholder="Find a player, writer, artist or track…" aria-label="Search the credit network" aria-controls="nw-hits" aria-expanded="false"><div id="nw-hits" hidden></div></div></div>'+
+    '<div class="nw-tabs"></div><div class="nw-content"></div><div class="nw-foot"></div></div>';
+  const input=q('.nw-search input'),hits=q('#nw-hits');
+  function hide(){hits.hidden=true;input.setAttribute('aria-expanded','false');}
+  function search(){
+    const term=norm(input.value), found=[];
+    if(!term){hide();return;}
+    for(const [k,p] of people){
+      if(!k.includes(term))continue;
+      found.push([k,p,k===term?4:k.startsWith(term)?3:k.includes(' '+term)?2:1]);
+    }
+    const results=found.sort((a,b)=>b[2]-a[2]||b[1].on.size-a[1].on.size).slice(0,6);
+    hits.innerHTML=(results.map(([k,p])=>wikiToWeb(best(p),k,p.name+' · '+plural(p.on.size,'track'))).join('')+
+      X.find(input.value,5).map(i=>wikiToWeb(i,'',DATA[i].t+' · '+primary(DATA[i]))).join(''))||'<span>No matching credit or song.</span>';
+    hits.hidden=false;input.setAttribute('aria-expanded','true');
+  }
+  input.onfocus=input.oninput=search;
+  q('.nw-search').onkeydown=e=>{
+    if(e.key==='Escape'){hide();e.stopPropagation();input.focus();hide();return;}
+    if(hits.hidden)return;
+    const links=$$('a',hits);
+    if(e.key==='Enter'&&e.target===input&&links.length){e.preventDefault();links[0].click();}
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+      e.preventDefault();(links[links.indexOf(e.target)+(e.key==='ArrowUp'?-1:1)]||input).focus();
+    }
+  };
+  const outside=e=>{
+    // Safari focuses the scroll container between pointerdown and click
+    // on an anchor. Hiding results at that instant loses the click.
+    if(e.type==='focusin' && e.target===roomBody)return;
+    if(!e.target.closest('.nw-search'))hide();
+  };
+  doc.addEventListener('pointerdown',outside);doc.addEventListener('focusin',outside);
+  const panel=q('.nw-content');
+  function drawMap(){
+    panel.innerHTML='<div class="nw-short"></div><div class="nw-drawing"></div><div class="nw-handoff">'+
+      X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
+      X.link('parallel',seed,'Compare its year')+'</div>'+wikiFamily(idx,seed,X);
+    shortcuts();
+    close=wikiWeb(q('.nw-drawing'),X,idx,seed,focus,target,i=>target('',i));
+  }
+  function lineage(){
+    if(state.filter!=='All')return '';
+    const chains=[];
+    const hand=extra.series.filter(e=>e.detail);
+    for(const middle of hand)for(const last of hand){
+      if(middle.i!==last.j||last.i===middle.j)continue;
+      chains.push({ids:[middle.j,middle.i,last.i],middle,last});
+    }
+    if(!chains.length)return '';
+    const first=chains.findIndex(c=>c.ids.includes(seed));
+    const landing=chains.findIndex(c=>DATA[c.ids[0]].sid==='2B2MpyO86cVAVjNyBDhXYc');
+    const n=((first>=0?first:Math.max(0,landing))+(state.chain||0))%chains.length;
+    const {ids,middle,last}=chains[n];
+    const playable=ids.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid);
+    return '<section class="nw-chain"><div class="nw-handoff"><h3>Follow the song</h3><span>'+(n+1)+' / '+chains.length+'</span>'+
+      (playable.length===3?'<button class="wk-button rf-play" data-q="'+E(JSON.stringify(playable))+'">Play in order</button>':'')+
+      trail(ids,'Open three in Set studio')+(chains.length>1?'<button class="wk-button" data-nw-chain>Another trail →</button>':'')+'</div>'+
+      '<div class="nw-sequence">'+ids.map((i,j)=>{
+        const e=[null,middle,last][j];
+        return '<div><div class="wk-kicker">0'+(j+1)+' · '+(e?E(e.kind):'Start here')+'</div>'+mini(i)+
+          (e?'<p>'+E(e.detail)+' '+crossSource(e.url,e.label)+'</p>':'')+'</div>';
+      }).join('')+'</div></section>';
+  }
+  function drawSongs(){
+    const groups={All:()=>true,Samples:e=>/sample|interpolat/i.test(e.kind),Covers:e=>/cover/i.test(e.kind),
+      Versions:e=>!/sample|interpolat|cover/i.test(e.kind)};
+    const list=extra.series.filter(groups[state.filter]);
+    const other=e=>e.i===seed||e.j===seed?1:0;
+    list.sort((a,b)=>other(b)-other(a)||Number(!!b.detail)-Number(!!a.detail)||
+      order(b.i)+order(b.j)-order(a.i)-order(a.j));
+    const options={};
+    for(const [k,filter] of Object.entries(groups)){
+      const n=extra.series.filter(filter).length;
+      if(n)options[k]=k+' '+n;
+    }
+    panel.innerHTML=lineage()+'<p>Both recordings are in your collection. “Same composition” identifies a shared song credit. It doesn’t establish who influenced whom.</p>'+
+      pills('filter',options,state.filter)+'<div class="nw-cards">'+list.slice(0,state.limit).map(e=>{
+        const named=e.kind==='Same composition';
+        return '<article><div class="wk-kicker">'+E(e.kind)+'</div>'+mini(e.i)+
+          '<div class="nw-rel">'+E(e.detail||(named?'Two recordings of '+e.caption+'.':e.kind+' link listed by MusicBrainz.'))+'</div>'+
+          mini(e.j)+'<footer>'+crossSource(e.url,e.label)+trail([e.j,e.i],named||e.kind==='Version'?'Pair in Set studio':'Build from the source')+'</footer></article>';
+      }).join('')+'</div>'+more(list.length);
+  }
+  function drawFamily(){
+    const tracks=who?[...who.on.keys()]:[seed], acts=new Set(),labs=new Map();
+    for(const i of [seed,...tracks]){
+      for(const rel of extra.acts.get(i)||[]){
+        if(who && norm(rel.a)!==focus&&norm(rel.b)!==focus)continue;
+        if(!who && ![rel.a,rel.b].some(n=>rows[i].has(norm(n))))continue;
+        acts.add(rel);
+      }
+      for(const l of extra.imprints.get(i)||[])if(!labs.has(l.k))labs.set(l.k,l);
+    }
+    const visible=[...acts].sort((a,b)=>b.l.length+b.r.length-a.l.length-a.r.length);
+    const start=who?who.name:primary(DATA[seed]);
+    const anchor=i=>wikiToWeb(i,'',DATA[i].t);
+    const choices=ids=>ids.slice().sort((a,b)=>order(b)-order(a));
+    const side=(n,ids)=>{
+      const valid=choices(ids).filter(i=>rows[i].has(norm(n)));
+      return valid.find(i=>norm(primary(DATA[i]))===norm(n))??valid[0];
+    };
+    const peopleHTML=visible.map(r=>{
+      const a=side(r.a,r.l), b=side(r.b,r.r);
+      if(a==null||b==null||a===b)return '';
+      return '<article><div class="wk-kicker">'+E(r.kind)+'</div><h3>'+wikiToWeb(a,norm(r.a),r.a)+' → '+wikiToWeb(b,norm(r.b),r.b)+'</h3>'+
+      mini(a)+mini(b)+'<footer>'+crossSource(r.url,'MusicBrainz')+trail([a,b],'Pair in Set studio')+'</footer></article>';
+    }).filter(Boolean);
+    const options=[...labs.values()].sort((a,b)=>Number(b.i===seed)-Number(a.i===seed)||extra.labels.get(b.k).on.size-extra.labels.get(a.k).on.size);
+    const lab=options.find(l=>l.k===state.label)||options[0];
+    let labelHTML='';
+    if(lab){
+      const set=extra.labels.get(lab.k);
+      const ids=choices([...set.on.keys()]).filter(i=>i!==lab.i);
+      const used=new Set(),rest=[],top=[];
+      for(const i of ids){const a=norm(primary(DATA[i]));(used.has(a)?rest:top).push(i);used.add(a);}
+      const ordered=top.concat(rest);
+      labelHTML='<div class="nw-label"><select aria-label="Choose a record label">'+options.map(l=>'<option value="'+E(l.k)+'"'+(lab===l?' selected':'')+'>'+E(l.name)+' ('+extra.labels.get(l.k).on.size+')</option>').join('')+
+        '</select><span>On '+anchor(lab.i)+' · '+crossSource(lab.url,lab.type)+'</span></div>'+
+        (ordered.length?'<div class="nw-cards">'+ordered.slice(0,state.limit).map(i=>{
+          const source=set.on.get(i);
+          return '<article>'+mini(i)+'<footer>'+crossSource(source.url,source.type)+(source.cat?E(source.cat):'')+'</footer></article>';
+        }).join('')+'</div>'+more(ordered.length):'<p>No other matches on this label yet.</p>');
+    }
+    panel.innerHTML='<h2>'+E(start)+'</h2>'+
+      (peopleHTML.length?'<p>These links describe the people and bands. Check the credits on each record for the actual line-up.</p><div class="nw-cards">'+peopleHTML.slice(0,state.limit).join('')+'</div>'+more(peopleHTML.length):'')+
+      (labelHTML?'<h2>On the same label</h2>'+labelHTML:'')+
+      (!peopleHTML.length&&!labelHTML?'<p>No verified band or label links here yet. Try another name or record.</p>':'');
+    const chooser=q('.nw-label select');
+    if(chooser)chooser.onchange=()=>{state.label=chooser.value;state.limit=9;drawFamily();q('.nw-label select')?.focus({preventScroll:true});};
+  }
+  function drawMine(){
+    // Build a reverse index of direct artist and song credits on the two
+    // selected lists. A track saved to both lists cannot bridge itself.
+    if(!idx.archiveLists){
+      const lists=[];
+      for(const name of LEDGER?.names||[]){
+        const ids=Object.keys(LEDGER.byName[name]||{}).map(sid=>sidIndex()[sid]).filter(i=>DATA[i]&&wikiPanelTrack(DATA[i])&&!idx.clashes.has(DATA[i].sid));
+        if(ids.length)lists.push({name,ids,type:'Playlists'});
+      }
+      const eras=new Map();
+      DATA.forEach((t,i)=>{if(t.era && wikiPanelTrack(t)){
+        if(!eras.has(t.era))eras.set(t.era,[]);
+        eras.get(t.era).push(i);
+      }});
+      for(const [name,ids] of eras)lists.push({name,ids,type:'Eras'});
+      idx.archiveLists=lists.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    }
+    const lists=idx.archiveLists;
+    if(lists.length<2){panel.innerHTML='<p>Add two playlists to compare their credits.</p>';return;}
+    const big=lists.map((l,n)=>({l,n})).filter(x=>x.l.type==='Playlists').sort((a,b)=>b.l.ids.length-a.l.ids.length);
+    const left=state.left??big.find(x=>x.l.ids.includes(seed)&&x.l.ids.length>=20)?.n??big[0]?.n??0;
+    const right=state.right??big.find(x=>x.n!==left)?.n??(left?0:1);
+    state.left=left;state.right=right;
+    const a=lists[left],b=lists[right],keys=new Set(a.ids.map(i=>trackKey(DATA[i]))),shared=new Set(b.ids.filter(i=>keys.has(trackKey(DATA[i]))).map(i=>trackKey(DATA[i])));
+    const invert=l=>{
+      const out=new Map();
+      for(const i of l.ids){
+        if(shared.has(trackKey(DATA[i])))continue;
+        for(const [k,e] of rows[i])if(direct(e)){
+          if(!out.has(k))out.set(k,[]);
+          out.get(k).push(e);
+        }
+      }
+      return out;
+    };
+    const A=invert(a),B=invert(b), pairs=[];
+    const part=e=>e.parts.some(p=>/track/i.test(p.scope));
+    const weight=e=>(part(e)?30:0)+order(e.i)+(e.i===seed?22:0);
+    const sort=(a,b)=>weight(b)-weight(a);
+    for(const [k,list] of A){
+      if(!B.has(k))continue;
+      let best=null;
+      for(const x of list.sort(sort).slice(0,5))for(const y of B.get(k).sort(sort).slice(0,5)){
+        if(trackKey(DATA[x.i])===trackKey(DATA[y.i]))continue;
+        const across=norm(primary(DATA[x.i]))!==norm(primary(DATA[y.i]));
+        const score=(across?85:0)+weight(x)+weight(y);
+        if(!best||score>best.score)best={x,y,score,across};
+      }
+      if(best)pairs.push(best);
+    }
+    const seen=new Set();
+    const filtered=pairs.sort((x,y)=>y.score-x.score).filter(({x,y})=>{
+      const id=x.i+'/'+y.i;
+      if(seen.has(id))return false;
+      seen.add(id);return true;
+    });
+    function selector(k,n,except){
+      return '<label>'+k+'<select data-nw-list="'+k+'">'+['Playlists','Eras'].map(type=>'<optgroup label="'+type+'">'+
+        lists.map((l,i)=>l.type===type?'<option value="'+i+'"'+(n===i?' selected':'')+(except===i?' disabled':'')+'>'+E(l.name)+' ('+l.ids.length+')</option>':'').join('')+'</optgroup>').join('')+'</select></label>';
+    }
+    const sequence=[...new Set(filtered.slice(0,4).flatMap(({x,y})=>[x.i,y.i]))];
+    panel.innerHTML='<p>Pick two playlists or eras. Find a musician who connects a record exclusive to each side.</p>'+
+      '<div class="nw-choose">'+selector('From',left,right)+selector('To',right,left)+'</div>'+
+      '<div class="nw-handoff"><span>'+plural(filtered.length,'pair')+' · '+shared.size+' shared tracks left out</span>'+
+      (sequence.length?trail(sequence,'Build a '+sequence.length+'-track set'):'')+'</div>'+
+      (filtered.length?'<div class="nw-cards">'+filtered.slice(0,state.limit).map(({x,y})=>'<article><h3>'+mapLink(x)+'</h3>'+
+        mini(x.i,role(x))+mini(y.i,role(y))+'<footer>'+X.jump('links',trackRef(DATA[x.i],x.i)+'~'+trackRef(DATA[y.i],y.i),'How they connect →')+trail([x.i,y.i],'Pair in Set studio')+'</footer></article>').join('')+'</div>'+more(filtered.length):
+      '<p>No distinct records share an artist or a track credit here. Try another playlist or era.</p>');
+    $$('[data-nw-list]',host).forEach(el=>el.onchange=()=>{
+      const k=el.dataset.nwList;
+      state[k==='From'?'left':'right']=+el.value;state.limit=9;
+      drawMine();q('[data-nw-list="'+k+'"]').focus({preventScroll:true});
+    });
+  }
+  function paint(){
+    if(close)close();close=null;queue.clear();
+    q('.nw-tabs').innerHTML=pills('mode',modeNames,state.mode);
+    ({map:drawMap,songs:drawSongs,mine:drawMine,family:drawFamily})[state.mode]();
+    q('.nw-foot').innerHTML=(extra.raw?'':'Extra catalogue unavailable. Showing local credits. ')+
+      'Track roles refer to the recording or song. Sleeve roles apply to the release. Sources include '+
+      crossSource('https://musicbrainz.org/','MusicBrainz')+', '+crossSource('https://www.discogs.com/','Discogs')+' and the linked label and artist credits.';
+    markPlaying();
+  }
+  function click(ev){
+    const btn=ev.target.closest('button');
+    if(!btn)return;
+    const d=btn.dataset;
+    if(d.nwSet){
+      const ids=queue.get(+d.nwSet);
+      if(ids)X.open('studio',-1,{source:'route',route:ids.map(i=>trackKey(DATA[i]))});
+      return;
+    }
+    if(d.nwChain!=null){state.chain=(state.chain||0)+1;paint();q('[data-nw-chain]')?.focus({preventScroll:true});return;}
+    if(d.nwShuffle!=null){state.shuffle+=5;shortcuts();return;}
+    if(d.nwMode){state.mode=d.nwMode;state.limit=9;paint();q('.nw-tabs [aria-pressed=true]').focus({preventScroll:true});}
+    if(d.nwFilter){state.filter=d.nwFilter;state.limit=9;paint();q('.nw-content [aria-pressed=true]')?.focus({preventScroll:true});}
+    if(d.nwMore!=null){const pos=memo();state.limit+=12;paint();roomBody.scrollTop=pos;}
+  }
+  host.addEventListener('click',click);paint();
+  return ()=>{close?.();host.removeEventListener('click',click);doc.removeEventListener('pointerdown',outside);doc.removeEventListener('focusin',outside);};
 };
 
 var wikiPairList = [
@@ -18790,6 +19547,112 @@ function wikiRecordLookup(host,X,index) {
   };
   return cleanup;
 }
+
+var wikiLineage = [
+  ["4PPLzO8z3dXhJcidrFlHm8","4o2td8t1oO5MdI0ahSi32h","Cover","Peter Hunnigale gives Leon Ware’s ballad a lovers rock pulse. Sam Don picked it for the first For the Love of You compilation.","https://aotns.bandcamp.com/track/rocking-you-eternally","Athens of the North"],
+  ["1uA8MjQlodjkGmeXaq0XVv","6jZXAOHmvseRsqxYCbexTJ","Cover","Nautilus recast Leon Ware’s tune as a jazz vocal, with Eki Shola out front and Denise M’Baye singing behind her.","https://nautilus-oonopsdrops.bandcamp.com/album/why-i-came-to-california-what-you-wont-do-for-love","Oonops Drops"],
+  ["0Il4Ll4YX4FaLXE5f5SyqE","0OLOcKHN4uXRo5ISx2TAqk","Cover","Quincy Jones brought his own Body Heat back into the studio when he produced Masterjam for Rufus and Chaka Khan.","https://www.allmusic.com/album/release/masterjam-mr0004873981","AllMusic"],
+  ["6Jb9SllBoXyvFf26wcAEY8","5J5OBEBN7EIbwI6zvqfquG","Version","Far Out put this instrumental on the flip of the Valle and Ware single. The backing gets a whole side to itself.","https://marcosvalle.bandcamp.com/album/feels-so-good","Far Out Recordings"],
+  ["0njMNjf54OkBzP4xWvRx1K","2koS4fD3kzizdnzWzyrxyT","Version","Marcos Valle revisits his own Estrelar with Patricia Alvi for Gilles Peterson’s Sonzeira project.","https://gillespetersonpresentssonzeira.bandcamp.com/track/estrelar-feat-marcos-valle","Brownswood Recordings"],
+  ["7xkipFsWTxf6Vff7APJPBi","72bwlx2SmKNRoBqsNW2ir8","Cover","Japan’s Nautilus take Gil Scott-Heron’s salute to Billie Holiday and John Coltrane into broken beat, with Kei Owada on vocals.","https://beatcaffeine.com/japanese-trio-nautilus-covers-gil-scott-heron-jessica-lauren-on-jazz-room-records-7inch/","BeatCaffeine"],
+  ["0Vaot48F85IudjfqLHBSmZ","1jg12BVhZNOuSnfALQUHXC","Cover","The Nas record samples Ahmad Jamal. Ashley Henry takes the tune back to the acoustic piano.","https://www.theguardian.com/music/2018/jan/11/ashley-henry-and-the-reensemble-easter-ep-review-new-jazz-piano","The Guardian"],
+  ["65a0UfvZLC3awOCB9ZlmbV","1vq6x0VSLtVUHMbNKHh9sF","Cover","Carl Craig assembled the Detroit Experiment and handed Donald Byrd’s trumpet part to Detroit jazz stalwart Marcus Belgrave.","https://www.thevinylfactory.com/features/donald-byrd-think-twice-house-hip-hop-legacy","The Vinyl Factory"],
+  ["3yBO33Nyb6APYbeLESad7u","1vq6x0VSLtVUHMbNKHh9sF","Cover","Jay Dee gave Donald Byrd’s Think Twice a full performance of its own on Welcome 2 Detroit.","https://www.thevinylfactory.com/features/donald-byrd-think-twice-house-hip-hop-legacy","The Vinyl Factory"],
+  ["6L3byt0xJY81LsiuoLT18s","46qrqcOlSXd70Sa0tuSYtv","Cover","Blue Lab Beats chose vibraphonist Bobby Hutcherson’s 1975 title track for their contribution to Blue Note Re:imagined.","https://www.bluenote.com/artist/blue-lab-beats/","Blue Note Records"],
+  ["3odK8LbY1PGZ1FmLElw9MP","7unF2ARDGldwWxZWCmlwDM","Cover","SOIL & “PIMP” SESSIONS picked Resolution, the second movement of John Coltrane’s suite, for their mini-album of jazz covers.","https://spice.eplus.jp/articles/284064","SPICE"],
+  ["6wOmyCyciXkJG1bfTKBuaZ","6bzsEnLMmWRKv0POOzwJ0A","Cover","45trio put an original tribute to Tenório Jr. on one side of their single and their take on his 1964 samba jazz tune on the other.","https://swing-o.info/2026/release-45trio-tenorio/","SWING-O"],
+  ["0agE1TE1TSpikYHNsB3tvn","0gA8FMnNC3TWGmlwyzpbCo","Version","Fumio Itabashi recorded Watarase again in Japan with Henrik Schwarz and Kuniyuki Takahashi. This is Kuniyuki’s take on that session.","https://mulemusiq.bandcamp.com/album/watarase","Mule Musiq"],
+  ["1dumnZ0E3WWpX81Rj2nENZ","2ufnnZAVCoEoShQjdRgwS1","Remix","Poolside and São Paulo duo Fatnotronic add an acid edge to Cassiano’s Onda on the first Brazilian Compilation Series EP.","https://www.lagasta.com/brazilian-compilation-series-vol-1/","La.Ga.Sta."],
+  ["7baNYnxas4NlQXcoj6kSmp","2gRtzGOxEsPaFLMEXGXYxy","Remix","For the second Brazilian Compilation Series EP, Poolside and Fatnotronic edited the track that closed side one of Evinha’s Cartão Postal.","https://trabalhosujo.com.br/esperar-pra-ver-2017-edit/","Trabalho Sujo"],
+  ["3fN9YA04h55rSz8pdW75IE","1B2exkCzK287G4MEI7av5k","Remix","Selvagem stretch Elizio de Buzios’s Tamanqueiro into a longer DJ edit for the Hello Sailor label.","https://oye-records.com/releases/selvagem-selvagem-edits-hello-sailor-02","OYE Records"],
+  ["7B0gxo0jQCy5Lk93RIODAC","2SKia3gEJq8boKbNQtwXIK","Sample","The voices in Nia Archives’ jungle track come from Baianá by the Brazilian group Barbatuques.","https://www.nme.com/news/music/nia-archives-shares-brazilian-influenced-new-song-and-video-baiana-radar-3320386","NME"],
+  ["03DmWBDuGwwNg8uYEasto4","5dyxXwO5tacUf6PazUC2y7","Cover","Céu chose Jorge Ben’s Rosa, Menina Rosa for the only cover on Vagarosa. Los Sebozos Postizos arranged it and played behind her.","https://music.apple.com/us/album/vagarosa/1209303732","Apple Music"],
+  ["4BQILYCtFPReszn4G6jLRy","2iuQ6tS9Ys3cpZDfSquEuc","Cover","José González and his band Junip recorded this Jorge Ben song for the Brazilian Beats series.","https://www.turntablekitchen.com/2013/10/single-serving-junip-oba-la-vem-ela-jorge-ben-cover/","Turntable Kitchen"],
+  ["6v6fT99AmBPkeU0AyD1xmJ","6mTfOxORhYlpnTvm7VrL6b","Cover","Sérgio Mendes and Brasil ’66 brought Jorge Ben’s Chove Chuva into their repertoire in 1967.","https://www.youtube.com/watch?v=GLpXCexHQEs","Universal Music Group"],
+  ["0OatWtOd7bwoTxwXzUCmE0","1k1Bqnv2R0uJXQN4u6LKYt","Cover","Sivuca’s Brazilian take on the Bill Withers song found a second audience on the rare groove scene.","https://soundsoftheuniverse.com/sjr/product/aint-no-sunshine-ponteio","Sounds of the Universe"],
+  ["3dC1qg3S6Lycw6henlLvon","1cRYUgztsBj28Crkm0viDq","Cover","The Florian Pellissier Quintet play Azymuth’s Jazz Carnival on their third LP for Heavenly Sweetness.","https://www.prestomusic.com/jazz/products/8626409--bijou-voyou-caillou","Presto Music"],
+  ["7MiigOwhSyDCiNpDx2FnNM","1cRYUgztsBj28Crkm0viDq","Remix","Ashley Beedle and Yam Who? joined forces as Yambee to rework Jazz Carnival for Far Out’s return to Light as a Feather.","https://www.youtube.com/watch?v=0rZD40FaNlA","Far Out Recordings"],
+  ["342yTV6MKFqMfJRXznYa7o","0cBr3OsWXW3g8VrRRsHi80","Version","For Quarantine Sessions, Tom Misch recorded Parabéns with the man who put it on Contrasts, Marcos Valle.","https://www.youtube.com/watch?v=D5qpfSGwzd4","Tom Misch"],
+  ["4dh1mQQSbhNj4eDhz0uoLV","3PsGlZaMR6W3luCmp3RgRc","Cover","Da Lata bring Edu Lobo’s Ponteio into the world of Brazilian electronic music on Far Out Recordings.","https://www.youtube.com/watch?v=1o-8o6oGxnQ","Far Out Recordings"],
+  ["4CpJ3MK6rvPoxjtauELmao","6lOYr70mloKosk1AMwtp58","Sample","Marcelo D2 sampled Cláudia singing Deixa Eu Dizer and made her voice the starting point for Desabafo.","https://gauchazh.clicrbs.com.br/cultura-e-lazer/noticia/2019/03/marcelo-d2-o-brasil-esta-confundindo-conservadorismo-com-atraso-cjt8xn2p001rs01k07zvbm5td.html","GZH"],
+  ["5EEOjaJyWvfMglmEwf9bG3","5GvWrvLIqoHroq7YvO260M","Sample","The keyboard figure running under Warren G and Nate Dogg’s verses comes from Michael McDonald’s I Keep Forgettin’.","https://www.grammy.com/news/remembering-the-g-funk-era/","Recording Academy"],
+  ["1VlIjGDl74uwzy1nzeQ3Qr","1OpOBarPBwCi56P1i04Qdy","Sample","De La Soul sampled Hall & Oates and turned the refusal in their chorus into an anti-drug refrain.","https://allhiphop.com/news/hall-oates-down-with-hip-hop-launch-new-contest-for-fans/","AllHipHop"],
+  ["4xQMFoD33vx6stB1UzfA6s","7eAGh9IPBeVxbyUpaMcWVc","Sample","A clipped clavinet part from Steely Dan’s Peg helps hold the collage of samples in Eye Know together.","https://www.grammy.com/news/five-hip-hop-songs-that-sample-steely-dan-quantum-criminals/","Recording Academy"],
+  ["4xQMFoD33vx6stB1UzfA6s","2fCOgrM5x9RhUC72ha3tHx","Sample","De La Soul threaded Otis Redding’s Dock of the Bay into the same beat as Steely Dan’s Peg.","https://www.grammy.com/news/five-hip-hop-songs-that-sample-steely-dan-quantum-criminals/","Recording Academy"],
+  ["32WDVNZXIAuu7EqncTTKjH","3NQi07SXRVAjLTkxhOkk2N","Sample","Ronnie Foster’s Mystic Brew made the jump from his Blue Note debut to A Tribe Called Quest’s Midnight Marauders.","https://www.bluenote.com/artist/ronnie-foster/","Blue Note Records"],
+  ["558hmBcLhGPGhqwQqcMRMd","2B2MpyO86cVAVjNyBDhXYc","Sample","The main sample in Bonita Applebum comes from Daylight, the 1977 RAMP recording produced by Roy Ayers.","https://www.allmusic.com/song/mt0004442475","AllMusic"],
+  ["5YTM7OgQDt9EJAYcfHLniJ","00XuZXr2f7d9KJro7jwyPG","Sample","A Tribe Called Quest lifted part of Weldon Irvine’s We Gettin’ Down for the beat on Award Tour.","https://soulsupremerecords.bandcamp.com/album/award-tour-we-gettin-down-bonita-applebum-daylight","Soul Supreme Records"],
+  ["0eL8qCx0EA33w443WqdixO","5YTM7OgQDt9EJAYcfHLniJ","Cover","Soul Supreme turns Q-Tip and Phife Dawg’s vocal rhythms into instrumental hooks and nudges the tempo up.","https://soulsupremerecords.bandcamp.com/album/award-tour-we-gettin-down-bonita-applebum-daylight","Soul Supreme Records"],
+  ["0eL8qCx0EA33w443WqdixO","00XuZXr2f7d9KJro7jwyPG","Version","Soul Supreme reaches back through Award Tour to the Weldon Irvine tune that Tribe sampled, giving both a place in his arrangement.","https://soulsupremerecords.bandcamp.com/album/award-tour-we-gettin-down-bonita-applebum-daylight","Soul Supreme Records"],
+  ["7lJUAQCxvZVIUA6W0UgnYT","558hmBcLhGPGhqwQqcMRMd","Cover","Soul Supreme credits Bonita Applebum with starting his love of the Rhodes. Here he plays the tune himself.","https://soulsupremerecords.bandcamp.com/album/award-tour-we-gettin-down-bonita-applebum-daylight","Soul Supreme Records"],
+  ["7lJUAQCxvZVIUA6W0UgnYT","2B2MpyO86cVAVjNyBDhXYc","Version","The other half of this arrangement is RAMP’s Daylight, the source of the sample in Tribe’s record.","https://soulsupremerecords.bandcamp.com/album/award-tour-we-gettin-down-bonita-applebum-daylight","Soul Supreme Records"],
+  ["2mcw3TBOZLMJ5DveyfcA3k","2mu2oL9gdgHGtlg9poer2u","Cover","Kassa Overall arranged the Digable Planets single for his jazz ensemble on CREAM.","https://www.youtube.com/watch?v=P68mg5Lm3Jk","Kassa Overall"],
+  ["1OXGpV0ROXcTMv7Qv4THq0","4GdB5M7GbwLZLouktYocFC","Cover","Overall’s band play Outkast’s Aquemini track live in the studio for CREAM. The arrangement dispenses with samples and overdubs.","https://jazzency.com/en/track/spottieottiedopaliscious-kassa-overall/","JazzEncy"],
+  ["0PVNLw3HiRw0p4RUw8YYzA","2g9E9UyZ3pdJ1eqUQW0tfQ","Cover","On Bacao’s version of Dr. Dre’s Xxplosive, steel pans carry both the lead melody and the bassline.","https://bigcrownrecords.com/store/xxplosive-b-w-burn/","Big Crown Records"],
+  ["4l2MPK5at6IuEwJiLyKRA6","042yNOYu7UC1LZc3WY3ceL","Cover","Bacao Rhythm & Steel Band hand Amerie’s vocal melody to the steel pans on their cover of 1 Thing.","https://bacaorhythmandsteelband.bandcamp.com/album/the-serpents-mouth","Big Crown Records"],
+  ["0VpTedd0XmzB0O1Eb2kvUR","33J0nakxVVT5usQi9SLqg4","Sample","Jay Dee drew on Brazilian jazz for The Pharcyde, sampling the Stan Getz and Luiz Bonfá recording of Saudade Vem Correndo.","https://splice.com/blog/around-the-world-jay-dee-part-1/","Splice"],
+  ["2XQYIIJb628ORXhv5kPdyG","6lvCCmdYmmPMXtTcu823Cd","Sample","J Dilla kept Bobby Caldwell’s piano and voice in the loop for Common and found the drums on a Detroit Emeralds record.","https://bobbycaldwell.com/songs/open-your-eyes/","Bobby Caldwell"],
+  ["0WKYRFtH6KKbaNWjsxqm70","5nNGWT6o8meSgBjLGMMOgL","Interpolation","The hook on Gin and Juice borrows its melody from Watching You by Dayton funk band Slave.","https://djbooth.net/songs/snoop-dogg-gin-juice/","DJBooth"],
+  ["09bOW6WKQNdR2hU6HG6Uks","3Qrygxbv1GYudO0WXLFspE","Interpolation","Seventeen-year-old bassist Chip Shearin had to play the Good Times bassline for fifteen minutes straight at the Sugarhill Gang session.","https://content.ucpress.edu/chapters/12846.ch01.pdf#page=19","University of California Press"],
+  ["5qgjpU2Aux6GTRpA4YajZt","1HdNTlZrGTlgxDn31GB6Sv","Version","Leon Ware revisited the song he co-wrote for Minnie Riperton, turning Inside My Love into a disco answer called Inside Your Love.","https://hiptankrecords.com/?pid=101182331","Hip Tank Records"],
+  ["5nPURqsEiY2x50J9vmDvKq","1HdNTlZrGTlgxDn31GB6Sv","Cover","Saucy Lady and Yuki Kanesaka made their own arrangement of Minnie Riperton’s song for the dancefloor.","https://saucylady.bandcamp.com/track/inside-my-love","Saucy Lady"],
+  ["7cRWMGg8TP0jPEG5ueHEEH","4IIxBK0L8uj7viwxhmuSc4","Cover","Mark de Clive-Lowe brought in Dwight Trible to sing Love Is Everywhere for his tribute to Pharoah Sanders.","https://markdeclivelowe.bandcamp.com/track/love-is-everywhere","Mark de Clive-Lowe"],
+  ["22XgdHNXQ5dNqsW7aSGuZT","1cRYUgztsBj28Crkm0viDq","Version","The Jazzinvaders invited two members of Azymuth, bassist Alex Malheiros and drummer Ivan Conti, to revisit Jazz Carnival.","https://jazzinvaders.bandcamp.com/album/last-summer-in-rio","The Jazzinvaders"],
+  ["0WKYRFtH6KKbaNWjsxqm70","3wDyYQDkBSoqofcQ3eZJ9w","Sample","Under the keyboards on Gin and Juice, Dr. Dre used a piece of George McCrae’s I Get Lifted.","https://www.xxlmag.com/today-hip-hop-snoop-dogg-drops-gin-juice/","XXL"],
+  ["53jsu94iD70HMMGaHoSyT7","3fatX7w8Wt9nmwGlXZsRFh","Remix","Coldcut cut a line from Ofra Haza’s Im Nin’alu into Eric B. & Rakim’s Paid in Full.","https://www.soundonsound.com/techniques/classic-tracks-coldcut-paid-in-full","Sound On Sound"],
+  ["2VEZx7NWsZ1D0eJ4uv5Fym","5cXFnZmxsPswg3h9CnHpyo","Sample","Daft Punk took five seconds from the opening of George Duke’s I Love You More and built Digital Love around them.","https://www.thevinylfactory.com/features/daft-punk-discovery-samples-fiction-reality","The Vinyl Factory"],
+  ["1xh5tn1T6dqo4ykcAQCpqX","4YjD6Gd0IjMIchfTOOPEgS","Sample","Spiller traced the loop that started Groovejet to Tom Moulton’s mix of Love Is You, found on a Salsoul compilation.","https://defected.com/news/post/spillers-groovejet-the-whole-story","Defected Records"],
+  ["5NweJG7j09ijQ4x54KTubf","6w9g12jpHCPCuvYVX7vLLG","Sample","Phats & Small’s Turn Around takes part of its groove from Change’s disco record with Luther Vandross.","https://www.radiofg.com/phats-small-de-retour-sur-fg","Radio FG"],
+  ["1iMOlA78LDd12ZHhuBNDh6","4vRRBejkkDF6bKpupomK7S","Cover","Lord Echo asked Lisa Tomlins to sing his reggae arrangement of Sister Sledge’s Thinking of You for the album Melodies.","https://audioculture.co.nz/profile/lisa-tomlins","AudioCulture"],
+  ["2gupGvtvyfxTGVx7xAb6o8","2yd0XI7g0BhAgY9GkpPClU","Cover","Al Charles moves the Gap Band’s Outstanding into lovers rock, keeping the melody out front.","https://aotns.bandcamp.com/album/outstanding","Athens of the North"],
+  ["1T4Uo4mth8nqdTDhnDOCP0","2hn1lerQkPC6fOI0QFjr8r","Cover","Christine Lewin brought Mtume’s Juicy Fruit into UK lovers rock. She described her blend of soul and reggae in a 1987 interview.","https://www.backatcharecords.com/product/lovers-special-request-hot-vinyl-showcase-ep","Backatcha Records"],
+  ["2s1XwyzHctZ1hZQz61AkRm","3Qrygxbv1GYudO0WXLFspE","Cover","Charanga 76 gave Chic’s disco single a Latin arrangement and the Spanish title Como Vamos a Gozar.","https://www.soulstrut.com/Archive/charanga-76-good-times","Soul Strut"],
+  ["2NfLUvh8vIDxOzTgcQTApe","3Qrygxbv1GYudO0WXLFspE","Cover","Risco Connection recut Chic’s Good Times as reggae disco while the original was still new in 1979.","https://ticro.com/en/products/r00004196","TICRO MARKET"],
+  ["7fpiYh33Xph4OPj8gS8jL0","5BxHfyGk49gqbg5BdW6FO4","Cover","Khruangbin chose Kool & The Gang’s Summer Madness as the cover for their Late Night Tales mix.","https://au.rollingstone.com/music/music-news/khruangbin-kool-and-the-gang-summer-madness-late-night-tales-mix-18632/","Rolling Stone Australia"],
+  ["45SiHmjLBcPWFsNFzB547Y","5BxHfyGk49gqbg5BdW6FO4","Cover","Mato pulls Summer Madness into dub, with guitar and Fender Rhodes carrying the tune on the A-side of his Stix single.","https://www.favoriterec.com/2021/05/mato-summer-madness-use-me/","Favorite Recordings"],
+  ["7pd7fTNMtn4jRv80CSdgcq","722E6CPY8biq4sUnf40u6Y","Cover","Sade closed Diamond Life with a Timmy Thomas song, the only cover among the album’s nine tracks.","https://music.apple.com/us/album/diamond-life/211429791","Apple Music"],
+  ["1znFYRIYz2gtR3lt1td4SC","1HibhNhwk2tljwC4BGGLXV","Cover","Trumpeter Theo Croker and Dee Dee Bridgewater take on the Stevie Wonder composition Michael Jackson recorded for Off the Wall.","https://www.jazztimes.com/reviews/albums/theo-croker-afro-physicist/","JazzTimes"],
+  ["4xmhLRqGpVUSq1TCnOko0E","1c5KZhtOAOH7eFOlBekNhS","Remix","Lord Finesse pressed his Soul Synopsis mix of I Like It back to back with the original DeBarge cut for Motown State of Mind.","https://www.lordfinesseditc.com/discography/","Lord Finesse"],
+  ["5XglCdjCtfFJpKlIOf1y4I","52xaJc4wvVDV4KJMEnerF1","Remix","Lord Finesse put his Underboss remix of Marvin Gaye’s title track on one side of a Motown seven-inch and the original on the other.","https://www.lordfinesseditc.com/discography/","Lord Finesse"],
+  ["3n4uDHyNFxQRUjdLA7hdN8","52xaJc4wvVDV4KJMEnerF1","Remix","John Morales shares the production credits with Leon Ware on the main M+M mix of Marvin Gaye’s I Want You.","https://www.qobuz.com/us-en/album/i-want-you-the-john-morales-m-m-mixes-marvin-gaye/i1x5sl78q40nc","Motown via Qobuz"],
+  ["6iXNpolK4hMEL25osxVkxd","52xaJc4wvVDV4KJMEnerF1","Version","South Street lifted this alternate jam on the title song from the deluxe edition of I Want You for a 2023 twelve-inch.","https://southstreetrecords.bandcamp.com/album/marvin-gaye-i-wanna-be-where-you-are-i-want-you","South Street"],
+  ["5uW8u3iac2fQXgOqvahDg5","5g7eMU2iGPSGI2Q3q5aZts","Remix","Walter Gibbons and engineer Bob Blank stretched the strings and rhythm section into a twelve-inch mix lasting nearly ten minutes.","https://www.timlawrence.info/articles2/2013/7/16/disco-madness-walter-gibbons-and-the-legacy-of-turntablism-and-remixology-journal-of-popular-music-studies-20-3-2008-276-329","Tim Lawrence"],
+  ["4uc981N0bWVqoYrGYOsnrh","5g7eMU2iGPSGI2Q3q5aZts","Remix","Dimitri from Paris put his own edit of the Double Exposure tune on Salsoul Mastermix.","https://www.youtube.com/watch?v=UzKs4FwVwCg","Salsoul Records"],
+  ["1XLczFI4i29YTDSFb2n8c4","0nnK9BHXxpht4Wlo6nqI6C","Version","Freeez founder John Rocca returned to Southern Freeez four decades on, this time singing it himself.","https://beggarsbanquet.bandcamp.com/track/southern-freeez-20-20","Beggars Banquet"],
+  ["3Kzl0CVySokOivp4Rbqm2F","5gjRugpcrpgRffrheTbQYT","Cover","Magic Source recast A Guy Called Gerald’s acid house record as live disco funk, with Gizelle Smith and Mounam on vocals.","https://favoriterecordings.bandcamp.com/album/voodoo-ray-interplanetary-bounce","Favorite Recordings"],
+  ["36apwMphkcaS63LY3JJMPh","1divptdjcWXvF1aflfTQnw","Cover","Jorja Smith’s version of the St Germain track was the first single from Blue Note Re:imagined.","https://www.bluenote.com/announcing-blue-note-reimagined-lead-single-jorja-smith-rose-rouge-out-now/","Blue Note Records"],
+  ["5TeYGbaN8bjx41o8nvl9zx","1divptdjcWXvF1aflfTQnw","Remix","Ron Trent revisited Rose Rouge for the twentieth anniversary of St Germain’s Tourist.","https://www.youtube.com/watch?v=vXFxn_HK8Nk","Parlophone France"],
+  ["4XS4PuYyoJcdtFko641Czk","5eWFQpz8pINH2XWFKJEauU","Cover","Todd Terry brought Martha Wash and Jocelyn Brown together to sing Musique’s 1978 disco tune.","https://www.top40.nl/todd-terry-feat-martha-wash-jocelyn-brown/todd-terry-feat-martha-wash-jocelyn-brown-keep-on-jumpin-15861","Nederlandse Top 40"],
+  ["7Eg4B7h1zyIEJRSWug2zOW","1QvWxgZvTU0w8rlPRE5Zrv","Cover","Incognito made this song from Stevie Wonder’s Innervisions the lead single from Tribes, Vibes and Scribes.","https://www.incognito.london/tribes-vibes-and-scribes-uk","Incognito"],
+  ["2S5n5t7lzwmFiK25FnJzcf","3o26dzDS061QiDD3bThGtE","Cover","Barry Biggs carried Imagination’s Just an Illusion over to lovers rock. His remake later resurfaced in Emotional Rescue’s Discomix series.","https://emotional-rescue.bandcamp.com/album/illusion-2","Emotional Rescue"],
+  ["4eSExqCu98p6CnCa2YIcKS","1u6NIFkDFjf4GrTRB7ubxs","Cover","Michael Gordon’s lovers rock reading of Bobby Caldwell’s song appears on Sam Don’s first For the Love of You selection.","https://aotns.bandcamp.com/track/what-you-wont-do-for-love","Athens of the North"],
+  ["19Ke2ZM1Qm4XWpv3iaXu0m","1u6NIFkDFjf4GrTRB7ubxs","Cover","Mato invited Ethel Lindsey to sing Bobby Caldwell’s tune for Stix Records. This is the Mellow Reggae mix.","https://favoriterecordings.bandcamp.com/album/what-you-won-t-do-for-love","Stix Records"],
+  ["6WRS05yIvbTixk7SwnQZMv","60eZCIqGhOHfUdjzxrh3FR","Cover","Pianist Claudio Passavanti produced this salsa arrangement of the Jackson Sisters’ I Believe in Miracles.","https://sunlightsquare.bandcamp.com/track/i-believe-in-miracle-original-havana-mix","Sunlightsquare"],
+  ["6W2Y8U6HPGbFfCjVoAMRYP","2Z9BzRkYKTYWqhhuKK1caH","Cover","Devon Russell made this reggae version of Give Me Your Love as part of a whole album of Curtis Mayfield songs.","https://www.allmusic.com/album/darker-than-blue-mw0000613581","AllMusic"],
+  ["0DmVOSnZLqxYEktgaVTP1H","1xrUFNza7ztV00cAIXfM9C","Remix","Detroit’s Carl Craig took over the mix of Use Me Again. Amsterdam producer Tom Trago wrote and produced the original.","https://www.youtube.com/watch?v=QXb8kBYHUZQ","Rush Hour Recordings"],
+  ["7il82odgES2KpKuyD3LnqO","6Fvh7mH7jFE4PuXQlQeRt9","Remix","Kai Alcé gives Jazzanova’s Saturday Night Special a longer run on the extended NDATL mix.","https://180proofrecords.bandcamp.com/album/saturday-night-special-kai-alce-ndatl-remix","180 Proof Records"],
+  ["3kwdYKNCyIfmWQDsgcQ0Rb","2UcnHpBT4wTj8n3skx2FbD","Remix","Disclosure reworked Jessie Ware’s vocal on Running for a remix released in 2012, the year of her debut LP.","https://www.youtube.com/watch?v=1FVh_52P0PQ","Island Records"],
+  ["4r608qFvEK55vdNyOPtnwf","7sCHy8QQUz3CRvUMp53Cbm","Cover","Poolside took the title song of Neil Young’s Harvest Moon into the Los Angeles duo’s own brand of daytime disco.","https://www.themusicninja.com/fresh-poolside-harvest-moon-cover/","The Music Ninja"],
+  ["5KCDcQxjGMRC5B7Qv7ae0R","6u5xodk35zqfbLs9eUVuCF","Cover","Former Supreme Susaye Greene sang The Real Thing’s song with Courtney Pine on his 1986 debut, Journey to the Urge Within.","https://analogueoctober.com/product/courtney-pine-journey-to-the-urge-within/","Analogue October Records"],
+  ["5A0JpTmZa70nvF6O1OO5S1","2moYXwKFCDxZto4Jr37cAr","Version","Scott Grooves gives the Lonnie Liston Smith composition fourteen minutes to unfold on the conga reprise of his 1998 single.","https://www.qobuz.com/us-en/album/expansions-scott-grooves/0796122006517","Soma via Qobuz"],
+  ["6sIrVJFCHotw73aOv6MAfP","4AD2Qrr66niSAOfj8JzFHa","Cover","Patchworks brought vibraphone and percussion to the fore on the Brooklyn mix of this Cymande song.","https://clone.nl/item6263.html","Clone Records"],
+  ["6ouv16a31Ye7CouHrXL1I1","5mIFeMwM8PZRNrQUXjdRO4","Remix","Flight Facilities stretched Marvin Gaye’s Let’s Get It On into a six-minute remix for Motown in 2022.","https://music.apple.com/us/album/lets-get-it-on-flight-facilities-remix-single/1620461721","Motown via Apple Music"],
+  ["1kjE7MK5gghRtzB9Z98UgS","4vRRBejkkDF6bKpupomK7S","Remix","Dimitri from Paris brought his mix of Sister Sledge’s Thinking of You back in 2018 for Le Chic Remix.","https://defected.com/news/post/dimitri-paris-presents-le-chic-remix","Defected Records"],
+  ["2No9CfVz9Tz8w8mJjCiObJ","6HZKlK1mDDBsILMoNNncxL","Remix","Dimitri from Paris revisited CHIC’s I Want Your Love for a mix that got a fresh remaster in 2018.","https://defected.com/news/post/dimitri-paris-presents-le-chic-remix","Defected Records"],
+  ["0P7szB5Hh34ZdhW14gc1nd","1jg12BVhZNOuSnfALQUHXC","Remix","Q-Tip swapped Pete Rock’s beat for a three-chord keyboard loop on his 1994 remix of the Nas single.","https://www.okayplayer.com/the-20-best-q-tip-beats/694005","Okayplayer"],
+  ["7E0rEic4aNfEJ5RRSdIhqh","558hmBcLhGPGhqwQqcMRMd","Remix","C.J. Mackintosh took the mixing desk for the Why? edit, which adds Nile Rodgers and Bernard Edwards to the writing credits.","https://www.youtube.com/watch?v=8NEpVdRKCiM","Jive/Legacy"],
+  ["78NwNb2BPO7OKDYYRWB1WT","69kOkLUCkxIZYexIgSG8rq","Remix","Daft Punk remixed their own single, giving Get Lucky a ten-minute running time just after Random Access Memories came out.","https://pitchfork.com/news/51328-listen-daft-punks-10-minute-long-get-lucky-remix/","Pitchfork"],
+  ["3IfAbXahKzucatNkclxpOl","78ruRvasI4AEA3ibWwcV1v","Cover","Mitchum Yacoub turns Fela Kuti’s Water No Get Enemy into a cumbia with a four-piece horn section.","https://alltownsound.bandcamp.com/track/cumbia-no-get-enemy","All-Town Sound"],
+  ["4yyRfi9IPN3VXmPLZUFwpd","7IoKA8yRibsK8Ryy4SH2NL","Cover","Lord Echo closed Harmonies with Lisa Tomlins singing a reggae arrangement of the O’Jays’ Philadelphia disco hit.","https://mothermoonmusic.com/?pid=131244953","Mother Moon Music"],
+  ["6tOgeTNf9Zvts2JXwXFeQZ","793xWknucMd1Ms7qxHUrAh","Version","Joey Dosik revisited his song with Vulfpeck, joined by James Gadson on drums and David T. Walker on guitar.","https://pitchfork.com/reviews/albums/joey-dosik-game-winner-ep/","Pitchfork"],
+  ["2kVs00X3adTDYXtJyavmaO","7IoKA8yRibsK8Ryy4SH2NL","Remix","Dave Lee put his Sweet Music mix of the O’Jays’ single on the second volume of Remixed with Love in 2016.","https://www.youtube.com/watch?v=LY9-vyb6llA","Z Records"],
+  ["2wKGv50q8DWmjIQRmlNHwp","5sLrS8pTG2q00SDpzM7Kec","Remix","Dimitri from Paris went back to the master tapes of Leo Sayer’s 1977 recording for his Le Edits twelve-inch.","https://dimitrifromparis.bandcamp.com/merch/easy-to-love-lets-go-round-again-dimitri-from-paris-remixes","Dimitri from Paris"],
+  ["2HaMsIYFmZkKkUn1NTFPgL","1c5KZhtOAOH7eFOlBekNhS","Sample","Grand Puba used a sample of the DeBarge song on his second solo album, 2000.","https://www.youtube.com/watch?v=VOmTe05QPAg","Grand Puba • Official video"],
+  ["041ABl7CuQnTuBYmuzzsRm","1c5KZhtOAOH7eFOlBekNhS","Cover","Jomanda took on DeBarge’s I Like It in 1993. Big Beat put their cover out on twelve-inch.","https://ticro.com/en/products/j00000919","TICRO MARKET"],
+  ["4ki2w4T7g5DAjabmybj4BK","4jTXmhMv91Fq0ivNQDzhPh","Remix","Dimitri from Paris opens Naya Beat’s Space Talk EP with a seven-minute remix of Asha Puthli’s 1976 recording.","https://nayabeat.bandcamp.com/album/space-talk-with-remixes-by-dimitri-from-paris","Naya Beat"],
+  ["22MpnDvRT6kkPUTDvpTCkJ","4jTXmhMv91Fq0ivNQDzhPh","Remix","Maurice Fulton took a turn at Space Talk for Disco Mystic, a collection of new mixes of Asha Puthli songs.","https://nayabeat.bandcamp.com/track/space-talk-maurice-fulton-remix","Naya Beat"],
+  ["0YPxQt1ZvZLfeAqiRD9WSw","4jTXmhMv91Fq0ivNQDzhPh","Remix","Naya Beat founders Turbotito and Ragz used the original studio recordings to build this extended mix of Space Talk.","https://nayabeat.bandcamp.com/album/space-talk-with-remixes-by-dimitri-from-paris","Naya Beat"]
+];
 
 /* END MUSIC WIKI */
 
