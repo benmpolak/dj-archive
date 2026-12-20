@@ -14,9 +14,9 @@ def assemble_wiki():
         target = ROOT / ('refresh.' + ext)
         source = target.read_text()
         begin, end = '/* BEGIN MUSIC WIKI (generated from wiki/) */', '/* END MUSIC WIKI */'
-        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network']
+        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network', 'parallel', 'scan', 'dig']
         if ext == 'js':
-            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'sphere'])
+            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'sphere', 'stories', 'credits', 'lookup'])
         parts = [(ROOT / 'wiki' / (module + '.' + ext)).read_text().rstrip() for module in modules]
         body = '\n\n'.join([begin, *parts, end])
         if source.count(begin) != 1 or source.count(end) != 1:

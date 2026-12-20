@@ -359,7 +359,7 @@ labViews.studio = function (host, seed, s, X) {
       (n ? '<div class="ws-buttons">' + btn('snapshot','Keep version') + btn('export','Export .txt') +
         btn('transfer','Use in set builder',missing ? 'disabled' : '') + '</div>' : '') + '</div>' + versionsPanel() +
       (useRoute.length || useSeed || usePicks || useDraft ? '<div class="ws-source">' +
-        (useRoute.length ? btn('route','+ Add globe route ('+useRoute.length+')') : '') +
+        (useRoute.length ? btn('route','+ Add selection ('+useRoute.length+')') : '') +
         (useSeed ? btn('seed','+ ' + E(DATA[seed].t) + ' · ' + E(primary(DATA[seed]))) : '') +
         (usePicks ? btn('picks','+ Add picks (' + picks().filter(i => !has(i)).length + ')') : '') +
         (useDraft ? btn('draft','+ Add current draft (' + draft().filter(i => !has(i)).length + ')') : '') + '</div>' : '') +

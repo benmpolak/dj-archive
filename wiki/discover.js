@@ -234,7 +234,7 @@ labViews.wiki = function (host, seed, s, X) {
         '<p class="lr-by">' + names(first.a).map(n => link('artist', n, n)).join(', ') + '</p>' +
         '<p class="lr-meta">' + join([catalogue(seed),firstLabel && link('label', firstLabel, firstLabel)]) + '</p>' +
         (heroActions ? '<p class="lr-meta">' + heroActions + '</p>' : '') +
-        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
+        '<div class="lr-actions">' + X.play(seed) + X.pick(seed) + button('surprise', 'Surprise me') + X.link('mine', seed, 'My history ↗') + X.link('dig',seed,'Follow the credits ↗') + (wikiLocationIndex().has(seed)?X.link('globe',seed,'On the globe ↗'):'') + '</div>' +
       '</div>' + (stats.length ? '<dl class="lr-stats">' + stats.map(([value,key]) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' : '') +
     '</section><div class="lr-directions"></div><div class="lr-choices" aria-live="polite"></div>' +
     '<div class="lr-below"></div></div>';

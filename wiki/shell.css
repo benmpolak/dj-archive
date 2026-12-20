@@ -6,9 +6,9 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
 .wk-shell{max-width:1296px;margin:auto;padding:0 clamp(15px,3.5vw,48px) 120px}
 .wk-bar,.wk-bar nav,.wk-doors>div+div,.wk-pair,.wk-dialog header,.wk-dialog footer{display:flex;align-items:center;gap:12px}
 .wk-bar{padding:12px 0;gap:18px;border-bottom:1px solid var(--wk-line);background:#121210;position:sticky;top:0;z-index:12;margin-bottom:26px}
-.wk-bar nav{gap:3px}
+.wk-bar nav{gap:3px;min-width:0}
 .wk-bar button,.wk-tray,.wk-draft,.wk-button,.wk-icon{cursor:pointer;background:none;font:inherit;line-height:1.25;color:inherit;border:0;text-decoration:none;min-height:38px;flex:none}
-.wk-bar nav button,.wk-tray,.wk-bar .wk-tray,.wk-button,.wk-draft{padding:9px 14px;border-radius:8px;font-size:14px;font-weight:570;color:#d6d5cd}
+.wk-bar nav button,.wk-tray,.wk-bar .wk-tray,.wk-button,.wk-draft{padding:9px 12px;border-radius:8px;font-size:14px;font-weight:570;color:#d6d5cd}
 .wk-bar nav button[aria-current],.wk-bar nav button:hover,.wk-bar .wk-tray:hover,.wk-tray:hover{color:#fff;background:#2a2a27}
 .wk-bar nav button[aria-current]{color:var(--wk-accent)}
 .wk-bar .wk-tray,.wk-tray,.wk-button,.wk-draft{border:1px solid #474742}
@@ -44,19 +44,21 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
 .wk-pitems>.wk-button{margin:0 0 12px}
 .wk-shell :focus-visible,.wk-dialog :focus-visible,.wk-doors :focus-visible{outline:2px solid var(--wk-accent);outline-offset:2px}
 @media(max-width:1150px){body .music-nav a.wk-studio-nav{display:none!important}.wk-bar nav button{padding:9px}.wk-bar{gap:10px}}
-@media(max-width:1100px){
+@media(max-width:1240px){
  .wk-bar{flex-wrap:wrap;gap:6px 10px;padding:9px 0;margin-bottom:18px;position:relative}
- .wk-bar nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(7,auto)}
+ .wk-bar nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(9,auto)}
  .wk-bar nav button{font-size:13px;padding:6px 4px}
  .wk-search{max-width:none;position:static}
  #wk-hits{left:0;top:52px;width:100%;z-index:2}
  .wk-search input,.wk-dialog textarea,.wk-dialog input{font-size:16px}
  .wk-icon{width:40px;height:40px;min-width:40px}
 }
-@media(max-width:680px){
- .wk-bar nav{grid-template-columns:repeat(12,1fr);gap:2px}
+@media(max-width:820px){
+ .wk-bar nav{grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
  .wk-bar nav button{grid-column:span 4;padding:6px 2px;font-size:13px}
- .wk-bar nav button:nth-child(n+4){grid-column:span 3}
+ .wk-bar nav button{min-height:34px;line-height:1.1}
+ .wk-bar nav button[data-wk-open="parallel"]{font-size:0}
+ .wk-bar nav button[data-wk-open="parallel"]::after{content:"Universes";font-size:13px}
  .wk-search input{padding:10px 9px}
  .wk-bar .wk-tray{padding:10px}
  .music-nav a[data-wk-open="wiki"]{padding:8px 6px!important}

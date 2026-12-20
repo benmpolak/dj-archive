@@ -3,7 +3,7 @@
 labViews.links = function(host, seed, s, X) {
   function buildIndex() {
     const byTrack = [], records = new Map(), groups = new Map(), pressings = new Map();
-    const raw = NOTES && NOTES.raw;
+    const raw = NOTES && NOTES.raw, dig=wikiDigIndex();
     function member(rec, kind, key, name, proof) {
       if (!key) return;
       const id = kind + ':' + key;
@@ -13,18 +13,18 @@ labViews.links = function(host, seed, s, X) {
       if (!old) rec.groups.push(g);
       if (!old || old.rank > proof.rank) g.entries.set(rec,proof);
     }
-    function person(rec, who, role, i, cue, original) {
+    function person(rec, who, role, i, cue, original, source) {
       let key = norm(who);
       if (!key || /^(various( artists)?|unknown( artist)?|anonymous|untitled|va|traditional|uncredited)$/.test(key)) return;
       const alias = CREDIT_ALIAS[key];
       if (alias && NOTES.people[alias]) { key = alias; who = NOTES.people[alias].name; }
       // A credit made up of a surname or initials cannot identify a player.
       if (role !== 'Artist' && (!nameTokens(who.toLowerCase()) || /^[a-z] /.test(key))) return;
-      const rank = role === 'Artist' ? 30 : (cue?12:0) + crOrd(role);
-      member(rec,'music',key,who,{i,role,rank,cue,original});
+      const rank = role === 'Artist' ? 30 : (cue?0:12) + crOrd(role);
+      member(rec,'music',key,who,{i,role,rank,cue,original,source});
     }
     DATA.forEach((t,i)=>{
-      const noteKey = NOTES && NOTES.byTrack[i], note = noteKey && raw && raw.notes[noteKey];
+      const noteKey = !dig.excluded.has(i) && NOTES && NOTES.byTrack[i], note = noteKey && raw && raw.notes[noteKey];
       const album = normTitle(t.al) || norm(t.al) || ('track:'+(t.sid || i));
       const key = (noteKey ? 'release:'+noteKey : 'artist:'+norm(primary(t))+'|'+yr(t))+'|'+album;
       let rec = records.get(key);
@@ -40,6 +40,13 @@ labViews.links = function(host, seed, s, X) {
       const best = DATA[rec.best];
       if (isSp(t) && (!isSp(best) || (t.pc||0)>(best.pc||0))) rec.best=i;
       names(t.a).forEach(name=>person(rec,name,'Artist',i,true,false));
+      // Use the same song-specific sources as Record Archaeology. Never
+      // give every mix a credit whose key dropped a version suffix.
+      for(const e of dig.rows[i].values())for(const p of e.parts){
+        if(!/track/i.test(p.scope))continue;
+        for(const role of p.roles)if(rolePriority(role)<=5 || /^remix/i.test(role))
+          person(rec,e.name,role,i,true,p.scope==='Original track',p.source);
+      }
       plOf(t).forEach(([name,date])=>member(rec,'playlist',name,name,{i,date,rank:0}));
     });
     // Some bought compilations reuse tracks whose archive album is different.
@@ -59,11 +66,7 @@ labViews.links = function(host, seed, s, X) {
         });
       }
       add(n.cr,rec.best,false,false); add(n.ocr,rec.best,false,true);
-      rec.items.forEach(i=>{
-        const title=DATA[i].t, tc=n.tc && n.tc[normTitle(title)];
-        if (tc) add(tc.cr,i,true,false);
-        if (n.otc) add(n.otc[snKey(title)],i,true,true);
-      });
+
     });
     // A place link describes two separate sources. A country or broad
     // region alone does not establish a shared city.
@@ -207,7 +210,8 @@ labViews.links = function(host, seed, s, X) {
     if (g.kind==='label') return E(p.cat||'Label credit');
     let role = p.role==='Artist'?'Artist':p.role.replace(/^Written[- ]By$/i,'Writer').replace(/ By$/,'');
     const on = p.cue && (p.role!=='Artist' || norm(nameOf(rec.best))!==norm(g.name));
-    return E(role)+(on?' on '+X.track(p.i):'')+(p.original?' · original release':'');
+    const citation=Array.isArray(p.source)?' · <a class="cx-evidence" target="_blank" rel="noopener noreferrer" href="'+E(p.source[3])+'">'+E(p.source[4])+' ↗</a>':'';
+    return E(role)+(on?' on '+X.track(p.i):!p.cue?' · sleeve':'')+(p.original?' · original release':'')+citation;
   }
   function groupName(g,rec) {
     if (g.kind==='place') {
@@ -222,9 +226,11 @@ labViews.links = function(host, seed, s, X) {
   function proof(g,a,b) {
     const p=evidence(g,a), q=evidence(g,b);
     const type={music:'Credit',label:'Label',playlist:'Playlist',place:'Place',mine:'Private',ear:'Listening note'}[g.kind];
+    const follow=g.kind==='music' && index.byTrack[g.entries.get(a).i] && wikiDigIndex().rows[g.entries.get(a).i].has(norm(g.name)) ?
+      ' · <button class="cx-evidence" type="button" data-wk-open="dig" data-idx="'+g.entries.get(a).i+'" data-via="'+E(norm(g.name))+'">Follow this credit →</button>':'';
     return '<div class="cx-proof"><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
       (p===q && g.kind==='music'?p+' on both':p+' <span aria-label="then">→</span> '+q)+
-      ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+'</span></div>';
+      ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+follow+'</span></div>';
   }
   function bridge(g,a,b,n) {
     const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && eligible(h,mode) && !skipped.has(h.id));
