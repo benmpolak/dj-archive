@@ -27,6 +27,12 @@ async function check(browser,width){
  await el('.ab-items h2').filter({hasText:'Soul & Disco revival'}).first().waitFor();
  await click(el('.ab-items h2 a').filter({hasText:'Soul & Disco revival'}).first());
  await el('.pw-ways').waitFor();
+ const sections=el(width<769?'.ax-location select':'.rf-crumbs select');
+ await sections.waitFor();
+ await sections.selectOption({label:'When you filled it'});
+ await el('.rf-bars').first().waitFor();
+ assert.ok(await rbody.evaluate(e=>e.scrollTop>0));
+ await sections.selectOption('top');
  await click(el('.ax-choose summary'));await el('.ax-actions [data-wk-open=surf]').waitFor();
  await el('.ax-choose select').selectOption({index:5});
  assert.equal(await el('.ax-actions [data-wk-open=surf]').getAttribute('data-idx'),await el('.ax-choose select').inputValue());
@@ -39,6 +45,13 @@ async function check(browser,width){
  await click(el('[data-sf-next]').first());await el('.sf-path').waitFor();
  await click(el('.sf-small [data-wk-open=dig]'));await el('.da-meta').waitFor();await fit();
  await inside(trail);await inside(bar.locator('[data-nav=home]'));
+ const originLink=el(width<769?'.ax-location button':'.rf-crumbs .ax-origin');
+ await inside(originLink);
+ assert.match(await originLink.innerText(),/Soul & Disco revival/);
+ await click(originLink);await el('.pw-ways li').first().waitFor();
+ assert.equal(await el('.pw-title strong').first().innerText(),title);
+ assert.ok(Math.abs(saved-(await rbody.evaluate(e=>e.scrollTop)))<5);
+ await click(trail);await click(panel.locator('li [data-stop="4"]'));await el('.da-meta').waitFor();
  await click(trail);await panel.waitFor();assert.equal(await panel.locator('li').count(),5);
  assert.match(await panel.locator('[aria-current=step]').innerText(),/Archaeology/i);
  assert.match(await panel.locator('.ax-anchor').innerText(),/Soul & Disco revival/);

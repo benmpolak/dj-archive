@@ -1,6 +1,6 @@
 /* The web has two forms: person → record → another credit, or record →
    person → another record. Each edge must come from the credit index. */
-function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
+function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
   const {people,rows}=index;
   const focus=people.get(personKey), byPerson=!!focus;
   const eligible=i=>DATA[i] && (i===seed || wikiPanelTrack(DATA[i]));
@@ -58,13 +58,27 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
   if(memo)memo.webDrawing=st;
   let paths=[],visible=[],shown=[],extras=[],compact=host.clientWidth<800,frame,stop=false;
   const limit=()=>compact?4:6;
+  // A drawer or side panel may have changed width while another room was open.
+  if(st.size&&st.size!==limit()){
+    const slot=st.page*st.size+st.chosen;
+    st.page=Math.floor(slot/limit());st.chosen=slot%limit();
+  }
+  st.size=limit();
   const allowed=e=>eligible(e.i)&&(!st.direct||direct(e));
+  const writer=a=>a.parts.some(p=>/track/i.test(p.scope)&&p.roles.some(r=>role(r)==='Writer'));
   function gather(){
     const entries=byPerson?[...focus.on.values()]:[...rows[seed].values()];
     const valid=entries.filter(allowed);
     if(byPerson){
       const top=valid.sort(rank(e=>(e.i===seed?1e6:0)+recordScore(e)));
       paths=order(top).map(record);
+      // Keep a related sleeve story in the first few visible records, including
+      // on a phone. The relationship still comes from two actual track credits.
+      if(paths[0]?.e.i===seed&&writer(paths[0].e)){
+        const companion=paths.findIndex(({e})=>e.i!==seed&&index.stories?.has(e.i)&&
+          writer(e)&&primary(DATA[e.i])!==primary(DATA[seed])&&norm(primary(DATA[e.i]))!==personKey);
+        if(companion>1)paths.splice(1,0,...paths.splice(companion,1));
+      }
     }else{
       paths=valid.sort(rank(e=>personScore(e)-(e.key===st.via?200:0))).map(person);
     }
@@ -113,10 +127,10 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
   }
   const action=(k,label,cls='wk-button',extra='')=>'<button type="button" class="'+cls+'" data-ww="'+k+'" '+extra+'>'+label+'</button>';
   const q=s=>host.querySelector(s);
-  host.innerHTML='<section class="ww-wrap" aria-label="Credit network"><div class="ww-top"></div>'+
+  host.innerHTML='<section class="ww-wrap" aria-label="Credit network"><div class="ww-lead"></div>'+
     '<div class="ww-field" role="group" aria-label="Choose a connection">'+
     '<svg class="ww-edges" aria-hidden="true" preserveAspectRatio="none"></svg><div class="ww-nodes"></div></div>'+
-    '<div class="ww-detail" aria-live="polite"></div><div class="ww-bottom"></div></section>';
+    '<div class="ww-top"></div><div class="ww-detail" aria-live="polite"></div><div class="ww-bottom"></div></section>';
   const shell=q('.ww-wrap'),field=q('.ww-field'),lines=q('.ww-edges');
   function controls(){
     const num=limit(), last=Math.min(paths.length,(st.page+1)*num), many=paths.length>num;
@@ -134,11 +148,15 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
   function node(n,j,kind){
     const centre=kind==='hub', song=n.type==='record', e=n.e, t=DATA[e.i];
     const title=song?t.t:e.name;
-    const sub=centre?(song?primary(t):'In focus'):(song?primary(t):short(e));
+    const sub=centre?(song?primary(t)+' · Credits ↗':'View credits ↗'):(song?primary(t):short(e));
     const face=song?'<span class="ww-cover">'+X.cover(e.i,centre?114:76)+'</span>':'';
     const label='<span class="ww-copy"><span>'+E(title)+'</span><small>'+E(sub)+'</small></span>';
     const attrs=' data-ww-node="'+kind+'" data-slot="'+j+'" class="ww-node ww-'+n.type+' ww-'+kind+'"';
-    if(centre)return '<div'+attrs+'>'+face+label+'</div>';
+    if(centre){
+      const anchor=byPerson&&!focus.on.has(seed)?focus.on.keys().next().value:seed;
+      const v=trackRef(DATA[anchor],anchor)+(byPerson?'~'+personKey:'');
+      return '<a'+attrs+' data-go="dig" data-v="'+E(v)+'" href="'+E(pageUrl({t:'dig',v}))+'" aria-label="Credits for '+E(title)+'">'+face+label+'</a>';
+    }
     return '<button type="button"'+attrs+(song?' data-row="'+e.i+'"':' data-person="'+E(e.key)+'"')+
       ' aria-label="Inspect '+E(title)+' · '+E(sub)+'" title="'+E(title)+' · '+E(sub)+'">'+face+label+'</button>';
   }
@@ -207,7 +225,8 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
       '<small>'+X.artist(i)+(yr(t)?' · '+yr(t):'')+(t.pc?' · '+plural(t.pc,'play'):'')+'</small></div>'+X.play(i)+X.pick(i)+'</div>';
   }
   function evidence(e){
-    return '<div class="ww-proof" data-credit="'+E(e.key)+'"><b>'+E(e.name)+'</b>'+proof(e)+'</div>';
+    const name=e.key===personKey?X.jump('dig',trackRef(DATA[e.i],e.i)+'~'+e.key,e.name):wikiToWeb(e.i,e.key,e.name);
+    return '<div class="ww-proof" data-credit="'+E(e.key)+'"><b>'+name+'</b>'+proof(e)+'</div>';
   }
   function shared(i){
     if(!DATA[seed]||i===seed)return '';
@@ -218,7 +237,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
   function tile(e,other){
     return '<div class="ww-card">'+sleeve(e.i)+evidence(e)+(other?evidence(other):'')+
       shared(e.i)+'<div class="ww-jump">'+X.link('dig',e.i,'Full credits ↗')+
-      (DATA[e.i].al?X.record(e.i):'')+'</div></div>';
+      wikiTrailLink(e.i,X,'Record trail')+X.link('surf',e.i,'Follow the music')+(DATA[e.i].al?X.record(e.i):'')+'</div></div>';
   }
   function spares({end,all}){
     if(visible.length!==1||!end||all.length<2)return '';
@@ -230,6 +249,35 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
         return action('spare',(byPerson?'':X.cover(n.e.i,40))+'<span>'+E(text)+'<small>'+E(short(n.e))+'</small></span>',
           'ww-spare','data-option="'+all.indexOf(n)+'"');
       }).join('')+'</div></div>';
+  }
+  // This is the whole branch, not another random draw. The same eligibility
+  // and source scopes as the graph apply, including the direct-only filter.
+  function choices(arm){
+    if(!arm.all.length)return '';
+    const label=byPerson?'Names on '+DATA[arm.mid.e.i].t:'Other tracks with '+arm.mid.e.name;
+    const count=arm.all.length;
+    return '<details class="ww-options"'+(st.opened===id(arm.mid)?' open':'')+'><summary>'+E(label)+' · '+fmt(count)+'</summary>'+
+      (count>6?'<input type="search" aria-label="Filter this connection" placeholder="Filter by name, title or role" autocomplete="off" value="'+E(st.term||'')+'">':'')+
+      '<div class="ww-options-list"></div></details>';
+  }
+  function renderChoices(arm){
+    const box=q('.ww-options');
+    if(!box?.open)return;
+    const needle=norm(st.term||''), matches=[];
+    for(const n of arm.all){
+      const e=n.e,t=DATA[e.i],title=byPerson?e.name:t.t;
+      const desc=(byPerson?'':primary(t)+' · ')+short(e);
+      if(needle&&!norm([title,desc,...e.parts.flatMap(p=>p.roles)].join(' ')).includes(needle))continue;
+      matches.push({e,title,desc});
+    }
+    const limit=st.shown||8;
+    q('.ww-options-list').innerHTML=matches.slice(0,limit).map(({e,title,desc})=>
+      '<div class="ww-option">'+(byPerson?'':X.cover(e.i,40))+'<div>'+wikiToWeb(e.i,byPerson?e.key:'',title+' →')+
+      '<small>'+E(desc)+'</small></div>'+(byPerson?'':X.play(e.i)+X.pick(e.i))+'</div>').join('')+
+      (!matches.length?'<p>No matches on this connection.</p>':matches.length>limit?action('more','More choices · '+fmt(matches.length-limit)):'');
+  }
+  function resetChoices(){
+    st.opened='';st.term='';st.shown=8;
   }
   function moreCredits(personNode){
     if(!personNode)return '';
@@ -248,6 +296,36 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
       extras.map(({e})=>'<div>'+X.track(e.i)+proof(e)+
         action('jump','Centre here','wk-button','data-row="'+e.i+'"')+'</div>').join('')+'</div>';
   }
+  function describe(arm){
+    const lead=q('.ww-lead');
+    lead.hidden=!arm;
+    if(!arm)return;
+    const e=arm.mid.e, t=DATA[e.i], ref=trackRef(t,e.i);
+    const credit=X.jump('dig',ref+'~'+e.key,e.name);
+    const track=a=>wikiToWeb(a.i,'',DATA[a.i].t);
+    const person=a=>wikiToWeb(a.i,a.key,a.name);
+
+    // Name a shared writing credit only when both tracks explicitly have it.
+    const other=byPerson?visible.map(v=>v.mid.e).find(a=>a.i!==e.i&&writer(a)&&primary(DATA[a.i])!==primary(t)):arm.end?.e;
+    let summary;
+    if(other&&writer(e)&&writer(other)){
+      const first=byPerson?track(e):X.link('dig',e.i,t.t);
+      summary=(byPerson?credit:person(e))+' has writing credits on '+first+' by '+E(primary(t))+
+        ' and '+track(other)+' by '+E(primary(DATA[other.i]))+'.';
+    }else{
+      const a=byPerson?credit:person(e);
+      const b=byPerson?track(e):X.link('dig',e.i,t.t);
+      const roleText=front(e)&&!exact(e)?' is an artist on ':exact(e)?' is credited on ':' has a sleeve credit for ';
+      summary=a+roleText+b;
+      if(arm.end){
+        const z=arm.end.e;
+        if(byPerson)summary+='. Another credit here is '+person(z)+' ('+E(short(z))+')';
+        else summary+='. Follow '+a+' to '+track(z)+' ('+E(short(z))+')';
+      }
+      summary+='.';
+    }
+    lead.innerHTML='<p>'+summary+'</p><small>Choose a name or cover on the map to see the credits.</small>';
+  }
   function show(){
     extras=[];
     host.querySelectorAll('.ww-other').forEach(n=>n.classList.remove('ww-other'));
@@ -256,34 +334,70 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
       arm.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(j===st.chosen)));
     });
     const picked=visible[st.chosen];
+    describe(picked);
     if(!picked){
+      onFocus?.(seed);
       q('.ww-detail').innerHTML='<p>'+(st.direct?'No track-level credits in this view. '+action('filter','Include sleeve credits'):
         'No further credits indexed for this selection.'+(DATA[seed]?' '+X.link('dig',seed,'Open Record Archaeology →'):''))+'</p>';
       queueLayout();return;
     }
     const {mid,end,all}=picked, e=mid.e;
     const personNode=byPerson?end:mid, recordNode=byPerson?mid:end;
+    onFocus?.(byPerson?e.i:seed);
     const alt=all.some(n=>!visible.some(a=>a.end&&id(a.end)===id(n)));
     const doors=(personNode?action('person','Follow '+E(personNode.e.name)+' →','wk-button primary'):'')+
       (recordNode?action('record','Centre on '+E(DATA[recordNode.e.i].t)):'')+
       (alt?action('another',byPerson?'Another name':'Another track'):'');
     q('.ww-detail').innerHTML='<div class="ww-path"><span class="wk-kicker">'+(visible.length>1?'Connection '+(st.chosen+1)+' / '+visible.length:'Credit details')+'</span>'+
-      (compact?action('return','Back to graph ↑','ww-back'):'')+
-      '<div class="ww-actions">'+doors+'</div></div><div class="ww-facts">'+
+      action('return','Back to map ↑','ww-back')+
+      '<div class="ww-actions">'+doors+'</div></div>'+choices(picked)+'<div class="ww-facts">'+
       tile(e,byPerson?end?.e:null)+(!byPerson&&end?tile(end.e):'')+'</div>'+
       spares(picked)+moreCredits(personNode)+(!end?'<small class="ww-tip">'+(byPerson?'No other distinct credit on this branch.':'No other distinct track on this branch.')+'</small>':'');
+    const picker=q('.ww-options');
+    if(picker){
+      picker.ontoggle=()=>{
+        if(!picker.isConnected)return;
+        if(!picker.open){resetChoices();return;}
+        st.opened=id(mid);renderChoices(picked);
+      };
+      const search=picker.querySelector('input');
+      if(search){
+        search.oninput=()=>{st.term=search.value;st.shown=8;renderChoices(picked);};
+        search.onkeydown=ev=>{
+          if(ev.key==='Escape'){
+            ev.preventDefault();ev.stopPropagation();
+            if(search.value){search.value='';search.oninput();}
+            else {picker.open=false;picker.querySelector('summary').focus();}
+          }else if(ev.key==='Enter'){
+            ev.preventDefault();q('.ww-option .nw-open')?.click();
+          }
+        };
+      }
+      if(picker.open)renderChoices(picked);
+    }
     queueLayout();markPlaying();
   }
   function select(btn){
+    if(st.chosen!==+btn.dataset.slot)resetChoices();
     st.chosen=+btn.dataset.slot;show();
     const detail=q('.ww-detail');
-    if(compact && detail.getBoundingClientRect().bottom>innerHeight)detail.scrollIntoView({block:'start'});
+    const top=detail.getBoundingClientRect().top;
+    if(compact||top>innerHeight-150){
+      detail.scrollIntoView({block:'start'});
+      if(btn.matches(':focus-visible'))q('.ww-path .ww-actions button')?.focus({preventScroll:true});
+    }
   }
   function handle(ev){
     const btn=ev.target.closest('[data-ww],button[data-ww-node]');
     if(!btn||!host.contains(btn))return;
     if(btn.dataset.slot!=null){select(btn);return;}
     const which=btn.dataset.ww, a=visible[st.chosen];
+    if(which==='more'){
+      const at=st.shown||8;
+      st.shown=at+8;renderChoices(a);
+      host.querySelectorAll('.ww-option .nw-open')[at]?.focus();return;
+    }
+    if(['next','prev','filter'].includes(which))resetChoices();
     if(which==='return'){
       q('.ww-selected button')?.focus({preventScroll:true});
       field.scrollIntoView({block:'start'});return;
@@ -328,7 +442,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
       return {button,along,rank:along+across*3};
     }).filter(a=>a.along>16).sort((a,b)=>a.rank-b.rank);
     const next=projected[0]?.button;
-    if(next){next.focus();st.chosen=+next.dataset.slot;show();}
+    if(next){if(st.chosen!==+next.dataset.slot)resetChoices();next.focus();st.chosen=+next.dataset.slot;show();}
   }
   host.addEventListener('click',handle);host.addEventListener('keydown',keys);
   gather();draw();
@@ -336,7 +450,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord){
     const narrow=host.clientWidth<800;
     if(narrow!==compact){
       const slot=st.page*limit()+st.chosen;
-      compact=narrow;st.page=Math.floor(slot/limit());st.chosen=slot%limit();draw();
+      compact=narrow;st.size=limit();st.page=Math.floor(slot/limit());st.chosen=slot%limit();draw();
     }else queueLayout();
   });
   resize.observe(field);

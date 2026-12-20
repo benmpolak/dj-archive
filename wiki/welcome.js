@@ -140,7 +140,7 @@ function discoverMap(){
   const field=$('#gh-input',hero);
   field.placeholder=matchMedia('(max-width:540px)').matches?'Mood or artist…':'Make a mix by mood, place or artist…';
   $('.gh-proofline',hero).textContent=fmt(DATA.length)+' tracks';
-  drawPins();
+  drawPins();queueMicrotask(pathHome);
   const hash=location.hash.match(/^#shelf:(new|long|style|recent)$/);
   if(hash)jumpShelf(hash[1]);
 }

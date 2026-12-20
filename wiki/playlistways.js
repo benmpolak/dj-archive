@@ -3,7 +3,7 @@ function wikiPlaylistWays(box,s,name,ids,X){
   const prev=box.previousElementSibling;
   if(prev?.classList.contains('pw-ways'))prev.remove();
   const all=[...new Set(ids)].filter(i=>DATA[i]);
-  if(all.length<25)return;
+  if(!all.length)return;
   const st=s.ways?.name===name?s.ways:(s.ways={name,page:0,expanded:false});
   const el=document.createElement('section');
   el.className='pw-ways';
@@ -72,14 +72,35 @@ function wikiPlaylistWays(box,s,name,ids,X){
   facet('families','Sound',families);
   facet('shared','Also on',shared);
   if(!choices.length){el.remove();return;}
+  const provenance=' data-source="'+E(name)+'"';
+  const simplify=v=>String(v).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const terms=new Map();
+  function matched(i,words){
+    if(!terms.has(i)){
+      const t=DATA[i];
+      terms.set(i,simplify([t.a,t.t,t.al].join(' ')));
+    }
+    return words.every(w=>terms.get(i).includes(w));
+  }
+  // The search is independent of the current six. Clearing it takes the listener
+  // back to the same filters, page and expanded state, even after a round trip.
   let shown=[];
+  el.innerHTML='<header><h3>Where to start</h3><span>'+plural(all.length,'matched track')+'</span>'+
+    (all.length>1?'<label class="pw-find"><input type="search" autocomplete="off" aria-label="Find a song in this playlist" placeholder="Find an artist, track or album here" value="'+E(st.query||'')+'"></label>':'')+
+    '</header><div class="pw-body"></div>';
+  const body=el.querySelector('.pw-body'),field=el.querySelector('.pw-find input');
+  if(field)field.oninput=()=>{st.query=field.value;st.searchPage=0;render();};
   const button=(id,label,attrs='')=>'<button type="button" class="rf-btn" data-pw="'+id+'" '+attrs+'>'+label+'</button>';
   function render(focus){
-    const active=choices.find(o=>o.key===st.key)||choices[0];
+    const words=simplify(st.query||'').split(' ').filter(Boolean);
+    const searching=!!words.length;
+    const active=searching?{items:all.filter(i=>matched(i,words)),key:'search',hint:'Across the whole playlist'}:choices.find(o=>o.key===st.key)||choices[0];
     const {items,key,hint}=active;
-    st.key=key;
-    if(st.page>=items.length)st.page=0;
-    shown=items.slice(st.page,st.page+size);
+    if(!searching)st.key=key;
+    const cursor=searching?'searchPage':'page';
+    if(!st[cursor]||st[cursor]>=items.length)st[cursor]=0;
+    const page=st[cursor];
+    shown=items.slice(page,page+size);
     const queue=[...new Set(shown.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid))];
     const tabs=choices.filter(o=>!o.groups&&!['lost','fresh','rest'].includes(o.key)).map(o=>button(o.key,o.label+' <b>'+fmt(o.items.length)+'</b>','aria-pressed="'+(key===o.key)+'"')).join('');
     const past=choices.filter(o=>['lost','fresh','rest'].includes(o.key));
@@ -92,26 +113,26 @@ function wikiPlaylistWays(box,s,name,ids,X){
       '<optgroup label="'+o.label+'">'+o.groups.map(([k,n],j)=>'<option value="'+o.key+':'+j+'"'+(o.key===key&&k===hint?' selected':'')+'>'+E(k)+' ('+fmt(n)+')</option>').join('')+'</optgroup>':
       '<option value="'+o.key+'"'+(key===o.key?' selected':'')+'>'+o.label+' ('+fmt(o.items.length)+')</option>').join('')+'</select>';
     const desc=key==='shared'?'Also on '+X.jump('playlist',hint,hint):key==='years'?'Added here in '+E(hint):E(hint);
-    const info=(shown.length===1?String(st.page+1):st.page+1+'–'+(st.page+shown.length))+' of '+fmt(items.length);
+    const info=items.length?(shown.length===1?String(page+1):page+1+'–'+(page+shown.length))+' of '+fmt(items.length):'No matches';
     const fan=!st.expanded&&key==='all'&&shown.length>1;
     const sleeves=fan?'<div class="pw-six">'+shown.map(i=>
-      '<button type="button" data-wk-open="surf" data-idx="'+i+'" title="'+E(DATA[i].t+' · '+primary(DATA[i]))+'">'+X.cover(i,80)+
+      '<button type="button" data-wk-open="surf"'+provenance+' data-idx="'+i+'" title="'+E(DATA[i].t+' · '+primary(DATA[i]))+'">'+X.cover(i,80)+
       '<span>'+E(DATA[i].t)+'</span><small>'+E(primary(DATA[i]))+'</small></button>').join('')+'</div>':'';
-    const rows=(st.expanded?shown:shown.slice(0,1)).map(i=>{
+    const rows=(searching||st.expanded?shown:shown.slice(0,1)).map(i=>{
       const t=DATA[i],history=['lost','fresh','rest'].includes(key);
       const facts=[sound(i),yr(t)>1900?yr(t):'',t.tp?bpmTxt(t)+' BPM':'',added.has(i)?'Added '+ymS(added.get(i)):'',
         history&&t.pc?plural(t.pc,'play'):'',history&&t.lp?'Last played '+ym(t.lp):''].filter(Boolean);
       return '<li>'+X.cover(i,52)+'<div class="pw-title"><strong>'+X.track(i)+'</strong> '+X.artist(i)+
         '<small>'+E(facts.join(' · '))+'</small></div><div class="pw-icons">'+X.play(i)+X.pick(i)+'</div>'+
-        '<button type="button" class="wk-link pw-follow" data-wk-open="surf" data-idx="'+i+'">Follow this track →</button></li>';
+        '<button type="button" class="wk-link pw-follow" data-wk-open="surf"'+provenance+' data-idx="'+i+'">Follow this track →</button></li>';
     }).join('');
-    const peek=!fan&&!st.expanded&&shown.length>1?'<div class="pw-peek" aria-hidden="true">'+shown.slice(1,5).map(i=>X.cover(i,29)).join('')+'</div>':'';
-    el.innerHTML='<header><h3>Where to start</h3><span>'+plural(all.length,'matched track')+'</span></header>'+
-      '<div class="pw-tabs">'+tabs+filters+history+'</div>'+mobile+'<div class="pw-caption" role="status"><span>'+desc+'</span><b>'+info+'</b></div>'+
-      (sleeves||'<ul>'+rows+'</ul>')+'<footer>'+peek+(shown.length>1?button('expand',st.expanded?'Show less':fan?'Track details':'Show all '+shown.length,'aria-expanded="'+st.expanded+'"'):'')+
+    const peek=!searching&&!fan&&!st.expanded&&shown.length>1?'<div class="pw-peek" aria-hidden="true">'+shown.slice(1,5).map(i=>X.cover(i,29)).join('')+'</div>':'';
+    body.innerHTML=(searching?button('clear','← Back to my selection'):'<div class="pw-tabs">'+tabs+filters+history+'</div>'+mobile)+
+      '<div class="pw-caption" role="status"><span>'+desc+'</span><b>'+info+'</b></div>'+
+      (sleeves||(shown.length?'<ul>'+rows+'</ul>':'<p>Try a shorter name, or clear the search to see your selection.</p>'))+'<footer>'+peek+(!searching&&shown.length>1?button('expand',st.expanded?'Show less':fan?'Track details':'Show all '+shown.length,'aria-expanded="'+st.expanded+'"'):'')+
       (queue.length?'<button type="button" class="rf-btn rf-play" data-q="'+E(JSON.stringify(queue))+'">Play '+queue.length+'</button>':'')+
-      button('studio','Take '+shown.length+' to Set studio')+
-      (items.length>size?'<div class="pw-pages">'+(st.page?button('back','← Back'):'')+button('next',st.page+size>=items.length?'First six':'Next '+Math.min(size,items.length-st.page-size)+' →')+'</div>':'')+'</footer>';
+      (shown.length?button('studio','Take '+shown.length+' to Set studio'):'')+
+      (items.length>size?'<div class="pw-pages">'+(page?button('back','← Back'):'')+button('next',page+size>=items.length?'First six':'Next '+Math.min(size,items.length-page-size)+' →')+'</div>':'')+'</footer>';
     if(focus)(el.querySelector('[data-pw="'+focus+'"],[data-pwf="'+focus+'"]')||el.querySelector('[data-pw="next"]'))?.focus({preventScroll:true});
     markPlaying();
   }
@@ -131,14 +152,26 @@ function wikiPlaylistWays(box,s,name,ids,X){
     const b=ev.target.closest('[data-pw]');
     if(!b)return;
     const key=b.dataset.pw;
+    const cursor=simplify(st.query||'')?'searchPage':'page';
+    if(key==='clear'){
+      st.query='';field.value='';st.searchPage=0;render();field.focus({preventScroll:true});return;
+    }
     if(key==='studio'){X.open('studio',-1,{source:'route',route:shown.map(wikiStudioKey)});return;}
     if(key==='expand')st.expanded=!st.expanded;
-    else if(key==='next')st.page+=size;
-    else if(key==='back')st.page=Math.max(0,st.page-size);
+    else if(key==='next')st[cursor]+=size;
+    else if(key==='back')st[cursor]=Math.max(0,st[cursor]-size);
     else {st.key=key;st.page=0;}
     render(key);
+    if(el.getBoundingClientRect().top<0)el.querySelector('.pw-caption').scrollIntoView({block:'start'});
   };
-  el.addEventListener('keydown',ev=>{if(ev.key===' ')ev.stopPropagation();});
+  el.addEventListener('keydown',ev=>{
+    if(ev.key===' ')ev.stopPropagation();
+    if(ev.target!==field||ev.isComposing)return;
+    if(ev.key==='Escape'&&field.value){ev.preventDefault();ev.stopPropagation();field.value='';field.oninput();}
+    if(ev.key==='Enter'&&st.query?.trim()&&shown.length){
+      ev.preventDefault();ev.stopPropagation();el.querySelector('.pw-follow')?.click();
+    }
+  });
   function entry(node,key,label){
     const facet=choices.find(c=>c.key===key);
     if(!facet?.groups.some(([n])=>n===label))return;
@@ -148,6 +181,7 @@ function wikiPlaylistWays(box,s,name,ids,X){
     node.setAttribute('aria-label',desc);
     node.classList.add('pw-choice');
     node.onclick=()=>{
+      if(field)field.value='';st.query='';
       st.key=key;st[key]=label;st.page=0;st.expanded=true;
       facet.hint=label;
       facet.items=facets[key].get(label).slice().sort(key==='years'?recent:byDate);

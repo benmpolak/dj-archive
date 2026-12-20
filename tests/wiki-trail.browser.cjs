@@ -38,6 +38,12 @@ async function check(browser,width){
  await click(strip.first());await click(el('[data-rt-fork]').first());
  const after=await titles();assert.equal(first[0],after[0]);assert.notEqual(first[1],after[1]);
  await click(el('[data-rt-undo]'));assert.deepEqual(await titles(),first);
+ await click(el('[data-rt-redo]'));assert.deepEqual(await titles(),after);
+ await click(el('.rt-bridge [data-go=links]'));
+ await el('.wk-view.wk-links').waitFor();
+ await p.goBack();await pair.waitFor();
+ assert.deepEqual(await titles(),after);
+ await click(el('[data-rt-undo]'));assert.deepEqual(await titles(),first);
  await click(el('[data-rt-lens=vy]'));
  assert.match(await el('[data-rt-person]').first().innerText(),/track/);
  await click(el('[data-rt-lens=pc]'));await click(el('[data-rt-names]'));

@@ -2,6 +2,10 @@
 var labViews = Object.create(null), wikiCleanup, wikiLast = -1;
 function isWiki(kind) { return /^(wiki|mine|links|studio|ear|finds|globe|parallel|dig|web|guide|browse|surf)$/.test(kind); }
 function wikiTitle(s) {
+  if(s.t==='links'&&s.v.includes('~')){
+    const pair=s.v.split('~').map(k=>DATA[trackIdx(k)]?.t);
+    if(pair.every(Boolean))return pair.join(' ↔ ');
+  }
   if(s.t==='browse'){
     const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
     return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
@@ -32,6 +36,7 @@ var wikiApi = (function () {
     if (body.classList.contains('guest-focus') && window._ghExplore) { window._ghExplore(); syncScope(); }
     if(kind==='browse'){go('browse','wiki');return;}
     const v = ref(i) + (kind === 'links' && opts && DATA[opts.to] ? '~' + ref(opts.to) : '');
+    if(kind==='surf'&&current?.t==='playlist'&&!opts)opts={source:current.v};
     if(kind==='mine' && current?.t==='playlist' && !opts) opts={tab:'playlists',choice:current.v};
     go(kind, v, opts || {});
   }
@@ -198,7 +203,7 @@ function mountWiki(s) {
     return '<button type="button" '+attrs+(active?' aria-current="page"':'')+'>'+text+'</button>';
   };
   room.classList.add('wk-active'); room.classList.remove('rf-tinted');
-  const compact=s.t!=='guide';
+  const compact=true;
   roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar'+(compact?' wk-compact'+(listNav?' wk-list-nav':''):'')+'">'+
     (compact?'<button type="button" aria-expanded="false" aria-controls="wk-lists" class="wk-more">'+(listNav?'Explore more':'Other views')+'</button>':'')+
     '<nav aria-label="Music wiki" id="wk-lists">'+
@@ -210,6 +215,7 @@ function mountWiki(s) {
     const open=more.getAttribute('aria-expanded')!=='true';
     more.setAttribute('aria-expanded',String(open));
     more.parentNode.classList.toggle('wk-expanded',open);
+    if(quick)more.textContent=open?'Close':'More views';
   };
   function hide(){hits.hidden=true; input.setAttribute('aria-expanded','false');}
   function closeOutside(e){if(!e.target.closest('.wk-search')) hide();}
@@ -233,6 +239,17 @@ function mountWiki(s) {
   };
   doc.addEventListener('pointerdown',closeOutside);
   const clean=labViews[s.t](host,i,s,X);
+  // Keep the section index beside the view switcher. The full controls
+  // live under Explore so the record comes first at every screen size.
+  const bar=$('.wk-bar',roomBody),quick=$('.ab-return,.db-return',roomBody);
+  if(quick){
+    bar.classList.add('ax-local');
+    bar.prepend(quick);
+    const label=({wiki:'All tracks',mine:'Playlists & eras',surf:'All tracks',web:'Browse network',links:'All connections',ear:'All pairs',finds:'All finds',globe:'Countries & cities',parallel:'All years',dig:'All credits',studio:'Playlists & openers'})[s.t];
+    const link=$('a,button',quick);
+    if(label&&link)link.textContent=label;
+    if(more)more.textContent='More views';
+  }
   wikiCoach(s,host);
   wikiCleanup=()=>{doc.removeEventListener('pointerdown',closeOutside); if(typeof clean==='function') clean();};
   roomBody.scrollTop=s.scroll||0;

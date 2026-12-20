@@ -3,9 +3,14 @@
 function wikiTrailLink(i,X,label='Start a record trail'){
   return X.jump('web','trail/'+trackRef(DATA[i],i),label);
 }
+function wikiTrailCover(i,X,size){
+  const v='trail/'+trackRef(DATA[i],i), label='Start a record trail from '+DATA[i].t+' by '+primary(DATA[i]);
+  return '<a class="rt-cover" href="'+E(pageUrl({t:'web',v}))+'" data-go="web" data-v="'+E(v)+'" aria-label="'+E(label)+'" title="'+E(label)+'">'+X.cover(i,size)+'</a>';
+}
 function wikiTrail(panel,X,idx,seed,s){
   const {rows,people,extra}=idx;
   const st=s.trailState||(s.trailState={ids:[seed],links:[],step:0,lens:'p1',offset:0});
+  const back=st.back||(st.back=[]),ahead=st.ahead||(st.ahead=[]);
   const lead=i=>wikiMusicKey(primary(DATA[i])), id=i=>trackKey(DATA[i]);
   const exact=e=>e.parts.find(p=>/track/i.test(p.scope));
   const bill=e=>e.parts.find(p=>p.scope==='Artist');
@@ -97,9 +102,9 @@ function wikiTrail(panel,X,idx,seed,s){
   }
   function card(i,role,ref){
     const t=DATA[i];
-    return '<article class="rt-card">'+X.cover(i,132)+'<div><small>'+E([primary(t),yr(t)].filter(Boolean).join(' · '))+'</small>'+
+    return '<article class="rt-card"><a class="rt-cover" data-wk-open="surf" data-idx="'+i+'" href="'+E(pageUrl({t:'surf',v:trackRef(t,i)}))+'" aria-label="Follow the music from '+E(t.t)+'" title="Follow the music from this track">'+X.cover(i,132)+'</a><div><small>'+X.artist(i)+(yr(t)?' · '+yr(t):'')+'</small>'+
       '<h3>'+X.link('dig',i,t.t)+'</h3>'+proof(role)+(ref?cite(ref.url,ref.type):'')+
-      '<small>'+E(note(i))+'</small><div class="rt-line">'+X.play(i)+X.pick(i)+wikiToWeb(i,'','Credits')+'</div></div></article>';
+      '<small>'+E(note(i))+'</small><div class="rt-line">'+X.play(i)+X.pick(i)+wikiToWeb(i,'','Credit map')+X.link('surf',i,'Follow →')+'</div></div></article>';
   }
   function spotlight(){
     // Only count each Spotify item once. Catalogue ownership alone carries no play weight.
@@ -141,22 +146,24 @@ function wikiTrail(panel,X,idx,seed,s){
     const queue=ids.filter(j=>isSp(DATA[j])).map(j=>DATA[j].sid);
     const bridge=edge?'<div class="rt-bridge"><small>'+E(edge.type)+'</small><h3>'+
       (edge.k?wikiToWeb(i,edge.k,edge.name):E(edge.name))+'</h3>'+
-      (edge.detail?'<small>'+E(edge.detail)+'</small>':'')+(edge.type==='Your playlist'?X.jump('playlist',edge.name,'Open playlist'):cite(edge.url,edge.source))+'</div>':'';
+      (edge.detail?'<small>'+E(edge.detail)+'</small>':'')+(edge.type==='Your playlist'?X.jump('playlist',edge.name,'Open playlist'):cite(edge.url,edge.source))+
+      X.jump('links',trackRef(DATA[i],i)+'~'+trackRef(DATA[edge.j],edge.j),'Compare these tracks →')+'</div>':'';
     options=choices(n).filter(e=>e.j!==edge?.j);
     ranked=spotlight();
     panel.innerHTML='<section class="rt"><div class="rt-line rt-top"><h2>'+(st.spot?'Following '+E(people.get(st.spot).name):'From '+E(DATA[ids[0]].t))+'</h2>'+
-      (st.undo?btn('undo','','Undo change'):'')+
+      (back.length?btn('undo','','↶ Undo'):'')+(ahead.length?btn('redo','','Redo ↷'):'')+
       (queue.length?'<button type="button" class="wk-button rf-play" data-q="'+E(JSON.stringify(queue))+'">'+
         (queue.length===ids.length?'Play in order':'Play '+queue.length+' on Spotify')+'</button>':'')+
       (ids.length>1?btn('set','','Open '+ids.length+' in Set studio'):'')+'</div>'+
+      (ids.length>1?'<p class="rt-invite">Choose a record to see how it connects to the next one.</p>':'')+
       '<div class="rt-strip" aria-label="Records in order">'+ids.map((j,h)=>
         btn('step',h,X.cover(j,42)+'<span><small>'+('0'+(h+1))+' · '+E(primary(DATA[j]))+'</small>'+E(DATA[j].t)+'</span>',h===n||h===n+1)).join('')+'</div>'+
       '<div class="rt-pair" aria-live="polite">'+card(i,edge?.left,edge?.leftRef)+bridge+(edge?card(edge.j,edge.right,edge.rightRef):
         '<p>No further link here yet. Start from a name below or search for another track.</p>')+'</div>'+
       (edge?'<div class="rt-line rt-move">'+(n>0?btn('move',-1,'← Previous'):'')+'<small>Link '+(n+1)+' of '+links.length+'</small>'+
       (n+1<links.length?btn('move',1,'Next link →'):btn('start',edge.j,'Start from here →'))+'</div>':'')+
-      (options.length?'<div class="rt-line"><h3>Go another way</h3><small>Change the trail after '+E(DATA[i].t)+'</small>'+
-        (options.length>3?btn('more','','More choices ↻'):'')+'</div><div class="rt-choices">'+options.slice(st.page||0,(st.page||0)+3).map((e,z)=>
+      (options.length?'<div class="rt-line rt-fork"><h3>Go another way</h3><small>Choose what follows '+E(DATA[i].t)+'. You can undo a change.</small>'+
+        (options.length>3?btn('more','','More choices · '+fmt(options.length)):'')+'</div><div class="rt-choices">'+options.slice(st.page||0,(st.page||0)+3).map((e,z)=>
           btn('fork',z+(st.page||0),X.cover(e.j,42)+'<span><small>'+E(e.type+' · '+e.name)+'</small>'+E(primary(DATA[e.j])+' - '+DATA[e.j].t)+'</span>')).join('')+'</div>':'')+
       '<section class="rt-spot"><div class="rt-line"><h2>Who keeps turning up?</h2>'+
         [['p1','Last 12 months'],['pc','All plays'],['vy','On vinyl']].map(([key,name])=>btn('lens',key,name,key===st.lens)).join('')+'</div>'+
@@ -165,9 +172,17 @@ function wikiTrail(panel,X,idx,seed,s){
         X.cover(row.songs[0].i,48)+'<span>'+E(row.p.name)+'<small>'+E(plural(row.count,st.lens==='vy'?'track':'play')+' · '+plural(row.artists,'artist'))+'</small></span>',st.spot===row.key)).join('')||
         '<p>No cross-artist credits in this selection.</p>')+'</div>'+(ranked.length>3?btn('names','','More names ↻'):'')+'</section></section>';
     markPlaying();
+    if(typeof routeChanged==='function')routeChanged();
+  }
+  // Branching should never cost the listener a route they liked. Keep
+  // the links and their original source scopes, even across room changes.
+  function snapshot(){
+    return {ids:st.ids.slice(),links:st.links.slice(),step:st.step,spot:st.spot,page:st.page||0,lens:st.lens,offset:st.offset};
   }
   function remember(){
-    st.undo={ids:st.ids.slice(),links:st.links.slice(),step:st.step,spot:st.spot};
+    ahead.length=0;
+    back.push(snapshot());
+    if(back.length>12)back.shift();
   }
   function click(ev){
     const b=ev.target.closest('button');
@@ -185,15 +200,21 @@ function wikiTrail(panel,X,idx,seed,s){
       extend();top=true;
     }else if(d.rtStart!=null){
       remember();st.ids=[+d.rtStart];st.links=[];st.spot='';st.step=0;extend();top=true;
-    }else if(d.rtUndo!=null){Object.assign(st,st.undo);st.undo=null;top=true;}
+    }else if(d.rtUndo!=null||d.rtRedo!=null){
+      const undo=d.rtUndo!=null,from=undo?back:ahead;
+      if(!from.length)return;
+      (undo?ahead:back).push(snapshot());
+      Object.assign(st,from.pop());top=true;
+    }
     else if(d.rtLens!=null){st.lens=d.rtLens;st.offset=0;focus='[data-rt-lens][aria-pressed=true]';}
     else if(d.rtNames!=null){st.offset=st.offset+3<ranked.length?st.offset+3:0;focus='[data-rt-names]';}
     else if(d.rtPerson!=null){remember();follow(ranked[+d.rtPerson]);top=true;}
     else return;
-    if(d.rtMore==null)st.page=0;
+    if(d.rtMore==null&&d.rtUndo==null&&d.rtRedo==null&&d.rtLens==null&&d.rtNames==null)st.page=0;
     draw();
     panel.querySelector(focus)?.focus({preventScroll:true});
-    if(top)panel.querySelector('.rt-top').scrollIntoView({block:'nearest'});
+    if(top)panel.querySelector('.rt-top').scrollIntoView({block:'start'});
+    else if(d.rtMove!=null||d.rtStep!=null)panel.querySelector('.rt-pair')?.scrollIntoView({block:'nearest'});
   }
   panel.addEventListener('click',click);draw();
   return ()=>panel.removeEventListener('click',click);

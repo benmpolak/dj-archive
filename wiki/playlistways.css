@@ -43,3 +43,10 @@
   .pw-ways .pw-icons{grid-column:1/3;grid-row:2;justify-self:end}
   .pw-ways .pw-follow{grid-column:1/3;grid-row:2;max-width:calc(100% - 102px);padding:0}
 }
+
+.pw-ways .pw-find{flex:0 1 345px;min-width:0;margin-left:auto}
+.pw-find input{display:block;border:1px solid #625b4f;color:#fff9ed;background:#161511;font:400 15px var(--rf-sans);border-radius:8px;padding:9px 12px;width:100%;min-height:40px;min-width:0}
+.pw-find input::placeholder{color:#c4bbaa}
+.pw-find input:focus-visible{outline:2px solid var(--wk-accent);outline-offset:3px}
+.pw-ways .pw-caption{scroll-margin-top:35px}
+@container(max-width:700px){.pw-ways .pw-find{flex:1 1 100%;margin-top:4px}.pw-find input{min-height:44px;font-size:16px}}

@@ -18,7 +18,7 @@
 .rt .rt-strip [aria-pressed=true] small,.rt .rt-choices small{color:#ebc58c}
 .rt-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.51fr) minmax(0,1fr);align-items:stretch;gap:0;background:linear-gradient(115deg,#29221e,#211f20 50%,#1c292a);border:1px solid var(--rt-hair);border-radius:14px;padding:18px}
 .rt-card{display:flex;align-items:center;gap:clamp(12px,1.5vw,24px);min-width:0}
-.rt-card>.wk-cover{box-shadow:0 5px 17px #0005;width:clamp(78px,9vw,132px)!important;height:auto!important;aspect-ratio:1}
+.rt-card>.rt-cover .wk-cover{box-shadow:0 5px 17px #0005;width:clamp(78px,9vw,132px)!important;height:auto!important;aspect-ratio:1}
 .rt-card>div{min-width:0}
 .rt-card h3{margin:5px 0;font-size:clamp(18px,1.9vw,25px)}
 .rt-card h3 .wk-link,.rt-bridge .wk-link:not(.nw-cite){font:inherit;color:inherit;line-height:1.17}
@@ -41,7 +41,7 @@
  .rt h2{width:100%}
  .rt-pair{display:flex;flex-direction:column;gap:10px;padding:12px}
  .rt-card{flex-direction:row}
- .rt-card>.wk-cover{width:clamp(58px,20vw,98px)!important}
+ .rt-card>.rt-cover .wk-cover{width:clamp(58px,20vw,98px)!important}
  .rt-bridge{flex-direction:row;flex-wrap:wrap;border-block:1px solid #ffffff20;padding:11px 0}
  .rt-bridge>small:first-child:before,.rt-bridge>small:first-child:after{width:8px}
  .rt .rt-strip button:not(.wk-icon){padding:3px;gap:3px;flex-direction:column;align-items:stretch}
@@ -54,4 +54,21 @@
  .rt-move{gap:6px}
  .rt small{font-size:13px}
  .rt-move small{font-size:11px}
+}
+
+.rt-cover{display:block;flex:none;position:relative;border-radius:6px;overflow:hidden;text-decoration:none}
+.rt-cover .wk-cover{display:grid}
+.rt-cover:hover,.rt-cover:focus-visible{outline:2px solid var(--wk-accent);outline-offset:2px}
+.rt-cover:is(:hover,:focus-visible)::after{content:"↗";position:absolute;bottom:0;right:0;padding:2px 6px;background:#111d;color:#fff;border-radius:5px 0 0}
+.rt-card small a.wk-link{color:inherit}
+.rt-card .rt-line .wk-link,.rt-bridge>a.wk-link{color:var(--rt-gold);font-size:14px}
+.rt .rt-invite{margin:5px 0;font-size:14px}
+.rt .rt-fork{gap:8px 16px}
+.rt-fork button{margin-left:auto}
+.rt .rt-pair{scroll-margin-block:88px 18px}
+.rt-card .rt-line a,.rt-bridge>a.wk-link{padding:4px 0}
+@media(max-width:680px){
+ .rt .rt-strip button:not(.wk-icon){min-height:54px}
+ .rt .rt-fork button{margin-left:0}
+ .rt .rt-move button:not(.wk-icon){font-size:13px;padding:6px 9px}
 }

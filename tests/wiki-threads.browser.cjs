@@ -23,6 +23,9 @@ async function check(browser,width){
  const fit=async()=>assert.ok(await el('.wk-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  await click(el('.gh-web'));await el('.ww-hub').waitFor();
  await fit();
+ assert.match(await el('.ww-lead p').innerText(),/Leon Ware.*Feels So Good.*I Want You/);
+ assert.ok(await el('.ww-lead [data-go=web]').count()>=2);
+ if(width<650)assert.ok(await el('.ww-selected').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'first connection should be in view');
  await tab('songs');await fit();
  assert.match(await el('.nw-chain').innerText(),/RAMP[\s\S]*A Tribe Called Quest[\s\S]*Soul Supreme/);
  assert.equal(await el('.nw-chain .nw-cite').count(),2);
@@ -36,7 +39,17 @@ async function check(browser,width){
  assert.match(await el('.nw-cards').innerText(),/Sample|sample|SAMPLE/);
  assert.equal(await el('.nw-chain').count(),0);
  await click(el('.nw-more'));assert.ok(await el('.nw-cards article').count()>9);
+ const shown=await el('.nw-cards article').count();
+ const cover=el('.nw-cards .rt-cover').first();
+ const wanted=await cover.getAttribute('data-v');
+ await click(cover);
+ await el('.rt-pair').waitFor();
+ assert.equal(decodeURIComponent(new URL(p.url()).hash).split('room=web:').pop(),wanted);
+ await p.goBack();await el('.nw-cards article').first().waitFor();
  await tab('mine');await fit();
+ await tab('songs');assert.equal(await el('.nw-cards article').count(),shown);
+ assert.equal(await el('[data-nw-filter=Samples]').getAttribute('aria-pressed'),'true');
+ await tab('mine');
  assert.ok(await el('[data-nw-list=From] optgroup[label=Eras] option').count()>=2);
  assert.ok(await el('[data-nw-list=To] optgroup[label=Playlists] option').count()>30);
  assert.ok(await el('.nw-cards article').count()>0);

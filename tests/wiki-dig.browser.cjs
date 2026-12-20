@@ -79,6 +79,7 @@ async function check(browser,width){
  await click(el('[data-da-story]').filter({hasText:/Sparklmami/i}));
  await el('.da-note').waitFor();
  assert.match(await el('.da-meta').innerText(),/Sparklmami/i);
+ await click(el('.da-switch summary'));
  const field=el('.wlk input');
  await field.fill('JD55');await field.press('Enter');
  const cat=el('.wlk-local .wlk-row').first();await cat.waitFor();
@@ -87,6 +88,7 @@ async function check(browser,width){
  await el('.da-meta h2').getByText(/Instrumental/).waitFor();
  assert.match(await el('.da-lead').innerText(),/Sleeve.*Co-producer/i);
  assert.doesNotMatch(await el('.da-lead').innerText(),/Vocals/);
+ await click(el('.da-switch summary'));
  await field.fill('123456789012');await field.press('Enter');
  assert.equal(sent.length,0);
  await click(el('[data-wlk-remote]'));

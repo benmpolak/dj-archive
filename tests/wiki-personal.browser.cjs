@@ -30,6 +30,7 @@ async function check(browser,width) {
     await page.locator('#wk-hits [data-wk-open="wiki"][data-idx="'+(await page.evaluate(()=>DATA.findIndex(t=>t.sid==='7k6phfGndOSCfL4TZRtLft')))+'"]').click();
     await l('.lr-intro').waitFor();
     await fit('.rf-room-body');
+    await tap('.wk-more');
     await l('.wk-search input').fill('herbie hancock cantaloupe');
     assert.match(await l('#wk-hits button').innerText(),/Cantaloupe Island/);
     await l('.wk-search input').press('ArrowDown');

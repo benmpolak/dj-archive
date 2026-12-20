@@ -65,6 +65,22 @@ async function check(browser,width){
       await hit('return');
       assert.equal(await page.evaluate(()=>document.activeElement.dataset.person),'leon ware');
     }
+    // Find a specific next turn on Leon's branch. Back must reopen the
+    // branch with the same search and graph selection.
+    await click(el('.ww-options summary'));
+    const branch=el('.ww-option .nw-open'), local=el('.ww-options input');
+    await branch.first().waitFor();
+    const name=(await branch.first().innerText()).replace(/ →$/,'');
+    await local.fill(name);
+    const found=await branch.allTextContents();
+    await click(branch.first());
+    await el('.ww-hub.ww-record .ww-copy>span').filter({hasText:name}).waitFor();
+    await page.goBack();
+    await local.waitFor();
+    assert.equal(await local.inputValue(),name);
+    assert.deepEqual(await branch.allTextContents(),found);
+    assert.equal(await leon.getAttribute('aria-pressed'),'true');
+    await click(el('.ww-options summary'));
     const first=await covers();
     await hit('another');
     assert.notDeepEqual(await covers(),first);

@@ -151,13 +151,16 @@ function wikiFamily(index,i,X){
 labViews.web=function(host,seed,s,X){
   const idx=wikiDigIndex(),{people,rows,extra}=idx;
   const q=sel=>$(sel,host), state=s.networkState||(s.networkState={
-    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':s.o?.section==='family'?'family':'map',label:s.o?.label,relation:s.o?.relation,limit:9,shuffle:0,filter:'All'
+    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.pathMode||(s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':s.o?.section==='family'?'family':'map'),label:s.o?.label,relation:s.o?.relation,limit:9,shuffle:0,filter:'All'
   });
   const focus=s.v==='all'?'leon ware':s.v.split('~')[1]||'';
   const who=people.get(focus);
   const memo=()=>roomBody.scrollTop;
   const modeNames={map:'Credit map',trails:'Record trails',songs:'Samples & versions',mine:'Between playlists',family:'Bands & labels',rooms:'Recording studios'};
   const queue=new Map();
+  const views=state.views||(state.views={});
+  const view=()=>views[state.mode]||(views[state.mode]={});
+  const changed=()=>{if(typeof routeChanged==='function')routeChanged();};
   let close, seq=0;
   const order=i=>(isSp(DATA[i])?6:0)+Math.log2(1+(DATA[i].pc||0))*3+(DATA[i].vy?3:0);
   const trail=(ids,label)=>{
@@ -177,7 +180,7 @@ labViews.web=function(host,seed,s,X){
     return (direct(e)?'':'Sleeve · ')+p.roles.slice(0,3).join(', ').replace(/Written[- ]By/ig,'Writer').replace(/Arranged By/ig,'Arranger');
   };
   function mini(i,sub=''){
-    return '<div class="nw-mini">'+X.cover(i,48)+'<div>'+wikiToWeb(i,'',DATA[i].t)+'<small>'+E(primary(DATA[i]))+
+    return '<div class="nw-mini">'+wikiTrailCover(i,X,48)+'<div>'+wikiToWeb(i,'',DATA[i].t)+'<small>'+X.artist(i)+
       (yr(DATA[i])?' · '+yr(DATA[i]):'')+'</small>'+(sub?'<small class="nw-role">'+E(sub)+'</small>':'')+'</div>'+X.play(i)+X.pick(i)+'</div>';
   }
   function more(n){
@@ -201,7 +204,7 @@ labViews.web=function(host,seed,s,X){
   function shortcuts(){
     const top=stars.slice(0,90),from=state.shuffle%Math.max(1,top.length);
     const names=top.slice(from).concat(top.slice(0,from)).filter(e=>e.k!==focus).slice(0,5);
-    q('.nw-short').innerHTML='<span>Across artists</span>'+names.map(({k,p,n})=>wikiToWeb(best(p),k,p.name+' · '+n)).join('')+
+    q('.nw-short').innerHTML='<span>Other people to follow</span>'+names.map(({k,p,n})=>wikiToWeb(best(p),k,p.name+' · '+n)).join('')+
       '<button data-nw-shuffle type="button" class="wk-button">More names ↻</button>';
   }
   host.innerHTML='<div class="nw-main"><div class="nw-head"><h1>The network</h1><div class="nw-search">'+
@@ -227,7 +230,8 @@ labViews.web=function(host,seed,s,X){
       studios+X.find(input.value,5).map(i=>wikiToWeb(i,'',DATA[i].t+' · '+primary(DATA[i]))).join(''))||'<span>No matching credit, studio or song.</span>';
     hits.hidden=false;input.setAttribute('aria-expanded','true');
   }
-  input.onfocus=input.oninput=search;
+  input.onfocus=search;
+  input.oninput=()=>{view().term=input.value;search();};
   q('.nw-search').onkeydown=e=>{
     if(e.key==='Escape'){hide();e.stopPropagation();input.focus();hide();return;}
     if(hits.hidden)return;
@@ -246,9 +250,7 @@ labViews.web=function(host,seed,s,X){
   doc.addEventListener('pointerdown',outside);doc.addEventListener('focusin',outside);
   const panel=q('.nw-content');
   function drawMap(){
-    panel.innerHTML='<div class="nw-short"></div><div class="nw-drawing"></div><div class="nw-handoff">'+
-      X.link('surf',seed,'Follow the music ↗')+wikiTrailLink(seed,X)+X.link('dig',seed,'Read the credits')+X.link('links',seed,'Connect to another record')+X.link('globe',seed,'See the places')+
-      X.link('parallel',seed,'Compare its year')+'</div>'+wikiFamily(idx,seed,X);
+    panel.innerHTML='<div class="nw-drawing"></div><div class="nw-handoff nw-context"></div><div class="nw-short"></div>';
     const rels=new Map();
     for(const i of who?who.on.keys():[seed])for(const r of extra.acts.get(i)||[]){
       for(const [a,b,cuts,description] of [[r.a,r.b,r.r,r.kind],[r.b,r.a,r.l,r.inverse]]){
@@ -262,7 +264,17 @@ labViews.web=function(host,seed,s,X){
       directLinks.slice(0,4).map(({to,b,description})=>wikiToWeb(to,norm(b),description+' · '+b)).join('')+
       '<button class="wk-button" data-nw-bands>See sources &amp; bands →</button></div>');
     shortcuts();
-    close=wikiWeb(q('.nw-drawing'),X,idx,seed,focus,target,i=>target('',i));
+    q('.nw-short').scrollLeft=view().slider||0;
+    q('.nw-short').onscroll=()=>{const strip=q('.nw-short');if(strip)view().slider=strip.scrollLeft;};
+    const follow=i=>{
+      const t=DATA[i], ref=trackRef(t,i), here=q('.nw-context');
+      if(here.dataset.ref===ref)return;
+      here.dataset.ref=ref;
+      here.innerHTML='<span>Explore '+E(t.t)+'</span>'+X.link('wiki',i,'Track ideas')+
+        X.link('mine',i,'My history')+X.link('links',i,'Connect two records')+X.link('globe',i,'Places')+
+        X.link('parallel',i,'Compare years')+wikiFamily(idx,i,X);
+    };
+    close=wikiWeb(q('.nw-drawing'),X,idx,seed,focus,target,i=>target('',i),follow);
   }
   function lineage(){
     if(state.filter!=='All')return '';
@@ -299,12 +311,12 @@ labViews.web=function(host,seed,s,X){
       const n=extra.series.filter(filter).length;
       if(n)options[k]=k+' '+n;
     }
-    panel.innerHTML=lineage()+'<p>Both recordings are in your collection. “Same composition” identifies a shared song credit. It doesn’t establish who influenced whom.</p>'+
+    panel.innerHTML=lineage()+'<p>Choose a cover to start a trail or a title for the credit map. Both recordings are in your collection. “Same composition” identifies a shared song credit. It doesn’t establish who influenced whom.</p>'+
       pills('filter',options,state.filter)+'<div class="nw-cards">'+list.slice(0,state.limit).map(e=>{
         const named=e.kind==='Same composition';
         return '<article><div class="wk-kicker">'+E(e.kind)+'</div>'+mini(e.i)+
           '<div class="nw-rel">'+E(e.detail||(named?'Two recordings of '+e.caption+'.':e.kind+' link listed by MusicBrainz.'))+'</div>'+
-          mini(e.j)+'<footer>'+crossSource(e.url,e.label)+trail([e.j,e.i],named||e.kind==='Version'?'Pair in Set studio':'Build from the source')+'</footer></article>';
+          mini(e.j)+'<footer>'+crossSource(e.url,e.label)+X.jump('links',trackRef(DATA[e.j],e.j)+'~'+trackRef(DATA[e.i],e.i),'Compare →')+trail([e.j,e.i],named||e.kind==='Version'?'Pair in Set studio':'Build from the source')+'</footer></article>';
       }).join('')+'</div>'+more(list.length);
   }
   function drawFamily(){
@@ -355,7 +367,7 @@ labViews.web=function(host,seed,s,X){
       (labelHTML?'<h2>On the same label</h2>'+labelHTML:'')+
       (!peopleHTML.length&&!labelHTML?'<p>No verified band or label links here yet. Try another name or record.</p>':'');
     const chooser=q('.nw-label select');
-    if(chooser)chooser.onchange=()=>{state.label=chooser.value;state.limit=9;drawFamily();q('.nw-label select')?.focus({preventScroll:true});};
+    if(chooser)chooser.onchange=()=>{state.label=chooser.value;state.limit=9;drawFamily();changed();q('.nw-label select')?.focus({preventScroll:true});};
   }
   // A room may have one directly credited song and several whole releases.
   // Never upgrade the other cuts on an album to the stronger claim.
@@ -424,10 +436,16 @@ labViews.web=function(host,seed,s,X){
       (records.length?'<div class="nw-cards">'+records.slice(0,state.limit).map(list=>{
         const e=list[0],t=DATA[e.i];
         return '<article><h3>'+X.link('wiki',e.i,t.al||t.t)+'</h3>'+row(e)+
-          (list.length>1?'<details><summary>'+plural(list.length-1,'more track')+'</summary>'+list.slice(1).map(row).join('')+'</details>':'')+'</article>';
+          (list.length>1?'<details data-nw-cut="'+e.i+'"'+(state.expanded?.includes(e.i)?' open':'')+'><summary>'+plural(list.length-1,'more track')+'</summary>'+list.slice(1).map(row).join('')+'</details>':'')+'</article>';
       }).join('')+'</div>'+more(records.length):'<p>No individually credited recordings for this studio.</p>')+
       '<h2>More places to dig</h2><div class="nw-handoff">'+all.filter(x=>x!==v&&x.leads>1).slice(state.nextPlace||0,(state.nextPlace||0)+6).map(x=>link(x,x.name+' · '+x.leads)).join('')+
       '<button class="wk-button" data-nw-places>Other studios ↻</button></div>';
+    for(const details of $$('[data-nw-cut]',host))details.ontoggle=()=>{
+      if(!details.isConnected)return;
+      const cuts=new Set(state.expanded||[]),i=+details.dataset.nwCut;
+      if(details.open)cuts.add(i);else cuts.delete(i);
+      state.expanded=[...cuts];
+    };
     q('.nw-venue-select select').onchange=e=>go('web','rooms/'+e.target.value,{});
   }
   function drawMine(){
@@ -501,12 +519,19 @@ labViews.web=function(host,seed,s,X){
     $$('[data-nw-list]',host).forEach(el=>el.onchange=()=>{
       const k=el.dataset.nwList;
       state[k==='From'?'left':'right']=+el.value;state.limit=9;
-      drawMine();q('[data-nw-list="'+k+'"]').focus({preventScroll:true});
+      drawMine();changed();q('[data-nw-list="'+k+'"]').focus({preventScroll:true});
     });
   }
   function paint(){
     if(close)close();close=null;queue.clear();
     q('.nw-tabs').innerHTML=pills('mode',modeNames,state.mode);
+    // Keep the active mode in sight when returning to a narrow view.
+    const tabs=q('.nw-tabs .nw-pills'), active=tabs.querySelector('[aria-pressed=true]');
+    if(active&&tabs.scrollWidth>tabs.clientWidth){
+      tabs.scrollLeft=active.getBoundingClientRect().left-tabs.getBoundingClientRect().left-(tabs.clientWidth-active.offsetWidth)/2;
+    }
+    input.value=view().term||'';
+    hide();
     input.placeholder=state.mode==='trails'?'Start a trail from a track or artist…':'Find a player, artist, track, studio or city…';
     input.setAttribute('aria-label',input.placeholder);
     ({map:drawMap,trails:()=>{close=wikiTrail(panel,X,idx,seed,s);},songs:drawSongs,mine:drawMine,family:drawFamily,rooms:drawRooms})[state.mode]();
@@ -514,8 +539,27 @@ labViews.web=function(host,seed,s,X){
       'Track roles refer to the recording or song. Sleeve roles apply to the release. Sources include '+
       crossSource('https://musicbrainz.org/','MusicBrainz')+', '+crossSource('https://www.discogs.com/','Discogs')+' and the linked label and artist credits.';
     markPlaying();
+    changed();
+  }
+  function switchTo(mode){
+    if(mode===state.mode)return;
+    Object.assign(view(),{limit:state.limit,scroll:memo()});
+    state.mode=mode;
+    state.limit=view().limit||9;
+    paint();
+    roomBody.scrollTop=view().scroll||0;
+    q('.nw-tabs [aria-pressed=true]').focus({preventScroll:true});
   }
   function click(ev){
+    const route=ev.target.closest('a[data-go="web"]');
+    if(route&&route.dataset.v===s.v&&!ev.metaKey&&!ev.ctrlKey&&!ev.shiftKey&&!ev.altKey){
+      ev.preventDefault();ev.stopPropagation();hide();
+      if(route.classList.contains('nw-open'))switchTo('map');
+      else if(route.dataset.v.startsWith('trail/'))switchTo('trails');
+      else if(route.dataset.v.startsWith('rooms/'))switchTo('rooms');
+      q('.nw-content').scrollIntoView({block:'start'});
+      return;
+    }
     const btn=ev.target.closest('button');
     if(!btn)return;
     const d=btn.dataset;
@@ -542,9 +586,13 @@ labViews.web=function(host,seed,s,X){
       if(state.nextPlace>=Array.from(extra.venues.values()).filter(v=>v.leads>1).length-1)state.nextPlace=0;
       paint();roomBody.scrollTop=saved;q('[data-nw-places]').focus({preventScroll:true});return;
     }
-    if(d.nwMode||d.nwBands!=null){state.mode=d.nwMode||'family';state.limit=9;paint();q('.nw-tabs [aria-pressed=true]').focus({preventScroll:true});}
+    if(d.nwMode||d.nwBands!=null)switchTo(d.nwMode||'family');
     if(d.nwFilter){state.filter=d.nwFilter;state.limit=9;paint();q('.nw-content [aria-pressed=true]')?.focus({preventScroll:true});}
-    if(d.nwMore!=null){const pos=memo();state.limit+=12;paint();roomBody.scrollTop=pos;}
+    if(d.nwMore!=null){
+      const pos=memo(),n=state.limit,section=$$('.nw-cards',panel).indexOf(btn.previousElementSibling);
+      state.limit+=12;paint();roomBody.scrollTop=pos;
+      $$('.nw-cards',panel)[section]?.children[n]?.querySelector('a')?.focus({preventScroll:true});
+    }
   }
   host.addEventListener('click',click);paint();
   return ()=>{close?.();host.removeEventListener('click',click);doc.removeEventListener('pointerdown',outside);doc.removeEventListener('focusin',outside);};

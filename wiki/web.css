@@ -142,3 +142,32 @@
 .ww-back:hover{text-decoration:underline}
 .ww-echo>div+div{margin-top:8px}
 .ww-sleeve.is-playing .ww-info b{color:#6ccc91}
+
+.ww-hub{text-decoration:none;color:inherit}
+.ww-hub:hover .ww-copy>span{text-decoration:underline;text-underline-offset:3px}
+.ww-count small,.ww-option small{display:block;color:#b7bec1;font-size:13px}
+.ww-options{border-top:1px solid var(--ww-thin);margin-bottom:10px}
+.ww-options summary{cursor:pointer;color:var(--ww-glow);padding:11px 0;font-size:14px}
+.ww-options input{background:#111518;color:#eee;border:1px solid #47494a;padding:10px 12px;border-radius:8px;width:100%;font:inherit;font-size:16px}
+.ww-options-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
+.ww-compact .ww-options-list{grid-template-columns:minmax(0,1fr)}
+.ww-option{display:flex;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ww-thin)}
+.ww-option>div{min-width:0;flex:1}
+.ww-option .wk-link{display:block;font-size:14px}
+.ww-option .wk-icon{flex:none}
+.ww-options .wk-button{justify-self:start;margin-top:8px}
+.ww-proof b .wk-link,.ww-jump .wk-link{color:var(--ww-glow)}
+
+.ww-lead{padding:16px clamp(14px,2vw,24px);background:linear-gradient(105deg,#29251f,#1c2026);border-radius:16px 16px 0 0}
+.ww-lead p{font-size:clamp(17px,1.45vw,21px);line-height:1.38;letter-spacing:-.018em;margin:0;max-width:84ch}
+.ww-lead .wk-link{color:#f8cd8a;text-decoration:underline;text-decoration-color:#f4c57e66;text-underline-offset:3px;font-weight:560}
+.ww-lead .wk-link:hover{color:white;text-decoration-color:currentColor}
+.ww-lead small{display:block;margin-top:6px;font-size:13px;color:#c1c3c3}
+.ww-top{border-bottom:1px solid var(--ww-thin)}
+.ww-arm button.ww-node{cursor:pointer}
+.ww-arm button.ww-node:hover .ww-copy>span{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:550px){
+ .ww-lead{padding:12px 14px}
+ .ww-lead p{font-size:16px;line-height:1.35}
+ .ww-lead small{font-size:12px;margin-top:5px}
+}

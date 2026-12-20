@@ -14,12 +14,12 @@ function wikiWalks(){
         step('dig','all','Browse the credits','Choose Writers, Producers or Players. Each name connects different artists in your archive. You can also look up a record or scan a sleeve.'),
         step('dig',song+'~leon ware','Read the small print','Look for I Want You under Leon Ware. Compare his roles on the two tracks. The source beside each role opens the evidence.'),
         step('web',next+'~leon ware','See the network','Choose a record around Leon Ware. The detail below shows which part he played and where that connection comes from.'),
-        step('web','trail/'+next,'Take a different turn','Try a different branch at any point. Keep the tunes that work in Picks or take the trail into Set studio.')
+        step('web','trail/'+next,'Take a different turn','Go back and choose a different record. Open Trail, then Other paths to return to the route you left.')
       ]},
     {title:'What else would fit?',label:'Playlists & sets',image:next,colour:'#90c9ab',
       intro:'Find a companion for a favourite, then put your choices in order.',
       steps:[
-        ...(list?[step('playlist',list,'Steer a playlist','On longer lists, choose a sleeve, a sound or a year. Follow the tune into the archive, or scroll to Try these next and choose More like this.')]:[]),
+        ...(list?[step('playlist',list,'Steer a playlist','Search for a tune or choose a sound or year. Open a track and try a connected record. Trail lets you keep your finds or take them into Set studio.')]:[]),
         step('web','playlists','Between playlists','Look for the records connecting two of your playlists. Try a pair that you wouldn’t normally put together.'),
         step('studio','all','Shape your set','Start with Picks or search for an opener. Pin the must-haves with ◇. Build fills the gaps. With 3–32 tracks, Resequence keeps them all. Try Follow credits, then Undo to compare.')
       ]},

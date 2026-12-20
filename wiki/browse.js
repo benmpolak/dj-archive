@@ -195,7 +195,7 @@ labViews.browse=function(host,seed,s,X){
       const key=E(title),start=o?'<button type="button" data-ab-open="'+j+'">'+key+'</button>':X.jump(t,v,title);
       const tools=other!=null&&isSp(DATA[i])&&isSp(DATA[other])&&DATA[i].sid!==DATA[other].sid?
         '<button class="wk-button" data-q="'+E(JSON.stringify([DATA[i].sid,DATA[other].sid]))+'">Play pair</button>':
-        (['wiki','studio','finds'].includes(kind)&&st.label!=='Playlists'?X.play(i)+X.pick(i):'');
+        (['wiki','studio','finds'].includes(kind)&&st.label!=='Playlists'?X.play(i)+X.pick(i)+'<button class="ql-open" type="button" data-quick-track="'+i+'" aria-label="Explore connections for '+E(title)+'" title="Explore connections">'+quickIcon()+'</button>':'');
       return '<article><div class="ab-art">'+X.cover(i,54)+(other!=null?X.cover(other,42):'')+'</div><div><h2>'+start+'</h2><p>'+E(note)+'</p></div>'+
         (tools?'<div class="ab-tools">'+tools+'</div>':'')+'</article>';
     }).join('')||'<p>'+empty+'</p>';

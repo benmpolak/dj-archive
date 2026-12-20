@@ -25,10 +25,11 @@ async function check(browser,width){
  const start=await lead();
  await click(rows.first());await el('.sf-path').waitFor();await fit();
  const second=await lead();
- assert.equal(await el('.sf-path button').count(),2);
- await click(rows.last());await el('.sf-path button').nth(2).waitFor();await fit();
- await p.goBack();await el('.sf-path button').nth(1).waitFor();
+ assert.equal(await el('.sf-stops button').count(),2);
+ await click(rows.last());await el('.sf-path').waitFor();assert.equal(await el('.sf-stops button').count(),3);await fit();
+ await p.goBack();await el('.sf-path').waitFor();
  assert.equal(await lead(),second);
+ await click(el('.sf-path summary'));
  await click(el('[data-sf-back="0"]'));await el('.sf-now h1').filter({hasText:start}).waitFor();
  assert.equal(await el('.sf-path').count(),0);
  await p.goto(origin+'/index.html?view=records#room=playlist:'+encodeURIComponent('Soul & Disco revival'),{waitUntil:'domcontentloaded'});
@@ -53,17 +54,52 @@ async function check(browser,width){
    await click(el('[data-pw=new]'));
  }
 
+ const original=await el('.pw-title strong').first().innerText();
+ const field=el('.pw-find input');
+ await field.fill('No matching song with this long name');
+ assert.equal(await el('.pw-follow').count(),0);
+ await field.fill(original);
+ await el('.pw-follow').first().waitFor();
  const title=await el('.pw-title strong').first().innerText();
  await click(el('.pw-follow').first());await el('.sf-head').waitFor();await fit();
  assert.equal((await lead()).toLowerCase(),title.toLowerCase());
+ if(await el('.sf-filter').isVisible())await el('.sf-filter').selectOption('list');
+ else await click(el('[data-sf-direction=list]'));
+ await fit();
+ const firstPage=await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.sfNext));
+ await click(el('.sf-options [data-sf=more]'));
+ const secondPage=await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.sfNext));
+ assert.ok(firstPage.every(index=>!secondPage.includes(index)),'No repeats when paging');
  await click(rows.first());await el('.sf-path').waitFor();
+ assert.match(await el('.sf-incoming').innerText(),/Starting playlist/);
+ const card=await el('.sf-title').first().boundingBox();
+ assert.ok(card.y<705,'First recommendation visible at '+card.y);
+ await click(el('.sf-path summary'));
  await click(el('[data-sf=set]'));await el('.ws-summary').waitFor();
  assert.match(await el('.ws-summary').innerText(),/2 tracks/);
  await p.goBack();await el('.sf-path').waitFor();
  await p.goBack();await el('.sf-head').waitFor();
- await p.goBack();await el('.pw-ways li').nth(1).waitFor();
+ assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.sfNext)),secondPage);
+ await click(el('.sf-manual summary'));
+ await el('.sf-manual input').fill('Steely Dan');
+ await click(el('[data-sf-manual]').first());
+ await el('.sf-incoming').filter({hasText:'Your choice'}).waitFor();
+ await p.goBack();await el('.sf-manual input').waitFor();
+ assert.equal(await el('.sf-manual input').inputValue(),'Steely Dan');
+ await p.goBack();await el('.pw-follow').first().waitFor();
+ assert.equal(await field.inputValue(),original);
+ await click(el('[data-pw=clear]'));
+ assert.equal(await el('.pw-title strong').first().innerText(),original);
  assert.equal(await el('[data-pw=new]').getAttribute('aria-pressed'),'true');
  await click(el('[data-wp=open]'));await el('[data-wp-aim]').waitFor();
+ const deliberate=await p.evaluate(()=>DATA.findIndex(t=>/^daft punk(;|$)/i.test(t.a)&&/^(one more time|around the world)$/i.test(t.t)));
+ if(deliberate>=0){
+   const expected=await p.evaluate(i=>DATA[i].t,deliberate);
+   await p.evaluate(i=>window.RF.go('surf','i'+i),deliberate);
+   await el('.sf-now h1').waitFor();
+   assert.equal((await lead()).toLowerCase(),expected.toLowerCase());
+   console.log('PASS',width,'Explicit track is never randomised',expected);
+ }
  checkErrors();
  console.log('PASS',browser.browserType().name(),width,'surf, path, branch, large playlist, years, shared, tracks, set, Back and suggestions');
  }finally{await ctx.close();}

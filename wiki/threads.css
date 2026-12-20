@@ -115,3 +115,24 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
 .nw-players .wk-button{font-size:13px;min-height:34px;padding:6px 10px}
 .nw-players .wk-button[aria-pressed=true]{color:#181818;background:var(--wk-accent)}
 @media(max-width:790px){.nw-stack{display:none}.nw-venue-head{gap:9px}.nw-players{gap:6px}}
+
+.nw-mini small a.wk-link{font-size:inherit;color:inherit}
+.nw-mini .wk-link:hover,.nw-mini .wk-link:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.nw-context{padding:6px 0}
+.nw-context>.nw-family,.nw-context>.nw-handoff{width:100%;margin:0}
+.nw-context>span{font-weight:600;color:#faf1dc}
+.nw-content{scroll-margin-top:80px}
+.nw-mini .rt-cover{flex:none}
+
+/* Give the connection and its map the first screen. */
+.nw-drawing+.nw-handoff{margin-top:18px}
+.nw-main .nw-short{border-top:1px solid var(--nw-stroke);padding-top:12px}
+.nw-short a{white-space:nowrap}
+@media(max-width:790px){
+ .nw-main .nw-head{gap:9px}
+ .nw-main .nw-head h1{font-size:26px}
+ .nw-main .nw-tabs{margin:4px 0 12px}
+ .nw-main .nw-tabs .nw-pills{display:flex;flex-wrap:nowrap;gap:17px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+ .nw-main .nw-tabs button{flex:none;min-height:40px;white-space:nowrap}
+ .nw-main .nw-tabs button:focus-visible{outline-offset:-2px}
+}

@@ -1,0 +1,54 @@
+/* Track preview and related records */
+body.rf #table-wrap .col-t .ql-open,.ql-open{color:#cab797;display:inline-grid;place-items:center;background:none;border:0;border-radius:5px;cursor:pointer;height:28px;width:26px;vertical-align:middle;margin:0 4px 0 -3px;padding:0}
+body.rf #table-wrap .col-t .ql-open:hover,body.rf #table-wrap .col-t .ql-open:focus-visible{color:#ffd495;background:#443521}
+.rf-room .rf-tt a.rf-jump[data-go=jump]:after{content:' ↗';font-size:11px;color:#dcb778}
+#ax-look{position:fixed;inset:0;margin:auto;padding:0;border:1px solid #4a463f;border-radius:14px;max-width:none;width:min(570px,calc(100vw - 22px));max-height:92dvh;overflow:hidden;background:#181816;color:#f6f4ed;box-shadow:0 20px 90px #000b;color-scheme:dark;font:500 15px/1.4 var(--rf-sans);--wk-accent:#f3ca8d}
+#ax-look::backdrop{background:#000b}
+#ax-look *{box-sizing:border-box}
+#ax-look .ql-card{display:flex;flex-direction:column;max-height:90dvh}
+#ax-look .ql-scroll{padding:18px 20px 22px;overflow:auto;overscroll-behavior:contain}
+#ax-look header,.ql-song,.ql-primary,.ql-links,.ql-return{display:flex;gap:10px;align-items:center}
+#ax-look header{padding:10px 14px 10px 20px;border-bottom:1px solid #373632;background:#20201e}
+#ax-look header div{min-width:0;flex:1}
+#ax-look header small,#ax-look header span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ax-look header small{color:#c4c2bc;font-size:12px}
+#ax-look header span{font-size:13px}
+#ax-look a{color:#f1cd99;text-decoration:none;overflow-wrap:anywhere}
+#ax-look button,#ax-look .ql-links a,#ax-look summary,#ax-look .ql-primary a{display:inline-flex;align-items:center;justify-content:center;background:none;color:#f4efe5;padding:9px 12px;border:1px solid #4a4944;border-radius:7px;cursor:pointer;font:550 14px/1.3 var(--rf-sans);min-height:40px}
+#ax-look .ql-primary a{background:#eec583;border-color:#eec583;color:#211c14;font-weight:650}
+#ax-look a:hover,#ax-look button:hover,#ax-look summary:hover{color:#ffd495;background:#3a3329}
+#ax-look :focus-visible,.ql-open:focus-visible{outline:2px solid #eec583;outline-offset:1px}
+#ax-look button:disabled{opacity:.4;cursor:default}
+#ax-look [data-look=close]{border:0;font-size:25px;width:36px;line-height:1}
+#ax-look h2{margin:0 0 4px;letter-spacing:-.028em;font:700 22px/1.18 var(--rf-sans);overflow-wrap:anywhere}
+#ax-look h3{margin:18px 0 7px;letter-spacing:.095em;text-transform:uppercase;font:650 12px var(--rf-sans);color:#b7b5af}
+#ax-look .ql-song{gap:16px;align-items:center}
+#ax-look .wk-cover{object-fit:cover;display:grid;flex:none;place-items:center;border-radius:5px}
+#ax-look .ql-primary,#ax-look .ql-links{flex-wrap:wrap;gap:7px;margin-top:12px}
+#ax-look .ql-primary .wk-pick{font-size:21px;width:40px;padding:0}
+#ax-look .ql-primary a{margin-left:auto}
+#ax-look .ql-links a,#ax-look .ql-links button,#ax-look .ql-links summary{font-size:13px;min-height:38px}
+#ax-look .ql-links details[open]{display:flex;flex-wrap:wrap}
+#ax-look .ql-links details[open] a{margin:4px 4px 0 0}
+#ax-look .ql-return{margin-bottom:14px;flex-wrap:wrap;color:#d1b282;font-size:13px}
+#ax-look .ql-return button{font-size:13px;overflow-wrap:anywhere}
+#ax-look button.ql-follow{width:100%;display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;background:#11110f;border:1px solid #333;border-radius:8px;margin:5px 0;padding:10px}
+#ax-look .ql-follow strong,#ax-look .ql-follow small{display:block;overflow-wrap:anywhere}
+#ax-look .ql-follow small{font-size:13px;font-weight:450;color:#d7bd97;margin-top:4px}
+#ax-look .ql-follow i{margin-left:auto;color:#d7bd97;font-size:18px}
+#ax-look button.ql-follow:hover{background:#28251f;border-color:#887457}
+#ax-look .ql-scroll>.ql-links{border-top:1px solid #393734;padding-top:14px}
+@media(max-width:768px){
+ body.rf #table-wrap .col-t .ql-open{height:31px;width:29px}
+}
+@media(max-width:505px){
+ #ax-look header{padding:9px 8px 9px 12px;gap:5px}
+ #ax-look header button{font-size:13px;padding-inline:9px}
+ #ax-look .ql-scroll{padding:14px 12px}
+ #ax-look .ql-song .wk-cover{width:64px!important;height:64px!important}
+ #ax-look .ql-song{gap:10px;font-size:14px}
+ #ax-look h2{font-size:19px}
+ #ax-look .ql-primary a{font-size:13px;margin-left:0;padding-inline:9px}
+}
+.ql-key{display:inline-flex;align-items:center;vertical-align:middle;gap:3px;margin-left:12px;color:#cab797;font-size:10px;font-weight:500;text-transform:none;letter-spacing:.02em}
+.ql-key svg{width:14px;height:14px}
