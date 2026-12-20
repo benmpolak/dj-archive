@@ -20,6 +20,9 @@ async function check(browser,width) {
   try{
     await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
     await tap('.music-nav [data-wk-open=wiki]');
+    await l('.ab-items h2').first().waitFor();
+    await l('.wk-search input').fill('You Can Win');
+    await page.locator('#wk-hits [data-wk-open="wiki"][data-idx="'+(await page.evaluate(()=>DATA.findIndex(t=>t.sid==='7k6phfGndOSCfL4TZRtLft')))+'"]').click();
     await l('.lr-intro').waitFor();
     await fit('.rf-room-body');
     await l('.wk-search input').fill('herbie hancock cantaloupe');

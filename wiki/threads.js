@@ -151,7 +151,7 @@ function wikiFamily(index,i,X){
 labViews.web=function(host,seed,s,X){
   const idx=wikiDigIndex(),{people,rows,extra}=idx;
   const q=sel=>$(sel,host), state=s.networkState||(s.networkState={
-    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':'map',limit:9,shuffle:0,filter:'All'
+    room:s.v.startsWith('rooms/')?s.v.slice(6):'',mode:s.v.startsWith('trail/')?'trails':s.v.startsWith('rooms/')?'rooms':s.v==='songs'?'songs':s.v==='playlists'?'mine':s.o?.section==='family'?'family':'map',label:s.o?.label,relation:s.o?.relation,limit:9,shuffle:0,filter:'All'
   });
   const focus=s.v==='all'?'leon ware':s.v.split('~')[1]||'';
   const who=people.get(focus);
@@ -325,13 +325,15 @@ labViews.web=function(host,seed,s,X){
       const valid=choices(ids).filter(i=>i!==skip&&rows[i].has(norm(n)));
       return valid.find(i=>norm(primary(DATA[i]))===norm(n))??valid[0];
     };
-    const peopleHTML=visible.map(r=>{
+    const makeCard=r=>{
       let a=side(r.a,r.l), b=side(r.b,r.r,a);
       if(b==null){b=side(r.b,r.r);a=side(r.a,r.l,b);}
       if(a==null||b==null||a===b)return '';
       return '<article><div class="wk-kicker">'+E(r.kind)+'</div><h3>'+wikiToWeb(a,norm(r.a),r.a)+' → '+wikiToWeb(b,norm(r.b),r.b)+'</h3>'+
       mini(a)+mini(b)+'<footer>'+crossSource(r.url,r.source)+trail([a,b],'Pair in Set studio')+'</footer></article>';
-    }).filter(Boolean);
+    };
+    if(state.relation)visible.sort((a,b)=>Number(b.a+'|'+b.b===state.relation)-Number(a.a+'|'+a.b===state.relation));
+    const peopleHTML=visible.map(makeCard).filter(Boolean);
     const options=[...labs.values()].sort((a,b)=>Number(b.i===seed)-Number(a.i===seed)||extra.labels.get(b.k).on.size-extra.labels.get(a.k).on.size);
     const lab=options.find(l=>l.k===state.label)||options[0];
     let labelHTML='';

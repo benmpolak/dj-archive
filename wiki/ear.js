@@ -42,7 +42,8 @@ labViews.ear = function(host, seed,s,X) {
     const match=a.w>=b.w?p.left:p.right, best=a.w>=b.w?a:b;
     return {...p,rank:Math.max(a.w,b.w)+Math.min(a.w,b.w)/3,match,why:best.why};
   }).sort((a,b)=>b.rank-a.rank);
-  const state=s.earState||(s.earState={filter:'all',pos:0});
+  const target=trackIdx(s.v.split('~')[1]||'');
+  const state=s.earState||(s.earState={filter:'all',pos:Math.max(0,ranked.findIndex(p=>p.left===seed&&p.right===target))});
   const crates=[...new Set(ranked.flatMap(p=>[p.left,p.right].flatMap(i=>DATA[i].c||[])))].sort();
   host.innerHTML='<div class="we-head"><div><h1>By ear</h1><p>'+ranked.length+' hand-picked pairings. Try the two records in order and listen for the change.</p></div><select aria-label="Filter pairings"><option value="all">Closest to '+E(t.t)+'</option><option value="star">Favourites</option>'+crates.map(c=>'<option value="'+E(c)+'">'+E(c)+'</option>').join('')+'</select></div><div class="we-show"></div>';
   const root=$('.we-show',host),filter=$('select',host);

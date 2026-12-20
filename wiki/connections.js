@@ -183,6 +183,14 @@ labViews.links = function(host, seed, s, X) {
       const direct=groupsOf(start).find(g=>g.kind==='place'&&g.entries.has(finish)&&!skipped.has(g.id));
       if(direct)return {stops:[start,finish],hops:[direct]};
     }
+    // Prefer the pair the listener chose over another equally short
+    // album-level route. Skipping that step still finds alternatives.
+    if(start!==finish&&limit==='music'&&!mine){
+      const direct=start.groups.find(g=>!skipped.has(g.id)&&g.entries.has(finish)&&(
+        (s.o?.credit&&g.kind==='music'&&g.id==='music:'+s.o.credit)||
+        (!s.o?.credit&&g.kind==='song'&&g.entries.get(start).i===seed&&g.entries.get(finish).i===target)));
+      if(direct)return {stops:[start,finish],hops:[direct]};
+    }
     const queues=[[start]], distance=new Map([[start,0]]), via=new Map(), used=new Set();
     for (let d=0;d<queues.length;d++) for (const rec of queues[d]||[]) {
       if (distance.get(rec)!==d) continue;
@@ -209,6 +217,8 @@ labViews.links = function(host, seed, s, X) {
     }
     return null;
   }
+  // Selecting a private link is an opt-in for this visit only.
+  if(s.o?.showMine){mine=true;extraLinks();}
   const continuation=labViews.links.next;
   labViews.links.next=null;
   if (continuation && continuation.from===seed && continuation.to===target) {

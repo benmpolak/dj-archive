@@ -233,7 +233,7 @@ function wikiSelector(){
 
 function wikiPlaylistDoor(name,ids){
   if(!ids.length)return '';
-  return '<section class="wp-shelf" data-wp-name="'+E(name)+'"><button type="button" data-wp="open" class="rf-btn">Find more for this playlist →</button> <button type="button" class="rf-btn" data-wp="from">Use this playlist in Set studio</button></section>';
+  return '<div class="ab-return">'+wikiApi.jump('browse','mine','← Browse playlists and history')+'</div><section class="wp-shelf" data-wp-name="'+E(name)+'"><button type="button" data-wp="open" class="rf-btn">Find more for this playlist →</button> <button type="button" class="rf-btn" data-wp="from">Use this playlist in Set studio</button></section>';
 }
 function wikiPlaylistMount(s){
   const box=$('.wp-shelf',roomBody);
@@ -334,7 +334,8 @@ function wikiPlaylistMount(s){
       box.querySelector('[data-wp=undo]')?.focus({preventScroll:true});
     }else box.querySelector('[data-wp][aria-pressed=true]')?.focus({preventScroll:true});
   };
-  if(st.open)start();
+  wikiCoach(s,box);
+  if(st.open||s.o?.lesson)start();
 }
 
 /* Keep the older mix buttons synchronous once ready. Build all indices outside

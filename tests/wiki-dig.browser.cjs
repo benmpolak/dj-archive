@@ -26,6 +26,9 @@ async function check(browser,width){
    await p.goto(origin+'/index.html?view=records#room='+hash,{waitUntil:'domcontentloaded'});
  };
  await click(el('.gh-wiki-door[data-wk-open=dig]'));
+ await el('.db-index').waitFor();await fit();
+ assert.match(await el('.db-feature').innerText(),/Leon Ware/);
+ await click(el('.db-feature .db-actions [data-go=dig]'));
  await el('.da-results .da-grid').waitFor();await fit();
  assert.equal(await el('.da-meta h2').innerText(),'Feels So Good');
  assert.match(await el('.da-lead').innerText(),/Leon Ware.*[\s\S]*Writer, Vocals/);

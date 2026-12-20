@@ -91,8 +91,9 @@ function wikiDigIndex() {
 }
 
 labViews.dig=function(host,seed,s,X){
+  if(seed<0)return wikiBrowseCredits(host,s,X);
   const index=wikiDigIndex(), {people,rows,stories}=index, t=DATA[seed];
-  const st=s.digState||(s.digState={via:s.o?.via||'',limit:6,kind:'All',expanded:false});
+  const st=s.digState||(s.digState={via:s.o?.via||s.v.split('~')[1]||'',limit:6,kind:'All',expanded:false});
   const q=selector=>$(selector,host);
   const key=i=>trackKey(DATA[i]);
   const getNote=i=>NOTES?.raw?.notes?.[NOTES.byTrack[i]];
@@ -172,7 +173,7 @@ labViews.dig=function(host,seed,s,X){
       [...stories].filter(([i])=>i!==seed).map(([i,n])=>'<button type="button" data-da-story="'+i+'">'+art(i,46)+
       '<span>'+E(n[0])+'<small>'+E(primary(DATA[i])+' · '+DATA[i].t)+'</small></span></button>').join('')+'</div></details>';
   }
-  host.innerHTML='<div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
+  host.innerHTML='<div class="db-return">'+X.jump('dig','all','← Browse all credits')+'</div><div class="da-heading"><h1>Record Archaeology</h1><div class="da-search"></div><div class="da-scan"></div></div>'+
     aside()+listing()+wikiFamily(index,seed,X)+'<div class="da-branch"></div><div class="da-results"></div><div class="da-other">'+
     wikiToWeb(seed,'','See the network')+wikiTrailLink(seed,X)+X.link('links',seed,'Connections')+X.link('wiki',seed,'Discover')+X.link('mine',seed,'My history')+
     (note?.u && /^\d+$/.test(note.u)?out('https://www.discogs.com/release/'+note.u,'Full sleeve credits'):'')+'</div>'+shelf();
@@ -197,7 +198,7 @@ labViews.dig=function(host,seed,s,X){
   }
   const filters={
     'All':()=>true,'Writing':roles=>/writ|compos|lyrics|music by/i.test(roles),
-    'Production':roles=>/produc|arrang|remix/i.test(roles),
+    'Production':roles=>/produc|arrang|remix|dj edit/i.test(roles),
     'Artist':(_,e)=>artist(e),'Track credits':(_,e)=>song(e),
     'Sleeve only':(_,e)=>!song(e)&&!artist(e)
   };
@@ -243,7 +244,7 @@ labViews.dig=function(host,seed,s,X){
     if(d.daStory!=null)return X.open('dig',+d.daStory);
     if(d.daRecord!=null)return X.open('dig',+d.daRecord,{via:st.via,trail:route});
     if(d.daPlay!=null)return playQueue(selection.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid),0);
-    if(d.daSet)return X.open('studio',-1,{source:'route',route:(d.daSet==='trail'?route.map(e=>e.i):selection).map(key)});
+    if(d.daSet)return X.open('studio',-1,{source:'route',route:(d.daSet==='trail'?route.map(e=>e.i):selection).map(wikiStudioKey)});
     if(d.daExpand!=null){st.expanded=!st.expanded;branch();q('[data-da-expand]').focus({preventScroll:true});return;}
     if(d.daVia){
       const fromList=el.closest('.da-grid');
