@@ -4424,7 +4424,7 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
 .wp-shelf p,.wp-shelf small {color:#c9c0b6;display:block;margin:7px 0;font-size:14px;line-height:1.35}
 .wp-shelf .wp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
 .wp-grid article {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px;background:#201f1e;border:1px solid #393837;border-radius:10px;min-width:0}
-.wp-grid article>div:last-child {display:flex;gap:6px;flex-wrap:wrap}
+.wp-grid article .wp-actions {display:flex;gap:6px;flex-wrap:wrap}
 .wp-grid article h4 {margin:0 0 3px;font-size:17px;line-height:1.18}
 .wp-grid article .wp-proof,.ws-shell .ws-why {font-size:13px;color:#e8cc9d;line-height:1.4}
 .wp-proof .wk-link,.ws-shell :is(.ws-reason,.ws-why) .wk-link{text-decoration:underline;text-underline-offset:3px}
@@ -4432,7 +4432,7 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
 .ws-shell .ws-blends {margin:14px 0 0}
 .wp-shelf button.rf-btn[aria-pressed=true],.ws-shell .ws-blends button[aria-pressed=true] {background:#f3c577;color:#251b0c;border-color:#f3c577}
 .wp-shelf button.rf-btn,.ws-shell .ws-blends button {min-height:38px;white-space:normal}
-@media(max-width:1040px){.wp-grid article>div:last-child{flex-direction:column}}
+@media(max-width:1040px){.wp-grid article .wp-actions{flex-direction:column}}
 @media(max-width:780px){
   .wp-shelf .wp-grid{grid-template-columns:1fr}
   .wp-top h3{width:100%}
@@ -4440,5 +4440,19 @@ body.guest-focus #guest-hero .gh-wiki-nav .gh-web{color:#ffe6b6!important}
   .wp-grid .wk-cover{width:46px!important;height:46px!important}
   .wp-shelf button.rf-btn,.ws-shell .ws-blends button{min-height:44px}
 }
+
+.wp-shelf {scroll-margin-top:16px}
+.wp-grid .wp-proof,.wp-grid .wp-with {grid-column:1/-1}
+.wp-grid article {grid-template-rows:1fr auto auto;align-items:start;align-content:start}
+.wp-grid article .wp-actions {flex-direction:column;align-items:center;gap:7px}
+.wp-grid article footer {align-self:end}
+.wp-grid article small {margin-bottom:0}
+.wp-aim,.wp-aim label,.wp-grid article footer {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wp-aim label {min-width:0;color:#eddbbb;font-weight:600}
+.wp-aim select {flex:1;min-width:0;font:inherit;max-width:min(460px,100%);color:#f4ecdd;background:#211f1d;border:1px solid #686050;border-radius:8px;padding:9px}
+.wp-grid article footer {grid-column:1/-1;justify-content:flex-start}
+.wp-grid article footer button:last-child {margin-left:auto}
+.wp-grid .wp-with {margin-top:4px;font-size:13px;line-height:1.4;color:#d2c8ba}
+@media(max-width:780px){.wp-aim label{width:100%}.wp-aim select{min-height:44px;font-size:16px}.wp-grid article footer{gap:5px}.wp-grid article footer .rf-btn{padding:6px 9px}}
 
 /* END MUSIC WIKI */
