@@ -102,6 +102,8 @@ function wikiBrowseCredits(host,s,X){
     if(!hit?.p){top.hidden=true;top.innerHTML='';return;}
     top.hidden=false;
     const {first,second,p}=hit;
+    top.dataset.routeKind='Credit';top.dataset.routeWhy=p.name;
+    top.dataset.routeDetail=DATA[first.r.i].t+' ↔ '+DATA[second.r.i].t;
     top.innerHTML='<div class="db-banner"><div><div class="wk-kicker">On both records</div><h2>'+E(p.name)+'</h2></div>'+
       (pool.length>1?'<button type="button" data-db-next class="wk-button">Another pair ↻</button>':'')+'</div>'+
       '<div class="db-ends">'+preview(first,true)+'<span aria-hidden="true">↔</span>'+preview(second,true)+'</div>'+

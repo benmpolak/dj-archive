@@ -5,25 +5,35 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
   const state=own.people || (own.people={});
   const big=place.name===place.country;
   if(state.where!==place.key || state.layer!==layer){
-    Object.assign(state,{where:place.key,layer,country:big||!!own.countries,at:0,needle:'',who:''});
+    Object.assign(state,{where:place.key,layer,country:big||!!own.countries,at:0,needle:'',who:'',mode:own.openSessions?'sessions':'origins'});
+    own.openSessions=false;
   }
   const act=(name,text,cls='wk-button',extra='')=>'<button type="button" class="'+cls+'" data-net="'+name+'" '+extra+'>'+text+'</button>';
-  const allPlaces=wikiPlaces(), local=allPlaces.filter(p=>p.country===place.country);
+  const local=pins.filter(p=>p.country===place.country);
+  const total=wikiPlaceScope(local), town=big?total:wikiPlaceScope([place]);
   const source=g=>'<a class="wn-source" rel="noreferrer" target="_blank" href="'+E(g.url)+'">'+E(g.label)+' ↗</a>';
-  const useArea=layer==='area', useSessions=layer==='session'||(layer==='both'&&!place.groups.some(g=>g.kind==='artist'));
-  const subject=useSessions?'record':useArea?'artist link':'artist';
+  const useArea=layer==='area';
+  let useSessions,subject;
+  // Keep evidence with the exact track even when several releases or
+  // origins for the same name have been merged into one network node.
+  const proof=(a,i)=>a.proofs.get(i)||a;
+  const why=(a,i)=>{const {p,g}=proof(a,i);return wikiPlaceWhy(p,g);};
+  const track=(a,i,kind='wiki',title=DATA[i].t)=>wikiPlaceLink(X.link(kind,i,title),why(a,i));
   const canOpen=a=>!!(norm(a)&&artistIndex()[norm(a)]?.length&&!['Ice','Hanna','Omni'].includes(a));
   function portal(a,text){
-    return a.record?X.record(a.i):canOpen(a.name)?X.jump('artist',a.name,text||a.name):X.link('wiki',a.i,text||a.name);
+    return wikiPlaceLink(a.record?X.record(a.i):canOpen(a.name)?X.jump('artist',a.name,text||a.name):X.link('wiki',a.i,text||a.name),why(a,a.i));
   }
   function groupsFor(country){
     const byName=new Map();
     for(const p of country?local:[place])for(const g of p.groups){
       if(g.kind!==(useArea?'area':useSessions?'session':'artist'))continue;
       const id=useSessions?slvKey(DATA[g.ids[0]]):fold(g.name)+(['Ice','Hanna','Omni'].includes(g.name)?g.url:'');
-      if(!byName.has(id))byName.set(id,{name:g.name||DATA[g.ids[0]].t,id,record:useSessions,p,g,items:new Set()});
+      if(!byName.has(id))byName.set(id,{name:g.name||DATA[g.ids[0]].t,id,record:useSessions,p,g,items:new Set(),proofs:new Map()});
       const a=byName.get(id);
-      for(const i of g.ids)a.items.add(i);
+      for(const i of g.ids){
+        a.items.add(i);
+        if(!a.proofs.has(i)||g.scope==='track')a.proofs.set(i,{p,g});
+      }
     }
     const list=Array.from(byName.values());
     for(const a of list){
@@ -32,18 +42,22 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
         const k=trackKey(DATA[i]);if(seen.has(k))return false;seen.add(k);return true;
       });
       a.i=a.ids.find(i=>norm(primary(DATA[i]))===norm(a.name)&&isSp(DATA[i]))??a.ids[0];a.score=a.ids.reduce((n,i)=>n+(DATA[i].pc||0),0);
+      Object.assign(a,proof(a,a.i));
       a.tags=fold([a.name,a.p.name,...a.ids.flatMap(i=>[DATA[i].al,DATA[i].t])].join(' '));
     }
     return list.sort((a,b)=>b.score-a.score||b.ids.length-a.ids.length||a.name.localeCompare(b.name));
   }
-  const country=groupsFor(true), city=big?country:groupsFor(false);
-  if(!city.length && country.length)state.country=true;
+  const lists=new Map();
   function portrait(a,px){
     return X.cover(a.i,px).replace(/data-initial="[^"]*"/,'data-initial="'+E(a.name.charAt(0))+'"').replace(/^(<span .*?>).*?<\/span>$/,'$1'+E(a.name.charAt(0))+'</span>');
   }
   const small=matchMedia('(max-width:600px)');
   const size=()=>small.matches?6:8;
-  const scope=()=>state.country?country:city;
+  function scope(){
+    const key=(state.country?'all/':'place/')+(useSessions?'sessions':'artists');
+    if(!lists.has(key))lists.set(key,groupsFor(state.country));
+    return lists.get(key);
+  }
   const territory=()=>state.country?place.country:place.name;
   const cred=(a,b)=>{
     const direct=a.ids.find(i=>b.items.has(i));
@@ -69,10 +83,10 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
   };
   function listeningStory(list){
     if(!list.length)return '';
-    const rows=new Map(),lists=new Map();
+    const rows=new Map(),lists=new Map(),byTrack=new Map();
     for(const a of list)for(const i of a.ids){
       const t=DATA[i],id=trackKey(t);
-      if(!rows.has(id))rows.set(id,i);
+      if(!rows.has(id)){rows.set(id,i);byTrack.set(i,a);}
     }
     const ids=Array.from(rows.values());
     const history=ids.filter(i=>+DATA[i].fp>190000).sort((a,b)=>DATA[a].fp-DATA[b].fp);
@@ -88,7 +102,7 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     const part=(k,v)=>moments.push('<section><small>'+E(k)+'</small><p>'+v+'</p></section>');
     if(history.length){
       const i=history[0],t=DATA[i];
-      part('First logged · '+ym(t.fp),X.link('mine',i,t.t)+' by '+X.artist(i));
+      part('First logged · '+ym(t.fp),track(byTrack.get(i),i,'mine')+' by '+X.artist(i));
     }
     if(overlap && overlap.tracks.size>1){
       part('On your playlists',plural(overlap.tracks.size,'track')+' on '+X.jump('playlist',overlap.name,overlap.name));
@@ -97,48 +111,56 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     }
     if(latest.length){
       const i=latest[0],t=DATA[i];
-      part('Last 12 months',X.link('wiki',i,t.t)+' · '+plural(t.p1,'play'));
+      part('Last 12 months',track(byTrack.get(i),i)+' · '+plural(t.p1,'play'));
     }else if(history.length>1){
       const last=history.slice().sort((a,b)=>DATA[b].lp-DATA[a].lp)[0];
-      if(DATA[last].lp>DATA[history[0]].fp)part('Played in '+ym(DATA[last].lp),X.link('mine',last,DATA[last].t)+' by '+X.artist(last));
+      if(DATA[last].lp>DATA[history[0]].fp)part('Played in '+ym(DATA[last].lp),track(byTrack.get(last),last,'mine')+' by '+X.artist(last));
     }
     if(moments.length<2)return '';
     return '<div class="wn-memory" aria-label="Your listening history here">'+moments.join('')+'</div>';
   }
   let intro='';
   function mount(){
-    const region=territory();
     if(own.countries)state.country=true;
+    const region=territory(),counts=state.country?total:town;
+    useSessions=layer==='session'||(layer==='both'&&(!counts.artists||(state.mode==='sessions'&&counts.sessions>0)));
+    subject=useSessions?'record':useArea?'artist link':'artist';
+    const split=layer==='both'&&counts.artists&&counts.sessions;
+    const explanation=split?'<div class="wn-basis"><p>'+plural(counts.ids.length,'track')+' linked to '+E(region)+
+      (counts.both?' · '+fmt(counts.both)+' in both groups':'')+'</p><div role="group" aria-label="How the tracks connect">'+
+      act('origins','Artist origins · '+fmt(counts.artists),'wk-button','aria-pressed="'+!useSessions+'"')+
+      act('sessions','Recording links · '+fmt(counts.sessions),'wk-button','aria-pressed="'+useSessions+'"')+'</div></div>':'';
     const list=scope(),unique=[...new Set(list.flatMap(a=>a.ids.map(i=>trackKey(DATA[i]))))];
     const locs=new Set(list.map(a=>a.p.name).filter(n=>n!==place.country));
     const available=list.length;
-    const url=pageUrl({t:'globe',v:(state.country?'country/':'city/')+place.key});
+    const url=pageUrl({t:'globe',v:(state.country?'country/':'city/')+place.key+(useSessions&&layer==='both'?'~sessions':'')});
     const first=list[0],other=list.find(a=>a.p.name!==first.p.name)||list[1];
     const anchor=first?first.ids.slice().sort((i,j)=>(DATA[j].pc||0)-(DATA[i].pc||0))[0]:null;
-    const track=anchor==null?null:DATA[anchor];
+    const lead=anchor==null?null:DATA[anchor];
     let story='',context='';
-    if(track){
+    if(lead){
       const person=useSessions?X.artist(anchor):portal(first);
       story=(useArea?'One link in your collection is ':useSessions?'One recording here is ':first.score?'Your most played artist here is ':'Start with ')+person+'. ';
-      story+=X.link('wiki',anchor,track.t)+(track.pc?' has '+plural(track.pc,'logged play'):' is in your collection')+'. ';
+      story+=track(first,anchor)+(lead.pc?' has '+plural(lead.pc,'logged play'):' is in your collection')+'. ';
       const related=list.slice(1,60).map(a=>({a,link:cred(first,a)})).filter(x=>x.link.w>0).sort((a,b)=>b.link.w-a.link.w)[0];
       if(related){
         const {a,link}=related;
         const detail=link.why.split(' · ').slice(1).join(' · ');
         const destination=useSessions?X.artist(a.i):portal(a);
-        if(link.w===5)context='Hear '+person+' and '+destination+' together on '+X.link('wiki',link.i,DATA[link.i].t)+'.';
+        if(link.w===5)context='Hear '+person+' and '+destination+' together on '+track(first,link.i)+'.';
         if(link.w===4)context='Look for '+E(detail)+' in the credits here and on a record by '+destination+'.';
         if(link.w===3)context='The label '+E(detail)+' connects these records to '+destination+'.';
         if(link.w===2)context='Both '+person+' and '+destination+' are on your playlist '+X.jump('playlist',detail,detail)+'.';
       }else if(other){
-        context='From there, try '+X.link('wiki',other.i,DATA[other.i].t)+' by '+X.artist(other.i)+'.';
+        context='From there, try '+track(other,other.i)+' by '+X.artist(other.i)+'.';
       }
     }
-    intro=story+context;
+    const proofLink=first?'<a class="wn-evidence" href="'+E(proof(first,anchor).g.url)+'" target="_blank" rel="noopener noreferrer">'+E(why(first,anchor))+' ↗</a>':'';
+    intro=story+context+proofLink;
     root.innerHTML='<div class="wn-head"><div><div class="wk-kicker">'+(useArea?'Wider links':useSessions?'Recorded here':'Artist network')+'</div>'+
       '<h2 tabindex="-1">'+E(region)+'</h2></div><div class="wn-scope">'+(big?'':act('city',E(place.name),'wk-button','aria-pressed="'+!state.country+'"'))+
       act('country',E(place.country),'wk-button','aria-pressed="'+state.country+'"')+'</div></div>'+
-      '<div class="wn-lede">'+story+context+'</div><div class="wn-count">'+plural(available,subject)+' · '+plural(unique.length,'track')+(layer==='both'&&!useSessions?' by these artists':'')+(state.country&&locs.size>1?' · '+plural(locs.size,'place'):'')+
+      explanation+'<div class="wn-lede">'+intro+'</div><div class="wn-count">'+plural(available,subject)+(split?'':(' · '+plural(unique.length,'track')))+(state.country&&locs.size>1?' · '+plural(locs.size,'place'):'')+
       (layer==='both'||layer==='artist'?' · <a class="wn-source" href="'+E(url)+'" data-net="copy">Copy network link</a>':'')+'</div>'+
       listeningStory(list)+(available?'<div class="wn-stage"><div class="wn-visual"></div><div class="wn-directory"><input type="search" aria-label="Search this network" placeholder="Find an artist, track or record" autocomplete="off" value="'+E(state.needle)+'"><div class="wn-index"></div></div></div><div class="wn-detail"></div>':
       '<p>Only recording credits here so far. Choose Recorded here to explore those records.</p>');
@@ -157,7 +179,7 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     centre=list.find(a=>a.id===state.who);
     $('.wn-lede',root).innerHTML=centre?
       '<span class="wn-open">'+portal(centre,'Open '+centre.name+' ↗')+'</span> · '+source(centre.g)+'<br>'+
-      'Start with '+X.link('wiki',centre.i,DATA[centre.i].t)+' · '+plural(centre.ids.length,'track')+' in your archive · '+X.link('surf',centre.i,'Follow the music ↗'):intro;
+      'Start with '+track(centre,centre.i)+' · '+plural(centre.ids.length,'track')+' in your archive · '+track(centre,centre.i,'surf','Follow the music ↗'):intro;
     const memory=$('.wn-memory',root);if(memory)memory.hidden=!!centre;
     const q=fold(state.needle);
     ordered=list.filter(a=>a!==centre&&a.tags.includes(q)).map(a=>({a,link:centre?cred(centre,a):{w:0,why:a.p.name}}));
@@ -192,11 +214,12 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     $('.wn-index',root).innerHTML='<div class="wn-page"><span aria-live="polite">'+(count?(state.at+1)+'–'+(state.at+count)+' of '+fmt(ordered.length):q?'No matches':'All names shown')+'</span>'+paging+'</div>'+
       (centre?'<div class="wn-selected">'+act('all','← '+E(region))+' '+portal(centre)+'</div>':'')+
       shown.map(({a,link},j)=>'<div class="wn-row">'+act('focus','<span>'+E(a.name)+'</span><small>'+E(link.w?link.why:(state.country&&a.p.name!==region?a.p.name+' · ':'')+plural(a.ids.length,'track'))+'</small>','wn-focus','data-n="'+j+'"')+
-        '<span class="wn-door">'+(a.record?X.link('wiki',a.i,'Open ↗'):portal(a,'Open ↗'))+'</span></div>').join('')+
+        '<span class="wn-door">'+(a.record?track(a,a.i,'wiki','Open ↗'):portal(a,'Open ↗'))+'</span></div>').join('')+
       (q&&!count?act('clear','Clear search'):'');
     const route=choices();
     $('.wn-detail',root).innerHTML=(centre?'<div class="wn-feature"><div><div class="wk-kicker">'+E(centre.p.name)+'</div><h3>'+portal(centre)+'</h3>'+source(centre.g)+'</div><div class="wn-tracks">'+
-      centre.ids.slice(0,3).map(i=>'<div>'+X.play(i)+X.link('wiki',i,DATA[i].t)+X.pick(i)+'</div>').join('')+'</div>'+
+      centre.ids.slice(0,3).map(i=>'<div>'+X.play(i)+'<span>'+track(centre,i)+
+        (proof(centre,i).g!==centre.g?'<small>'+source(proof(centre,i).g)+'</small>':'')+'</span>'+X.pick(i)+'</div>').join('')+'</div>'+
       (state.country&&centre.p.key!==place.key&&pins.some(p=>p.key===centre.p.key)?act('visit','Go to '+E(centre.p.name)):'')+'</div>':'')+
       (route.length?'<div class="wn-tools">'+act('studio','Build a set from '+plural(route.length,'track'),'wk-button primary')+act('pick','Pick these tracks')+'</div>':'');
   }
@@ -223,10 +246,12 @@ function wikiNetwork(root, place, pins, layer, own, X, move) {
     if(k==='next'||k==='prev'){state.at=Math.max(0,state.at+(k==='next'?size():-size()));render();$('.wn-page [data-net='+k+']:enabled',root)?.focus({preventScroll:true});return;}
     state.who=k==='focus'?shown[+b.dataset.n].a.id:'';
     if(k==='country'||k==='city')state.country=k==='country';
+    if(k==='origins'||k==='sessions')state.mode=k;
     state.at=0;state.needle='';mount();
     const title=$('.wn-head h2',root);
     title.focus({preventScroll:true});
-    if(k==='focus'||k==='all'||k==='city'||k==='country')root.scrollIntoView({block:'start',behavior:'instant'});
+    if(k==='origins'||k==='sessions')$('[data-net="'+k+'"]',root)?.focus({preventScroll:true});
+    else if(k==='focus'||k==='all'||k==='city'||k==='country')root.scrollIntoView({block:'start',behavior:'instant'});
   };
   mount();
 }

@@ -276,7 +276,9 @@ function wikiPlaylistMount(s){
           focus!=null&&m.records[focus].tempo&&m.records[i].tempo?bpmTxt(DATA[focus])+' → '+bpmTxt(a)+' BPM':
           focus!=null?'Your choice':album!=null?'Same release':other?'Together on '+E(other):'';
         const link=cue?X.link('dig',anchor,DATA[anchor].t)+' → '+(cue.key?wikiToWeb(i,cue.key,cue.label):E(cue.label))+' · '+E(cue.note):'';
-        return '<article data-wp-track="'+i+'">'+X.cover(i,56)+'<div><h4>'+X.track(i)+'</h4>'+X.artist(i)+
+        const via=cue?.kind==='mine'?'Your connection':cue?[cue.label,cue.note].filter(Boolean).join(' · '):reason;
+        return '<article data-wp-track="'+i+'" data-route-kind="Playlist suggestion" data-route-why="'+E(via||'Suggested for this playlist')+'"'+
+          (match!=null?' data-route-from="'+match+'" data-route-to="'+i+'"':'')+'>'+X.cover(i,56)+'<div><h4>'+X.track(i)+'</h4>'+X.artist(i)+
           '<small>'+E([reason,period,a.tp?bpmTxt(a)+' BPM':'',match==null&&other?'Also on '+other:''].filter(Boolean).join(' · '))+'</small>'+
           '</div><div class="wp-actions">'+X.play(i)+X.pick(i)+'</div>'+
           (link?'<div class="wp-proof">'+link+'</div>':'')+

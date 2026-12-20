@@ -21,9 +21,12 @@ function pathFields(obj,fields){
   return copy;
 }
 function pathRow(s){
-  if(!s||!s.v||!/^(track|artist|person|label|record|playlist|year|lyear|day|month|week|season|drift|issues|remember|cratepage|index|browse|mine|ear|links|wiki|surf|web|globe|dig|parallel|finds|studio|flip|wall)$/.test(s.t))return null;
+  if(!s||!s.v||!/^(track|artist|person|label|record|playlist|year|lyear|day|month|week|season|drift|issues|remember|crate|cratepage|index|browse|mine|ear|links|wiki|surf|web|globe|dig|parallel|finds|studio|flip|wall)$/.test(s.t))return null;
   if(s.t==='flip'&&s.v!=='all')return null;
   const r={t:s.t,v:String(s.v),scroll:Math.max(0,s.scroll||0)};
+  const arrival=arrivalStored(s.arrival);
+  if(arrival)r.arrival=arrival;
+  if(s.newStart)r.newStart=true;
   if(s.t==='studio'){r.v='all';r.studioVisited=true;}
   if(['track','mine','ear','links','wiki','surf','web','globe','dig','parallel','finds'].includes(s.t)){
     r.local=[];
@@ -37,10 +40,14 @@ function pathRow(s){
   if(s.digState)r.digState=pathFields(s.digState,'via limit kind expanded');
   if(s.globeState)r.globeState=pathFields(s.globeState,'selected layer offset tour');
   if(s.t==='web'&&s.networkState)r.mode=s.networkState.mode;
+  // Keep the selected relationship on a saved visit, never its HTML or playlist contents.
+  if(s.t==='web'&&s.o)r.o=pathFields(s.o,'credit partner song relation label section');
+  if(s.t==='links'&&s.o)r.o=pathFields(s.o,'credit fromList toList songPair');
   if(s.lrDirection)r.lrDirection=s.lrDirection;
   if(s.roomDisplay)r.roomDisplay=pathFields(s.roomDisplay,'view sortBy showAll');
   if(s.t==='surf'&&s.surf){
     r.stops=s.surf.ids.slice(-32).map(i=>wikiStudioKey(i));
+    r.connections=(s.surf.connections||[]).slice(-31).map(safeFollowLink);
     r.page=pathFields(s.surf,'direction source page');
   }
   if(s.t==='mine'){
@@ -82,7 +89,8 @@ function pathOpen(data){
       const stops=row.stops.map(resolve).filter(i=>DATA[i]);
       if(stops.length){
         s.v=trackRef(DATA[stops.at(-1)],stops.at(-1));
-        s.surf={...pathFields(row.page,'direction source page'),ids:stops,connections:[]};
+        const links=Array.isArray(row.connections)&&row.stops.length===stops.length?row.connections.slice(-31).map(safeFollowLink):[];
+        s.surf={...pathFields(row.page,'direction source page'),ids:stops,connections:links};
       }
     }
     if(s.t==='web'&&['family','songs','rooms','mine','trails','map'].includes(row.mode))s.pathMode=row.mode;
@@ -97,6 +105,10 @@ function pathTracks(path){
   const tracks=[];
   for(const s of path){
     if(!s)continue;
+    if(s.arrival?.left&&s.arrival?.right){
+      const a=arrivalIndex(s.arrival.left),b=arrivalIndex(s.arrival.right);
+      if(DATA[a]&&DATA[b]&&a!==b)tracks.push(a,b);
+    }
     if(s.t==='surf'&&s.surf?.ids?.length){tracks.push(...s.surf.ids.filter(i=>DATA[i]));continue;}
     if(!['wiki','mine','track','links','surf','ear','dig','web','finds','globe'].includes(s.t))continue;
     for(const v of s.v.split('~')){
@@ -203,13 +215,19 @@ function pathTabs(last,selected='now'){
 }
 function pathFooter(path,at){
   const ids=pathTracks(path.slice(0,at+1));
-  return '<div class="ap-actions"><button type="button" data-keep>Keep trail</button>'+
+  return '<div class="ap-actions"><button type="button" data-keep>Keep trail</button>'+arrivalPlay(path,at)+
     (ids.length>=2?'<button type="button" data-path-set>'+ids.length+' tracks → Set studio</button>':'')+'</div>'+
     '<div class="ap-save" hidden><label>Trail name<input maxlength="88" autocomplete="off" type="text" aria-label="Trail name"></label>'+
     '<button type="button" data-path-save>Save</button><small>Saved on this device. Up to 40 stops, without private notes or searches.</small></div>'+
     '<div role="status" class="ap-status"></div>';
 }
 function pathControl(panel,b,path,at,last,landing){
+  if(b.hasAttribute('data-aw-listen')){
+    const ids=pathTracks(path.slice(0,at+1));
+    const songs=[...new Set(ids.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid))];
+    if(songs.length){setTrail(false);playQueue(songs,0);}
+    return true;
+  }
   const key=b.dataset.library;
   if(key){
     if(key==='now')showRoute(last);

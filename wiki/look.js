@@ -36,7 +36,9 @@ function quickOpen(source){
 }
 function previewPath(st){
   const path=[st.at(st.pos),...st.chain.map(x=>x.i)].map((i,j)=>({
-    t:'track',v:trackRef(DATA[i],i),routeTitle:DATA[i].t,routeDetail:st.chain[j-1]?.via||primary(DATA[i])
+    t:'track',v:trackRef(DATA[i],i),routeTitle:DATA[i].t,routeDetail:primary(DATA[i]),
+    arrival:j?arrivalStored({kind:'Quick look',from:DATA[st.chain[j-2]?.i??st.at(st.pos)].t,
+      why:st.chain[j-1].via,detail:st.chain[j-1].detail,left:wikiStudioKey(st.chain[j-2]?.i??st.at(st.pos)),right:wikiStudioKey(i)}):null
   }));
   return {path,name:stopName(path[0])+' → '+stopName(path.at(-1)),landing:st.title};
 }
@@ -65,7 +67,7 @@ function lookClick(ev){
     }
     const stops=[st.at(st.pos),...st.chain.map(x=>x.i)];
     const source=current?.t==='playlist'?current.v:null;
-    const opts=type==='surf'?{stops:stops.slice(-32,-1),connections:st.chain.slice(-31).map(x=>({kind:'Connected records',why:x.via})),source}:null;
+    const opts=type==='surf'?{stops:stops.slice(-32,-1),connections:st.chain.slice(-31).map(x=>({kind:'Connected records',why:x.via,detail:x.detail})),source}:null;
     endLook();
     go(type,v,opts);
     return;
@@ -87,7 +89,7 @@ function lookClick(ev){
   }else if(k==='follow'){
     const j=+el.dataset.follow;
     if(!DATA[j])return;
-    st.chain.push({i:j,via:el.dataset.via});
+    st.chain.push({i:j,via:el.dataset.via,detail:el.dataset.detail});
   }else return;
   paintLook(st);
   ($(k==='prev'||k==='next'?'[data-look='+k+']:not(:disabled)':'h2',lookDialog)||$('h2',lookDialog)).focus({preventScroll:true});
@@ -100,7 +102,7 @@ function paintLook(st){
   d.innerHTML='<div class="ql-card"><header><div><small>'+E(st.title)+'</small><span>'+fmt(st.pos+1)+' of '+fmt(st.list.length)+'</span></div>'+
     (st.list.length>1?btn('prev','Previous',st.pos===0)+btn('next','Next',st.pos===st.list.length-1):'')+
     '<button type="button" data-look="close" aria-label="Close and return to '+E(st.title)+'" autofocus>×</button></header>'+
-    '<div class="ql-scroll">'+(previous?'<div class="ql-return">'+btn('back','← '+E(previous.t))+'<span>'+E(st.chain.at(-1).via)+'</span></div>':'')+
+    '<div class="ql-scroll">'+(previous?'<div class="ql-return">'+btn('back','← '+E(previous.t))+'<span>'+E([st.chain.at(-1).via,st.chain.at(-1).detail].filter(Boolean).join(' · '))+'</span></div>':'')+
     '<div class="ql-song">'+X.cover(i,92)+'<div><h2 tabindex="-1">'+E(t.t)+'</h2>'+
     (artist?lookLink('artist',artist,E(artist)+' ↗'):'')+(t.al?' · '+lookLink('record',recordId(t),E(t.al)):'')+'</div></div>'+
     '<div class="ql-primary">'+(isSp(t)?btn('play','▶ Play'):'')+X.pick(i)+
@@ -129,11 +131,11 @@ function paintLook(st){
         if(out.length>=3)break;
       }
     }
-    for(const e of edges){if(out.length>=3)break;add(e.j,e.label,e.note);}
+    for(const e of edges){if(out.length>=3)break;add(e.j,e.label,e.kind==='mine'?'Your own link':e.note);}
     if(!out.length)for(const j of artistIndex()[norm(artist)]||[]){add(j,artist,'Same artist');if(out.length>=3)break;}
     const links=out.map(({j,why,extra})=>{
       const u=DATA[j];
-      return '<button type="button" class="ql-follow" data-look="follow" data-follow="'+j+'" data-via="'+E(why)+'">'+X.cover(j,49)+'<span><strong>'+E(u.t)+' · '+E(primary(u))+'</strong><small>'+E(why)+(extra?' · '+E(extra):'')+'</small></span><i aria-hidden="true">→</i></button>';
+      return '<button type="button" class="ql-follow" data-look="follow" data-follow="'+j+'" data-via="'+E(why)+'" data-detail="'+E(extra||'')+'">'+X.cover(j,49)+'<span><strong>'+E(u.t)+' · '+E(primary(u))+'</strong><small>'+E(why)+(extra?' · '+E(extra):'')+'</small></span><i aria-hidden="true">→</i></button>';
     }).join('');
     const places=new Map();
     for(const {p,group} of wikiLocationIndex().get(i)||[]){

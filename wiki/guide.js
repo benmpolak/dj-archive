@@ -12,7 +12,7 @@ function wikiWalks(){
       intro:'Follow Leon Ware from Marcos Valle to Marvin Gaye, then see where else he turns up.',
       steps:[
         step('dig','all','Browse the credits','Choose Writers, Producers or Players. Each name connects different artists in your archive. You can also look up a record or scan a sleeve.'),
-        step('dig',song+'~leon ware','Read the small print','Look for I Want You under Leon Ware. Compare his roles on the two tracks. The source beside each role opens the evidence.'),
+        step('dig',song+'~leon ware','Read the small print','Open I Want You under Leon Ware. Expand “From Feels So Good” to see his roles on both tracks, then open Trail to retrace your steps. The source beside each role opens the evidence.'),
         step('web',next+'~leon ware','See the network','Choose a record around Leon Ware. The detail below shows which part he played and where that connection comes from.'),
         step('web','trail/'+next,'Take a different turn','Go back and choose a different record. Open Trail, then Other paths to return to the route you left.')
       ]},

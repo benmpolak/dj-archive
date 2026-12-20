@@ -181,3 +181,5 @@
  .cq-grid,#cq-results:not([hidden]){grid-template-columns:minmax(0,1fr);gap:8px}
  .cq-grid input,.cq-grid .wk-button{min-height:44px}
 }
+
+.cx-shell .cx-edit small.cx-list-name{white-space:normal;overflow-wrap:anywhere;text-transform:none;letter-spacing:0;font-size:12px}

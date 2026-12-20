@@ -232,7 +232,7 @@ labViews.wiki = function (host, seed, s, X) {
   const firstLabel = sourceLabels[0];
   host.innerHTML = '<div class="lr">' +
     '<section class="lr-lead" aria-label="Starting track">' + photo(seed, 350) +
-      '<div class="lr-intro"><div class="wk-kicker">The listening room</div>' +
+      '<div class="lr-intro"><div class="wk-kicker">Track ideas</div>' +
         '<h2' + (first.t.length > 40 ? ' class="lr-long"' : '') + '>' + X.track(seed) + '</h2>' +
         '<p class="lr-by">' + names(first.a).map(n => link('artist', n, n)).join(', ') + '</p>' +
         '<p class="lr-meta">' + join([catalogue(seed),firstLabel && link('label', firstLabel, firstLabel)]) + '</p>' +
@@ -264,7 +264,9 @@ labViews.wiki = function (host, seed, s, X) {
         const tempoHint = r.detail && tempo(first) && tempo(DATA[r.i]) && !r.detail.includes('BPM') ? byTempo(DATA[r.i]) : '';
         const info = r.place ? '<button type="button" class="lr-place" data-lr="globe" data-place="'+E(r.place.key)+'">'+E(r.place.name)+' ↗</button>'+
           r.sources.map(g=>'<a class="lr-proof" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.name)+' · '+E(g.label)+' ↗</a>').join('') : (r.detail ? '<span class="lr-tag">' + join([E(r.detail), tempoHint]) + '</span>' : '') + E(r.reason) + (r.kind ? link(r.kind, r.value, r.value) : '');
-        return '<article class="lr-card" data-lr-track="' + r.i + '">' + photo(r.i, 245) +
+        const reason=active==='saved'?'You connected these tracks':r.place?'Shared place · '+r.place.name:
+          [r.detail,(r.reason||'')+(r.value||'')].filter(Boolean).join(' · ');
+        return '<article class="lr-card" data-lr-track="' + r.i + '" data-route-kind="'+E(menu[active].name)+'" data-route-why="'+E(reason)+'">' + photo(r.i, 245) +
           '<div class="lr-summary"><h3>' + X.track(r.i) + '</h3><div class="lr-artist">' + X.artist(r.i) + '</div>' +
           '<p class="lr-reason">' + info + '</p></div>' +
           (ears && isSp(first) ? '<button type="button" class="lr-pair" data-lr="pair" data-lr-to="' + r.i + '" title="Play ' + E(first.t) + ' then ' + E(DATA[r.i].t) + '">' + SVG.play + 'Play pair</button>' : '') +

@@ -21,7 +21,7 @@ function wikiListDoor(s,X,i){
   if(s.t==='guide'||s.t==='browse'||s.t==='dig')return '';
   const labels={wiki:'tracks',mine:'playlists, trips and eras',web:'people, labels and studios',links:'connections',
     ear:'listening pairs',globe:'countries and cities',parallel:'years',finds:'finds',studio:'playlists and openers'};
-  return '<div class="ab-return">'+X.jump('browse',s.t,'← Browse '+labels[s.t])+
+  return '<div class="ab-return">'+X.jump('browse',s.t,s.t==='wiki'?'← Track ideas':'← Browse '+labels[s.t])+
     (i>=0&&['wiki','ear','finds','mine','links'].includes(s.t)?X.link('surf',i,'Follow the music ↗'):'')+'</div>';
 }
 labViews.browse=function(host,seed,s,X){
@@ -34,7 +34,15 @@ labViews.browse=function(host,seed,s,X){
   const q=k=>$(k,host);
   const byPlay=(i,j)=>(DATA[j].pc||0)-(DATA[i].pc||0)||i-j;
   const eligible=i=>DATA[i]&&wikiPanelTrack(DATA[i])&&DATA[i].t&&primary(DATA[i]);
-  const sample=ids=>ids.slice(0,3).map(i=>primary(DATA[i])).join(' · ');
+  const sample=ids=>{
+    const artists=new Map();
+    for(const i of ids){
+      const name=primary(DATA[i]),key=searchText(name);
+      if(name&&!artists.has(key))artists.set(key,name);
+      if(artists.size===3)break;
+    }
+    return [...artists.values()].join(' · ');
+  };
   const tracks=ids=>plural(ids.length,'track');
   const year=t=>+t.fp%100>=1&&+t.fp%100<=12?Math.floor(+t.fp/100):0;
   const listTitle=kind==='mine'?'My playlists':name;
@@ -95,19 +103,19 @@ labViews.browse=function(host,seed,s,X){
         if(ids.length)add(null,title,'Most played that year · '+sample(ids),'browse','mine~Listening years~'+title,+title,null,null,ids);
       }
     }else if(kind==='globe'){
-      const all=new Map();
+
+      const country=l==='Countries',all=new Map();
       for(const p of wikiPlaces()){
-        const groups=p.groups.filter(g=>g.kind!=='area'&&(l==='Countries'||!g.broad));
-        if(!groups.length)continue;
-        const k=l==='Countries'?p.country:p.key;
-        if(!all.has(k))all.set(k,{p,ids:new Set(),top:0,acts:new Set()});
-        const x=all.get(k),ids=new Set(groups.flatMap(g=>g.ids));
-        for(const i of ids){x.ids.add(i);x.acts.add(primary(DATA[i]));}
-        if(ids.size>x.top){x.p=p;x.top=ids.size;}
+        if(!p.groups.some(g=>g.kind!=='area'&&(country||!g.broad)))continue;
+        const k=country?p.country:p.key;
+        if(!all.has(k))all.set(k,[]);
+        all.get(k).push(p);
       }
-      for(const {p,ids,acts} of all.values()){
-        const country=l==='Countries',arr=[...ids].sort(byPlay);
-        add(arr[0],country?p.country:p.name,(country?'':p.country+' · ')+tracks(arr)+' · '+[...acts].slice(0,3).join(' · '),
+      for(const places of all.values()){
+        const {ids,artists,sessions}=wikiPlaceScope(places);
+        const p=places[0],arr=ids.sort(byPlay);
+        const kinds=artists&&sessions?'artist origins and recordings':artists?'artist origins':'recording links';
+        add(arr[0],country?p.country:p.name,(country?'':p.country+' · ')+tracks(arr)+' · '+kinds+' · '+sample(arr),
           'globe',(country?'country/':'city/')+p.key,arr.length,null,null,arr);
       }
     }else if(kind==='parallel'){
@@ -235,11 +243,14 @@ labViews.browse=function(host,seed,s,X){
     }[label];
     const empty=term?'Try a different name or clear the search.':next?E(next[0])+(next[1]?' '+X.jump('browse',next[1],next[2]+' →'):''):'Nothing in this list yet.';
     pile.innerHTML=visible.slice(0,st.limit).map(({i,title,note,t,v,o,other},j)=>{
+      const evidence=t==='globe'?title+' · '+note:t==='ear'?title+' · '+note:
+        label==='Studios'?'Studio · '+title+' · '+note:period?period.title+' · '+note:
+        label==='Recent plays'?'Recent plays · '+note:label==='My picks'?'From your picks':label==='Vinyl'?'In your vinyl collection':'';
       const key=E(title),start=o?'<button type="button" data-ab-open="'+j+'">'+key+'</button>':X.jump(t,v,title);
       const tools=other!=null&&isSp(DATA[i])&&isSp(DATA[other])&&DATA[i].sid!==DATA[other].sid?
         '<button class="wk-button" data-q="'+E(JSON.stringify([DATA[i].sid,DATA[other].sid]))+'">Play pair</button>':
         ((period||['wiki','studio','finds'].includes(kind))&&st.label!=='Playlists'?X.play(i)+X.pick(i)+'<button class="ql-open" type="button" data-quick-track="'+i+'" aria-label="Explore connections for '+E(title)+'" title="Explore connections">'+quickIcon()+'</button>':'');
-      return '<article'+(i==null?' class="ab-group"':'')+'><div class="ab-art">'+(i==null?'':X.cover(i,54))+(other!=null?X.cover(other,42):'')+'</div><div><h2>'+start+'</h2><p>'+E(note)+'</p></div>'+
+      return '<article'+(evidence?' data-route-why="'+E(evidence)+'"':'')+(i==null?' class="ab-group"':'')+'><div class="ab-art">'+(i==null?'':X.cover(i,54))+(other!=null?X.cover(other,42):'')+'</div><div><h2>'+start+'</h2><p>'+E(note)+'</p></div>'+
         (tools?'<div class="ab-tools">'+tools+'</div>':'')+'</article>';
     }).join('')||'<p class="ab-empty">'+empty+'</p>';
     q('[data-ab-more]').hidden=visible.length<=st.limit;
@@ -249,7 +260,7 @@ labViews.browse=function(host,seed,s,X){
   }
   const hint={wiki:'Start with a favourite. Open a title to see what to play next.',mine:'Revisit the playlists, trips and eras that brought these records together.',
     web:'Follow a name, explore a studio or start a trail from a track.',links:'Choose two records to see how they connect.',ear:'Compare two records and read what to listen for.',
-    finds:'See when a record first appeared in your listening history, or add a memory.',globe:'Choose a country or place to explore its network of artists and recordings.',
+    finds:'See when a record first appeared in your listening history, or add a memory.',globe:'Each track counts once, even when both a musician and a recording session link it to the same place.',
     parallel:'See what was released around the world in one year, or revisit what you first played then.',
     studio:'Use a playlist as your pool, or open a track in Set studio. Your existing set stays in place.'};
   host.innerHTML='<header class="ag-heading"><div class="wk-kicker">Browse the archive</div><h1>'+E(listTitle)+'</h1><p>'+E(hint[kind])+'</p></header>'+

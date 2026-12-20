@@ -10,7 +10,7 @@ function wikiTitle(s) {
     const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
     return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
   }
-  var name = {surf:'Follow the music',guide:'Quick guide',wiki:'Music wiki', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
+  var name = {surf:'Follow the music',guide:'Quick guide',wiki:'Track ideas', mine:'My history', links:'Connections', studio:'Set studio', ear:'By ear', finds:'Finds', globe:'Globe',parallel:'Parallel Universes',dig:'Record Archaeology',web:'The network'}[s.t];
   if(s.t==='web'&&s.v.startsWith('trail/'))return 'Record trails · '+DATA[wikiSeed(s)].t;
   if(s.t==='web'&&s.v.startsWith('rooms/'))return wikiDigIndex().extra.venues.get(s.v.slice(6))?.name||'Recording studios';
   if(s.t==='web'&&s.v.includes('~'))return name+' · '+s.v.split('~')[1];
@@ -261,12 +261,13 @@ function mountWiki(s) {
   if(quick){
     bar.classList.add('ax-local');
     bar.prepend(quick);
-    const label=({wiki:'All tracks',mine:'Playlists & eras',surf:'All tracks',web:'Browse network',links:'All connections',ear:'All pairs',finds:'All finds',globe:'Countries & cities',parallel:'All years',dig:'All credits',studio:'Playlists & openers'})[s.t];
+    const label=({wiki:'Track ideas',mine:'Playlists & eras',surf:'All tracks',web:'Browse network',links:'All connections',ear:'All pairs',finds:'All finds',globe:'Countries & cities',parallel:'All years',dig:'All credits',studio:'Playlists & openers'})[s.t];
     const link=$('a,button',quick);
     if(label&&link)link.textContent=label;
     if(more)more.textContent='More views';
   }
   wikiCoach(s,host);
+  mountArrival(s);
   wikiCleanup=()=>{doc.removeEventListener('pointerdown',closeOutside); if(typeof clean==='function') clean();};
   roomBody.scrollTop=s.scroll||0;
   markPlaying(); paintCrumbs(); doc.title=wikiTitle(s)+' · DJ Archive';

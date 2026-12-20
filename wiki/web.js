@@ -50,11 +50,12 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
   // A room entry survives Back. Keep stable keys and small offsets only.
   const memo=typeof current!=='undefined' && current?.t==='web'?current:null;
   const stateKey=JSON.stringify([seed,personKey]);
-  // When following a musician to a track, offer a different name first.
-  // Keep the previous person in the graph and preserve the order on Back.
-  const prior=memo?.webDrawing || (memo && typeof stack!=='undefined' && pos>0 ? stack[pos-1]?.webDrawing : null);
+  // Keep the credit the listener actually followed. A search result or a
+  // fresh map must not inherit a person merely because they were on screen.
+  const via=memo?.o?.credit;
+  if(!byPerson&&via&&rows[seed].has(via)&&memo.o.partner)blank.turns[via]=memo.o.partner;
   const st=memo?.webDrawing?.key===stateKey?memo.webDrawing:
-    {...blank,key:stateKey,centre:personKey,via:prior?.centre};
+    {...blank,key:stateKey,centre:personKey,via};
   if(memo)memo.webDrawing=st;
   let paths=[],visible=[],shown=[],extras=[],compact=host.clientWidth<800,frame,stop=false;
   const limit=()=>compact?4:6;
@@ -80,7 +81,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
         if(companion>1)paths.splice(1,0,...paths.splice(companion,1));
       }
     }else{
-      paths=valid.sort(rank(e=>personScore(e)-(e.key===st.via?200:0))).map(person);
+      paths=valid.sort(rank(e=>personScore(e)+(e.key===st.via?200:0))).map(person);
     }
     st.page=Math.min(Math.max(0,Math.ceil(paths.length/limit())-1),st.page);
   }
@@ -224,9 +225,10 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     return '<div class="ww-sleeve" data-sid="'+E(t.sid)+'">'+X.cover(i,56)+'<div class="ww-info"><b>'+X.track(i)+'</b>'+
       '<small>'+X.artist(i)+(yr(t)?' · '+yr(t):'')+(t.pc?' · '+plural(t.pc,'play'):'')+'</small></div>'+X.play(i)+X.pick(i)+'</div>';
   }
+  const why=e=>e.name+' · '+short(e)+' · '+DATA[e.i].t;
   function evidence(e){
     const name=e.key===personKey?X.jump('dig',trackRef(DATA[e.i],e.i)+'~'+e.key,e.name):wikiToWeb(e.i,e.key,e.name);
-    return '<div class="ww-proof" data-credit="'+E(e.key)+'"><b>'+name+'</b>'+proof(e)+'</div>';
+    return '<div class="ww-proof" data-route-why="'+E(why(e))+'" data-credit="'+E(e.key)+'"><b>'+name+'</b>'+proof(e)+'</div>';
   }
   function shared(i){
     if(!DATA[seed]||i===seed)return '';
@@ -235,7 +237,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     return playlist?'<p class="ww-together">With '+X.track(seed)+' on '+X.jump('playlist',playlist[0],playlist[0])+'</p>':'';
   }
   function tile(e,other){
-    return '<div class="ww-card">'+sleeve(e.i)+evidence(e)+(other?evidence(other):'')+
+    return '<div class="ww-card" data-route-why="'+E(why(e))+'">'+sleeve(e.i)+evidence(e)+(other?evidence(other):'')+
       shared(e.i)+'<div class="ww-jump">'+X.link('dig',e.i,'Full credits ↗')+
       wikiTrailLink(e.i,X,'Record trail')+X.link('surf',e.i,'Follow the music')+(DATA[e.i].al?X.record(e.i):'')+'</div></div>';
   }
@@ -272,7 +274,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     }
     const limit=st.shown||8;
     q('.ww-options-list').innerHTML=matches.slice(0,limit).map(({e,title,desc})=>
-      '<div class="ww-option">'+(byPerson?'':X.cover(e.i,40))+'<div>'+wikiToWeb(e.i,byPerson?e.key:'',title+' →')+
+      '<div class="ww-option" data-route-why="'+E(why(e))+'" data-nw-credit="'+E(e.key)+'" data-nw-partner="'+E(key(seed))+'">'+(byPerson?'':X.cover(e.i,40))+'<div>'+wikiToWeb(e.i,byPerson?e.key:'',title+' →')+
       '<small>'+E(desc)+'</small></div>'+(byPerson?'':X.play(e.i)+X.pick(e.i))+'</div>').join('')+
       (!matches.length?'<p>No matches on this connection.</p>':matches.length>limit?action('more','More choices · '+fmt(matches.length-limit)):'');
   }
@@ -293,7 +295,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     });
     if(!extras.length)return '';
     return '<div class="ww-echo"><p>'+E(personNode.e.name)+' also has credits here</p>'+
-      extras.map(({e})=>'<div>'+X.track(e.i)+proof(e)+
+      extras.map(({e})=>'<div data-route-why="'+E(why(e))+'">'+X.track(e.i)+proof(e)+
         action('jump','Centre here','wk-button','data-row="'+e.i+'"')+'</div>').join('')+'</div>';
   }
   function describe(arm){
@@ -302,8 +304,11 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     if(!arm)return;
     const e=arm.mid.e, t=DATA[e.i], ref=trackRef(t,e.i);
     const credit=X.jump('dig',ref+'~'+e.key,e.name);
-    const track=a=>wikiToWeb(a.i,'',DATA[a.i].t);
-    const person=a=>wikiToWeb(a.i,a.key,a.name);
+    const track=a=>{
+      const partner=a===e?other:e;
+      return wikiToWeb(a.i,'',DATA[a.i].t,{credit:a.key,partner:partner?key(partner.i):'',why:why(a)});
+    };
+    const person=a=>wikiToWeb(a.i,a.key,a.name,{why:why(a)});
 
     // Name a shared writing credit only when both tracks explicitly have it.
     const other=byPerson?visible.map(v=>v.mid.e).find(a=>a.i!==e.i&&writer(a)&&primary(DATA[a.i])!==primary(t)):arm.end?.e;
@@ -324,6 +329,7 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
       }
       summary+='.';
     }
+    lead.dataset.routeWhy=why(e);
     lead.innerHTML='<p>'+summary+'</p><small>Choose a name or cover on the map to see the credits.</small>';
   }
   function show(){
@@ -345,8 +351,8 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
     const personNode=byPerson?end:mid, recordNode=byPerson?mid:end;
     onFocus?.(byPerson?e.i:seed);
     const alt=all.some(n=>!visible.some(a=>a.end&&id(a.end)===id(n)));
-    const doors=(personNode?action('person','Follow '+E(personNode.e.name)+' →','wk-button primary'):'')+
-      (recordNode?action('record','Centre on '+E(DATA[recordNode.e.i].t)):'')+
+    const doors=(personNode?action('person','Follow '+E(personNode.e.name)+' →','wk-button primary','data-route-why="'+E(why(personNode.e))+'"'):'')+
+      (recordNode?action('record','Centre on '+E(DATA[recordNode.e.i].t),'wk-button','data-route-why="'+E(why(recordNode.e))+'"'):'')+
       (alt?action('another',byPerson?'Another name':'Another track'):'');
     q('.ww-detail').innerHTML='<div class="ww-path"><span class="wk-kicker">'+(visible.length>1?'Connection '+(st.chosen+1)+' / '+visible.length:'Credit details')+'</span>'+
       action('return','Back to map ↑','ww-back')+
@@ -406,8 +412,11 @@ function wikiWeb(host,X,index,seed,personKey,onPerson,onRecord,onFocus){
       const e=(byPerson?a.end:a.mid).e;
       onPerson(e.key,e.i);return;
     }
-    if(which==='jump'){onRecord(+btn.dataset.row);return;}
-    if(which==='record'){onRecord((byPerson?a.mid:a.end).e.i);return;}
+    if(which==='jump'||which==='record'){
+      const i=which==='jump'?+btn.dataset.row:(byPerson?a.mid:a.end).e.i;
+      const credit=which==='jump'&&byPerson?a.end?.e.key:a.mid.e.key;
+      onRecord(i,{credit,partner:seed===i?'':key(seed)});return;
+    }
     if(which==='pick'){X.collect(shown);btn.textContent='Picked ✓';return;}
     if(which==='set'){X.open('studio',-1,{source:'route',route:shown.map(key)});return;}
     if(which==='filter'){st.direct=!st.direct;st.page=0;st.chosen=0;st.turns={};gather();}

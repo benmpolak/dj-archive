@@ -71,6 +71,28 @@ function wikiPlaces() {
   }
   return wikiPlaces.cache=[...byPlace.values()];
 }
+// Count recordings once per place even if several musicians and the sleeve
+// all identify it. The directory, globe and network use the same denominator.
+function wikiPlaceScope(places){
+  const tracks=new Map(),artists=new Set(),sessions=new Set();
+  for(const p of places)for(const g of p.groups){
+    if(g.kind==='area')continue;
+    for(const i of g.ids){
+      const id=trackKey(DATA[i]);
+      if(!tracks.has(id))tracks.set(id,i);
+      (g.kind==='artist'?artists:sessions).add(id);
+    }
+  }
+  return {ids:[...tracks.values()],artists:artists.size,sessions:sessions.size,both:artists.size+sessions.size-tracks.size};
+}
+function wikiPlaceWhy(p,g){
+  const kind=g.kind==='session'?(g.scope==='track'?'Track':'Album'):g.kind==='area'?'Artist association':'Artist';
+  const location=searchText(g.label).includes(searchText(p.name))?'':' · '+p.name;
+  return kind+' · '+g.name+' · '+g.label+location;
+}
+function wikiPlaceLink(markup,reason){
+  return markup.replace(/^<a /,()=>'<a data-route-why="'+E(reason)+'" ');
+}
 function wikiLocationIndex(){
   if(wikiLocationIndex.cache)return wikiLocationIndex.cache;
   const places=new Map();
@@ -81,7 +103,7 @@ function wikiLocationIndex(){
   return wikiLocationIndex.cache=places;
 }
 labViews.globe = function(host, seed, s, X) {
-  const target=/^(city|country)\/(.+)$/.exec(s.v);
+  const target=/^(city|country)\/(.+)$/.exec(s.v.replace(/~sessions$/,''));
   const follow=target&&!s.globeState;
   const own=s.globeState||(s.globeState={layer:'both',selected:s.o?.key||target?.[2]||'',offset:0,tour:0});
   const cardKey=i=>trackKey(DATA[i]);
@@ -91,13 +113,14 @@ labViews.globe = function(host, seed, s, X) {
   if(!s.globeState.started){
     if(!target&&wider.has(seed)&&s.v!=='all')own.layer='area';
     own.countries=target?.[1]==='country';
+    own.openSessions=!!target&&s.v.endsWith('~sessions');
     own.started=true;
   }
   const btn=(name,text,cls='wk-button')=>'<button type="button" class="'+cls+'" data-gl="'+name+'">'+text+'</button>';
   const count=key=>new Set(all.flatMap(p=>p.groups.filter(g=>g.kind===key).map(g=>key==='artist'&&g.url.includes('musicbrainz.org/artist/')?g.url:key==='session'?slvKey(DATA[g.ids[0]]):g.name))).size;
   host.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Music globe</div><h1 tabindex="-1">Where the music came from</h1></div>'+
     '<div class="wg-modes">'+[['both','All places'],['artist','Artist origins'],['session','Recorded here'],['area','Wider links']].map(([k,v])=>btn(k,v)).join('')+'</div></div>'+
-    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+btn('network','Local network ↓','wg-network-jump')+'</div>'+
+    '<div class="wg-switch" role="group" aria-label="Explore by">'+btn('places','Globe &amp; places')+btn('countries','Countries')+'</div>'+
     '<div class="wg-caveat" hidden></div><div class="wg-countries" hidden></div><div class="wg-shortcuts">'+btn('world','World')+btn('uk','UK')+btn('br','Brazil')+btn('closer','Zoom to place')+'</div>'+
     '<div class="wg-stage"><div class="wg-map"><div class="wg-stat" aria-live="polite"></div><canvas aria-label="Drag the globe to turn it or select a place in the list"></canvas>'+
     '<div class="wg-zoom">'+btn('minus','−','wk-icon')+btn('plus','+','wk-icon')+'</div>'+
@@ -131,7 +154,10 @@ labViews.globe = function(host, seed, s, X) {
         towns.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>option(t.key,t.name,!region&&t===p)).join('')+'</select></label>':'')+
       btn('search','Search all places','wg-return')+'</div>';
     const follow=$('.wg-follow a',switcher);
-    if(follow)follow.title='Follow the music from '+record.textContent;
+    if(follow){
+      follow.title='Follow the music from '+record.textContent;
+      if(record.dataset.routeWhy)follow.dataset.routeWhy=record.dataset.routeWhy;
+    }
     const graph=$('.wn-stage',area);
     if(graph){
       $('.wg-hint',area)?.remove();
@@ -166,7 +192,7 @@ labViews.globe = function(host, seed, s, X) {
   // The network replaces its contents when a name or scope is selected.
   network.addEventListener('click',ev=>{
     const action=ev.target.closest('[data-net]')?.dataset.net;
-    if(['city','country','focus','all','clear'].includes(action))controls();
+    if(['city','country','focus','all','clear','origins','sessions'].includes(action))controls();
   });
   function groupCountries(){
     const table=new Map();
@@ -193,7 +219,6 @@ labViews.globe = function(host, seed, s, X) {
     $$('.wg-switch .wk-button',host).forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gl==='countries')===all)));
     for(const selector of ['.wg-shortcuts','.wg-stage','.wg-tour'])$(selector,host).hidden=all;
     territory.hidden=!all;
-    $('.wg-network-jump',host).hidden=all;
     if(!all)return;
     const option=(key,name,selected)=>'<option value="'+E(key)+'"'+(selected?' selected':'')+'>'+E(name)+'</option>';
     const popular=countries.slice(0,7);
@@ -282,10 +307,10 @@ labViews.globe = function(host, seed, s, X) {
     const q=queue(visible);
     const fromSeed=!!(target||s.v==='all'||pins.some(p=>p.groups.some(g=>g.ids.includes(seed))));
     const noPin=!target && !fromSeed && s.v!=='all' && s.v!=='i-1' && DATA[seed];
-    $('.wg-place',host).innerHTML='<h2 tabindex="-1">'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network','Explore '+E(p.name)+' ↓','wg-country-jump')+(p.country!==p.name?btn('country','All of '+E(p.country)+' ↓','wg-country-jump'):'')+'</div>'+
+    $('.wg-place',host).innerHTML='<h2 tabindex="-1">'+E(p.name)+'</h2><div class="wg-summary">'+E(p.country)+' · '+plural(rows.length,'track')+'<br>'+btn('network',E(p.name)+' network ↓','wg-network-jump')+(p.country!==p.name?btn('country','All of '+E(p.country)+' ↓','wg-country-jump'):'')+'</div>'+
       (noPin?'<small class="wg-missing">No match in this view for '+E(DATA[seed].t)+'. Showing other records.</small>':'')+
-      visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div>'+
-        '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(g.kind!=='session'?g.name+' · '+g.label:(g.scope==='track'?'Track · ':'Album · ')+g.name+' · '+g.label)+' ↗</a>'+(g.venue?X.jump('web','rooms/'+g.venue,'Other records here →'):'')+'</div>'+X.play(i)+X.pick(i)+'</article>').join('')+
+      visible.map(({i,group:g})=>'<article class="wg-song">'+X.cover(i,52)+'<div><h3>'+wikiPlaceLink(X.link('wiki',i,DATA[i].t),wikiPlaceWhy(p,g))+'</h3><div>'+X.artist(i)+'</div>'+
+        '<a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(wikiPlaceWhy(p,g))+' ↗</a>'+(g.venue?X.jump('web','rooms/'+g.venue,'Other records here →'):'')+'</div>'+X.play(i)+X.pick(i)+'</article>').join('')+
       '<div class="wg-actions">'+(q.length?btn('play','▶ Play '+q.length,'wk-button primary'):'')+btn('pick','Pick '+visible.length)+
       (rows.length>4||own.offset?'<span class="wg-page">'+(own.offset+1)+'–'+(own.offset+visible.length)+' of '+fmt(rows.length)+'</span>'+(own.offset?btn('earlier','← Previous'):'')+btn('more',own.offset+4>=rows.length?'Start again':'Next →'):'')+'</div>';
   }
@@ -307,9 +332,9 @@ labViews.globe = function(host, seed, s, X) {
         for(const row of place.songs){
           const u=DATA[row.i];
           if(!isSp(u)||tracks.has(cardKey(row.i))||artists.has(norm(primary(u))))continue;
-          const common=(t.c||[]).find(c=>(u.c||[]).includes(c));
+          const common=(t.c||[]).find(c=>c&&!/^uncategori[sz]ed$/i.test(c)&&(u.c||[]).includes(c));
           const mood=t.vb && t.vb===u.vb, same=t.tp>0&&u.tp>0&&Math.abs(t.tp-u.tp)<=4;
-          const reason=common?'Also '+common:mood?'Also '+t.vb:same?'Within 4 BPM':'Change of scene';
+          const reason=common?'Also '+common:mood?'Also '+t.vb:same?bpmTxt(t)+' → '+bpmTxt(u)+' BPM':'A different scene';
           const weight=(countries.has(place.country)?0:9)+(common?4:0)+(same?3:0)+(mood?3:0)+Math.sin((1+own.tour)*(row.i+13))*2;
           if(!best||weight>best.weight)best={place,row,reason,weight};
         }
@@ -319,7 +344,7 @@ labViews.globe = function(host, seed, s, X) {
     }
     const q=queue(stops);
     final.innerHTML='<div class="wg-top"><div><div class="wk-kicker">Across the collection</div><h2>'+E(currentPlace.name)+' and beyond</h2></div><div class="wg-actions">'+(q.length?btn('listen','▶ Play route','wk-button primary'):'')+btn('toset','Open in Set studio')+btn('picktour','Pick route')+btn('another','Another route')+'</div></div>'+
-      '<p class="wg-hint">Choose a cover to visit that place, or a track title for related music.</p><div class="wg-line">'+stops.map(({place:p,i,why},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+X.link('wiki',i,DATA[i].t)+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small></div>').join('')+'</div>';
+      '<p class="wg-hint">Choose a cover to visit that place, or a track title for related music.</p><div class="wg-line">'+stops.map(({place:p,i,why,group:g},k)=>'<div><button type="button" data-gl-hop="'+k+'"><span>'+String(k+1).padStart(2,'0')+' · '+E(p.name)+'</span>'+X.cover(i,154)+'</button><h3>'+wikiPlaceLink(X.link('wiki',i,DATA[i].t),why+' · '+wikiPlaceWhy(p,g))+'</h3>'+X.artist(i)+'<small>'+E(why)+'</small><a class="wg-source" href="'+E(g.url)+'" target="_blank" rel="noopener noreferrer">'+E(wikiPlaceWhy(p,g))+' ↗</a></div>').join('')+'</div>';
   }
   const field=$('.wg-filter input',host), results=$('.wg-matches',host);
   const fold=str=>String(str).normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').trim();

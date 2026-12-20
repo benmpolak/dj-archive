@@ -114,7 +114,8 @@ labViews.mine = function (host,seed,s,X) {
   let ids=[],page=0,detail=()=>'',head='',sub='',extra='',selectedTrip,notesOnly=false;
   const normalYear=y=>years.includes(String(y))?String(y):years[0];
   function row(i,note,edit=false) {
-    return '<article class="wm-row">'+X.cover(i,54)+'<div class="wm-name">'+X.link('mine',i,DATA[i].t)+'<small>'+X.artist(i)+'</small></div>'+
+    const reason=edit?'You connected these tracks':[(pane==='trips'?'Listening trip':head),note].filter(Boolean).join(' · ');
+    return '<article class="wm-row" data-route-kind="My history" data-route-why="'+E(reason)+'">'+X.cover(i,54)+'<div class="wm-name">'+X.link('mine',i,DATA[i].t)+'<small>'+X.artist(i)+'</small></div>'+
       '<div class="wm-why">'+E(note)+'</div><div class="wm-actions">'+X.play(i)+X.pick(i)+'<button type="button" class="wk-button" data-m-note="'+i+'" title="Connect to '+E(t.t)+'">'+(edit?'Edit':'Link')+'</button></div></article>';
   }
   function paintRows(){

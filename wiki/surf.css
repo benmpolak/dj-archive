@@ -14,6 +14,7 @@
 .sf-stops button,.sf-grid [data-sf-next]{border:0;font:inherit;background:transparent;text-align:left;color:inherit;cursor:pointer;min-width:0}
 .sf-stops button{flex:none;font-size:14px;padding:5px;background:#21211f;border-radius:6px;gap:8px}
 .sf-stops button span{max-width:175px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf-stops button span small{display:block;color:#d1b384;font:400 12px/1.35 var(--rf-sans);overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .sf-stops button:last-child{color:var(--sf-gold)}
 .sf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .sf-grid article{display:flex;flex-direction:column;justify-content:space-between;border-radius:12px;border:1px solid var(--sf-line);background:linear-gradient(112deg,color-mix(in srgb,var(--sf-colour) 9%,#151513),#191917 85%);overflow:hidden}

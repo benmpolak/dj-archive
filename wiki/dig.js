@@ -157,7 +157,7 @@ labViews.dig=function(host,seed,s,X){
   // Keep a sleeve role separate even when the person also has a track credit.
   function partLabel(e){
     const p=e.parts.find(p=>/track/i.test(p.scope))||e.parts.find(p=>p.scope==='Artist')||e.parts[0];
-    return (/sleeve/i.test(p.scope)?'Sleeve · ':'')+badge(p);
+    return (/sleeve/i.test(p.scope)?'Sleeve · ':/original/i.test(p.scope)?'Original · ':'')+badge(p);
   }
   const title=i=>'<button type="button" class="da-name" data-da-record="'+i+'">'+E(DATA[i].t)+'</button>';
   const actions=i=>'<div class="da-actions">'+X.play(i)+X.pick(i)+'</div>';
@@ -254,10 +254,11 @@ labViews.dig=function(host,seed,s,X){
     selection=[seed,...shown.slice(0,6).map(e=>e.i)];
     const playable=selection.filter(i=>isSp(DATA[i]));
     const next=shown[0], nextTrack=DATA[next.i];
+    const creditRoute=e=>' data-route-kind="Credit" data-route-why="'+E(via.name)+'" data-route-detail="'+E(partLabel(via)+' → '+partLabel(e))+'"';
     q('.da-results').innerHTML='<div class="da-lead"><div><h3>'+(artistIndex()[via.key]||NOTES?.people[via.key]?X.jump('person',via.name,via.name):E(via.name))+'</h3>'+
       '<div class="da-proof"><span>On this record</span>'+proof(via)+'</div></div><div class="da-actions">'+
       wikiToWeb(seed,st.via,'Map connections →')+'</div></div>'+
-      '<button type="button" class="da-next" data-da-record="'+next.i+'">'+art(next.i,60)+
+      '<button type="button" class="da-next"'+creditRoute(next)+' data-da-record="'+next.i+'">'+art(next.i,60)+
         '<span><small>Follow '+E(via.name)+' to</small><b>'+E(nextTrack.t)+' · '+E(primary(nextTrack))+'</b><span>'+E(partLabel(next))+'</span></span>'+
         '<span aria-hidden="true">→</span></button>'+
       '<div class="da-panel da-count"><h3 role="status">'+fmt(matches.length)+' other '+(matches.length===1?'track':'tracks')+'</h3>'+
@@ -269,7 +270,7 @@ labViews.dig=function(host,seed,s,X){
       '<button type="button" class="wk-button" data-da-set="group">Open '+selection.length+' in Set studio</button></div>'+
       '<div class="da-grid">'+shown.map(e=>{
         const i=e.i, also=shared(e).slice(0,2);
-        return '<article><div class="da-line"><button class="da-cover" data-da-record="'+i+'" aria-label="Dig into '+E(DATA[i].t)+'">'+
+        return '<article'+creditRoute(e)+'><div class="da-line"><button class="da-cover" data-da-record="'+i+'" aria-label="Dig into '+E(DATA[i].t)+'">'+
           art(i,76)+'</button><div><div class="wk-kicker">'+E(details(i))+'</div>'+title(i)+'<div>'+X.artist(i)+'</div></div></div>'+
           '<div class="da-proof"><strong>'+E(via.name)+'</strong>'+proof(e)+'</div>'+
           (also.length?'<div class="da-shared">Also on both · '+also.map(p=>'<button data-da-via="'+E(p.key)+'">'+E(p.name)+'</button>').join(' · ')+'</div>':'')+

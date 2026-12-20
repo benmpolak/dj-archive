@@ -48,6 +48,42 @@ function contentsPage(){
     '<div class="ax-find"><input type="search" autocomplete="off" aria-label="Find a tool" placeholder="Try samples, trips, vinyl, radio…"><span role="status"></span></div>'+
     '<div class="ax-cats" role="group" aria-label="Show tools by category"></div><div class="ax-groups"></div></section>';
 }
+// Store only on this history entry. A return from Gig Radar may be a
+// fresh document on mobile or a page restored by the browser's cache.
+function leaveDirectory(target){
+  if(current?.t!=='contents')return;
+  const tools=current.tools||{}, box=$('.ax-directory',roomBody);
+  if(!box)return;
+  const link=target?.closest('a');
+  const exit={term:tools.term||'',cat:tools.cat||'All',scroll:roomBody.scrollTop,
+    target:link?.dataset.feat||'',offset:link?link.getBoundingClientRect().top-roomBody.getBoundingClientRect().top:null};
+  try{history.replaceState({...history.state,rfTools:exit},'',location.href);}catch(_){}
+}
+function restoreDirectoryVisit(e){
+  const exit=history.state?.rfTools||window._musicReturn;
+  window._musicReturn=null;
+  if(e.t!=='contents'||!exit||typeof exit.term!=='string'||typeof exit.cat!=='string')return;
+  e.tools={cat:exit.cat,term:exit.term};
+  e.scroll=Number.isFinite(exit.scroll)?exit.scroll:0;
+  e.revisit=exit;
+}
+function focusDirectoryExit(s){
+  const exit=s?.revisit;
+  if(!exit)return;
+  delete s.revisit;
+  const a=$$('.ax-directory a[data-feat]',roomBody).find(link=>link.dataset.feat===exit.target);
+  if(!a)return;
+  a.focus({preventScroll:true});
+  if(Number.isFinite(exit.offset))roomBody.scrollTop+=a.getBoundingClientRect().top-roomBody.getBoundingClientRect().top-exit.offset;
+  const rect=a.getBoundingClientRect(),area=roomBody.getBoundingClientRect();
+  if(rect.top<area.top||rect.bottom>area.bottom)a.scrollIntoView({block:'center',behavior:'instant'});
+}
+window.addEventListener('pageshow',ev=>{
+  if(!ev.persisted||current?.t!=='contents'||!history.state?.rfTools)return;
+  restoreDirectoryVisit(current);
+  roomBody.scrollTop=current.scroll;
+  focusDirectoryExit(current);
+});
 function mountDirectory(s){
   const d=$('.ax-directory',roomBody);
   const state=s.tools||(s.tools={term:'',cat:'All'});

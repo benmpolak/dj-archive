@@ -134,7 +134,8 @@ labViews.parallel = function (host, seed, s, X) {
     const target=t.al?{t:'record',v:recordId(t)}:{t:'track',v:trackRef(t,i)};
     const jacket='<a href="'+E(pageUrl(target))+'" data-go="'+target.t+'" data-v="'+E(target.v)+'" aria-label="Open '+E(t.al||t.t)+'">'+X.cover(i,300)+'</a>';
     const ref=X.jump('globe',(state.cities?'city/':'country/')+p.key,'Explore '+place.name+' →');
-    return '<section class="pu-panel" data-column="'+n+'" aria-label="'+E(place.name)+'" data-sid="'+E(t.sid)+'">'+
+    const why=(first()?'First played in ':'Released in ')+state.year+' · '+(g.kind==='session'?'Recording link':'Artist origin')+' · '+place.name;
+    return '<section class="pu-panel" data-route-kind="Parallel Universes" data-route-why="'+E(why)+'" data-column="'+n+'" aria-label="'+E(place.name)+'" data-sid="'+E(t.sid)+'">'+
       '<div class="pu-place"><span>0'+(n+1)+'</span><select aria-label="Place '+(n+1)+'" data-place="'+n+'">'+options(pick,sel.id)+'</select></div>'+
       '<div class="pu-visual"><div class="pu-jacket">'+jacket+'</div>'+
       '<div class="pu-transport">'+X.play(i)+X.pick(i)+'</div></div>'+

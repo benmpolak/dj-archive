@@ -3,12 +3,13 @@
 var routePanel,routeRecent=[],routeResume,routeOrigin;
 function stopName(s){
   if(!s)return '';
-  if(s.t==='browse')return s.directory?.label||wikiTitle(s);
+  if(s.t==='browse'&&s.routeTitle&&s.v.split('~').length>2)return s.routeTitle;
+  if(s.t==='browse')return wikiListPage(s)==='wiki'&&s.directory?.label==='Tracks'?'Track ideas':s.directory?.label||wikiTitle(s);
   if(s.t==='contents')return 'All tools';
   if(s.t==='parallel'&&s.parallelState?.year)return String(s.parallelState.year);
   if(s.t==='web'){
     const mode=s.networkState?.mode||s.pathMode;
-    if(mode&&mode!=='map')return s.routeTitle||({rooms:'Recording studios',mine:'Between playlists',songs:'Samples & versions',trails:'Record trails',family:'Bands & labels'}[mode]);
+    if(mode&&mode!=='map')return s.routeTitle||({rooms:'Recording studios',mine:'Between playlists',songs:'Samples & versions',trails:'Record trails',family:'Bands & aliases'}[mode]);
   }
   if(s.routeTitle)return s.routeTitle;
   if(isWiki(s.t)&&!['guide','studio'].includes(s.t)){
@@ -32,7 +33,7 @@ function captureStop(s){
   if(t==='web'){
     const mode=s.networkState?.mode;
     name=mode==='map'?get('.ww-hub .ww-copy>span')||$('.ww-hub',roomBody)?.innerText.split('\n')[0]:
-      mode==='rooms'?get('.nw-main h2'):mode==='trails'?get('.nw-main h2'):null;
+      ['rooms','trails','family'].includes(mode)?get('.nw-main h2'):null;
     s.routeTitle='';
   }
   if(t==='dig'){
@@ -47,7 +48,10 @@ function captureStop(s){
   if(t==='playlist'){
     s.routeDetail=get('.pw-caption span')||'';
   }
-  if(t==='browse')s.routeDetail=s.directory?.q||'';
+  if(t==='browse'){
+    s.routeDetail=s.directory?.q||'';
+    if(s.v.split('~').length>2)s.routeTitle=get('.ag-heading h1')||s.routeTitle;
+  }
   if(t==='contents')s.routeDetail=s.tools?.term||'';
   if(t==='wiki')s.routeDetail=get('.lr-tabs [aria-pressed=true]')||'';
   if(t==='surf'||t==='track'){
@@ -125,8 +129,10 @@ function showRoute(last=false,bundle=null,visit=-1){
   const panel=routeDialog(), path=bundle?bundle.path:last?routeRecent:stack,at=bundle?visit:last?path.length-1:pos;
   const outside=!!bundle||last;
   const landing=bundle?bundle.landing:last?routeOrigin:roomDestination();
-  const root=path.findIndex((s,j)=>j<at&&s.t==='playlist');
-  const start=root>=0?root:path.findIndex((s,j)=>j<at&&!['contents','browse','guide'].includes(s.t));
+  let boundary=0;
+  for(let k=at;k>=0;k--)if(path[k]?.t==='contents'||path[k]?.newStart){boundary=k;break;}
+  const root=path.findIndex((s,j)=>s&&j>=boundary&&j<at&&s.t==='playlist');
+  const start=root>=0?root:path.findIndex((s,j)=>s&&j>=boundary&&j<at&&!['contents','browse','guide'].includes(s.t));
   const sections=outside?[]:routeSections();
   panel.innerHTML='<div class="ax-route-card"><header><div><h2 id="ax-route-title">'+(bundle?E(bundle.name):last?'Last trail':'Your trail')+'</h2>'+
     '<span>From '+E(landing)+' · '+(last?path.length+' stops':'Stop '+(at+1)+' of '+path.length)+'</span></div>'+
@@ -134,12 +140,12 @@ function showRoute(last=false,bundle=null,visit=-1){
     pathTabs(last,bundle?'': 'now')+
     (start>=0&&at-start>=2?'<button type="button" class="ax-anchor" data-stop="'+start+'">'+(outside?'Reopen ':'Back to ')+E(stopName(path[start]))+' ↗</button>':'')+
     '<ol>'+path.map((s,j)=>{
-      const title=stopName(s),detail=s.routeDetail;
+      const title=stopName(s),detail=s.routeDetail&&!arrivalLine(s.arrival).includes(s.routeDetail)?s.routeDetail:'';
       const selected=j===at;
       const kind=routeKind(s);
       return '<li><button type="button" data-stop="'+j+'"'+(selected?' aria-current="step"':'')+'>'+
         '<span class="ax-ordinal">'+(j+1)+'</span><span><small>'+E(kind===title?'Archive':kind)+'</small><strong>'+E(title)+'</strong>'+
-        (detail?'<span>'+E(String(detail))+'</span>':'')+'</span><em>'+(outside?'Open':selected?'You’re here':j<at?'Back':'Forward')+'</em></button></li>';
+        (detail?'<span>'+E(String(detail))+'</span>':'')+arrivalTrailItem(s)+'</span><em>'+(outside?'Open':selected?'You’re here':j<at?'Back':'Forward')+'</em></button></li>';
     }).join('')+'</ol>'+
     pathFooter(path,at)+
     (outside?'':'<footer><button type="button" data-leave>'+E(landing)+'</button><button type="button" data-copy>Copy page link</button></footer>')+
@@ -179,8 +185,15 @@ roomBody.addEventListener('click',routeChanged);
 // adjacent Back button still travels just one step at a time.
 function musicOrigin(){
   if(pos<1)return -1;
+  // A new tool or search starts a new musical question. Stops before
+  // that boundary are still in Trail, but no longer head the current page.
+  let boundary=0;
+  for(let j=pos;j>=0;j--){
+    if(stack[j]?.t==='contents'||stack[j]?.newStart){boundary=j;break;}
+  }
+  if(boundary===pos)return pos-1;
   for(const kinds of [['playlist'],['artist','record','globe','parallel','dig','web','track','ear','surf','wiki','mine','links','finds'],['browse','index','year','lyear','cratepage']]){
-    const j=stack.findIndex((s,k)=>k<pos&&kinds.includes(s.t)&&s.v!=='all'&&stopName(s)!==stopName(current));
+    const j=stack.findIndex((s,k)=>s&&k>=boundary&&k<pos&&kinds.includes(s.t)&&s.v!=='all'&&stopName(s)!==stopName(current));
     if(j>=0)return j;
   }
   return pos-1;

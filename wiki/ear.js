@@ -49,19 +49,20 @@ labViews.ear = function(host, seed,s,X) {
   const root=$('.we-show',host),filter=$('select',host);
   filter.value=state.filter;
   const bpm=i=>DATA[i].tp>0?bpmTxt(DATA[i])+' BPM':'';
-  const key=(i,label)=>'<div class="we-deck"><div class="wk-kicker">'+label+'</div><a data-go="track" data-v="'+E(trackRef(DATA[i],i))+'" href="'+E(pageUrl({t:'track',v:trackRef(DATA[i],i)}))+'" aria-label="'+E(DATA[i].t)+'">'+X.cover(i,245)+'</a><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div><div class="we-row">'+X.play(i)+X.pick(i)+'<small>'+E(bpm(i))+'</small></div></div>';
+  const key=(i,label,reason)=>'<div class="we-deck" data-route-why="'+E(reason)+'"><div class="wk-kicker">'+label+'</div><a data-go="track" data-v="'+E(trackRef(DATA[i],i))+'" href="'+E(pageUrl({t:'track',v:trackRef(DATA[i],i)}))+'" aria-label="'+E(DATA[i].t)+'">'+X.cover(i,245)+'</a><h3>'+X.link('wiki',i,DATA[i].t)+'</h3><div>'+X.artist(i)+'</div><div class="we-row">'+X.play(i)+X.pick(i)+'<small>'+E(bpm(i))+'</small></div></div>';
   let rows,pair;
   function draw(){
     rows=ranked.filter(p=>state.filter==='all'||(state.filter==='star'?fav.has(p.key):[p.left,p.right].some(i=>DATA[i].c?.includes(state.filter))));
-    if(!rows.length) {root.innerHTML='<p>No favourites yet. Use ☆ on a pairing to keep it here.</p><button class="wk-button" data-we="all">All pairings</button>';return;}
+    if(!rows.length) {s.routeTitle='By ear';root.innerHTML='<p>No favourites yet. Use ☆ on a pairing to keep it here.</p><button class="wk-button" data-we="all">All pairings</button>';return;}
     state.pos=(state.pos+rows.length)%rows.length;
     pair=rows[state.pos];
+    s.routeTitle=pair.title;s.earPair=[pair.left,pair.right];
     const {left,right,title,note,match,why,key:id}=pair;
     const starred=fav.has(id);
     const context=why && match!==seed?'<p class="we-why">'+X.link('wiki',seed,t.t)+' ↔ '+X.link('wiki',match,DATA[match].t)+' · '+E(why)+'</p>':'';
-    root.innerHTML='<div class="we-case">'+key(left,'01 · Start here')+'<div class="we-copy"><div class="we-row"><button class="wk-icon" data-we="prev" aria-label="Previous pairing">←</button><span>'+(state.pos+1)+' / '+rows.length+'</span><button class="wk-icon" data-we="next" aria-label="Next pairing">→</button><button class="wk-icon" aria-pressed="'+starred+'" data-we="star" aria-label="Favourite pairing">'+(starred?'★':'☆')+'</button></div>'+
-      '<h2>'+E(title)+'</h2><p>'+E(note)+'</p><div class="we-row"><button class="wk-button primary" data-we="play">▶ Play both</button><button class="wk-button" data-we="pick">Pick both</button></div>'+
-      '<div class="we-foot"><button class="wk-link" data-we="route">Trace credits ↗</button><button class="wk-link" data-we="note">'+(X.notes(left).some(n=>n.to===right)?'Edit my link':'Add my link')+'</button></div>'+context+'</div>'+key(right,'02 · Follow with')+'</div>'+
+    root.innerHTML='<div class="we-case">'+key(left,'01 · Start here',title+' · Before '+DATA[right].t)+'<div class="we-copy"><div class="we-row"><button class="wk-icon" data-we="prev" aria-label="Previous pairing">←</button><span>'+(state.pos+1)+' / '+rows.length+'</span><button class="wk-icon" data-we="next" aria-label="Next pairing">→</button><button class="wk-icon" aria-pressed="'+starred+'" data-we="star" aria-label="Favourite pairing">'+(starred?'★':'☆')+'</button></div>'+
+      '<h2>'+E(title)+'</h2><p class="we-listen">'+E(note)+'</p><div class="we-row"><button class="wk-button primary" data-we="play">▶ Play both</button><button class="wk-button" data-we="pick">Pick both</button></div>'+
+      '<div class="we-foot"><button class="wk-link" data-route-why="'+E(title+' · '+DATA[left].t+' → '+DATA[right].t)+'" data-we="route">Trace credits ↗</button><button class="wk-link" data-we="note">'+(X.notes(left).some(n=>n.to===right)?'Edit my link':'Add my link')+'</button></div>'+context+'</div>'+key(right,'02 · Follow with',title+' · After '+DATA[left].t)+'</div>'+
       '<div class="we-more"><h3>More pairings</h3><div>'+rows.map((p,j)=>'<button data-we="show" data-we-idx="'+j+'" aria-pressed="'+(p===pair)+'">'+X.cover(p.left,46)+X.cover(p.right,46)+'<span>'+E(p.title)+'<small>'+E(primary(DATA[p.left]))+' → '+E(primary(DATA[p.right]))+'</small></span></button>').join('')+'</div></div>';
   }
   filter.onchange=()=>{state.pos=0;state.filter=filter.value;draw();};

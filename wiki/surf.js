@@ -118,7 +118,7 @@ labViews.surf=function(host,seed,s,X){
 
   const route=ids.length>1?'<details class="sf-path"'+(st.routeOpen?' open':'')+'><summary>'+
     '<span class="sf-count">Route · '+ids.length+'</span>'+incoming+'</summary><div class="sf-stops">'+ids.map((j,n)=>
-    join(n,true)+X.cover(j,34)+'<span>'+E(DATA[j].t)+'</span></button>').join('<i aria-hidden="true">→</i>')+'</div><div class="sf-line">'+
+    join(n,true)+X.cover(j,34)+'<span>'+E(DATA[j].t)+(n&&connections[n-1]?'<small>'+E(arrivalLine(connections[n-1]))+'</small>':'')+'</span></button>').join('<i aria-hidden="true">→</i>')+'</div><div class="sf-line">'+
     (queue.length>1?'<button class="wk-button" type="button" data-q="'+E(JSON.stringify(queue))+'">Play '+queue.length+' in order</button>':'')+
     nav('set','Take '+ids.length+' into Set studio')+'</div></details>':'';
   host.innerHTML='<div class="sf-head"><div class="sf-now">'+X.cover(i,78)+'<div><div class="wk-kicker">Follow the music</div><h1>'+X.track(i)+'</h1>'+
@@ -206,7 +206,7 @@ labViews.surf=function(host,seed,s,X){
       const link=d.sfManual!=null?{j:+d.sfManual,kind:'Your choice',why:'Added by hand'}:shown.find(e=>e.j===+d.sfNext);
       if(!link)return;
       // Store the short public explanation only, never the body of a personal link.
-      go('surf',ref(link.j),{stops:ids.slice(-31),connections:[...connections.slice(-30),{kind:link.kind,why:link.why}],
+      go('surf',ref(link.j),{stops:ids.slice(-31),connections:[...connections.slice(-30),safeFollowLink({kind:link.kind,why:link.why,detail:link.note})],
         direction:d.sfManual!=null?'all':st.direction,source});
     }
     if(d.sfBack!=null&&+d.sfBack<ids.length-1)go('surf',ref(ids[+d.sfBack]),{stops:ids.slice(0,+d.sfBack),

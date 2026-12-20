@@ -147,8 +147,12 @@ labViews.links = function(host, seed, s, X) {
   labViews.links.next=null;
   const prior=visits.get(s), carry=prior||(pending?.from===seed && pending.to===target?pending:null);
   let mine=carry?.mine??!!s.o?.showMine, ear=!!carry?.ear, mode=carry?.mode||'music';
-  let skipped=new Set(carry?.skipped), preferred=carry?.preferred||'';
+  let skipped=new Set(carry?.skipped), preferred=carry?.preferred??(s.o?.credit?'music:'+s.o.credit:'');
   let chosenMode=!!carry?.chosenMode, expanded=prior?.expanded??-1;
+  if(!carry&&s.o?.songPair){
+    const cut=start.groups.find(g=>g.kind==='song'&&g.entries.get(start)?.i===seed&&g.entries.get(finish)?.i===target);
+    if(cut)preferred=cut.id;
+  }
   const opened=new Set(prior?.opened);
   s.routeTitle=[seed,target].map(i=>DATA[i].t||DATA[i].al).join(' ↔ ').slice(0,135);
   const extraGroups = new Map(), samples = [];
@@ -248,7 +252,7 @@ labViews.links = function(host, seed, s, X) {
     if(a===seed && b===target)return;
     labViews.links.next={from:a,to:b,mine,ear,chosenMode,
       mode:chosenMode||edge||swap?mode:null,preferred:edge,skipped:swap?[...skipped]:[]};
-    X.open('links',a,{to:b});
+    X.open('links',a,swap?{to:b,fromList:s.o?.toList,toList:s.o?.fromList,credit:s.o?.credit,songPair:s.o?.songPair}:{to:b});
   };
   const tracks = ()=>path ? path.stops.map((r,j)=>{
     if (!j) return seed;
@@ -258,9 +262,11 @@ labViews.links = function(host, seed, s, X) {
     return cue ? cue.i : r.best;
   }) : [];
   function endpoint(side,i) {
+    const list=side==='From'?s.o?.fromList:s.o?.toList;
+    const label=side+(list?' · '+list:'');
     const byline=nameOf(i)+(DATA[i].t&&DATA[i].t!==titleOf(i)?' · '+DATA[i].t:'');
-    return button('edit',art(i,48)+'<span><small>'+side+'</small><b>'+E(titleOf(i))+'</b><em>'+E(byline)+'</em></span><span class="cx-change">Change</span>',
-      '', 'data-side="'+side+'" aria-expanded="false" aria-label="Change '+side.toLowerCase()+' record, '+E(titleOf(i)+' · '+byline)+'"');
+    return button('edit',art(i,48)+'<span><small'+(list?' class="cx-list-name"':'')+'>'+E(label)+'</small><b>'+E(titleOf(i))+'</b><em>'+E(byline)+'</em></span><span class="cx-change">Change</span>',
+      '', 'data-side="'+side+'" aria-expanded="false" aria-label="Change '+side.toLowerCase()+' record, '+E(titleOf(i)+' · '+byline+(list?' · '+list:''))+'"');
   }
   function evidence(g,rec) {
     const p=g.entries.get(rec);
@@ -295,18 +301,27 @@ labViews.links = function(host, seed, s, X) {
     }
     return X.jump(kind,g.name,g.name);
   }
+  function reason(g,a,b){
+    if(!g)return '';
+    const x=g.entries.get(a),y=g.entries.get(b);
+    if(g.kind==='act')return x.edge.a+' · '+x.edge.kind.toLowerCase()+' · '+x.edge.b;
+    if(g.kind==='song')return DATA[x.i].t+' · '+(x.i===x.edge.i?x.edge.kind:x.edge.inverse)+' · '+DATA[y.i].t;
+    if(g.kind==='music')return g.name+' · '+[x,y].map(p=>p.role+(p.cue?'':' (sleeve)')).join(' / ');
+    return ({playlist:'Playlist · ',label:'Label · ',place:'Shared place · '}[g.kind]||'')+g.name;
+  }
   function proof(g,a,b) {
+    const attr=' data-route-why="'+E(reason(g,a,b))+'"';
     if(g.kind==='act'){
       const from=g.entries.get(a),to=g.entries.get(b),e=from.edge;
       const cut=x=>wikiToWeb(x.i,norm(x.act),x.act)+' · '+E(x.role)+' on '+X.track(x.i);
-      return '<div class="cx-proof"><span class="cx-type">Artist link</span>'+
+      return '<div class="cx-proof"'+attr+'><span class="cx-type">Artist link</span>'+
         '<span class="cx-proof-name">'+E(from.act+' → '+to.act)+'</span>'+
         '<span class="cx-credit">'+cut(from)+' → '+cut(to)+'<span class="cx-note">'+
         E(from.act+' · '+(from.side?e.inverse:e.kind)+' · '+to.act)+' · '+crossSource(e.url,e.source)+'</span></span></div>';
     }
     if(g.kind==='song'){
       const x=g.entries.get(a), y=g.entries.get(b), e=x.edge;
-      return '<div class="cx-proof"><span class="cx-type">Song</span><span class="cx-proof-name">'+
+      return '<div class="cx-proof"'+attr+'><span class="cx-type">Song</span><span class="cx-proof-name">'+
         E(x.i===e.i?e.kind:e.inverse)+'</span><span class="cx-credit">'+X.track(x.i)+' → '+X.track(y.i)+
         ' · '+crossSource(e.url,e.label)+(e.detail?'<span class="cx-note">'+E(e.detail)+'</span>':'')+'</span></div>';
     }
@@ -314,13 +329,13 @@ labViews.links = function(host, seed, s, X) {
     const type={music:'Credit',label:'Label',playlist:'Playlist',place:'Place',mine:'Private',ear:'Listening note'}[g.kind];
     const follow=g.kind==='music' && index.byTrack[g.entries.get(a).i] && wikiDigIndex().rows[g.entries.get(a).i].has(norm(g.name)) ?
       ' · '+wikiToWeb(g.entries.get(a).i,norm(g.name),'Map')+' · <button class="cx-evidence" type="button" data-wk-open="dig" data-idx="'+g.entries.get(a).i+'" data-via="'+E(norm(g.name))+'">Follow this credit →</button>':'';
-    return '<div class="cx-proof"><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
+    return '<div class="cx-proof"'+attr+'><span class="cx-type">'+type+'</span><span class="cx-proof-name">'+groupName(g,a)+'</span><span class="cx-credit">'+
       (p===q && g.kind==='music'?p+' on both':p+' <span aria-label="then">→</span> '+q)+
       ((g.kind==='mine'||g.kind==='ear')&&g.note?'<span class="cx-note">'+E(g.note)+'</span>':'')+follow+'</span></div>';
   }
   function bridge(g,a,b,n) {
     const others=groupsOf(a).filter(h=>h!==g && h.entries.has(b) && across(h,a,b) && eligible(h,mode) && !skipped.has(h.id));
-    return '<li class="cx-bridge" data-kind="'+g.kind+'"><div>'+proof(g,a,b)+
+    return '<li class="cx-bridge" data-kind="'+g.kind+'" data-route-why="'+E(reason(g,a,b))+'"><div>'+proof(g,a,b)+
       (path.hops.length>1?button('segment','See this pair →','','data-n="'+n+'"'):'')+
       (others.length?'<details data-bridge="'+n+'"'+(opened.has(n)?' open':'')+'><summary>'+others.length+' more '+(others.length===1?'link':'links')+'</summary>'+others.map(h=>proof(h,a,b)).join('')+'</details>':'')+
       '</div>'+button('avoid','Try another','', 'data-n="'+n+'" aria-label="Find a route without '+E(g.name)+'"')+'</li>';
@@ -330,7 +345,9 @@ labViews.links = function(host, seed, s, X) {
     const y=(press && press.o && press.o.y) || yr(t);
     const source = press && /^\d+$/.test(String(press.u)) ?
       '<a class="cx-source" target="_blank" rel="noopener" href="https://www.discogs.com/release/'+press.u+'">'+(press.k==='owned'?'Pressing':'Matched release')+' ↗</a>' : '';
-    return '<li class="cx-stop" data-index="'+i+'"><span class="cx-no">'+String(n+1).padStart(2,'0')+'</span>'+
+    const h=Math.max(0,n-1);
+    const via=path?.hops[h]?reason(path.hops[h],path.stops[h],path.stops[h+1]):'';
+    return '<li class="cx-stop" data-index="'+i+'"'+(via?' data-route-why="'+E(via)+'"':'')+'><span class="cx-no">'+String(n+1).padStart(2,'0')+'</span>'+
       button('wiki',art(i,78),'','data-i="'+i+'" aria-label="Explore '+E(t.t)+'"')+
       '<div class="cx-record"><div class="cx-meta">'+X.artist(i)+(y?' · '+X.jump('year',String(y),String(y)):'')+'</div>'+
       '<div class="cx-album">'+(t.al?X.record(i):X.track(i))+'</div><div class="cx-tune">'+X.link('wiki',i,t.t)+' '+source+'</div></div>'+
@@ -363,7 +380,7 @@ labViews.links = function(host, seed, s, X) {
       const cue=p.i!==from&&p.cue?' · from '+DATA[p.i].t:'';
       const why=hint+what+(g.kind==='music'&&!q.cue?' · sleeve':'')+cue;
       choices.push(button('destination',art(i,46)+'<span><b>'+E(DATA[i].t||titleOf(i))+'</b><em>'+E(nameOf(i))+'</em><small>'+E(why)+'</small></span><span aria-hidden="true">→</span>','',
-        'data-from="'+from+'" data-i="'+i+'" data-edge="'+E(g.id)+'"'));
+        'data-route-why="'+E(why)+'" data-from="'+from+'" data-i="'+i+'" data-edge="'+E(g.id)+'"'));
       if(choices.length===limit)break;
     }
     return choices.join('');
