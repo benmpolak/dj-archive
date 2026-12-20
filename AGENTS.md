@@ -111,6 +111,10 @@ The wiki modules live in wiki/. Run python3 build.py --catalogue-only to assembl
 
 Check new artists and releases for origin and recording evidence. Keep source links in wiki/origins.js, wiki/recordings.js and wiki/atlas.js. Prefer explicit artist or label credits where databases disagree. Disambiguate artists by release, preserve country or region level uncertainty, and use only specific verified places for shared city suggestions. Never use pressing plants, sales markets, label addresses or Ben's listening location as an origin. Keep raw source dumps and personal data out of the repository.
 
+Place networks and their text in wiki/network.js are about artists and records in Ben's collection only. Use his actual credited tracks, plays, labels and playlists. Never fill space with a generic city guide. Spokes show a shared place. Extra lines require musical or playlist evidence. Keep MusicBrainz artist areas and other broad associations on the separate Wider links layer. They do not establish origins or shared scenes.
+
+wiki/research.js and wiki/infobox.js scope evidence to matching recordings. The last two fields are a broad-area flag and a list of Spotify IDs or artist, album and title keys joined with U+001F. Preserve the source links and attribution. Distinguish namesakes and accidental live or radio matches from the studio version. Test both countries and cities, artist drill-down, back navigation, search and sets with tests/wiki-network.browser.cjs and tests/wiki-globe.browser.cjs.
+
 ## Listening history refresh
 
 - When a new Spotify Extended Streaming History export arrives, unzip it outside the repository and run `python3 refresh-listening.py "/path/to/Spotify Extended Streaming History"`. Without `--apply` it is a dry run. It reruns the original panel calculations (play counts and windows, Biggest Binges, Trips, Your Eras, Obsession Arcs, This Time of Year) on a scratch copy and refuses to touch anything but those data lines. Then run `python3 build.py --catalogue-only` and the tests.
