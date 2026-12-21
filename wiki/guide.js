@@ -92,7 +92,7 @@ labViews.guide=function(host,seed,s,X){
       '<h2>'+E(walk.intro)+'</h2></div></div>'+
       '<button type="button" class="ag-start" data-ag-start="0">Start the guide →</button>'+
       '<ol>'+walk.steps.map((r,j)=>'<li><button type="button" data-ag-start="'+j+'"><span>0'+(j+1)+'</span>'+E(r.label)+'<span aria-hidden="true">→</span></button></li>').join('')+'</ol></section></div>'+
-      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('surf','all','Follow the music')+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
+      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('surf','all','Follow the music')+X.jump('browse','sounds','Mood & genre journeys')+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
       X.jump('web','playlists','Between playlists')+X.jump('index','playlists','All playlists')+X.jump('studio','all','Set studio')+
       X.jump('globe','all','Globe')+X.jump('parallel','all','Parallel Universes')+'</div>';
     if(focus){

@@ -174,7 +174,7 @@ function arriveFrom(s,e){
   }else if(type==='parallel'&&s.parallelState?.year){
     const st=s.parallelState;
     supply('Parallel Universes',st.mode==='first'?'From your first listens in '+st.year:'From releases in '+st.year);
-  }else if(type==='browse'&&s.v.split('~').length>2&&b){
+  }else if(type==='browse'&&wikiListPage(s)==='mine'&&s.v.split('~').length>2&&b){
     supply('My history','You opened a track from this period');
   }else if(type==='web'&&s.networkState?.mode==='trails'){
     const st=s.trailState,link=st?.links?.[st.step];

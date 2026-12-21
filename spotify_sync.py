@@ -320,7 +320,13 @@ def prepare(root, snapshot, stage):
             fields = ['Track URI', 'Track Name', 'Artist Name(s)', 'Album Name', 'Release Date', 'Added At']
             writer = csv.DictWriter(f, fieldnames=fields)
             writer.writeheader()
+            # Chilled was already in the ledger before joining the sync. Replaying
+            # its old links would recalculate historical counts from unrelated lists.
+            # Keep the full validated snapshot for reporting and the ledger for filing.
+            known = old_ledger.get(name, {}) if name == '70s and 80s Chilled' else {}
             for row in playlist['tracks']:
+                if row['sid'] in known:
+                    continue
                 sources[row['sid']].append((name, row))
                 writer.writerow(dict(zip(fields, ['spotify:track:' + row['sid'], row['t'], row['a'], row['al'], row['rd'], row.get('addedAt') or ''])))
                 added = row.get('addedAt') or ''

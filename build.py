@@ -14,9 +14,9 @@ def assemble_wiki():
         target = ROOT / ('refresh.' + ext)
         source = target.read_text()
         begin, end = '/* BEGIN MUSIC WIKI (generated from wiki/) */', '/* END MUSIC WIKI */'
-        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network', 'parallel', 'scan', 'dig', 'web', 'threads', 'trail', 'selector', 'shelves', 'guide', 'browse', 'surf', 'playlistways', 'welcome', 'route', 'look', 'paths', 'arrival']
+        modules = ['shell', 'mine', 'discover', 'connections', 'studio', 'ear', 'finds', 'globe', 'network', 'parallel', 'scan', 'dig', 'web', 'threads', 'trail', 'selector', 'shelves', 'guide', 'browse', 'surf', 'playlistways', 'welcome', 'route', 'look', 'paths', 'arrival', 'sounds']
         if ext == 'js':
-            modules.extend(['pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'geography', 'venues', 'sphere', 'stories', 'credits', 'lookup', 'lineage'])
+            modules.extend(['yacht', 'listening', 'pairs', 'turns', 'land', 'origins', 'recordings', 'atlas', 'research', 'infobox', 'geography', 'venues', 'sphere', 'stories', 'credits', 'lookup', 'lineage'])
         parts = [(ROOT / 'wiki' / (module + '.' + ext)).read_text().rstrip() for module in modules]
         body = '\n\n'.join([begin, *parts, end])
         if ext == 'js':

@@ -28,13 +28,14 @@ function pathRow(s){
   if(arrival)r.arrival=arrival;
   if(s.newStart)r.newStart=true;
   if(s.t==='studio'){r.v='all';r.studioVisited=true;}
-  if(['track','mine','ear','links','wiki','surf','web','globe','dig','parallel','finds'].includes(s.t)){
+  if((s.t==='browse'&&s.v.startsWith('sounds~'))||['track','mine','ear','links','wiki','surf','web','globe','dig','parallel','finds'].includes(s.t)){
     r.local=[];
     for(const ref of r.v.split('~')){
       const n=trackIdx(ref);
       if(/^i\d+$/.test(ref)&&DATA[n])r.local.push([ref,wikiStudioKey(n)]);
     }
   }
+  if(s.t==='browse'&&s.v.startsWith('sounds')&&s.sounds)r.sounds={...pathFields(s.sounds,'shelf tab limit more'),q:'',page:0};
   if(s.directory)r.directory={...pathFields(s.directory,'label limit'),q:''};
   if(s.ways)r.ways=pathFields(s.ways,'name key page expanded years shared families');
   if(s.digState)r.digState=pathFields(s.digState,'via limit kind expanded');

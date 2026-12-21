@@ -7,7 +7,8 @@
     "Brazilian Boogie", "All That Jazz", "Indie", "Older Dance",
     "Soul & Disco revival", "Sunshine dance", "Hip Hop",
     "Dance 2016", "Dance 2017", "Dance 2018", "Dance 2019", "Dance 2020",
-    "Dance 2021", "Dance 2022", "Dance 2023", "Dance 2024", "Dance 2025"
+    "Dance 2021", "Dance 2022", "Dance 2023", "Dance 2024", "Dance 2025",
+    "70s and 80s Chilled"
   ],
   "monthly_playlist": "current calendar month and year",
   "playlist_ids": {
@@ -31,7 +32,8 @@
     "Dance 2022": "0XgYyAxUkixqYE7OnPDBph",
     "Dance 2023": "78LoULLn0I9FFlrTlSlsK3",
     "Dance 2024": "7i2GfmGsRF4M8s6i0dV3ln",
-    "Dance 2025": "3btnyXTxUvZgq0D9LgKM7Z"
+    "Dance 2025": "3btnyXTxUvZgq0D9LgKM7Z",
+    "70s and 80s Chilled": "6nQOvH748H0YYSjdoN0dgM"
   },
   "previous_month_grace_days": 7
 }

@@ -1,6 +1,7 @@
 /* The same list controls lead into different tools. Keep the selection
    in the room history so returning restores the list the user left. */
 const wikiLists={
+  sounds:['Mood & genre journeys'],
   wiki:['Track ideas','Tracks','Recent plays','Vinyl','My picks'],
   mine:['My history','Playlists','Eras','Trips','Listening years'],
   web:['Network','People','Record trails','Studios','Bands & aliases','Labels'],
@@ -26,6 +27,7 @@ function wikiListDoor(s,X,i){
 }
 labViews.browse=function(host,seed,s,X){
   const kind=wikiListPage(s),[name,...options]=wikiLists[kind];
+  if(kind==='sounds')return wikiSounds(host,s,X);
   const initial=s.v.split('~')[1],periodKey=s.v.split('~').slice(2).join('~');
   let period=kind==='mine'&&wikiPeriod(initial,periodKey,X);
   const st=s.directory||(s.directory={label:options.includes(initial)?initial:options[0],q:'',limit:16});

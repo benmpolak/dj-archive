@@ -210,6 +210,52 @@ class SpotifySyncTests(unittest.TestCase):
             self.assertEqual(second['tracks_added'],0)
             self.assertEqual(second['changed_files'],[])
 
+    def test_chilled_pinned_name_and_new_links_only(self):
+        name = '70s and 80s Chilled'
+        cfg = json.loads((ROOT / 'spotify-sync.json').read_text())
+        self.assertEqual(cfg['regular_playlists'].count(name), 1)
+        self.assertEqual(cfg['playlist_ids'][name], '6nQOvH748H0YYSjdoN0dgM')
+        inventory = [{'name': key + ' ', 'id': pid, 'owner': {'id': 'ben'}}
+                     for key, pid in cfg['playlist_ids'].items()]
+        selected, _ = sync.targets(inventory, cfg, dt.date(2026, 12, 21), 'ben')
+        self.assertIn((name, cfg['playlist_ids'][name]), [(n, p['id']) for n, p in selected])
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'archive'
+            root.mkdir()
+            for file in ('playlist-import.py', 'build.py'):
+                shutil.copy2(ROOT / file, root / file)
+            for file in ('guest.js', 'dealer.js', 'design-pass.css'):
+                (root / file).write_text('/* test module */')
+            # Enough older songs for the playlist to provide filing evidence.
+            tag = 'Yacht Rock & Soul Gliding'
+            old = [{'sid': str(i).zfill(22), 'a': 'Artist %d' % i, 't': 'Song %d' % i,
+                    'c': ['Downtempo'], 'tags': [tag], 'n': 1, 'pc': 80, 'da': 201903}
+                   for i in range(16)]
+            ledger = {name: {t['sid']: '2019-03' for t in old[:-1]},
+                      'Another playlist': {t['sid']: '2020-01' for t in old}}
+            (root / 'add-ledger.json').write_text(json.dumps(ledger))
+            (root / 'guest-art.json').write_text('{}')
+            (root / 'index.html').write_text(
+                '<script>const DATA=' + json.dumps(old) + '; var DIGGING={};</script>'
+                '<script id="guest-js"></script><script id="dealer-js"></script><style id="design-pass"></style>')
+            rows = [dict(t, al='Album', rd='1977', addedAt='2026-12-21T11:00:00Z')
+                    for t in old + [{'sid': 'Z'*22, 'a': 'New artist', 't': 'New song'}]]
+            snapshot = {'date': '2026-12-21', 'missing_monthly': [], 'playlists': [
+                {'name': name, 'total': len(rows), 'skipped': {}, 'tracks': rows}]}
+            stage = Path(folder) / 'first'
+            report = sync.prepare(root, snapshot, stage)
+            self.assertEqual(report['playlists'][0]['total'], 17)
+            self.assertEqual(report['tracks_added'], 1)
+            self.assertEqual(report['playlist_links_added'], 2)
+            updated = sync.read_data((stage / 'index.html').read_text())[0]
+            self.assertEqual(updated[:-2], old[:-1])
+            self.assertEqual(updated[-2], dict(old[-1], n=2))
+            self.assertEqual(updated[-1]['tags'], [tag])
+            self.assertEqual(updated[-1]['c'], ['Downtempo'])
+            self.assertEqual(updated[-1]['playlists'], [name])
+            self.assertEqual(sync.prepare(stage, snapshot, Path(folder) / 'again')['changed_files'], [])
+
     def test_private_file_permissions(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'private/auth.json'

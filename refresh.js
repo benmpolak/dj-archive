@@ -759,6 +759,14 @@
     var list = activeFilters();
     body.classList.toggle('rf-filtered', list.length > 0);
     chipRow.innerHTML = list.length ? list.map(function (f, n) { return '<button type="button" data-n="' + n + '"' + (f.add ? ' class="is-add" title="Add their credited tracks back"' : f.k === 'cred' ? ' class="is-cred" title="Take out the tracks they are credited on"' : ' title="Remove"') + '>' + E(f.l) + (f.add ? '' : '<i>' + SVG.x + '</i>') + '</button>'; }).join('') + '<button type="button" class="rf-clear" data-all="1">Clear all</button>' : '';
+    if (list.length) {
+      const sound = list.find(x=>['vibe','crate','tag'].includes(x.k)||x.set==='genres'||x.v==='Yacht Rock & Soul Gliding');
+      if(sound){
+        const yacht = sound.v==='Yacht Rock & Soul Gliding'||String(sound.v).toLowerCase()==='yacht rock';
+        const key = yacht?'yacht':({vibe:'m',crate:'c',tag:'t',sg:'g'})[sound.k]+'-'+sound.v;
+        chipRow.insertAdjacentHTML('beforeend',toolLink('go:browse:sounds~'+key,yacht?'Explore Yacht Rock →':'Journey through '+E(sound.v)+' →','class="sj-filter"'));
+      }
+    }
   }
   if (window.showSimilar) { var oSS = window.showSimilar; window.showSimilar = function (n) { caseOf[String(n || '').toLowerCase()] = n; return oSS.apply(this, arguments); }; }
   var srch0 = $('#search'); if (srch0) srch0.addEventListener('input', function () { if (srch0.value) caseOf[srch0.value.toLowerCase()] = srch0.value; });
@@ -7060,6 +7068,8 @@
     ["Browse","Flip the crate","Flick through the vinyl, newest buys first.","go:flip:all","shop bin purchases"],
     ["Browse","The sleeve wall","Zoom into a mosaic of record covers.","go:wall:all","art artwork"],
     ["Discover","Follow the music","Start with a tune. Choose the next turn by sound, place or credit.","go:surf:all","surf rabbit hole related radio journey"],
+    ["Discover","Mood & genre journeys","Follow six tracks, then change direction from any song.","go:browse:sounds","moods genres sounds feel journey journeys styles listening"],
+    ["Discover","Yacht Rock","Start with 70s and 80s Chilled and follow the music into soul, AOR and jazz.","go:browse:sounds~yacht","yacht rock west coast soft rock aor 70s 80s chilled soul gliding"],
     ["Discover","Track ideas","Pick a track and see what fits next.","go:browse:wiki","music wiki recommendations similar artists"],
     ["Discover","By ear","Compare two tracks and hear what they share.","go:browse:ear","sound pair favourites"],
     ["Discover","Parallel Universes","Hear the same year in different parts of the world.","go:browse:parallel","compare countries scenes"],
@@ -7330,6 +7340,7 @@ function wikiTitle(s) {
     if(pair.every(Boolean))return pair.join(' ↔ ');
   }
   if(s.t==='browse'){
+    if(wikiListPage(s)==='sounds')return s.directory?.label||'Mood & genre journeys';
     const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
     return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
   }
@@ -7546,6 +7557,7 @@ function mountWiki(s) {
   roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar'+(compact?' wk-compact'+(listNav?' wk-list-nav':''):'')+'">'+
     (compact?'<button type="button" aria-expanded="false" aria-controls="wk-lists" class="wk-more">'+(listNav?'Explore more':'Other views')+'</button>':'')+
     '<nav aria-label="Music wiki" id="wk-lists">'+
+    '<button type="button" data-go="browse" data-v="sounds"'+(s.t==='browse'&&wikiListPage(s)==='sounds'?' aria-current="page"':'')+'>Mood &amp; genre</button>'+
     tabs.filter(([kind])=>labViews[kind]).map(navEntry).join('')+
     '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div><button class="ag-door" type="button" data-wk-open="guide" data-idx="-1"'+(s.t==='guide'?' aria-current="page"':'')+'>Quick guide</button>'+wikiTrayButton()+'</div>'+wikiListDoor(s,X,i)+'<div class="wk-view wk-'+s.t+'"></div></section>';
   const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
@@ -7613,7 +7625,7 @@ function wikiDoors(s) {
   const group=doc.createElement('div');group.className='wk-doors';
   function options(j){
     return X.link('surf',j,'Follow the music ↗')+X.link('dig',j,'Record Archaeology')+X.link('links',j,'Connections')+
-      X.link('wiki',j,'Track ideas')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
+      X.link('wiki',j,'Track ideas')+X.jump('browse','sounds~from~'+trackRef(DATA[j],j),'Journey by mood or genre')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
   }
   if(track)group.innerHTML='<div class="wk-kicker">Explore this track</div><div>'+options(i)+'</div>';
   else{
@@ -13171,7 +13183,8 @@ function wikiSelector(){
 
 function wikiPlaylistDoor(name,ids){
   if(!ids.length)return '';
-  return '<div class="ab-return">'+wikiApi.jump('browse','mine','All playlists & listening history')+'</div><section class="wp-shelf" data-wp-name="'+E(name)+'"><button type="button" data-wp="open" class="rf-btn">Find more for this playlist →</button> <button type="button" class="rf-btn" data-wp="from">Use this playlist in Set studio</button></section>';
+  return '<div class="ab-return">'+wikiApi.jump('browse','mine','All playlists & listening history')+
+    (name===soundChilled?wikiApi.jump('browse','sounds~yacht','Explore Yacht Rock →'):wikiApi.jump('browse','sounds~p-'+name,'Journey through this playlist →'))+'</div><section class="wp-shelf" data-wp-name="'+E(name)+'"><button type="button" data-wp="open" class="rf-btn">Find more for this playlist →</button> <button type="button" class="rf-btn" data-wp="from">Use this playlist in Set studio</button></section>';
 }
 function wikiPlaylistMount(s){
   const box=$('.wp-shelf',roomBody);
@@ -13611,7 +13624,7 @@ labViews.guide=function(host,seed,s,X){
       '<h2>'+E(walk.intro)+'</h2></div></div>'+
       '<button type="button" class="ag-start" data-ag-start="0">Start the guide →</button>'+
       '<ol>'+walk.steps.map((r,j)=>'<li><button type="button" data-ag-start="'+j+'"><span>0'+(j+1)+'</span>'+E(r.label)+'<span aria-hidden="true">→</span></button></li>').join('')+'</ol></section></div>'+
-      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('surf','all','Follow the music')+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
+      '<div class="ag-shortcuts"><h2>Jump straight in</h2>'+X.jump('surf','all','Follow the music')+X.jump('browse','sounds','Mood & genre journeys')+X.jump('browse','wiki','Browse the archive')+X.jump('dig','all','Browse credits')+X.jump('web','songs','Samples & versions')+
       X.jump('web','playlists','Between playlists')+X.jump('index','playlists','All playlists')+X.jump('studio','all','Set studio')+
       X.jump('globe','all','Globe')+X.jump('parallel','all','Parallel Universes')+'</div>';
     if(focus){
@@ -13632,6 +13645,7 @@ labViews.guide=function(host,seed,s,X){
 /* The same list controls lead into different tools. Keep the selection
    in the room history so returning restores the list the user left. */
 const wikiLists={
+  sounds:['Mood & genre journeys'],
   wiki:['Track ideas','Tracks','Recent plays','Vinyl','My picks'],
   mine:['My history','Playlists','Eras','Trips','Listening years'],
   web:['Network','People','Record trails','Studios','Bands & aliases','Labels'],
@@ -13657,6 +13671,7 @@ function wikiListDoor(s,X,i){
 }
 labViews.browse=function(host,seed,s,X){
   const kind=wikiListPage(s),[name,...options]=wikiLists[kind];
+  if(kind==='sounds')return wikiSounds(host,s,X);
   const initial=s.v.split('~')[1],periodKey=s.v.split('~').slice(2).join('~');
   let period=kind==='mine'&&wikiPeriod(initial,periodKey,X);
   const st=s.directory||(s.directory={label:options.includes(initial)?initial:options[0],q:'',limit:16});
@@ -14584,8 +14599,20 @@ function discoverMap(){
       const label=icon(path)+'<span><b>'+title+'</b><small>'+desc+'</small></span>';
       return kind.startsWith('go:')?toolLink(kind,label):direct(kind,label);
     }).join('')+'</nav><div class="ax-fast">'+direct('web','The network')+toolLink('go:browse:mine~Trips','Trips')+
-      toolLink('shelf:recent','Heavy rotation')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
+      toolLink('shelf:recent','Heavy rotation')+toolLink('go:browse:sounds','Mood &amp; genre journeys')+
+      toolLink('go:browse:sounds~yacht','Yacht Rock')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
   old.remove();
+  // The Discover chips filter recent releases. Carry the same choice into the full collection.
+  const rifle=$('.gh-rifle',hero),buttons=$('.gh-rifle-result-actions',hero);
+  if(rifle&&buttons){
+    const open=doc.createElement('button');open.type='button';open.className='sj-rifle';open.textContent='Start a journey →';
+    buttons.before(open);
+    rifle.addEventListener('click',()=>{
+      const crate=$('.gh-rifle-genre.active',rifle)?.dataset.value;
+      const mood=$('.gh-rifle-vibe.active',rifle)?.dataset.value;
+      open.dataset.feat='go:browse:sounds'+(crate?'~c-'+crate:'')+(mood?(crate?'~all~':'~')+'m-'+mood:'');
+    });
+  }
   $('.gh-inputrow',hero).before(start);
   const field=$('#gh-input',hero);
   field.placeholder=matchMedia('(max-width:540px)').matches?'Mood or artist…':'Make a mix by mood, place or artist…';
@@ -15024,13 +15051,14 @@ function pathRow(s){
   if(arrival)r.arrival=arrival;
   if(s.newStart)r.newStart=true;
   if(s.t==='studio'){r.v='all';r.studioVisited=true;}
-  if(['track','mine','ear','links','wiki','surf','web','globe','dig','parallel','finds'].includes(s.t)){
+  if((s.t==='browse'&&s.v.startsWith('sounds~'))||['track','mine','ear','links','wiki','surf','web','globe','dig','parallel','finds'].includes(s.t)){
     r.local=[];
     for(const ref of r.v.split('~')){
       const n=trackIdx(ref);
       if(/^i\d+$/.test(ref)&&DATA[n])r.local.push([ref,wikiStudioKey(n)]);
     }
   }
+  if(s.t==='browse'&&s.v.startsWith('sounds')&&s.sounds)r.sounds={...pathFields(s.sounds,'shelf tab limit more'),q:'',page:0};
   if(s.directory)r.directory={...pathFields(s.directory,'label limit'),q:''};
   if(s.ways)r.ways=pathFields(s.ways,'name key page expanded years shared families');
   if(s.digState)r.digState=pathFields(s.digState,'via limit kind expanded');
@@ -15485,7 +15513,7 @@ function arriveFrom(s,e){
   }else if(type==='parallel'&&s.parallelState?.year){
     const st=s.parallelState;
     supply('Parallel Universes',st.mode==='first'?'From your first listens in '+st.year:'From releases in '+st.year);
-  }else if(type==='browse'&&s.v.split('~').length>2&&b){
+  }else if(type==='browse'&&wikiListPage(s)==='mine'&&s.v.split('~').length>2&&b){
     supply('My history','You opened a track from this period');
   }else if(type==='web'&&s.networkState?.mode==='trails'){
     const st=s.trailState,link=st?.links?.[st.step];
@@ -15594,6 +15622,663 @@ function arrivalPlay(path,at){
   const ids=pathTracks(path.slice(0,at+1)),sids=[...new Set(ids.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid))];
   return sids.length<2?'':'<button type="button" data-aw-listen>Play '+sids.length+' in order</button>';
 }
+
+/* Listening journeys. Membership comes from the archive as it is now. The
+   editorial sequences use recording IDs. Keep playlists, tags and moods distinct. */
+const soundChilled='70s and 80s Chilled';
+function soundLibrary(){
+  const map=new Map(), byTrack=[], done=new Set();
+  const types={m:'Mood',c:'Crate',g:'Genre',t:'Tag',p:'Playlist'};
+  const split=s=>String(s||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+  function include(i,k,label){
+    if(!label||/^uncategori[sz]ed$/i.test(label))return;
+    const key=k+'-'+label.replaceAll('~',' ');
+    if(!map.has(key))map.set(key,{key,k,name:label,type:types[k],ids:[]});
+    const set=map.get(key);
+    if(set.ids.at(-1)!==i)set.ids.push(i);
+    byTrack[i].add(set);
+  }
+  const catalogue=new Map();
+  DATA.forEach((t,i)=>{
+    if(!t.t||!primary(t)||!wikiPanelTrack(t)||done.has(trackKey(t)))return;
+    done.add(trackKey(t));byTrack[i]=new Set();
+    if(isSp(t))catalogue.set(t.sid,i);
+    include(i,'m',t.vb);
+    for(const g of split(t.g))include(i,'g',g);
+    for(const c of t.c||[])include(i,'c',c);
+    for(const tag of t.tags||[])include(i,'t',tag);
+    for(const [name] of plOf(t))include(i,'p',name);
+  });
+  const fromIds=ids=>ids.map(id=>catalogue.get(id)).filter(i=>i!=null);
+  const runs=[...yachtRuns,...listeningRuns].map((r,n)=>({...r,key:'run'+n,items:fromIds(r.ids)})).filter(r=>r.items.length===r.ids.length);
+  const shelves=yachtShelves.map(o=>({...o,ids:fromIds(o.ids)}));
+  const chilled=map.get('p-'+soundChilled);
+  if(chilled){
+    const months=LEDGER.byName[soundChilled];
+    shelves.splice(1,0,{key:'chilled',name:soundChilled,note:'Every matching track on your playlist, newest additions first. Different releases of the same song appear once when they share an archive entry.',
+      ids:chilled.ids.slice().sort((a,b)=>String(months[DATA[b].sid]).localeCompare(String(months[DATA[a].sid]))||b-a)});
+  }
+  return {map,byTrack,runs,shelves};
+}
+
+// Make a six-song route inside one filing. Prefer a new genre within a mood
+// or a different mood within a genre. Every reason refers to the actual pair.
+function soundSequence(lib,group,seed,offset,omit){
+  const artist=i=>norm(primary(DATA[i]));
+  const title=i=>normTitle(DATA[i].t);
+  const candidates=group.ids.filter(i=>isSp(DATA[i])&&!omit.has(i));
+  const pool=candidates.length>=6?candidates:group.ids.filter(i=>!omit.has(i));
+  const first=pool.slice().sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0)||a-b);
+  const start=group.ids.includes(seed)?seed:first[(offset*7)%first.length];
+  if(start==null)return {items:[],why:[]};
+  const items=[start],why=[group.type+' · '+group.name],artists=new Set([artist(start)]),songs=new Set([title(start)]);
+  const used=new Set(),meta=i=>lib.byTrack[i]||new Set();
+  const remember=i=>{for(const x of meta(i))used.add(x)};
+  remember(start);
+  while(items.length<6){
+    const prev=items.at(-1),a=DATA[prev],lists=plOf(a).map(x=>x[0]).filter(n=>'p-'+n!==group.key&&plSize(n)<=300);
+    let pick,high=-Infinity,reason='';
+    for(const i of pool){
+      const b=DATA[i];
+      if(artists.has(artist(i))||songs.has(title(i)))continue;
+      let points=Math.min(3,Math.log2(1+(b.pc||0))*.5),bridge='',direction='';
+      const genre=group.k==='m',target=genre?'g':'m';
+      for(const x of meta(i)){
+        if(x.key===group.key||x===group.extra)continue;
+        if(!direction&&x.k===target&&!used.has(x)){direction=x.name;points+=6}
+        if(meta(prev).has(x)&&x.k!=='p'&&!bridge){
+          bridge=x.type+' in common · '+x.name;
+          points+=x.k==='g'?7:x.k==='m'?5:3;
+        }
+      }
+      const list=lists.length&&plOf(b).find(([v])=>lists.includes(v));
+      if(list){points+=6;bridge='Together on '+list[0]}
+      const gap=a.tp&&b.tp?Math.abs(a.tp-b.tp):null;
+      if(gap!=null&&gap<=5){
+        points+=4-gap*.5;
+        const bpm=t=>(t.tq?'~':'')+Math.round(t.tp);
+        bridge=bridge||bpm(a)+' → '+bpm(b)+' BPM';
+      }
+      if(genre&&a.c?.length&&b.c?.some(c=>!a.c.includes(c)))points+=3;
+      if(isSp(b))points+=2;
+      if(points>high){
+        high=points;pick=i;
+        reason=[bridge||group.type+' · '+group.name,direction?'Into '+direction:''].filter(Boolean).join('  /  ');
+      }
+    }
+    if(pick==null)break;
+    items.push(pick);why.push(reason);artists.add(artist(pick));songs.add(title(pick));remember(pick);
+  }
+  return {items,why};
+}
+function wikiSounds(host,s,X){
+  const lib=soundLibrary(), {map,byTrack,runs,shelves}=lib;
+  const [,key='',ref='',narrow='']=s.v.split('~'),seed=trackIdx(ref);
+  const yacht=key==='yacht',root=map.get(key),run=runs.find(r=>r.key===key);
+  const filter=map.get(narrow);
+  const overlap=root&&filter?root.ids.filter(i=>byTrack[i].has(filter)):[];
+  const group=overlap.length?{...root,extra:filter,name:root.name+' · '+filter.name,ids:overlap}:root;
+  const from=key==='from'&&!!DATA[seed], directory=!yacht&&!group&&!run&&!from;
+  const collection=yacht?yachtCollection(lib):null;
+  const chosen=s.sounds||(s.sounds={shelf:'all',q:'',tab:'g',page:0,limit:24,more:30});
+  const title=yacht?'Yacht Rock':run?.name||group?.name||(from?DATA[seed].t:'Mood & genre journeys');
+  s.directory={label:title,q:'',limit:chosen.limit};
+  const route=(key,i)=>'sounds'+(key?'~'+key:'')+(DATA[i]?'~'+trackRef(DATA[i],i):'');
+  const link=(key,label,i)=>X.jump('browse',route(key,i),label);
+  const nav=(key,body,i,cl='')=>{
+    const v=route(key,i);
+    return '<a class="sj-nav '+cl+'" href="'+E(pageUrl({t:'browse',v}))+'" data-go="browse" data-v="'+E(v)+'">'+body+'</a>';
+  };
+  const btn=(k,label,pressed,cl='')=>'<button type="button" class="wk-button '+cl+'" data-sj="'+E(k)+'"'+(pressed==null?'':' aria-pressed="'+pressed+'"')+'>'+E(label)+'</button>';
+  const deck=ids=>'<span class="sj-art" aria-hidden="true">'+ids.slice(0,3).map(i=>X.cover(i,112)).join('')+'</span>';
+  const feature=(k,name,note,ids,kind)=>nav(k,deck(ids)+'<span><small>'+E(kind)+'</small><strong>'+E(name)+'</strong><span>'+E(note)+'</span></span>',null,'sj-feature');
+  const rail=items=>'<nav class="sj-rail">'+items.map(r=>feature(r.key,r.name,r.note,r.items,'Six tracks ↗')).join('')+'</nav>';
+  const yachtCard=()=>feature('yacht','Yacht Rock','Start with 70s and 80s Chilled. Follow the piano into soul, jazz and West Coast pop.',runs[0]?.items||shelves[0].ids,'Featured collection ↗');
+  const small=(x,i)=>nav(x.key,'<span>'+E(x.name)+'</span><small>'+fmt(x.ids.length)+'</small>',i,'sj-chip');
+  function related(i){
+    return [...(byTrack[i]||[])].filter(x=>x!==root&&x!==filter&&x.ids.length>1);
+  }
+  function choices(i){
+    const g=related(i);
+    const section=(kind,types)=>g.some(x=>types.includes(x.k))?'<div><small>'+kind+'</small>'+g.filter(x=>types.includes(x.k)).map(x=>small(x,i)).join('')+'</div>':'';
+    return '<div class="sj-turns">'+section('Stay with the mood','m')+section('Follow a genre','g')+section('From your shelves','ct')+section('Your playlists','p')+
+      '<div>'+X.link('surf',i,'Follow the music')+X.link('links',i,'Connections')+wikiTrailLink(i,X,'Record trail')+X.record(i)+'</div>'+soundExits(lib,X,[i],[i])+'</div>';
+  }
+  function row(i,n,why=''){
+    const t=DATA[i];
+    const sub=[t.vb,(t.g||'').split(',')[0].trim(),t.tp?(t.tq?'~':'')+Math.round(t.tp)+' BPM':''].filter(Boolean);
+    const pair=collection?.pairs.get(i);
+    const proof=' data-route-to="'+i+'" data-route-kind="Listening journey" data-route-why="'+E(why||sub.join(' · ')||title)+'"';
+    return '<li class="sj-row" data-sj-row="'+i+'"'+proof+'><div class="sj-line"><span class="sj-order">'+String(n+1).padStart(2,'0')+'</span>'+
+      X.cover(i,55)+'<div class="sj-tune">'+X.track(i)+X.artist(i)+'</div><div class="sj-why">'+E(why||sub.join(' · ')||t.al)+(pair?' '+X.jump('links',trackRef(DATA[pair.i],pair.i)+'~'+trackRef(t,i),'Compare ↗'):'')+'</div>'+
+      '<div class="sj-act">'+X.play(i)+X.pick(i)+'</div><button class="sj-turn" type="button" aria-expanded="'+(chosen.branch===i)+'" data-sj-turn="'+i+'">Branch '+(chosen.branch===i?'−':'+')+'</button></div>'+
+      (chosen.branch===i?choices(i):'')+'</li>';
+  }
+  let showing=[],sequence=null;
+  const actions=(ids,extra='')=>{
+    const queue=[...new Set(ids.filter(i=>isSp(DATA[i])).map(i=>DATA[i].sid))];
+    return '<div class="sj-actions">'+(queue.length?'<button type="button" class="wk-button primary rf-play" data-q="'+E(JSON.stringify(queue))+'">▶︎ &nbsp;Play '+queue.length+'</button>':'')+
+      (ids.length?btn('studio','Take to Set studio'):'')+extra+'</div>';
+  };
+  const heading=(over,name,note,ids=[])=>'<header class="sj-head"><div><small>'+E(over)+'</small><h1>'+E(name)+'</h1><p>'+E(note)+'</p></div>'+(ids.length?deck(ids):'')+'</header>';
+  const top=()=>'<div class="sj-top">'+link('','← All journeys')+(yacht||root?.k==='p'?X.jump('playlist',yacht?soundChilled:root.name,'Original playlist ↗'):run&&yachtRuns.some(r=>r.name===run.name)?link('yacht','← Yacht Rock'):'')+'</div>';
+  function directoryView(){
+    const featured=runs.slice(yachtRuns.length);
+    return heading('From your collection',title,'Pick a starting point. Play six tracks in order or branch off from any song.')+
+      '<nav class="sj-rail">'+yachtCard()+featured.slice(0,2).map(r=>feature(r.key,r.name,r.note,r.items,'Six tracks ↗')).join('')+'</nav>'+
+      '<section class="sj-browse"><h2>Start with a mood</h2><div class="sj-cloud">'+[...map.values()].filter(x=>x.k==='m').map(x=>small(x)).join('')+'</div>'+
+      '<h2>Find a sound</h2><div class="sj-filters"><div>'+[['g','Genres'],['c','Crates'],['t','Tags'],['p','Playlists']].map(([k,l])=>btn('tab-'+k,l,chosen.tab===k)).join('')+'</div>'+
+      '<input type="search" aria-label="Find a sound" placeholder="Try deep house or Brazilian boogie" value="'+E(chosen.q)+'"></div><div class="sj-results"></div></section>'+
+      '<h2>More listening journeys</h2>'+rail(featured.slice(2));
+  }
+  function results(){
+    const term=norm(chosen.q),matches=[...map.values()].filter(x=>term?norm(x.name).includes(term):x.k===chosen.tab)
+      .sort((a,b)=>Number(norm(b.name)===term)-Number(norm(a.name)===term)||b.ids.length-a.ids.length||a.name.localeCompare(b.name));
+    const yachtMatch=(!term&&chosen.tab==='g')||(term&&'yacht rock west coast aor chilled 70s and 80s'.includes(term));
+    $('.sj-results',host).innerHTML='<div class="sj-grid">'+(yachtMatch?nav('yacht','<span>Yacht Rock</span><small>Collection ↗</small>'):'')+
+      matches.slice(0,chosen.more).map(x=>nav(x.key,'<span>'+E(x.name)+'</span><small>'+E(term?x.type+' · ':'')+fmt(x.ids.length)+'</small>')).join('')+'</div>'+
+      (matches.length>chosen.more?btn('more','Show more ('+fmt(matches.length-chosen.more)+' left)'):'')+
+      (!matches.length&&!yachtMatch?'<p>No matching sound. Try a shorter name.</p>':'');
+  }
+  function catalogue(){
+    if(!yacht&&!group)return '';
+    const shelf=shelves.find(o=>o.key===chosen.shelf)||shelves[0];
+    const ids=yacht?shelf.ids:group.ids;
+    const msg=yacht?shelf.note:'All the recordings behind this journey, in archive order.';
+    return '<section class="sj-browse sj-catalogue"><h2>'+(yacht?'Explore all '+fmt(collection.total):'Explore all '+fmt(ids.length))+'</h2>'+
+      (yacht?'<nav class="sj-tabs" aria-label="Yacht Rock selections">'+shelves.map(o=>btn('shelf-'+o.key,o.name+' · '+fmt(o.ids.length),o===shelf)).join('')+'</nav>':'')+
+      '<div class="sj-filters"><p>'+E(msg)+'</p><input type="search" aria-label="Search these tracks" placeholder="'+(yacht?'Search tracks, artists or connections':'Search track, artist or album')+'" value="'+E(chosen.q)+'"></div>'+
+      '<div class="sj-matches"></div></section>';
+  }
+  function tracks(){
+    const shelf=shelves.find(o=>o.key===chosen.shelf)||shelves[0],term=norm(chosen.q);
+    const pool=(yacht?shelf:group).ids;
+    const evidence=i=>collection?.reasons.get(i)?.join('  /  ')||'';
+    const matches=term?pool.filter(i=>norm([DATA[i].a,DATA[i].t,DATA[i].al,evidence(i)].join(' ')).includes(term)):pool;
+    showing=matches.slice(0,chosen.limit);
+    const remainder=matches.length-showing.length;
+    $('.sj-matches',host).innerHTML='<p role="status">'+(matches.length?fmt(showing.length)+' of '+fmt(matches.length)+' tracks':'No matching tracks in this selection.')+'</p>'+
+      '<ol>'+showing.map((i,n)=>row(i,n,evidence(i))).join('')+'</ol>'+(remainder?btn('expand','Show '+Math.min(24,remainder)+' more'):'');
+  }
+  function refine(){
+    if(!root)return '';
+    const kind=root.k==='m'?'c':'m',counts=new Map();
+    for(const i of root.ids)for(const x of byTrack[i]){
+      if(x.k===kind)counts.set(x,(counts.get(x)||0)+1);
+    }
+    const options=[...counts].sort((a,b)=>b[1]-a[1]);
+    if(!options.length)return '';
+    return '<label class="sj-refine">Choose a '+(kind==='m'?'mood':'crate')+'<select data-sj-refine>'+
+      '<option value="">All · '+fmt(root.ids.length)+'</option>'+
+      options.map(([x,n])=>'<option value="'+E(x.key)+'"'+(x===filter?' selected':'')+'>'+E(x.name)+' · '+fmt(n)+'</option>').join('')+'</select></label>';
+  }
+  function journey(){
+    if(group){
+      if(!chosen.takes)chosen.takes=[];
+      const omit=new Set(chosen.takes.slice(0,chosen.page).flatMap(o=>o.items));
+      if(!chosen.takes[chosen.page]){
+        const take=soundSequence(lib,group,seed,chosen.page,omit);
+        if(chosen.page&&(!take.items.length||take.items.every(i=>omit.has(i)))){
+          chosen.page--;chosen.finished=true;
+        }else chosen.takes.push(take);
+      }
+      sequence=chosen.takes[chosen.page];
+    }else sequence=run;
+    const {items,why}=sequence;
+    const count=items.length;
+    const note=run?run.note:count<2?'Explore this recording or follow one of its other sounds.':group!==root?'Hear how these records fit both choices. Change the selection to take another route.':group.k==='m'?'Keep the mood. Follow different artists across the shelves.':'Stay with '+group.name+' and hear how the feel changes from record to record.';
+    const used=new Set((chosen.takes||[]).slice(0,chosen.page+1).flatMap(o=>o.items));
+    const canContinue=group&&(!chosen.finished||chosen.page+1<chosen.takes.length)&&group.ids.some(i=>!used.has(i)&&(!DATA[seed]||
+      norm(primary(DATA[i]))!==norm(primary(DATA[seed]))&&normTitle(DATA[i].t)!==normTitle(DATA[seed].t)));
+    const next=canContinue?btn('next','Another selection →'):'';
+    const previous=chosen.page?btn('previous','← Previous'):'';
+    const relatedRuns=run?(yachtRuns.some(o=>o.name===run.name)?runs.slice(0,3):runs.slice(3)):runs;
+    const others=relatedRuns.filter(r=>r!==run).slice(0,3);
+    return heading((run?'Selected by hand':group.type+' · '+fmt(group.ids.length)+' available')+'  /  '+plural(count,'track'),title,note,items)+
+      actions(items,previous+next+refine())+'<ol class="sj-route">'+items.map((i,n)=>row(i,n,why[n])).join('')+'</ol>'+
+      (items.length?'<div class="sj-finish">Continue from '+link('from',DATA[items.at(-1)].t+' →',items.at(-1))+'</div>':'')+
+      (items.length?soundExits(lib,X,items,group?.ids||items):'')+
+      (run?'<h2>Another way in</h2>'+rail(others):catalogue());
+  }
+  function draw(){
+    const yachtView=()=>heading(fmt(collection.total)+' tracks across the archive','Yacht Rock',
+      'Start with the '+collection.original+' songs on 70s and 80s Chilled. Follow their sound into AOR, soul and city pop, or follow a musician onto another record.')+
+      rail(runs.filter(r=>yachtRuns.some(o=>o.name===r.name)))+catalogue();
+    const trackView=()=>heading(primary(DATA[seed]),title,'Start a new selection with this track. Choose the sound you want to keep.',[seed])+
+      '<div class="sj-actions">'+X.play(seed)+X.pick(seed)+X.track(seed)+'</div>'+choices(seed)+'<h2>Try another direction</h2>'+rail(runs.slice(0,3));
+    host.innerHTML='<div class="sj">'+(directory?directoryView():top()+(yacht?yachtView():from?trackView():journey()))+'</div>';
+    if(directory)results();
+    if(yacht||group)tracks();
+    markPlaying();
+  }
+  host.onchange=e=>{
+    if(!e.target.matches('[data-sj-refine]'))return;
+    const val=e.target.value;
+    const keep=DATA[seed]&&(!val||byTrack[seed]?.has(map.get(val)));
+    go('browse',route(key,keep?seed:undefined)+(val?(keep?'~':'~all~')+val:''));
+  };
+  host.oninput=e=>{
+    if(!e.target.closest('.sj-filters'))return;
+    chosen.q=e.target.value;chosen.limit=24;chosen.more=30;chosen.branch=null;
+    if(directory)results();else tracks();
+    markPlaying();
+  };
+  host.onclick=e=>{
+    const turn=e.target.closest('[data-sj-turn]');
+    if(turn){
+      const i=+turn.dataset.sjTurn,on=turn.getAttribute('aria-expanded')==='true';
+      chosen.branch=on?null:i;
+      for(const b of $$('.sj-turn[aria-expanded=true]',host)){
+        b.setAttribute('aria-expanded','false');b.textContent='Branch +';$('.sj-turns',b.closest('li'))?.remove();
+      }
+      if(!on){
+        turn.setAttribute('aria-expanded','true');turn.textContent='Branch −';
+        const row=turn.closest('li');row.insertAdjacentHTML('beforeend',choices(i));
+        if(row.getBoundingClientRect().bottom>roomBody.getBoundingClientRect().bottom)row.scrollIntoView({block:'start'});
+      }
+      return;
+    }
+    const button=e.target.closest('[data-sj]');
+    if(!button)return;
+    const action=button.dataset.sj;
+    if(action==='studio'){X.open('studio',-1,{source:'route',route:sequence.items.map(wikiStudioKey)});return}
+    if(action==='more'){chosen.more+=60;results();return}
+    if(action==='expand'){chosen.limit+=24;tracks();markPlaying();return}
+    const offset=button.getBoundingClientRect().top;
+    if(action.startsWith('tab-')){chosen.tab=action.slice(4);chosen.q='';chosen.more=30}
+    if(action.startsWith('shelf-')){chosen.shelf=action.slice(6);chosen.q='';chosen.limit=24}
+    if(action==='next')chosen.page++;
+    if(action==='previous'&&chosen.page)chosen.page--;
+    chosen.branch=null;
+    draw();
+    const replacement=$('[data-sj="'+action+'"]',host);
+    if(replacement){roomBody.scrollTop+=replacement.getBoundingClientRect().top-offset;replacement.focus({preventScroll:true})}
+  };
+  draw();
+}
+
+
+// Get outside the initial selection without copying an artist's genre to a
+// different track. Use attributed track credits, never generic sleeve credits.
+function soundLinks(lib,anchors,exclude,limit=Infinity){
+  const model=wikiSelector(),blocked=new Set(exclude.map(i=>model.records[i].song));
+  const best=new Map();
+  for(const i of anchors){
+    for(const [j,e] of model.links(i)){
+      if(!lib.byTrack[j]||blocked.has(model.records[j].song))continue;
+      if(!['person','song'].includes(e.kind)||e.kind==='person'&&e.weight<2.5)continue;
+      const strength=e.weight+model.sound(i,j)+Math.min(1,Math.log2((DATA[j].pc||0)+1)/5);
+      if((best.get(j)?.strength??-Infinity)>=strength)continue;
+      best.set(j,{i,j,strength,label:e.label,why:DATA[i].t+' → '+e.label+' · '+e.note});
+    }
+  }
+  return [...best.values()].sort((a,b)=>b.strength-a.strength||a.j-b.j).slice(0,limit);
+}
+function yachtCollection(lib){
+  const {shelves,map}=lib;
+  const reasons=new Map(),pairs=new Map(),add=(i,why)=>{
+    if(!reasons.has(i))reasons.set(i,[]);
+    if(!reasons.get(i).includes(why))reasons.get(i).push(why);
+  };
+  const hand=shelves.filter(o=>o.key!=='chilled').flatMap(o=>o.ids);
+  const original=shelves.find(o=>o.key==='chilled')?.ids||[];
+  for(const o of shelves)for(const i of o.ids)add(i,o.name);
+  function combine(key,name,note,keys){
+    const ids=new Set();
+    for(const k of keys){
+      const group=map.get(k);
+      if(!group)continue;
+      for(const i of group.ids){
+        ids.add(i);
+        add(i,group.type+' · '+group.name);
+      }
+    }
+    if(ids.size)shelves.push({key,name,note,ids:[...ids]});
+  }
+  combine('styles','Yacht, soft rock & AOR','Tracks with at least one of these three genre descriptions, including later releases and edits.',['g-yacht rock','g-soft rock','g-aor']);
+  combine('gliding','Yacht Rock & Soul Gliding','The whole archive tag, including its soul side. No tempo or energy cut-off.',['t-Yacht Rock & Soul Gliding']);
+  combine('near','Related sounds','Follow the softer side into city pop, quiet storm, blue-eyed soul and sophisti-pop.',['g-city pop','g-quiet storm','g-blue-eyed soul','g-sophisti-pop']);
+  const connections=soundLinks(lib,hand,[...new Set([...hand,...original])]);
+  for(const e of connections){pairs.set(e.j,e);add(e.j,e.why)}
+  if(connections.length)shelves.push({key:'links',name:'Shared credits & songs',note:'The song on the left is your starting point. Compare the pair to see the credited roles or song connection.',ids:connections.map(e=>e.j)});
+  // Mix the different routes into the first page, counting each playback ID only once.
+  const all=new Set(),pools=shelves.map(o=>o.ids);
+  for(let n=0;all.size<reasons.size;n++){
+    let more=false;
+    for(const pool of pools)if(n<pool.length){all.add(pool[n]);more=true}
+    if(!more)break;
+  }
+  shelves.unshift({key:'all',name:'All connections',ids:[...all],
+    note:'The shelves overlap. Each track appears once here, with its connection to the collection.'});
+  return {reasons,pairs,original:original.length,total:all.size};
+}
+
+// Cross the current boundary from any recording or six-song selection.
+// Give concrete reasons and keep the relationship in the archive trail.
+function soundExits(lib,X,anchors,exclude){
+  const model=wikiSelector(),taken=new Set(exclude.map(i=>model.records[i].song));
+  const hits=[],leads=new Set(),anchorsSet=new Set(anchors.map(i=>model.records[i].lead));
+  function offer(i,j,why,credit){
+    if(!lib.byTrack[j]||!isSp(DATA[j])||taken.has(model.records[j].song)||leads.has(model.records[j].lead)||anchorsSet.has(model.records[j].lead))return false;
+    hits.push({i,j,why,credit});leads.add(model.records[j].lead);taken.add(model.records[j].song);return true;
+  }
+  for(const e of soundLinks(lib,anchors,exclude)){
+    offer(e.i,e.j,e.why,true);
+    if(hits.length>=2)break;
+  }
+  const options=[];
+  for(const i of anchors){
+    const seen=new Set(),left=lib.byTrack[i];
+    if(!left)continue;
+    for(const common of left){
+      if(!['p','g','t'].includes(common.k)||common.ids.length>1600)continue;
+      for(const j of common.ids){
+        if(seen.has(j)||taken.has(model.records[j].song)||anchorsSet.has(model.records[j].lead))continue;
+        seen.add(j);
+        const matches=[...lib.byTrack[j]].filter(x=>left.has(x));
+        const list=matches.find(x=>x.k==='p'&&x.ids.length<350);
+        const genre=matches.filter(x=>x.k==='g').sort((a,b)=>a.ids.length-b.ids.length)[0];
+        const mood=matches.find(x=>x.k==='m'),tag=matches.find(x=>x.k==='t'&&x.ids.length<1200);
+        const cues=[list?'On '+list.name:'',genre?.name,mood?.name,tag?.name].filter(Boolean);
+        if(cues.length<2)continue;
+        const score=(list?4:0)+(genre?4:0)+(mood?3:0)+(tag?2:0)+model.sound(i,j);
+        options.push({i,j,why:DATA[i].t+' → '+cues.slice(0,3).join(' · '),score});
+      }
+    }
+  }
+  for(const e of options.sort((a,b)=>b.score-a.score||a.j-b.j)){
+    offer(e.i,e.j,e.why,false);
+    if(hits.length>=4)break;
+  }
+  if(!hits.length)return '';
+  return '<div class="sj-exits"><small>Elsewhere in the archive</small><ul>'+hits.map(({i,j,why,credit})=>
+    '<li data-route-kind="'+(credit?'Credits &amp; songs':'Filed together')+'" data-route-from="'+i+'" data-route-to="'+j+'" data-route-why="'+E(why)+'">'+
+      X.cover(j,42)+'<div>'+X.track(j)+' · '+X.artist(j)+'<p>'+E(why)+'</p>'+
+      X.jump('links',trackRef(DATA[i],i)+'~'+trackRef(DATA[j],j),'Compare')+
+      X.jump('browse','sounds~from~'+trackRef(DATA[j],j),'Continue →')+'</div>'+X.play(j)+X.pick(j)+'</li>').join('')+'</ul></div>';
+}
+
+// Keep these picks in listening order, independent of the catalogue sort.
+const yachtShelves = [
+  {
+    key: "core",
+    name: "Yacht essentials",
+    note: "Try the piano bounce of What a Fool Believes, then the much slower sway of Black Cow.",
+    ids: [
+      "6Akq0FPmapHBU26A6r6brT",  // The Doobie Brothers - What a Fool Believes - 2009 Remaster
+      "5WjsAEnkSWFnDViRAEuxwE",  // Michael McDonald - Keep Forgettin (Every Time You're Near)
+      "33SpBVdgDldkvMaBB2Q9bW",  // Steely Dan - Black Cow
+      "5AT5RnJRI7oWQ1L4umdWHc",  // Nick Decaro - Under The Jamaican Moon
+      "2KaA0Tgl3RmQLzcvLEtzLH",  // Kenny Loggins - Heart to Heart
+      "3MshXF4YQRoFw82plcsUge",  // Robbie Dupree - Steal Away
+      "6FfvAAnbFZccpec13BYxXp",  // Boz Scaggs - Lowdown
+      "0cmaQopLg9utYXbdLG0S9v",  // TOTO - Georgy Porgy
+      "6bzwsAtj4TqaBysLDrGiO3",  // Donald Fagen - I.G.Y.
+      "1u6NIFkDFjf4GrTRB7ubxs",  // Bobby Caldwell - What You Won't Do For Love
+      "06hf5tF3vgvqOvjJRgy1e4",  // Ned Doheny - Get It Up For Love
+      "0AQOxlo09lSKcRCUSU2agd",  // Player - Baby Come Back
+      "62leJoS03BiNzdoQmb9ByN",  // Christopher Cross - Ride Like the Wind
+      "0be5DOucST27vYCe9fYljz",  // Ambrosia - You're The Only Woman (You & I)
+      "4d2oURUxzUhMuN7Vjvk4v9",  // The Doobie Brothers - Minute By Minute
+      "7eAGh9IPBeVxbyUpaMcWVc",  // Steely Dan - Peg
+      "0qnfAVtzFPY0pOGYpTkZeY",  // Michael McDonald - I Gotta Try
+      "5iVtfy7DDcgNuBCGMOUsi5",  // Kenny Loggins - This Is It
+      "1Ygf9RhP2N6QgCu9E0aBaW",  // Ned Doheny - Think Like A Lover
+      "2zjs7VtYszHqh3gHcSHGJP",  // Bill LaBounty - Dream On
+      "7zsDbM2NUO8vQocQ7uQWFZ",  // The Doobie Brothers - It Keeps You Runnin'
+      "6lvCCmdYmmPMXtTcu823Cd",  // Bobby Caldwell - Open Your Eyes
+      "1XPCdUd1xzds2D08kW2ykh",  // Robert Palmer - Every Kinda People
+      "4ENP0PJSJWVFKccigqkIHD",  // Steely Dan - Hey Nineteen
+      "2LzRr7ITJuQjyYjB5IyPQg",  // Steely Dan - Deacon Blues
+      "5QRTHDbYtRMfM0H8LvGOvJ",  // Bryne & Barnes - Love You Out Of Your Mind
+      "1OpOBarPBwCi56P1i04Qdy",  // Daryl Hall & John Oates - I Can't Go for That (No Can Do)
+      "7hvwBRJ6DyDfCeBmBvAvqm",  // Ned Doheny - A Love Of Your Own
+      "38ZSk54PgmcQZoMLIQbAda",  // Ace - How Long
+      "4c8EbIGb983AA6eGenjITV",  // Andrew Gold - Never Let Her Slip Away
+      "3RHJ8LrRnNPkcVVks55i3x",  // Boz Scaggs - What Can I Say
+      "3pOxaKtjlZflHx6HAhniZK",  // Steely Dan - FM
+      "2vdGLCXwH5Hzp9KBxTWHZT",  // Rob Mehl - House On the Rock
+      "1qjrYozGqc7upUgfN776lZ",  // Daryl Hall & John Oates - Sara Smile
+      "5DcRDETkCSILfPTX02Bw6D",  // James Ingram - Yah-Mo Be There
+      "3UTGUg0joTS5EB8YAD7W28",  // Ned Doheny - To Prove My Love
+      "5u7zh7RF4IYId8RkAnQno2",  // Bobby Caldwell - Down For The Third Time
+      "5TnZfdoBbRP6mpAcx3OGrS",  // Michael Franks - On My Way Home to You
+      "4remf8hQHkZ4nXhOpNTMw4",  // Lion & The Lamb - All For You
+      "5sLrS8pTG2q00SDpzM7Kec",  // Leo Sayer - Easy To Love
+    ]
+  },
+  {
+    key: "west",
+    name: "West Coast and AOR",
+    note: "Put Josie beside Home At Last and listen to how differently the drums pull those two Aja cuts along.",
+    ids: [
+      "4i74K8KnsOQy8mC1cQ24NL",  // Steely Dan - Josie
+      "2HyrLPJTZ4qDpWJ6qnu0Ke",  // Donald Fagen - New Frontier
+      "7rSTiGUJ17n509AFQ8qAog",  // Ned Doheny - What Cha’ Gonna Do For Me
+      "5JIobM5qcmVROZLIAJz4gD",  // Erik Tagg - Got to Be Lovin' You
+      "5DttBSzJmBOaPS0x5hJard",  // Jim Messina - Do You Want To Dance
+      "1s16yZ0cyNAJJT1iUVMwam",  // Niteflyte - If You Want It
+      "3DpaQCfOJQo09jLa1gFJk5",  // Batteaux - High Tide
+      "4rJMVlcWta53qxlr4b5zrF",  // Steely Dan - Home At Last
+      "1WBpYN1XCXEzFJeRMENJMB",  // Special Occasion - Flyin' to Santa Barbara
+      "0eUQjgjfODDPqTpwzjynYx",  // Steve Verdugo - Martinique
+    ]
+  },
+  {
+    key: "soul",
+    name: "The soul side",
+    note: "Start with Chaka Khan and follow the bass all the way to Nights Over Egypt.",
+    ids: [
+      "7e176FKv7cq6SG9EXYMLoQ",  // Chaka Khan - What Cha' Gonna Do for Me
+      "6jZXAOHmvseRsqxYCbexTJ",  // Leon Ware - Why I Came to California
+      "3sLGLmgFl7vfkLxtbjQVAZ",  // George Benson - Give Me the Night
+      "57nTGfnZJSytMCCVpM18ND",  // Randy Crawford - You Might Need Somebody
+      "4TxBGpTxrNvRNhF39Dl3NQ",  // Al Jarreau - Mornin'
+      "68VCCqeujyd3SqmYAWB0lZ",  // The Jones Girls - Nights Over Egypt
+      "6sie6gBxTyeelQdKrHPL84",  // Patti Austin & James Ingram - Baby, Come To Me
+      "7fkTTjxihD1R413FKEknM3",  // Jaye P. Morgan - Can't Hide Love
+      "6mKG7En53U9BtGbUip0BPj",  // Googie Coppola & Tom Coppola - Shine the Light of Love
+      "3VYZG4FpwyUeTrESuvbiJm",  // Daryl Hall & John Oates - She's Gone
+    ]
+  },
+  {
+    key: "late",
+    name: "Jazz after hours",
+    note: "Let the drums at the end of Aja run out, then give Michael Franks the room to whisper.",
+    ids: [
+      "0zS5yED1tcpP5gXTTj0IL0",  // Michael Franks - The Lady Wants to Know
+      "2cgNpsfZcBzdgeNPEeCnue",  // Steely Dan - Aja
+      "75HRAtLJSlNyPkMPezPg8M",  // Twennynine & Lenny White - Morning Sunrise
+      "4ShsfZdmWPQ5egE33ccsqc",  // George Benson - Valdez in the Country
+      "0c7PBMKH6mziKba9pjt8qR",  // Yasuko Agawa - L.A. Night
+      "0zoGVO4bQXG8U6ChKwNgeg",  // Taeko Onuki - 4:00A.M.
+      "2aaOJJd2fBkd4es7vI2h2a",  // Makoto Matsushita - Love Was Really Gone - 2018 Remaster
+      "4o2td8t1oO5MdI0ahSi32h",  // Leon Ware - Rockin' You Eternally
+      "2DcSehEocZhDogCJKCnXb3",  // Sade - Your Love Is King
+      "498gBRuOR0Bmxerj3DzWKe",  // Grover Washington, Jr. - Summer Song
+    ]
+  },
+  {
+    key: "modern",
+    name: "Yacht rock today",
+    note: "Pick out the voices on Show You The Way, then hear how Young Gun Silver Fox stack theirs on Kids.",
+    ids: [
+      "6LzsF8g3MnyspvcPvlBcC3",  // Thundercat & Michael McDonald & Kenny Loggins - Show You The Way
+      "6TW4bM3L1tyiUlCnQUkS1U",  // Young Gun Silver Fox - Kids
+      "0V89nsFheV3s799gQk6CiB",  // Young Gun Silver Fox - Moonshine
+      "1hnpuz6w2xM6zw3J9IskGX",  // Young Gun Silver Fox - Winners
+      "34OVc2NvUGP5jGzPcME2ge",  // Bobby Caldwell & Jack Splash & Mayer Hawthorne - Game Over
+      "3bG5hAInbAelOgp9mM9fy2",  // New Visionaries & Joel Sarakula & Phil Martin - The Sunshine
+      "4w4VTLACEFBlvv5f1M94Gm",  // Andre Solomko - Summer 79
+    ]
+  },
+];
+
+const yachtRuns = [
+  {
+    name: "Under the Jamaican moon",
+    note: "From Nick DeCaro to the family resemblance between What a Fool Believes and Steal Away.",
+    ids: [
+      "5AT5RnJRI7oWQ1L4umdWHc",  // Nick Decaro - Under The Jamaican Moon
+      "1OpOBarPBwCi56P1i04Qdy",  // Daryl Hall & John Oates - I Can't Go for That (No Can Do)
+      "6FfvAAnbFZccpec13BYxXp",  // Boz Scaggs - Lowdown
+      "7eAGh9IPBeVxbyUpaMcWVc",  // Steely Dan - Peg
+      "6Akq0FPmapHBU26A6r6brT",  // The Doobie Brothers - What a Fool Believes - 2009 Remaster
+      "3MshXF4YQRoFw82plcsUge",  // Robbie Dupree - Steal Away
+    ],
+    why: [
+      "Start with the gentle lilt under DeCaro’s voice. Tap along through the gaps between his lines.",
+      "Keep tapping as Hall and Oates come in. Wait for the bass to settle before the first word.",
+      "Stay with the bass on Lowdown and listen for the little flicks of guitar above it.",
+      "Catch the guitar again on Peg. By the chorus, try singing the high backing part instead of the tune.",
+      "Follow that high voice into the chorus of What a Fool Believes, then go back for the piano pattern.",
+      "Try humming that piano part over the start of Steal Away. See how far you get before the tunes part company.",
+    ]
+  },
+  {
+    name: "One question, two voices",
+    note: "Ned Doheny and Chaka Khan ask the same question. By the last track it’s four in the morning.",
+    ids: [
+      "7rSTiGUJ17n509AFQ8qAog",  // Ned Doheny - What Cha’ Gonna Do For Me
+      "7e176FKv7cq6SG9EXYMLoQ",  // Chaka Khan - What Cha' Gonna Do for Me
+      "6jZXAOHmvseRsqxYCbexTJ",  // Leon Ware - Why I Came to California
+      "3sLGLmgFl7vfkLxtbjQVAZ",  // George Benson - Give Me the Night
+      "68VCCqeujyd3SqmYAWB0lZ",  // The Jones Girls - Nights Over Egypt
+      "0zoGVO4bQXG8U6ChKwNgeg",  // Taeko Onuki - 4:00A.M.
+    ],
+    why: [
+      "Listen to the way Doheny spaces out the words of the title. Keep his phrasing in your head.",
+      "Here’s the same tune in Chaka Khan’s hands. Hear how much more she makes of that last word.",
+      "Try stepping straight from Chaka Khan into Leon Ware. The pulse barely changes as the voices trade lines.",
+      "Try singing the little guitar figure on Give Me the Night. It carries on a conversation of its own.",
+      "Move down to the bass on Nights Over Egypt. Count how often it curls back on itself under the harmonies.",
+      "Carry that bassline into Taeko Onuki’s opening bars. Wait for the voices to swell around the refrain.",
+    ]
+  },
+  {
+    name: "The voices come back",
+    note: "Follow a saxophone into a slow set and see who turns up on Thundercat’s record.",
+    ids: [
+      "2cgNpsfZcBzdgeNPEeCnue",  // Steely Dan - Aja
+      "2DcSehEocZhDogCJKCnXb3",  // Sade - Your Love Is King
+      "6lvCCmdYmmPMXtTcu823Cd",  // Bobby Caldwell - Open Your Eyes
+      "5WjsAEnkSWFnDViRAEuxwE",  // Michael McDonald - Keep Forgettin (Every Time You're Near)
+      "2KaA0Tgl3RmQLzcvLEtzLH",  // Kenny Loggins - Heart to Heart
+      "6LzsF8g3MnyspvcPvlBcC3",  // Thundercat & Michael McDonald & Kenny Loggins - Show You The Way
+    ],
+    why: [
+      "Give Aja time. Follow the saxophone solo and listen for the drummer answering each burst.",
+      "On Your Love Is King the saxophone gets there before the singer. Hear it slip in and out of her lines.",
+      "Let the last sax phrase fade. The keyboard chords on Open Your Eyes leave Bobby Caldwell far more space.",
+      "Keep the same pulse as Michael McDonald comes in. Listen for the clipped guitar between the beats.",
+      "Hold on to the grain of McDonald’s voice as Kenny Loggins takes over. Listen for the lift into the chorus of Heart to Heart.",
+      "Now pick out both voices on Show You The Way. Thundercat even gives them an introduction.",
+    ]
+  },
+];
+
+const listeningRuns = [
+  {
+    name: "Rio to the disco",
+    note: "Brazilian boogie to disco in six small steps, from 103 to 121 BPM.",
+    ids: [
+      "2koS4fD3kzizdnzWzyrxyT",
+      "5PqycyW12kd3QPhAMts0Oo",
+      "0C4zk034TFnI2z8eorbv4K",
+      "1wRHNlEjTmpaXv99BFAGnV",
+      "0OjPnu5UsJQ5tmll20SaRo",
+      "2aNOkWge7L1IubHjS9dkgL"
+    ],
+    why: [
+      "Start with the little gaps in the bassline under the chorus of Estrelar.",
+      "Don Beto fills those gaps with a more urgent vocal as the bass picks up speed.",
+      "Let the horns take the vocal line. Listen for the short replies between the riffs.",
+      "Those brass punches leave just enough room for Cheryl Lynn to answer them.",
+      "Stay with the bass through the longer stretches of the Waxist edit.",
+      "Benita nudges the pace up by just two beats a minute. The chorus does the rest."
+    ]
+  },
+  {
+    name: "From horns to house",
+    note: "Spiritual jazz gives way to deep house. Listen for the point where the drums take charge.",
+    ids: [
+      "5nZR6YRCKvYCXchMDpuIJ7",
+      "6Gxz7ON8RNy0i9N9t9veZR",
+      "2moYXwKFCDxZto4Jr37cAr",
+      "2lcD1C90DkZEynlx7l28Ck",
+      "7bjeqN3pizh6EyvJn2mi6d",
+      "0PKF8SasKsc7msPDb904z1"
+    ],
+    why: [
+      "Leave room for the last note of each trumpet phrase on Water Street.",
+      "Pharoah Sanders stretches the saxophone phrases right across the beat.",
+      "Switch your ear from the horn to the repeating bass figure in Expansions.",
+      "Keep that rolling pulse and listen to the way the voices fall across it.",
+      "Let Us In eases the pace. Pick out the kick underneath the softer chords.",
+      "Follow that kick into Jazz Funk and notice how freely the keys move above it."
+    ]
+  },
+  {
+    name: "The quiet storm",
+    note: "Six soul records that slow down by degrees, from The Jones Girls to Leon Ware.",
+    ids: [
+      "68VCCqeujyd3SqmYAWB0lZ",
+      "52xaJc4wvVDV4KJMEnerF1",
+      "2hn1lerQkPC6fOI0QFjr8r",
+      "1HdNTlZrGTlgxDn31GB6Sv",
+      "53HL9X1ZFXUvN8OS7HsHCX",
+      "4o2td8t1oO5MdI0ahSi32h"
+    ],
+    why: [
+      "Follow the high melody until the three voices come together on Nights Over Egypt.",
+      "Hear the same depth of harmony built up behind a single lead voice.",
+      "The backing falls away. Listen for the space between the bass and the snare.",
+      "Let the pauses draw you up to the top of Minnie Riperton’s register.",
+      "Bring your ear back down to the low keyboard figure beneath the falsetto.",
+      "Count the slow pulse under Rockin’ You Eternally and let the high notes float over it."
+    ]
+  },
+  {
+    name: "The long way home",
+    note: "Balearic pop drifts into downtempo, with a last slow turn towards Zero 7.",
+    ids: [
+      "4qJJyTspdnH4gssSrX54pt",
+      "4dTlGVK82bCFwHqPd9cjQj",
+      "2E3J6m0Q4uyKC2eMVonWfC",
+      "6Kybo1x6n6e5cOlwwTihWU",
+      "4P8qXnroR43S0xk0hmSbNs",
+      "57kozn0j4DL3toKrqKQY0U"
+    ],
+    why: [
+      "Tap out the beat of The Distance and hear how long the chords hang over it.",
+      "Keep that unhurried pulse and pick out the guitar behind the vocal.",
+      "Follow the guitar out and let the smaller percussion sounds set the pace.",
+      "Mark Barrott brings the pulse down to 93 BPM. Pick out the highest notes in the mix.",
+      "Hold that tempo and listen for the swell of strings over the heavier drums.",
+      "Let the drums recede again as the first line of In the Waiting Line comes in."
+    ]
+  },
+  {
+    name: "Where the loop came from",
+    note: "Three pairs of records. Two samples and a cover, with the original first each time.",
+    ids: [
+      "33J0nakxVVT5usQi9SLqg4",
+      "0VpTedd0XmzB0O1Eb2kvUR",
+      "3NQi07SXRVAjLTkxhOkk2N",
+      "32WDVNZXIAuu7EqncTTKjH",
+      "1vq6x0VSLtVUHMbNKHh9sF",
+      "3yBO33Nyb6APYbeLESad7u"
+    ],
+    why: [
+      "Listen for the little guitar turn tucked into Saudade Vem Correndo.",
+      "That phrase keeps coming back under the verses of Runnin’. Try counting the repeats.",
+      "Start again with Mystic Brew. Pick out the rising and falling bass figure.",
+      "The same figure loops under Electric Relaxation. Listen to where the snare lands against it.",
+      "One last original. Remember the way the title phrase falls over the beat in Think Twice.",
+      "Jay Dee plays the tune afresh. Compare the swing of the drums with Donald Byrd’s version."
+    ]
+  }
+];
 
 var wikiPairList = [
   ["7k6phfGndOSCfL4TZRtLft", "4rS4K30qVDExdjeU4feF4c", "A second wind", "Bileo sounds like everyone in the room is willing you on. Give the last chorus a full run, then let Gwen McCrae take over the cheering on her own."],

@@ -7,6 +7,7 @@ function wikiTitle(s) {
     if(pair.every(Boolean))return pair.join(' ↔ ');
   }
   if(s.t==='browse'){
+    if(wikiListPage(s)==='sounds')return s.directory?.label||'Mood & genre journeys';
     const [name,...choices]=wikiLists[wikiListPage(s)],preset=s.v.split('~')[1];
     return choices.includes(preset)?preset:wikiListPage(s)==='mine'?'Playlists':name;
   }
@@ -223,6 +224,7 @@ function mountWiki(s) {
   roomBody.innerHTML='<section class="wk-shell"><div class="wk-bar'+(compact?' wk-compact'+(listNav?' wk-list-nav':''):'')+'">'+
     (compact?'<button type="button" aria-expanded="false" aria-controls="wk-lists" class="wk-more">'+(listNav?'Explore more':'Other views')+'</button>':'')+
     '<nav aria-label="Music wiki" id="wk-lists">'+
+    '<button type="button" data-go="browse" data-v="sounds"'+(s.t==='browse'&&wikiListPage(s)==='sounds'?' aria-current="page"':'')+'>Mood &amp; genre</button>'+
     tabs.filter(([kind])=>labViews[kind]).map(navEntry).join('')+
     '</nav><div class="wk-search"><input type="search" autocomplete="off" placeholder="Search music, labels, playlists…" aria-label="Search the music wiki" aria-expanded="false" aria-controls="wk-hits"><div id="wk-hits" hidden></div></div><button class="ag-door" type="button" data-wk-open="guide" data-idx="-1"'+(s.t==='guide'?' aria-current="page"':'')+'>Quick guide</button>'+wikiTrayButton()+'</div>'+wikiListDoor(s,X,i)+'<div class="wk-view wk-'+s.t+'"></div></section>';
   const host=$('.wk-view',roomBody), input=$('.wk-search input',roomBody), hits=$('#wk-hits',roomBody);
@@ -290,7 +292,7 @@ function wikiDoors(s) {
   const group=doc.createElement('div');group.className='wk-doors';
   function options(j){
     return X.link('surf',j,'Follow the music ↗')+X.link('dig',j,'Record Archaeology')+X.link('links',j,'Connections')+
-      X.link('wiki',j,'Track ideas')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
+      X.link('wiki',j,'Track ideas')+X.jump('browse','sounds~from~'+trackRef(DATA[j],j),'Journey by mood or genre')+X.link('mine',j,'My history')+wikiToWeb(j,'','Network')+X.link('parallel',j,'Parallel Universes')+X.pick(j)+wikiTrayButton();
   }
   if(track)group.innerHTML='<div class="wk-kicker">Explore this track</div><div>'+options(i)+'</div>';
   else{

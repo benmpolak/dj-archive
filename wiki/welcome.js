@@ -220,8 +220,20 @@ function discoverMap(){
       const label=icon(path)+'<span><b>'+title+'</b><small>'+desc+'</small></span>';
       return kind.startsWith('go:')?toolLink(kind,label):direct(kind,label);
     }).join('')+'</nav><div class="ax-fast">'+direct('web','The network')+toolLink('go:browse:mine~Trips','Trips')+
-      toolLink('shelf:recent','Heavy rotation')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
+      toolLink('shelf:recent','Heavy rotation')+toolLink('go:browse:sounds','Mood &amp; genre journeys')+
+      toolLink('go:browse:sounds~yacht','Yacht Rock')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
   old.remove();
+  // The Discover chips filter recent releases. Carry the same choice into the full collection.
+  const rifle=$('.gh-rifle',hero),buttons=$('.gh-rifle-result-actions',hero);
+  if(rifle&&buttons){
+    const open=doc.createElement('button');open.type='button';open.className='sj-rifle';open.textContent='Start a journey →';
+    buttons.before(open);
+    rifle.addEventListener('click',()=>{
+      const crate=$('.gh-rifle-genre.active',rifle)?.dataset.value;
+      const mood=$('.gh-rifle-vibe.active',rifle)?.dataset.value;
+      open.dataset.feat='go:browse:sounds'+(crate?'~c-'+crate:'')+(mood?(crate?'~all~':'~')+'m-'+mood:'');
+    });
+  }
   $('.gh-inputrow',hero).before(start);
   const field=$('#gh-input',hero);
   field.placeholder=matchMedia('(max-width:540px)').matches?'Mood or artist…':'Make a mix by mood, place or artist…';
