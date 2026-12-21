@@ -5626,6 +5626,8 @@ window.addEventListener('hashchange',go);})();
       +'<div class="gh-card-art"'+(sid?' data-art-sid="'+sid+'"':'')+(useAlbumArt?' data-art-album="1"':'')
       +(g.record?' data-art-did="'+E(g.record.did)+'"':'')
       +' data-art-key="'+E(artKey)+'"'
+      /* a ranked record must not drop out because a sleeve lookup failed */
+      +(g.rotation&&g.record?' data-art-alt="'+E('alb:'+artist.toLowerCase()+'|'+title.toLowerCase())+'"':'')
       +' data-art-q="'+E(artQuery)+'" style="background-image:linear-gradient(150deg,'+cc+'55,'+cc+'14 75%)'+twCss+'">'
       +'<span class="gh-card-albtxt">'+E(title)+'</span>'
       +'<span class="gh-card-play" '+playAttr(t)+' title="Play">▶︎</span>'
@@ -6455,6 +6457,8 @@ window.addEventListener('hashchange',go);})();
     var key=el.dataset.artKey;
     if(key&&_bakedArt[key]){setArt(el,_bakedArt[key]);return Promise.resolve()}
     if(key&&_artCache[key]){setArt(el,_artCache[key]);return Promise.resolve()}
+    var alt=el.dataset.artAlt;
+    if(alt&&_bakedArt[alt]){setArt(el,_bakedArt[alt]);return Promise.resolve()}
     /* albums: look the ALBUM up by name first — the most-played track's Spotify id
        often points at a pre-album SINGLE release wearing the wrong sleeve */
     if(el.dataset.artAlbum)return itunesArt(el).then(function(f){if(!f)return spotifyArt(el)}).then(function(){dropArtlessVinyl(el)});
@@ -6526,21 +6530,22 @@ window.addEventListener('hashchange',go);})();
     if(g.record)return g.va?'va:'+g.record.did:primary(g.record.a).split(',')[0].trim().toLowerCase();
     return primary(rep(g,function(t){return t.p1||0}).a).split(',')[0].trim().toLowerCase();
   }
-  /* A record can live in several factual shelves, but the guest homepage should
-     only show it once. Shelves claim records in display order while retaining
-     the full depth of choice inside each rack. */
+  /* A record can live in several factual shelves, but most of the guest homepage
+     should only show it once. Shelves claim records in display order while retaining
+     the full depth of choice inside each rack. The two Heavy rotation racks pass
+     keepClaimed: buying a record must not take it out of the ranking (Ben, 21 Dec 2026). */
   var _shelfSeen={};
   function recordKey(g){
     if(g.record)return primary(g.record.a).toLowerCase()+'|'+g.record.al.trim().toLowerCase();
     var t=rep(g,function(t){return t.p1||0});
     return primary(t.a).toLowerCase()+'|'+String(t.al||t.t).trim().toLowerCase();
   }
-  function takeUnseen(gs,limit){
+  function takeUnseen(gs,limit,keepClaimed){
     var out=[];
     for(var i=0;i<gs.length&&out.length<limit;i++){
       var k=recordKey(gs[i]);
       var album=(rep(gs[i]).al||'').trim().toLowerCase();
-      if(SHELF_RECORD_EXCLUDE[k]||SHELF_ALBUM_EXCLUDE[album]||_shelfSeen[k])continue;
+      if(SHELF_RECORD_EXCLUDE[k]||SHELF_ALBUM_EXCLUDE[album]||(_shelfSeen[k]&&!keepClaimed))continue;
       _shelfSeen[k]=1;out.push(gs[i]);
     }
     return out;
@@ -6808,7 +6813,9 @@ window.addEventListener('hashchange',go);})();
     }
     return {records:ranked(Array.from(records.values())),artists:ranked(Array.from(artists.values())),tracks:ranked(tracks)};
   }
-  /* Only the sleeve strip applies the one-cover and one-artist limits.
+  /* Only the sleeve strip applies the one-artist limit. The two yearly racks show
+     the real order, whatever New in and Just bought already hold; the shuffled long
+     view (This decade, Ever) still gives way to the racks above it.
      A verified release may contain Spotify tracks filed under their singles. */
   function rotationShelf(table,shuffle){
     var gs=[];
@@ -6821,7 +6828,7 @@ window.addEventListener('hashchange',go);})();
       if(release)g.record={a:row.by,al:row.name,r:lead.year,did:release.r.did};
       if(hasSpotify(g)&&!SHELF_RECORD_EXCLUDE[row.key]&&!SHELF_ALBUM_EXCLUDE[rotationName(row.name)])gs.push(g);
     });
-    var choices=takeUnseen(onePerArtist(gs),50);
+    var choices=takeUnseen(onePerArtist(gs),50,!shuffle);
     if(shuffle)shuffleShelf(choices);
     return choices.map(function(g){
       return card(g,function(g){return (g.year>1900?g.year+' · ':'')+g.rotation.total+' plays'});
@@ -7052,10 +7059,13 @@ window.addEventListener('hashchange',go);})();
     var rifle=root.querySelector('.gh-rifle'),results=root.querySelector('#gh-rifle-results');
     if(!rifle||!results)return;
     var sourceShelves=[].slice.call(root.querySelectorAll('.gh-new-source'));
-    var sourceCards=[];
+    var sourceCards=[],inRifle={};
     sourceShelves.forEach(function(shelf){
       shelf.querySelectorAll('.gh-card').forEach(function(card){
-        sourceCards.push(card);
+        /* a record on two racks is still one result here */
+        var k=(card.dataset.artist+'|'+card.dataset.album).trim().toLowerCase();
+        if(inRifle[k])return;
+        inRifle[k]=1;sourceCards.push(card);
       });
     });
     var state={genre:'',vibe:''};
@@ -7400,7 +7410,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js?v=589f04fe76"></script>
 <script src="music-home.js?v=7a1f509f0d"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=089c85779b"><script src="refresh.js?v=556424d000"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=089c85779b"><script src="refresh.js?v=68ec95e600"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

@@ -63,7 +63,7 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 
 ## Front page and Discogs imports
 
-- Preserve Ben's front-page rules: one card per record across shelves; one per artist within a shelf, with separate various-artists compilations treated as records. Keep existing pins and taste exclusions in `guest.js`.
+- Preserve Ben's front-page rules: one card per record across shelves, except the two yearly Heavy rotation shelves, which show the real play order even when New in or Just bought on vinyl already has the sleeve (Ben, 21 Dec 2026); one per artist within a shelf, with separate various-artists compilations treated as records. Keep existing pins and taste exclusions in `guest.js`.
 - Just bought on vinyl shows purchases from the current year, newest first. Albums/EPs need at least four tracks, a verified Spotify recording and their actual sleeve. Two-track singles qualify only when Ben explicitly pins the release. Off-Spotify exceptions remain the existing hand-curated overrides.
 - A compilation must appear as one physical release with its own title, sleeve and Discogs link, even when its tracks already exist under other albums. The Cuban boxset is represented by the DJ Koco mix override, never again as individual compilation-track cards.
 - `vinyl-records.json` holds verified physical-release metadata, purchase dates and references to archive tracks for the November 2026 additions onward. `build.py` injects it into the guest layer. The Spotify staging workflow must copy it, so later playlist updates preserve the shelf.

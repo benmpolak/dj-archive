@@ -23,16 +23,34 @@ test('A single can belong to an album without double-counting its Spotify ID',()
   assert.equal(table('ever').records[0].total,25);
   assert.equal(JSON.stringify(data),before);
 });
-test('Three heavily played old releases still rank when every sleeve is already on another shelf',()=>{
+test('Heavily played releases keep their place and their sleeve when another shelf already has them',()=>{
   const data=[1,2,3,4].map(i=>track(i,50-i,{a:'Artist '+i,al:'Old LP '+i,vy:1,r:i===4?new Date().getFullYear():1963}));
   const {ctx,table}=make(data);
   for(const n of [1,2,3])ctx._shelfSeen['artist '+n+'|old lp '+n]=1;
   const r=table('recent');
-  assert.match(ctx.rotationShelf(r,false),/Old LP 4/);
-  assert.doesNotMatch(ctx.rotationShelf(r,false),/Old LP 1/);
+  const order=html=>[...html.matchAll(/data-album="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(order(ctx.rotationShelf(r,false)),['Old LP 1','Old LP 2','Old LP 3','Old LP 4']);
+  assert.equal(order(ctx.rotationShelf(r,false)).length,4,'A second yearly rack may show them again');
   assert.equal(r.records[0].name,'Old LP 1');
   assert.equal(r.artists[2].name,'Artist 3');
   assert.equal(r.records[2].rank,3);
+});
+test('The shuffled long view still leaves out a sleeve that another shelf has',()=>{
+  const data=[1,2,3].map(i=>track(i,50-i,{a:'Artist '+i,al:'Old LP '+i}));
+  const {ctx,table}=make(data);
+  ctx._shelfSeen['artist 1|old lp 1']=1;
+  ctx.shuffleShelf=x=>x;
+  const html=ctx.rotationShelf(table('ever'),true);
+  assert.doesNotMatch(html,/Old LP 1/);
+  assert.match(html,/Old LP 2/);
+  assert.equal(ctx.rotationShelf(table('ever'),true),'');
+});
+test('Excluded records stay off the ranked racks and an artist takes one place',()=>{
+  const data=[track(1,30,{a:'A',al:'Cuban 45s (DJ Mix)'}),track(2,20,{a:'B',al:'First'}),track(3,10,{a:'B',al:'Second'})];
+  const {ctx,table}=make(data);
+  const html=ctx.rotationShelf(table('recent'),false);
+  assert.doesNotMatch(html,/Cuban|Second/);
+  assert.match(html,/First/);
 });
 test('Buying an unplayed record adds no plays and excluded listening stays out of the chart',()=>{
   const {table}=make([track(1,0,{pc:0,p2:0,vy:1}),track(2,110,{a:'Everton F.C.'}),track(3,20,{t:'Paddington Bear'}),track(4,11,{a:'Daft Punk',t:'One More Time'})]);

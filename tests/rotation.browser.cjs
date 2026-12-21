@@ -103,12 +103,24 @@ async function check(browser,width) {
     }
     await hit(longview);
 
-    // Factual rankings can overlap a sleeve shelf. The curated sleeve racks must remain unique.
+    // Heavy rotation shows the real order, so its sleeves can also be on New in or Just bought.
+    for (const period of ['recent','previous']) {
+      const strip=await page.evaluate(p=>{
+        const box=document.querySelector('.gh-rotation[data-period="'+p+'"]');
+        const cards=[...box.closest('.gh-shelf').querySelectorAll('.gh-bin .gh-card[data-album]')].map(c=>({artist:c.dataset.artist,album:c.dataset.album,plays:Number(c.dataset.meta.match(/([\d,]+) plays?/)[1].replace(/,/g,''))}));
+        return {cards,first:box.querySelector('.gr-name').firstChild.textContent};
+      },period);
+      assert.equal(norm(strip.cards[0].album),norm(topRecord(period).album),'The most played record must lead its sleeves: '+period);
+      assert(strip.cards.every((c,i,all)=>!i||all[i-1].plays>=c.plays),period+' sleeves must run in play order');
+      assert.equal(new Set(strip.cards.map(c=>norm(c.artist).split(',')[0])).size,strip.cards.length,'One sleeve per artist: '+period);
+    }
+    // Every other sleeve rack must remain unique.
     assert(await page.locator('#guest-hero .gh-shelf .gh-card[data-album]').count()>0,'The sleeve racks must load');
     const duplicate=await page.evaluate(()=>{
       const seen=new Set();
       for (const rack of document.querySelectorAll('#guest-hero .gh-shelf')) {
         if (rack.closest('.gh-rotation,#gh-rifle-results')) continue;
+        if (rack.querySelector('.gh-rotation[data-period="recent"],.gh-rotation[data-period="previous"]')) continue;
         const artists=new Set();
         for (const c of rack.querySelectorAll('.gh-card[data-album]')) {
           const a=c.dataset.artist.trim().toLowerCase(), album=c.dataset.album.trim().toLowerCase();

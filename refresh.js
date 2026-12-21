@@ -6357,6 +6357,8 @@
   /* ---------- Discover: never lead a shelf with a blank sleeve; open on one record ---------- */
   function sleevesLast() {
     $$('.gh-bin').forEach(function (bin) {
+      /* the yearly Heavy rotation racks are a ranking: a slow sleeve keeps its place */
+      if (bin.parentNode.querySelector('.gh-rotation[data-period="recent"],.gh-rotation[data-period="previous"]')) return;
       var blank = [].slice.call(bin.children).filter(function (c) { var a = $('.gh-card-art', c); return a && !a.classList.contains('has-art'); });
       blank.forEach(function (c) { bin.appendChild(c); });
     });
