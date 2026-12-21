@@ -44,13 +44,23 @@ async function check(browser,width) {
   await page.keyboard.press('ArrowRight');
   assert(await cards.nth(1).evaluate(c=>document.activeElement===c));
   await page.keyboard.press('Enter');
-  const viewer = page.locator('.gh-detail.open');
-  assert.equal(await viewer.locator('.gh-detail-artist').evaluate(b=>b.tagName),'BUTTON');
-  await viewer.locator('.gh-detail-nav.next').click();
-  assert.equal(await viewer.locator('.gh-detail-album').textContent(),await cards.nth(2).getAttribute('data-album'));
-  await viewer.locator('.gh-detail-nav.prev').click();
+  // A sleeve opens the record's own page, and the arrows walk the shelf it came from.
+  const record = page.locator('.rf-room.open .rp');
+  await record.waitFor();
+  assert.equal(await page.locator('.gh-detail.open').count(),0);
+  assert.match(await record.locator('.rp-walk').textContent(),/2 of \d+ in /);
+  const named = n => page.waitForFunction(t=>document.querySelector('.rp h2')?.textContent===t,n);
+  await named(await cards.nth(1).getAttribute('data-album'));
+  assert(await record.locator('.rp-by a[data-go="artist"]').count());
+  await record.locator('.rp-walk button').nth(1).click();
+  await named(await cards.nth(2).getAttribute('data-album'));
+  await record.locator('.rp-walk button').nth(0).click();
+  await named(await cards.nth(1).getAttribute('data-album'));
   await page.keyboard.press('ArrowRight');
+  await named(await cards.nth(2).getAttribute('data-album'));
   await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('.rf-room.open'));
+  await page.waitForFunction(()=>document.activeElement?.classList.contains('gh-card'));
   assert(await cards.nth(2).evaluate(c=>document.activeElement===c));
   await page.locator('.gh-rifle summary').click();
   await page.locator('.gh-rifle-genre').first().click();

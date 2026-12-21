@@ -21,7 +21,7 @@ async function check(engine, width) {
     const search = page.locator(phone ? '#mobile-search' : '#search');
     const room = page.locator('.rf-room.open');
     const home = room.locator('.rf-home');
-    const heading = room.locator('.rf-h h2');
+    const heading = room.locator('.rf-h h2,.rp-h h2');
     const row = page.locator('#tbody tr[data-i="326"]');
     await search.waitFor();
     await page.waitForFunction(()=>window.RF && !document.documentElement.classList.contains('rf-boot'));

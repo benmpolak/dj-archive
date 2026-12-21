@@ -8,7 +8,7 @@ const indexes = [
   ['playlists', 'playlist', 'Soul', 'Soul & Disco revival'],
   ['crates', 'crate', 'Jazz', 'Jazz'],
   ['labels', 'label', 'Blue Note', 'Blue Note'],
-  ['records', 'sleeve', 'Marvin', 'I Want You (Deluxe Edition)'],
+  ['records', 'record', 'Marvin', 'I Want You (Deluxe Edition)'],
   ['walk', 'map', 'Marvin', 'Marvin Gaye']
 ];
 
@@ -67,17 +67,16 @@ async function check(browser, width) {
       assert.ok(matched > 0 && matched < total, key + ' index narrowed');
       const chosen = rows.filter({has:page.getByText(title,{exact:true})}).first();
       await click(chosen);
-      if (kind === 'sleeve' || kind === 'map') {
-        const sleeve = kind === 'sleeve';
-        const panel = page.locator(sleeve ? '.rf-sn.on' : '.rf-walk.open');
+      if (kind === 'map') {
+        const panel = page.locator('.rf-walk.open');
         await panel.waitFor();
-        const heading = panel.locator(sleeve ? 'h1' : '.rf-wnode.is-centre b');
+        const heading = panel.locator('.rf-wnode.is-centre b');
         assert.equal((await heading.innerText()).trim(), title);
-        await click(panel.locator(sleeve ? '.rf-sn-x' : '.rf-walk-x'));
+        await click(panel.locator('.rf-walk-x'));
         await panel.waitFor({state:'hidden'});
       } else {
         await page.waitForFunction(k => location.hash.includes('room=' + k + ':'), kind);
-        await room.locator('.rf-h h2').filter({hasText:title}).first().waitFor();
+        await room.locator('.rf-h h2,.rp-h h2').filter({hasText:title}).first().waitFor();
         if (phone) await click(back); else await page.goBack();
       }
       await search.waitFor();

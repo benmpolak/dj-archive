@@ -7260,6 +7260,8 @@ window.addEventListener('hashchange',go);})();
       viewer.querySelector('.gh-detail-nav.next').disabled=currentIndex===currentCards.length-1;
     }
     function open(card){
+      /* The record's own page, when the archive has it. This pop-up is for the few it doesn't. */
+      if(window.RF&&RF.card&&RF.card(card))return;
       currentCards=[].slice.call(card.closest('.gh-bin').querySelectorAll('.gh-card'));
       currentIndex=currentCards.indexOf(card);
       show(card);
@@ -7410,7 +7412,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js?v=589f04fe76"></script>
 <script src="music-home.js?v=7a1f509f0d"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=089c85779b"><script src="refresh.js?v=68ec95e600"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=0f16bb1154"><script src="refresh.js?v=46a21a97e7"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

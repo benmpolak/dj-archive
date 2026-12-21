@@ -278,10 +278,10 @@ function wikiTrayButton(){
   return '<button type="button" class="wk-tray" data-wk-tray>Picks <span data-wk-count>'+wikiApi.picks().length+'</span></button>';
 }
 function wikiDoors(s) {
-  const actions=$('.rf-h .rf-actions',roomBody);
+  const record=s.t==='record',actions=$(record?'.rp-doors':'.rf-h .rf-actions',roomBody);
   if (!actions || !/^(artist|track|record|playlist)$/.test(s.t)) return;
   const ids=s.t==='track'?[trackIdx(s.v)]:s.t==='artist'?(artistIndex()[norm(s.v)]||[]):s.t==='playlist'?Object.keys(LEDGER?.byName[s.v]||{}).map(k=>sidIndex()[k]):
-    DATA.reduce((a,t,i)=>{if(recordId(t)===s.v) a.push(i);return a;},[]);
+    recordModel(s.v)?.ids||[];
   const available=Array.from(new Set(ids.filter(j=>DATA[j]&&(s.t==='track'||wikiPanelTrack(DATA[j])))));
   if(!available.length)return;
   const i=available.includes(s.routePick)?s.routePick:available[0];
@@ -313,7 +313,7 @@ function wikiDoors(s) {
     if(s.trackMenu){fold.open=true;reveal();}
     select.onchange=()=>{s.routePick=+select.value;actions.innerHTML=options(s.routePick);};
   }
-  actions.after(group);
+  if(record)actions.append(group);else actions.after(group);
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');

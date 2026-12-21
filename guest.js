@@ -1000,6 +1000,8 @@
       viewer.querySelector('.gh-detail-nav.next').disabled=currentIndex===currentCards.length-1;
     }
     function open(card){
+      /* The record's own page, when the archive has it. This pop-up is for the few it doesn't. */
+      if(window.RF&&RF.card&&RF.card(card))return;
       currentCards=[].slice.call(card.closest('.gh-bin').querySelectorAll('.gh-card'));
       currentIndex=currentCards.indexOf(card);
       show(card);
