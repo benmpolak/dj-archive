@@ -123,3 +123,31 @@ body.rf .rf-active .sj-filter:hover,body.guest-focus #guest-hero .sj-rifle:hover
 .sj-turns>.sj-exits{display:block;margin-top:0}
 @media(max-width:930px){.sj-exits ul{grid-template-columns:1fr}}
 @media(max-width:550px){.sj-exits li>.wk-cover{display:none}.sj-exits li{gap:5px}.sj-turns .sj-exits{margin-bottom:0}}
+.sj-crates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 20px}
+.sj-crates a,.sj-editor{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--rule)}
+.sj-crates a>span:nth-child(2),.sj-editor>span:nth-child(2){min-width:0;flex:1}
+.sj-crates small,.sj-editor small{display:block;margin:2px 0}
+.sj-crates small{font-size:12px;letter-spacing:.02em;text-transform:none;color:var(--fade)}
+.sj-crates a>span:last-child,.sj-editor>span:last-child,.sj-crates a:hover,.sj-editor:hover strong{color:var(--sand)}
+.sj-editor{background:linear-gradient(110deg,#30342d,#24221f);border-radius:8px;padding:14px;line-height:1.4;font-size:14px;color:#cdcac1}
+.sj-editor strong{display:block;font-size:18px;font-weight:540;color:var(--ink)}
+.sj-jump{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}
+.sj-jump .wk-button{color:var(--sand);font-size:14px;border:none;padding:6px 0}
+.sj-cross,.sj-catalogue{scroll-margin-top:108px}
+.sj-cross>div{display:flex;gap:16px;margin-top:14px;align-items:baseline}
+.sj-cross>div>small{flex:0 0 112px}
+.sj-cross>div>div{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:970px){.sj-crates{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){
+ .sj-crates{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+ .sj-crates a{font-size:14px;gap:7px}
+ .sj-crates a>span:last-child{display:none}
+ .sj-crates .wk-cover{width:36px!important;height:36px!important}
+ .sj-cross>div{display:block}.sj-cross>div>div{margin-top:6px}
+ .sj-editor{align-items:flex-start;padding:10px}
+ .sj-jump .wk-button{font-size:13px;padding:4px 0}
+ .sj-jump{gap:0 10px}
+}
+.sj-split{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.sj-split a,.sj .sj-exits li p~a.wk-link{color:var(--sand);font-size:14px}
+.sj .sj-exits li p~a.wk-link{display:inline-block;margin:4px 12px 3px 0}
