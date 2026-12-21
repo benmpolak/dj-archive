@@ -151,3 +151,64 @@ body.rf .rf-active .sj-filter:hover,body.guest-focus #guest-hero .sj-rifle:hover
 .sj-split{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .sj-split a,.sj .sj-exits li p~a.wk-link{color:var(--sand);font-size:14px}
 .sj .sj-exits li p~a.wk-link{display:inline-block;margin:4px 12px 3px 0}
+/* Start with a feeling. Keep colour secondary to the written mood and its route. */
+.sj-section,.sj-directions,.sj-directions label,.sj-finish{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sj-section{margin:22px 0 13px}
+.sj-section h2{margin:0 auto 0 0}
+.sj-section .wk-button{color:var(--sand);background:none;border:0;padding:4px;font-size:14px}
+.sj .sj-cloud{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:10px;margin-bottom:28px}
+.sj-tone-0{--accent:#a8bedc}.sj-tone-1{--accent:#b3acd8}.sj-tone-2{--accent:#9ccfcc}
+.sj-tone-3{--accent:#efa891}.sj-tone-4{--accent:#c392ba}.sj-tone-5{--accent:#a4c4cc}
+.sj-tone-6{--accent:#dda78a}.sj-tone-7{--accent:#f5c688}.sj-tone-8{--accent:#f2d382}.sj-tone-9{--accent:#eb9589}
+.sj-mood{display:flex;flex-direction:column;align-items:start;gap:4px;min-width:0;line-height:1.24;padding:15px 15px 11px;background:#232320;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 15%,#151515),#1c1c1a);border-radius:7px;border-top:2px solid var(--accent);transition:background .16s}
+.sj-mood>span:first-child{color:var(--ink);font:normal clamp(20px,1.8vw,27px)/1.08 Georgia,serif;letter-spacing:-.032em}
+.sj-mood>span+span{font-size:14px;color:#d2cfc9;text-wrap:pretty}
+.sj-mood small{color:var(--accent);font-size:12px;text-transform:none;letter-spacing:.015em;display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:auto;padding-top:9px}
+.sj-mood small span{font-size:16px;line-height:1}
+.sj-mood:hover,.sj-steps a:hover{background:#343431}
+.sj .sj-nav:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+.sj-start,.sj-main,.sj-filters input,.sj-head{scroll-margin-top:100px}
+.sj-directions{font-size:15px;margin:0 0 16px}
+.sj-directions label{color:#dedbd3}
+.sj-directions select{min-height:40px;max-width:100%;font:inherit;font-size:16px;color:var(--ink);background:#21211e;border-radius:7px;border:1px solid #666359;padding:8px}
+.sj-directions>span{font-size:13px;color:var(--fade)}
+.sj-caption{line-height:1.45;color:#dad7ce;font-size:15px;max-width:810px;padding-left:16px;border-left:2px solid var(--sand);margin:17px 0}
+.sj-caption strong{font:normal 25px/1.12 Georgia,serif;color:var(--ink);display:block;margin:3px 0 6px;letter-spacing:-.02em}
+.sj-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:13px 0 18px}
+.sj-steps a{background:#232320;border-top:2px solid var(--accent);padding:12px 14px;font-size:17px;border-radius:5px}
+.sj-steps small{display:block;color:var(--accent);margin:0 0 4px}
+.sj .sj-filing,.sj .sj-filing a{display:inline-block;color:var(--sand);font-size:13px;margin:3px 0 0}
+.sj .sj-filing a{margin:0}
+.sj-finish{gap:5px 20px}
+.sj-jump .wk-link{font-size:14px;color:var(--sand);align-self:center}
+.sj-catalogue>.sj-refine{float:right;margin-top:15px}
+@media(max-width:1040px){
+ .sj .sj-cloud{gap:8px}
+ .sj-mood{padding:12px}
+ .sj-mood>span+span{font-size:13px}
+}
+@media(max-width:850px){
+ .sj .sj-cloud{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sj-catalogue>.sj-refine{float:none}
+}
+@media(max-width:720px){
+ .sj-section{gap:0 9px;margin:8px 0}
+ .sj-section h2{font-size:18px}
+ .sj-section .wk-button{min-height:35px;font-size:13px;padding:0}
+ .sj-mood{gap:2px;padding:10px 11px 8px}
+ .sj-mood small{padding-top:5px;font-size:11px}
+ .sj .sj-cloud{gap:7px;margin-bottom:18px}
+ .sj-caption{font-size:14px;padding-left:11px;margin:14px 0}
+ .sj-caption strong{font-size:22px}
+ .sj-directions{gap:6px 9px;margin-bottom:10px}
+ .sj-directions label{width:100%}
+ .sj-directions select{flex:1;min-width:0}
+ .sj-directions>span{flex:1;font-size:12px}
+ .sj-steps a{font-size:14px;padding:8px;line-height:1.2}
+ .sj .sj-filing,.sj .sj-filing a{font-size:12px}
+}
+@media(max-width:430px){.sj-section h2{width:100%}.sj-mood>span:first-child{font-size:19px}}
+.sj .sj-why .wk-link{display:inline-block;margin:2px 0 0 4px}
+.sj-section [data-sj=surprise]{border:1px solid #69573e;border-radius:6px;padding:6px 11px}
+.sj-turns [data-sj^=surprise-]{font-size:14px;color:var(--sand)}
+@media(max-width:380px){.sj-section{column-gap:8px}.sj-section .wk-button{font-size:12px}.sj-section [data-sj=surprise]{padding:5px 7px}}

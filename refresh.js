@@ -15659,7 +15659,13 @@ function soundLibrary(){
     shelves.splice(1,0,{key:'chilled',name:soundChilled,note:'Every matching track on your playlist, newest additions first. Different releases of the same song appear once when they share an archive entry.',
       ids:chilled.ids.slice().sort((a,b)=>String(months[DATA[b].sid]).localeCompare(String(months[DATA[a].sid]))||b-a)});
   }
-  return {map,byTrack,runs,shelves};
+  const moods=moodOrder.map(name=>map.get('m-'+name)).filter(Boolean);
+  const moodPicks=new Map();
+  for(const r of [...quietMoods,...warmMoods,...nightMoods]){
+    const items=fromIds(r.ids),mood=map.get('m-'+r.mood);
+    if(items.length===6&&items.every(i=>byTrack[i].has(mood)))moodPicks.set(r.mood,{...r,items});
+  }
+  return {map,byTrack,runs,shelves,moods,moodPicks};
 }
 
 // Make a six-song route inside one filing. Prefer a new genre within a mood
@@ -15720,13 +15726,17 @@ function wikiSounds(host,s,X){
   const filter=filters.at(-1);
   const overlap=root&&filter?root.ids.filter(i=>filters.every(f=>byTrack[i].has(f))):[];
   const group=overlap.length?{...root,filters,name:[root,...filters].map(x=>x.name).join(' · '),ids:overlap}:root;
+  const mood=root&&group===root&&root.k==='m'&&lib.moods.includes(root);
+  const finish=mood&&lib.moods.find(x=>x!==root&&narrow.includes('to-'+x.name));
+  const rare=mood&&narrow.includes('rare');
+  const moodSeed=mood&&root.ids.includes(seed)?seed:-1;
   const from=key==='from'&&!!DATA[seed], directory=!yacht&&!group&&!run&&!from;
   const collection=yacht?yachtCollection(lib):null;
   const chosen=s.sounds||(s.sounds={shelf:'all',q:'',tab:'g',page:0,limit:24,more:30});
   const neighbouring=group?soundNeighbourhood(lib,group):null;
   if(neighbouring&&chosen.shelf==='credits')neighbouring.credits();
   const pools=neighbouring?.shelves||shelves;
-  const title=yacht?'Yacht Rock':run?.name||group?.name||(from?DATA[seed].t:'Mood & genre journeys');
+  const title=finish?root.name+' → '+finish.name:yacht?'Yacht Rock':run?.name||group?.name||(from?DATA[seed].t:'Mood & genre journeys');
   s.directory={label:title,q:'',limit:chosen.limit};
   const route=(key,i)=>'sounds'+(key?'~'+key:'')+(DATA[i]?'~'+trackRef(DATA[i],i):'');
   const link=(key,label,i)=>X.jump('browse',route(key,i),label);
@@ -15745,17 +15755,23 @@ function wikiSounds(host,s,X){
   }
   function choices(i){
     const g=related(i);
+    const ownMood=[...(byTrack[i]||[])].find(x=>x.k==='m');
+    const start=ownMood?'<div>'+(ownMood===root||filters.includes(ownMood)?link(ownMood.key,'Follow '+ownMood.name+' from here →',i):'')+
+      btn('surprise-'+i,'Surprise me from here ↗')+'</div>':'';
     const section=(kind,types)=>g.some(x=>types.includes(x.k))?'<div><small>'+kind+'</small>'+g.filter(x=>types.includes(x.k)).map(x=>small(x,i)).join('')+'</div>':'';
-    return '<div class="sj-turns">'+section('Stay with the mood','m')+section('Follow a genre','g')+section('From your shelves','ct')+section('Your playlists','p')+
+    return '<div class="sj-turns">'+start+section('Stay with the mood','m')+section('Follow a genre','g')+section('From your shelves','ct')+section('Your playlists','p')+
       '<div>'+X.link('surf',i,'Follow the music')+X.link('links',i,'Connections')+wikiTrailLink(i,X,'Record trail')+X.record(i)+'</div>'+soundExits(lib,X,[i],[i])+'</div>';
   }
-  function row(i,n,why=''){
+  function row(i,n,why='',onRoute=false){
     const t=DATA[i];
     const sub=[t.vb,(t.g||'').split(',')[0].trim(),t.tp?(t.tq?'~':'')+Math.round(t.tp)+' BPM':''].filter(Boolean);
-    const pair=collection?.pairs.get(i)||(chosen.shelf==='credits'?neighbouring?.pairs.get(i):null);
-    const proof=' data-route-to="'+i+'" data-route-kind="Listening journey" data-route-why="'+E(why||sub.join(' · ')||title)+'"';
+    const previous=onRoute&&mood&&n?sequence.items[n-1]:null;
+    const pair=previous!=null?{i:previous}:!onRoute&&(collection?.pairs.get(i)||(chosen.shelf==='credits'?neighbouring?.pairs.get(i):null));
+    const crate=moodCrate(i);
+    const filing=onRoute&&mood&&crate?'<div class="sj-filing">'+link('m-'+t.vb+'~'+trackRef(t,i)+'~c-'+crate,crate+' ↗')+(finish?' · '+E(t.vb):'')+'</div>':'';
+    const proof=(pair?' data-route-from="'+pair.i+'"':'')+' data-route-to="'+i+'" data-route-kind="Listening journey" data-route-why="'+E(why||sub.join(' · ')||title)+'"';
     return '<li class="sj-row" data-sj-row="'+i+'"'+proof+'><div class="sj-line"><span class="sj-order">'+String(n+1).padStart(2,'0')+'</span>'+
-      X.cover(i,55)+'<div class="sj-tune">'+X.track(i)+X.artist(i)+'</div><div class="sj-why">'+E(why||sub.join(' · ')||t.al)+(pair?' '+X.jump('links',trackRef(DATA[pair.i],pair.i)+'~'+trackRef(t,i),'Compare ↗'):'')+'</div>'+
+      X.cover(i,55)+'<div class="sj-tune">'+X.track(i)+X.artist(i)+filing+'</div><div class="sj-why">'+E(why||sub.join(' · ')||t.al)+(pair?' '+X.jump('links',trackRef(DATA[pair.i],pair.i)+'~'+trackRef(t,i),'Compare ↗'):'')+'</div>'+
       '<div class="sj-act">'+X.play(i)+X.pick(i)+'</div><button class="sj-turn" type="button" aria-expanded="'+(chosen.branch===i)+'" data-sj-turn="'+i+'">Branch '+(chosen.branch===i?'−':'+')+'</button></div>'+
       (chosen.branch===i?choices(i):'')+'</li>';
   }
@@ -15774,10 +15790,13 @@ function wikiSounds(host,s,X){
       const r=runs.find(r=>r.crate===x.name);
       return nav(x.key,X.cover(r.items[0],46)+'<span>'+E(x.name)+'<small>'+fmt(x.ids.length)+' tracks</small></span><span aria-hidden="true">→</span>');
     }).join('')+'</nav></section>';
-    return heading('From your collection',title,'Pick a starting point. Play six tracks in order or branch off from any song.')+
+    const moodList='<section class="sj-start"><div class="sj-section"><h2>Start with a mood</h2>'+btn('surprise','Surprise me ↗')+btn('crates','Crates ↓')+btn('search','Find a sound ↓')+'</div><nav class="sj-cloud" aria-label="Mood journeys">'+lib.moods.map((x,n)=>{
+      const pick=lib.moodPicks.get(x.name);
+      return nav(x.key,'<span>'+E(x.name)+'</span><span>'+E(pick?.name||'Across genres')+'</span><small>'+fmt(x.ids.length)+' tracks <span aria-hidden="true">→</span></small>',null,'sj-mood sj-tone-'+n);
+    }).join('')+'</nav></section>';
+    return heading('From your collection',title,'Follow one feeling across genres, or change the mood in six records.')+moodList+
       '<nav class="sj-rail">'+yachtCard()+featured.slice(0,2).map(r=>feature(r.key,r.name,r.note,r.items,'Six tracks ↗')).join('')+'</nav>'+
-      allCrates+'<section class="sj-browse"><h2>Start with a mood</h2><div class="sj-cloud">'+[...map.values()].filter(x=>x.k==='m').map(x=>small(x)).join('')+'</div>'+
-      '<h2>Find a sound</h2><div class="sj-filters"><div>'+[['g','Genres'],['c','Crates'],['t','Tags'],['p','Playlists']].map(([k,l])=>btn('tab-'+k,l,chosen.tab===k)).join('')+'</div>'+
+      allCrates+'<section class="sj-browse"><h2>Find a sound</h2><div class="sj-filters"><div>'+[['g','Genres'],['c','Crates'],['t','Tags'],['p','Playlists']].map(([k,l])=>btn('tab-'+k,l,chosen.tab===k)).join('')+'</div>'+
       '<input type="search" aria-label="Find a sound" placeholder="Try deep house or Brazilian boogie" value="'+E(chosen.q)+'"></div><div class="sj-results"></div></section>'+
       '<h2>More listening journeys</h2>'+rail(featured.slice(2));
   }
@@ -15802,7 +15821,7 @@ function wikiSounds(host,s,X){
     const shelf=pools.find(o=>o.key===chosen.shelf)||pools[0];
     const msg=shelf.note;
     const more=neighbouring&&!pools.some(o=>o.key==='credits')?btn('shelf-credits','Find shared credits & songs',false):'';
-    return '<section class="sj-browse sj-catalogue"><h2>'+(yacht?'Explore all '+fmt(collection.total):'Inside and beyond '+E(group.name))+'</h2>'+
+    return '<section class="sj-browse sj-catalogue">'+(mood?refine():'')+'<h2>'+(yacht?'Explore all '+fmt(collection.total):'Inside and beyond '+E(group.name))+'</h2>'+
       '<nav class="sj-tabs" aria-label="Browse selections">'+pools.map(o=>btn('shelf-'+o.key,o.name+' · '+fmt(o.ids.length),o===shelf)).join('')+more+'</nav>'+
       '<div class="sj-filters"><p>'+E(msg)+'</p><input type="search" aria-label="Search these tracks" placeholder="'+(yacht?'Search tracks, artists or connections':'Search track, artist or album')+'" value="'+E(chosen.q)+'"></div>'+
       '<div class="sj-matches"></div></section>';
@@ -15818,7 +15837,7 @@ function wikiSounds(host,s,X){
       '<ol>'+showing.map((i,n)=>row(i,n,evidence(i))).join('')+'</ol>'+(remainder?btn('expand','Show '+Math.min(24,remainder)+' more'):'');
   }
   function refine(){
-    if(!root)return '';
+    if(!root||mood&&finish)return '';
     if(group.filters?.length&&(group.filters.length>1||filter.k!==(root.k==='m'?'c':'m'))){
       return '<div class="sj-split">'+[root,...filters].map(x=>link(x.key,'All '+x.name+' →')).join('')+'</div>';
     }
@@ -15828,9 +15847,31 @@ function wikiSounds(host,s,X){
     }
     const options=[...counts].sort((a,b)=>b[1]-a[1]);
     if(!options.length)return '';
-    return '<label class="sj-refine">Choose a '+(kind==='m'?'mood':'crate')+'<select data-sj-refine>'+
+    return '<label class="sj-refine">'+(mood?'Browse one crate':'Choose a '+(kind==='m'?'mood':'crate'))+'<select data-sj-refine>'+
       '<option value="">All · '+fmt(root.ids.length)+'</option>'+
       options.map(([x,n])=>'<option value="'+E(x.key)+'"'+(x===filter?' selected':'')+'>'+E(x.name)+' · '+fmt(n)+'</option>').join('')+'</select></label>';
+  }
+  function moodUrl(destination,deep){
+    const origin=moodSeed>=0?trackRef(DATA[moodSeed],moodSeed):'all';
+    return 'sounds~'+root.key+(destination||deep||moodSeed>=0?'~'+origin:'')+
+      (destination?'~to-'+destination:'')+(deep?'~rare':'');
+  }
+  function moodControls(){
+    const options=lib.moods.filter(x=>x!==root).map(x=>'<option value="'+E(x.name)+'"'+(x===finish?' selected':'')+'>'+E(x.name)+'</option>');
+    return '<div class="sj-directions"><label>Finish in <select data-sj-destination><option value="">Stay with '+E(root.name)+'</option>'+options.join('')+'</select></label>'+
+      btn('rare','Less played',rare)+'<span>'+(rare?
+        (moodSeed>=0?'Opener kept. ':'')+'One to five logged plays per new track.':'Limit new picks to one to five logged plays.')+'</span></div>';
+  }
+  function moodIntro(){
+    const {items,name,note}=sequence;
+    const via=finish&&DATA[items[2]]?.vb;
+    const steps=via?'<nav class="sj-steps" aria-label="Moods along the way">'+[root.name,via,finish.name].map((m,i)=>
+      nav('m-'+m,'<small>0'+(2*i+1)+' - 0'+(2*i+2)+'</small><span>'+E(m)+' ↗</span>',null,'sj-tone-'+moodOrder.indexOf(m))).join('')+'</nav>':'';
+    const prompt=finish&&!items.length?'Try a different mood or browse the tracks below.':via?'Two records in each mood, via '+via+'. Compare each pair to see what connects them.':
+      rare?'Follow the less played records in '+root.name+' across the collection.':
+      moodSeed>=0?'Keep your first record and follow its mood across genres.':'Listen for what stays the same as the genre changes. Branch from any record.';
+    return heading('Mood · '+fmt(root.ids.length)+' in '+root.name,title,prompt,items)+moodControls()+steps+
+      (name?'<div class="sj-caption"><small>Hand-picked journey</small><strong>'+E(name)+'</strong> '+E(note)+'</div>':'');
   }
   function journey(){
     if(group){
@@ -15838,7 +15879,8 @@ function wikiSounds(host,s,X){
       const omit=new Set(chosen.takes.slice(0,chosen.page).flatMap(o=>o.items));
       if(!chosen.takes[chosen.page]){
         const opener=group===root&&group.k==='c'&&!chosen.page&&seed<0?runs.find(r=>r.crate===group.name)?.items[0]:seed;
-        const take=soundSequence(lib,group,opener,chosen.page,omit);
+        const first=mood&&!finish&&!rare&&!chosen.page&&moodSeed<0&&lib.moodPicks.get(root.name);
+        const take=first|| (mood?moodSequence(lib,root,finish,moodSeed,chosen.page,omit,rare):soundSequence(lib,group,opener,chosen.page,omit));
         if(chosen.page&&(!take.items.length||take.items.every(i=>omit.has(i)))){
           chosen.page--;chosen.finished=true;
         }else chosen.takes.push(take);
@@ -15849,22 +15891,27 @@ function wikiSounds(host,s,X){
     const count=items.length;
     const note=run?run.note:count<2?'Explore this recording or follow one of its other sounds.':group!==root?'Every song here belongs to each selection. Open a full shelf below to widen the search.':group.k==='m'?'Keep the mood. Follow different artists across the shelves.':'Stay with '+group.name+' and hear how the feel changes from record to record.';
     const used=new Set((chosen.takes||[]).slice(0,chosen.page+1).flatMap(o=>o.items));
-    const canContinue=group&&(!chosen.finished||chosen.page+1<chosen.takes.length)&&group.ids.some(i=>!used.has(i)&&(!DATA[seed]||
+    const canContinue=count&&group&&(!chosen.finished||chosen.page+1<chosen.takes.length)&&group.ids.some(i=>!used.has(i)&&(!DATA[seed]||
       norm(primary(DATA[i]))!==norm(primary(DATA[seed]))&&normTitle(DATA[i].t)!==normTitle(DATA[seed].t)));
-    const next=canContinue?btn('next','Another selection →'):'';
+    const next=canContinue?btn('next',mood?'Another six →':'Another selection →'):'';
     const previous=chosen.page?btn('previous','← Previous'):'';
     const relatedRuns=run?(yachtRuns.some(o=>o.name===run.name)?runs.slice(0,3):runs.slice(3)):runs;
     const pick=group&&group===root&&root.k==='c'&&runs.find(r=>r.crate===root.name);
     const shortcut=pick?nav(pick.key,X.cover(pick.items[0],48)+'<span><small>Hand-picked journey</small><strong>'+E(pick.name)+'</strong> '+E(pick.note)+'</span><span>→</span>',null,'sj-editor'):'';
-    const discover=group?'<div class="sj-jump">'+btn('browse','Browse tracks & credits ↓')+btn('overlap','Explore overlaps ↓')+'</div>':'';
+    const discover=group&&!mood?'<div class="sj-jump">'+btn('browse','Browse tracks & credits ↓')+btn('overlap','Explore overlaps ↓')+'</div>':'';
     const others=run?relatedRuns.filter(r=>r!==run).sort((a,b)=>{
       const shared=r=>r.items.filter(i=>items.some(j=>[...byTrack[j]].some(x=>x.k==='g'&&byTrack[i].has(x)))).length;
       return shared(b)-shared(a);
     }).slice(0,3):[];
-    return heading((run?'Selected by hand':group.type+' · '+fmt(group.ids.length)+' available')+'  /  '+plural(count,'track'),title,note,items)+
-      shortcut+discover+actions(items,previous+next+refine())+'<ol class="sj-route">'+items.map((i,n)=>row(i,n,why[n])).join('')+'</ol>'+
-      (items.length?'<div class="sj-finish">Continue from '+link('from',DATA[items.at(-1)].t+' →',items.at(-1))+'</div>':'')+
-      (items.length?soundExits(lib,X,items,group?.ids||items):'')+
+    const last=items.at(-1);
+    const follow=mood&&items.length?'<div class="sj-finish">'+link('m-'+DATA[last].vb,'Keep going from '+DATA[last].t+' →',last)+
+      ' '+link('from','Change direction ↗',last)+'</div>':items.length?'<div class="sj-finish">Continue from '+link('from',DATA[last].t+' →',last)+'</div>':'';
+    const intro=mood?moodIntro():heading((run?'Selected by hand':group.type+' · '+fmt(group.ids.length)+' available')+'  /  '+plural(count,'track'),title,note,items);
+    const catalogLinks=mood?'<div class="sj-jump">'+btn('browse','Browse '+root.name+' ↓')+btn('overlap','Explore overlaps ↓')+(finish?link(finish.key,'Explore '+finish.name+' →'):'')+'</div>':'';
+    return intro+shortcut+discover+actions(items,previous+next+(mood?'':refine()))+
+      (mood&&(!count||chosen.finished&&chosen.page===chosen.takes.length-1)?'<p role="status">No further six available. Change the destination or explore this mood below.</p>':'')+
+      '<ol class="sj-route">'+items.map((i,n)=>row(i,n,why[n],true)).join('')+'</ol>'+follow+catalogLinks+
+      (items.length?soundExits(lib,X,items,finish?[...new Set([...group.ids,...items])]:group?.ids||items):'')+
       (run?'<h2>Another way in</h2>'+rail(others):bridges()+catalogue());
   }
   function draw(){
@@ -15879,6 +15926,9 @@ function wikiSounds(host,s,X){
     markPlaying();
   }
   host.onchange=e=>{
+    if(e.target.matches('[data-sj-destination]')){
+      go('browse',moodUrl(e.target.value,rare));return;
+    }
     if(!e.target.matches('[data-sj-refine]'))return;
     const val=e.target.value;
     const keep=DATA[seed]&&(!val||byTrack[seed]?.has(map.get(val)));
@@ -15908,6 +15958,20 @@ function wikiSounds(host,s,X){
     const button=e.target.closest('[data-sj]');
     if(!button)return;
     const action=button.dataset.sj;
+    if(action==='surprise'||action.startsWith('surprise-')){
+      const choose=xs=>xs[Math.floor(Math.random()*xs.length)];
+      // Choose once and keep both ends in the URL so Back reopens this journey.
+      const i=action==='surprise'?choose(lib.moods.flatMap(x=>x.ids).filter(j=>isSp(DATA[j])&&moodCrate(j))):Number(action.slice(9));
+      const source=map.get('m-'+DATA[i]?.vb);
+      const end=choose(lib.moods.filter(x=>x!==source&&x!==finish));
+      if(source&&end)go('browse',route(source.key,i)+'~to-'+end.name);
+      return;
+    }
+    if(action==='rare'){go('browse',moodUrl(finish?.name,!rare));return}
+    if(action==='crates'||action==='search'){
+      const target=$(action==='crates'?'.sj-main':'.sj-filters input',host);
+      target.tabIndex=action==='crates'?-1:0;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});return;
+    }
     if(action==='browse'||action==='overlap'){
       const target=$(action==='browse'?'.sj-catalogue':'.sj-cross',host)||$('.sj-catalogue',host);
       target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});return;
@@ -15926,6 +15990,10 @@ function wikiSounds(host,s,X){
     chosen.branch=null;
     draw();
     const replacement=$('[data-sj="'+action+'"]',host);
+    if(mood&&['next','previous'].includes(action)){
+      const head=$('.sj-head',host);
+      head.scrollIntoView({block:'start'});replacement?.focus({preventScroll:true});return;
+    }
     if(replacement){roomBody.scrollTop+=replacement.getBoundingClientRect().top-offset;replacement.focus({preventScroll:true})}
   };
   draw();
@@ -16623,6 +16691,331 @@ const worldRuns = [
       "Switch to the straight kick on Tutti Frutti. Listen for the bass moving between those four beats.",
       "Wait for the saxophone on Pacific State. See if you can still hear the birds behind it.",
       "Pick one pulse at the start of Star Guitar. Keep it going as the chords wash over the drums and fall away."
+    ]
+  }
+];
+
+/* A listener can keep one mood or choose two endpoints. Every step stays
+   in its filed mood. Audio readings only rank records and possible detours. */
+const moodOrder=['Ambient','Deep & Mellow','Chill','Soulful','Dark & Moody',
+  'Instrumental Journey','Groover','Feel Good','Sunshine','Peak Time'];
+
+function moodCrate(i){
+  return (DATA[i].c||[]).find(c=>c&&!/^uncategori[zs]ed$/i.test(c));
+}
+function moodRare(i){return DATA[i].pc>0&&DATA[i].pc<=5}
+
+// Pick a third mood near the middle of the two filed groups. Use measured
+// values only and let an actual song-to-song connection decide between ties.
+function moodDetours(lib,from,to){
+  if(!lib.centres){
+    lib.centres=new Map();
+    for(const group of lib.moods){
+      const centre=['e','d','v'].map(key=>{
+        let n=0,sum=0;
+        for(const i of group.ids){
+          const v=DATA[i][key];
+          if(v>0&&v<=1){n++;sum+=v}
+        }
+        return n?sum/n:null;
+      });
+      lib.centres.set(group,centre);
+    }
+  }
+  const a=lib.centres.get(from),b=lib.centres.get(to);
+  function gap(group){
+    const c=lib.centres.get(group);
+    return c.reduce((sum,v,k)=>sum+(v==null||a[k]==null||b[k]==null ? .25 : (v-(a[k]+b[k])/2)**2),0);
+  }
+  return lib.moods.filter(x=>x!==from&&x!==to).sort((x,y)=>gap(x)-gap(y)).slice(0,3);
+}
+
+function moodSequence(lib,from,to,seed,offset,omit,rare){
+  const model=wikiSelector(),rec=model.records;
+  const blocked=new Set([...omit].map(i=>rec[i].song));
+  const pools=new Map();
+  function pool(group){
+    if(!pools.has(group))pools.set(group,group.ids.filter(i=>isSp(DATA[i])&&moodCrate(i)&&
+      (!rare||moodRare(i))&&!blocked.has(rec[i].song)));
+    return pools.get(group);
+  }
+  const openers=pool(from);
+  const anchor=lib.moodPicks.get(from.name)?.items[0];
+  const start=from.ids.includes(seed)?seed:!offset&&openers.includes(anchor)?anchor:
+    openers.slice().sort((a,b)=>(DATA[b].pc||0)-(DATA[a].pc||0)||a-b)[0];
+  const empty={items:[],why:[]};
+  if(start==null)return empty;
+  const bpm=t=>(t.tq?'~':'')+Math.round(t.tp);
+  const moods=to?moodDetours(lib,from,to):[from];
+  // Retain a few alternatives so the strongest first match does not force
+  // the next four songs back into one genre. All notes refer to this pair.
+  let paths=[{items:[start],why:[from.ids.includes(seed)?'Your starting record':'Start with '+primary(DATA[start])+'.'],
+    score:0,cues:[],via:from}];
+  for(let n=1;n<6;n++){
+    const next=[];
+    for(const path of paths){
+      const prev=path.items.at(-1),a=DATA[prev],links=model.links(prev);
+      const leads=new Set(path.items.map(j=>rec[j].lead)),titles=new Set(path.items.map(j=>normTitle(DATA[j].t)));
+      const crates=new Set(path.items.map(moodCrate));
+      const left=[...lib.byTrack[prev]].filter(x=>x.k==='g'||x.k==='t'&&x.ids.length<=1200||
+        x.k==='p'&&x.ids.length<=500&&!/ \d{4}$/.test(x.name)).sort((x,y)=>x.ids.length-y.ids.length);
+      for(const group of n===2?moods:[n===1?from:n>=4&&to?to:path.via]){
+        const shortlist=[];
+        for(const i of pool(group)){
+          const b=DATA[i],crate=moodCrate(i);
+          if(leads.has(rec[i].lead)||titles.has(normTitle(b.t)))continue;
+          const credit=links.get(i);
+          let why='',cue='',weight=0;
+          if(credit&&(credit.kind==='song'||credit.kind==='person'&&credit.weight>=2.5)){
+            cue='credit-'+credit.label;why=credit.label+' · '+credit.note;weight=14;
+          }
+          for(const x of left){
+            if(!lib.byTrack[i].has(x))continue;
+            const w=(x.k==='p'?8:x.k==='g'?7:5)+Math.max(0,4-Math.log2(x.ids.length)/3);
+            if(w>weight){
+              cue=x.key;weight=w;
+              why=(x.k==='p'?'Together on ':x.k==='t'?'Both tagged ':'Shared genre · ')+x.name;
+            }
+          }
+          const gap=a.tp&&b.tp?Math.min(Math.abs(a.tp-b.tp),Math.abs(a.tp*2-b.tp),Math.abs(b.tp*2-a.tp)):Infinity;
+          const pace=gap<=4?4-gap*.7:0;
+          if(!weight&&pace){
+            cue='pulse';why=bpm(a)+' → '+bpm(b)+' BPM';weight=4;
+          }
+          if(!why)why=(a.vb===b.vb?'Stay with '+b.vb:'Change to '+b.vb)+' · '+(moodCrate(prev)||primary(a))+' → '+crate;
+          const fresh=crates.has(crate)?(crate===moodCrate(prev)?-6:0):10;
+          const value=fresh+weight+pace+model.sound(prev,i)*3-(cue&&path.cues.includes(cue)?6:0);
+          if(shortlist.length===4&&value<=shortlist[3].value)continue;
+          shortlist.push({i,value,cue,why});
+          shortlist.sort((x,y)=>y.value-x.value||x.i-y.i);
+          if(shortlist.length>4)shortlist.pop();
+        }
+        for(const hit of shortlist)next.push({items:[...path.items,hit.i],why:[...path.why,hit.why],
+          score:path.score+hit.value,cues:[...path.cues,hit.cue],via:n===2?group:path.via});
+      }
+    }
+    if(!next.length)return empty;
+    paths=next.sort((a,b)=>b.score-a.score).slice(0,4);
+  }
+  const {items,why}=paths[0];
+  return {items,why};
+}
+
+const quietMoods = [
+  {
+    mood: "Chill",
+    name: "One foot at 76",
+    note: "Three records at 76 BPM, then three at double that. See if you can tap one foot at the same speed all the way through.",
+    ids: [
+      "1QJb6LWvPXZpTMiqqODqkH",  // Outkast - Prototype
+      "5Rzj4vDfzm9bSRvSeyVZLu",  // Moonchild - The Truth
+      "10dWsr8B8bSJQ1OxUnbIdd",  // Amy Winehouse - I Heard Love Is Blind
+      "7qfSkO0GkVFPvLzM32ySZN",  // Seu Jorge - Cuidar De Mim
+      "7IGfr0XQDeMH1ujzjd4km4",  // Gus Levy - No Vento Que For
+      "29QmoL1eeQrs6MEfKImfBV"   // Lianne La Havas - Weird Fishes
+    ],
+    why: [
+      "Set your foot by the drums on Prototype. Let that slippery bassline go its own way.",
+      "Keep the same tap under Moonchild. Listen to how softly the voice comes in after André’s falsetto.",
+      "Amy Winehouse packs a whole conversation into that pace. Catch where she slips an extra word in.",
+      "Seu Jorge comes in at 152 BPM. Try tapping every other beat under his low voice.",
+      "Stay with the slower count on No Vento Que For. Pick out the little guitar strokes in between.",
+      "Keep following the guitar as Lianne La Havas comes in. Can you hold that first slow pulse through the big finish?"
+    ]
+  },
+  {
+    mood: "Deep & Mellow",
+    name: "Through the looking glass",
+    note: "Every title shares a word with the next. Follow the sound of glass all the way to Groove Armada’s blue skies.",
+    ids: [
+      "6WLLFJs8xvzfUnkIpgGaZ0",  // Mount Kimbie - Sketch On Glass
+      "4ksIh1HrWcU4sQZeH9SOLs",  // Yazmin Lacey - Sea Glass
+      "0uOeAmfdyaekD2RIGwCDwq",  // Radiohead - Glass Eyes
+      "0836NZwDmMNJ5upXwt41ji",  // Erykah Badu - Green Eyes
+      "0aWMVrwxPNYkKmFthzmpRi",  // Miles Davis - Blue in Green
+      "4K0QpmPPibcLNYKy7cyO3Z"   // Groove Armada - Inside My Mind (Blue Skies)
+    ],
+    why: [
+      "Start with the tiny clicks on Sketch on Glass. Try following just the highest sound above the bass.",
+      "On Sea Glass, listen for the consonants at the ends of Yazmin Lacey’s lines. They make a little rhythm too.",
+      "One last piece of glass. Hear how the piano leaves room for Thom Yorke before the strings close in.",
+      "Trade Glass Eyes for Green Eyes. Wait for the crackle to clear and count how many times Badu changes the feel of the song.",
+      "Keep the green. Listen to the way Miles ends a trumpet phrase and Bill Evans fills the pause at the piano.",
+      "Take the blue into Blue Skies. Hear how much longer Groove Armada leave you with the same few chords."
+    ]
+  },
+  {
+    mood: "Ambient",
+    name: "The left hand stays",
+    note: "Bill Evans keeps two chords going with his left hand. Listen for what takes over that job on the way to Dawn Chorus.",
+    ids: [
+      "58yFroDNbzHpYzvicaC0de",  // Bill Evans - Peace Piece
+      "6WY4wvlmgccWapnIg14Vy0",  // Ryuichi Sakamoto - Merry Christmas Mr. Lawrence
+      "40UlFC0dIxv7lAEJaPZLnm",  // Air - Alone in Kyoto
+      "1TGuyQNNfgpntIQro7w8D1",  // Sessa - Sereia Sentimental
+      "0dcKsPZVWa64MvnoCes49q",  // The National - Light Years
+      "0F4EoaMJmWNz8vS8tKgsqY"   // Thom Yorke - Dawn Chorus
+    ],
+    why: [
+      "Learn the low pattern in the first few seconds of Peace Piece. See how far the high notes wander from it.",
+      "Stay at the piano with Sakamoto. Listen to the same little figure come round again as the strings swell.",
+      "Air pass the job to a plucked guitar. Listen for the soft sounds that drift in and out behind it.",
+      "Keep the guitar in your ear on Sereia Sentimental. Sessa sings so close to it that the two seem to breathe together.",
+      "The piano comes back on Light Years. Follow its high notes while Matt Berninger sings way down below.",
+      "Let the synth chords take the last turn. How many changes go by in the gaps between Thom Yorke’s half-spoken lines?"
+    ]
+  }
+];
+
+const warmMoods = [
+  {
+    mood: "Soulful",
+    name: "Singing in the gaps",
+    note: "A bassline, a backing voice and a little space. From Vulfpeck to D’Angelo.",
+    ids: [
+      "48wH8bAxvBJO2l14GmNLz7",
+      "3msQ1AerRdSbjrBk3F4W0q",
+      "65S33FV9zzoHzcoVUXN9XV",
+      "0P7szB5Hh34ZdhW14gc1nd",
+      "1HibhNhwk2tljwC4BGGLXV",
+      "4DZkvvxTPat7he9R9Tqpw6"
+    ],
+    why: [
+      "Start with the gaps the singer leaves for the bass to answer on Wait for the Moment.",
+      "On Mad Sounds, wait for the wordless backing voices to take that answering part.",
+      "Sonia Ferguson leaves the harmonies hanging over the short offbeat chords.",
+      "The Tip Mix of The World Is Yours turns the chorus into a question and answer.",
+      "Michael Jackson slides from note to note where Nas was landing each syllable.",
+      "Follow the bass again. D’Angelo sings across its bounce on When We Get By."
+    ]
+  },
+  {
+    mood: "Sunshine",
+    name: "Who gets the last word?",
+    note: "Six records that invite an answer, from Seu Jorge to Pata Pata.",
+    ids: [
+      "4Fvhx4ZlEQiSgD68t1V8Dg",
+      "3YXlTtlYDXI2SyofNm1ccg",
+      "4iaaEAAyCWrQdYT5tRnyDb",
+      "1RyZgkIghj1eL2U1zlYOoE",
+      "5rOSnlIF9FAsDiMsXdq3io",
+      "6tR8N0wgzIoKaI7fmh0J0O"
+    ],
+    why: [
+      "Pick up the rhythm of Seu Jorge’s words on A Doida before you follow the drums.",
+      "Keep that quick phrasing in mind and hear how Rakim fits a whole run of rhymes around the bass.",
+      "SAULT stretch the word Free across the beat. Hear the space open up around it.",
+      "Cameo snap the words short again. Listen for the whistle cutting through the beat.",
+      "Take the words away and see how quickly you can sing back the piano part on Strandbar.",
+      "Let the piano give way to the voices. Try answering Miriam Makeba on the second round."
+    ]
+  },
+  {
+    mood: "Feel Good",
+    name: "Let the horns answer",
+    note: "A brass band, two hip hop records and a detour through Memphis soul.",
+    ids: [
+      "6A3YoryQFvvO9ZItL85825",
+      "78ruRvasI4AEA3ibWwcV1v",
+      "2kXW9JriUNpNJfpBpYzqMM",
+      "5YpZh8wfS4moRBk0ijNcXr",
+      "5JNfpFuU4ew1kq1oEc9OaX",
+      "4oAYFNmplIBRhm4QBMaNF5"
+    ],
+    why: [
+      "Try following the lowest horn in Hypnotic Brass Ensemble. It does the work of a bass guitar.",
+      "Fela gives the horns a long stretch together before the singing starts on Water No Get Enemy.",
+      "The Avalanches squeeze that big brass sound into short bursts around a child’s voice.",
+      "Listen to the brass on Harder Than You Think. Try humming that rising line under Chuck D.",
+      "Sam & Dave give the horns a different job. They punch out replies to the two singers.",
+      "Now let the voices drop out. Follow the long horn lines over the quick percussion on Uman."
+    ]
+  }
+];
+
+const nightMoods = [
+  {
+    "mood": "Peak Time",
+    "name": "Four to the floor and back",
+    "note": "Róisín Murphy leaves space for a reply. By the time Seun Kuti gets there, a whole horn section wants in.",
+    "ids": [
+      "4n1r2JcNdqnrko0hJ4hRxs",
+      "4PyhlL1vrSvPlhYLdphszr",
+      "7htuX4mIrg5njoVXm1QSkU",
+      "5yR9u8QiOt8hJaddv32oo7",
+      "3yNrLh0lfazYZWNM2QOAta",
+      "5gC2aJwuSzGe3IJVlk9r2O"
+    ],
+    "why": [
+      "Tap a steady four under Can’t Replicate. Listen for the little phrases Murphy drops into the gaps.",
+      "Keep tapping at 120. On Big Fun the bright keyboard stabs sound like a second singer answering the first.",
+      "Try singing the replies on The Love I Lost. The backing voices hold the tune while the lead breaks loose.",
+      "Chaka Khan gets called by name before she sings a note. Wait for the harmonica to join in.",
+      "Trade that one high, bending line for the short brass replies on Struggle Sounds. Count the beats they leave empty.",
+      "Now try answering the same sliver of voice each time Midland brings it back on Final Credits."
+    ]
+  },
+  {
+    "mood": "Groover",
+    "name": "Same bass, different story",
+    "note": "Sing Marcia Aitken over Uptown Top Ranking, then see how far that easy swing takes you into funk and hip hop.",
+    "ids": [
+      "2Bh2lDeuQfRTOsmvKRfgyQ",
+      "34zWZOSpU2V1ab0PiZCcv4",
+      "1DrlLvlYd1FIjNavRm6NdX",
+      "7f1KEQeZhfiigX131qdQbU",
+      "5dnAki4SIAcedhAPdF5l2h",
+      "7B9iurDPr191E4qLHWpRio"
+    ],
+    "why": [
+      "Learn the bassline under I’m Still In Love With You. It’s the bit you’ll need on the next record.",
+      "There it is again. Try fitting Aitken’s long notes around the quick exchanges between Althea and Donna.",
+      "Keep the two voices in mind for Back Pocket. Listen for the high answer tucked behind the lead.",
+      "Move from the clipped singing to the drums on Fall in Love. Try clapping exactly where the snare lands.",
+      "Keep clapping as Anderson .Paak slips from singing into speech. Which syllables fall just behind your hands?",
+      "Leave the clap out on Sharpness. Listen for the little gasps of silence that punctuate Jamie Woon’s lines."
+    ]
+  },
+  {
+    "mood": "Instrumental Journey",
+    "name": "From a strut to a choir",
+    "note": "The Meters leave a hole in the riff. Six records take us from that tiny pause to the massed voices on Truth.",
+    "ids": [
+      "7b8s4Z0abQQ4x4jpct4GjR",
+      "14CChaI2DSw9BrqzU0yCLV",
+      "6Pr8fOfppj8C6qpkAYDDzE",
+      "6XH2zDNsbwv8rJhJJjA4gk",
+      "7ax7TxFmL5cbfzeVnf2XVl",
+      "6yV07yVfbB7Gb15o2MqG8q"
+    ],
+    "why": [
+      "Play air drums on Cissy Strut. Wait for the guitar to stop, then try to catch the drum fill in the gap.",
+      "Count Cissy Strut at 88 beats a minute. You can walk straight into Abstract Orchestra’s Dilla Mix 1 at that pace.",
+      "Carry the swing of the orchestra into Manhã. Follow the keys as they slip in and out of the bassline.",
+      "Switch to the guitar on Feel Good. Try humming just the last few notes of each phrase.",
+      "The pace changes by less than a beat a minute. Stay with the circling piano as the strings rise and Tellier finally sings.",
+      "One voice becomes a choir. Pick one tune near the start of Truth and see if you can still hear it at full tilt."
+    ]
+  },
+  {
+    "mood": "Dark & Moody",
+    "name": "The piano after midnight",
+    "note": "The War On Drugs let a song dissolve. A piano keeps reappearing, from GoGo Penguin to Flying Lotus.",
+    "ids": [
+      "45D0ixQWzXQOoU1S9aSnKk",
+      "1IAWF67C8zGDTMoLUTBv6H",
+      "5rIhBK9aaVMck0W2YtOwci",
+      "6dFn6my1sHK2bcf23GlHwM",
+      "6CTG85NJI1Wm60pxTSRNwL",
+      "1ITiNlJMP9gFLcKJgqG8EV"
+    ],
+    "why": [
+      "Stay for the long ending of Under The Pressure. Try to keep the pulse going as the band disappears.",
+      "All Res picks up almost the same tempo. Follow the piano pattern while the drummer pulls against it.",
+      "Take the piano into Decks Dark. Listen for the moment the voices behind Thom Yorke start to crowd him.",
+      "Let the choir give way to the strings at the start of 2009. Wait for the piano to clear a space for Mac Miller.",
+      "Catch the piano again under Kendrick Lamar. When the words stop on Never Catch Me, follow the bass instead.",
+      "Come down from that flurry of notes with Soldier. Hear how much room Erykah Badu leaves between lines."
     ]
   }
 ];

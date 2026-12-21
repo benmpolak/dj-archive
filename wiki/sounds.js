@@ -33,7 +33,13 @@ function soundLibrary(){
     shelves.splice(1,0,{key:'chilled',name:soundChilled,note:'Every matching track on your playlist, newest additions first. Different releases of the same song appear once when they share an archive entry.',
       ids:chilled.ids.slice().sort((a,b)=>String(months[DATA[b].sid]).localeCompare(String(months[DATA[a].sid]))||b-a)});
   }
-  return {map,byTrack,runs,shelves};
+  const moods=moodOrder.map(name=>map.get('m-'+name)).filter(Boolean);
+  const moodPicks=new Map();
+  for(const r of [...quietMoods,...warmMoods,...nightMoods]){
+    const items=fromIds(r.ids),mood=map.get('m-'+r.mood);
+    if(items.length===6&&items.every(i=>byTrack[i].has(mood)))moodPicks.set(r.mood,{...r,items});
+  }
+  return {map,byTrack,runs,shelves,moods,moodPicks};
 }
 
 // Make a six-song route inside one filing. Prefer a new genre within a mood
@@ -94,13 +100,17 @@ function wikiSounds(host,s,X){
   const filter=filters.at(-1);
   const overlap=root&&filter?root.ids.filter(i=>filters.every(f=>byTrack[i].has(f))):[];
   const group=overlap.length?{...root,filters,name:[root,...filters].map(x=>x.name).join(' · '),ids:overlap}:root;
+  const mood=root&&group===root&&root.k==='m'&&lib.moods.includes(root);
+  const finish=mood&&lib.moods.find(x=>x!==root&&narrow.includes('to-'+x.name));
+  const rare=mood&&narrow.includes('rare');
+  const moodSeed=mood&&root.ids.includes(seed)?seed:-1;
   const from=key==='from'&&!!DATA[seed], directory=!yacht&&!group&&!run&&!from;
   const collection=yacht?yachtCollection(lib):null;
   const chosen=s.sounds||(s.sounds={shelf:'all',q:'',tab:'g',page:0,limit:24,more:30});
   const neighbouring=group?soundNeighbourhood(lib,group):null;
   if(neighbouring&&chosen.shelf==='credits')neighbouring.credits();
   const pools=neighbouring?.shelves||shelves;
-  const title=yacht?'Yacht Rock':run?.name||group?.name||(from?DATA[seed].t:'Mood & genre journeys');
+  const title=finish?root.name+' → '+finish.name:yacht?'Yacht Rock':run?.name||group?.name||(from?DATA[seed].t:'Mood & genre journeys');
   s.directory={label:title,q:'',limit:chosen.limit};
   const route=(key,i)=>'sounds'+(key?'~'+key:'')+(DATA[i]?'~'+trackRef(DATA[i],i):'');
   const link=(key,label,i)=>X.jump('browse',route(key,i),label);
@@ -119,17 +129,23 @@ function wikiSounds(host,s,X){
   }
   function choices(i){
     const g=related(i);
+    const ownMood=[...(byTrack[i]||[])].find(x=>x.k==='m');
+    const start=ownMood?'<div>'+(ownMood===root||filters.includes(ownMood)?link(ownMood.key,'Follow '+ownMood.name+' from here →',i):'')+
+      btn('surprise-'+i,'Surprise me from here ↗')+'</div>':'';
     const section=(kind,types)=>g.some(x=>types.includes(x.k))?'<div><small>'+kind+'</small>'+g.filter(x=>types.includes(x.k)).map(x=>small(x,i)).join('')+'</div>':'';
-    return '<div class="sj-turns">'+section('Stay with the mood','m')+section('Follow a genre','g')+section('From your shelves','ct')+section('Your playlists','p')+
+    return '<div class="sj-turns">'+start+section('Stay with the mood','m')+section('Follow a genre','g')+section('From your shelves','ct')+section('Your playlists','p')+
       '<div>'+X.link('surf',i,'Follow the music')+X.link('links',i,'Connections')+wikiTrailLink(i,X,'Record trail')+X.record(i)+'</div>'+soundExits(lib,X,[i],[i])+'</div>';
   }
-  function row(i,n,why=''){
+  function row(i,n,why='',onRoute=false){
     const t=DATA[i];
     const sub=[t.vb,(t.g||'').split(',')[0].trim(),t.tp?(t.tq?'~':'')+Math.round(t.tp)+' BPM':''].filter(Boolean);
-    const pair=collection?.pairs.get(i)||(chosen.shelf==='credits'?neighbouring?.pairs.get(i):null);
-    const proof=' data-route-to="'+i+'" data-route-kind="Listening journey" data-route-why="'+E(why||sub.join(' · ')||title)+'"';
+    const previous=onRoute&&mood&&n?sequence.items[n-1]:null;
+    const pair=previous!=null?{i:previous}:!onRoute&&(collection?.pairs.get(i)||(chosen.shelf==='credits'?neighbouring?.pairs.get(i):null));
+    const crate=moodCrate(i);
+    const filing=onRoute&&mood&&crate?'<div class="sj-filing">'+link('m-'+t.vb+'~'+trackRef(t,i)+'~c-'+crate,crate+' ↗')+(finish?' · '+E(t.vb):'')+'</div>':'';
+    const proof=(pair?' data-route-from="'+pair.i+'"':'')+' data-route-to="'+i+'" data-route-kind="Listening journey" data-route-why="'+E(why||sub.join(' · ')||title)+'"';
     return '<li class="sj-row" data-sj-row="'+i+'"'+proof+'><div class="sj-line"><span class="sj-order">'+String(n+1).padStart(2,'0')+'</span>'+
-      X.cover(i,55)+'<div class="sj-tune">'+X.track(i)+X.artist(i)+'</div><div class="sj-why">'+E(why||sub.join(' · ')||t.al)+(pair?' '+X.jump('links',trackRef(DATA[pair.i],pair.i)+'~'+trackRef(t,i),'Compare ↗'):'')+'</div>'+
+      X.cover(i,55)+'<div class="sj-tune">'+X.track(i)+X.artist(i)+filing+'</div><div class="sj-why">'+E(why||sub.join(' · ')||t.al)+(pair?' '+X.jump('links',trackRef(DATA[pair.i],pair.i)+'~'+trackRef(t,i),'Compare ↗'):'')+'</div>'+
       '<div class="sj-act">'+X.play(i)+X.pick(i)+'</div><button class="sj-turn" type="button" aria-expanded="'+(chosen.branch===i)+'" data-sj-turn="'+i+'">Branch '+(chosen.branch===i?'−':'+')+'</button></div>'+
       (chosen.branch===i?choices(i):'')+'</li>';
   }
@@ -148,10 +164,13 @@ function wikiSounds(host,s,X){
       const r=runs.find(r=>r.crate===x.name);
       return nav(x.key,X.cover(r.items[0],46)+'<span>'+E(x.name)+'<small>'+fmt(x.ids.length)+' tracks</small></span><span aria-hidden="true">→</span>');
     }).join('')+'</nav></section>';
-    return heading('From your collection',title,'Pick a starting point. Play six tracks in order or branch off from any song.')+
+    const moodList='<section class="sj-start"><div class="sj-section"><h2>Start with a mood</h2>'+btn('surprise','Surprise me ↗')+btn('crates','Crates ↓')+btn('search','Find a sound ↓')+'</div><nav class="sj-cloud" aria-label="Mood journeys">'+lib.moods.map((x,n)=>{
+      const pick=lib.moodPicks.get(x.name);
+      return nav(x.key,'<span>'+E(x.name)+'</span><span>'+E(pick?.name||'Across genres')+'</span><small>'+fmt(x.ids.length)+' tracks <span aria-hidden="true">→</span></small>',null,'sj-mood sj-tone-'+n);
+    }).join('')+'</nav></section>';
+    return heading('From your collection',title,'Follow one feeling across genres, or change the mood in six records.')+moodList+
       '<nav class="sj-rail">'+yachtCard()+featured.slice(0,2).map(r=>feature(r.key,r.name,r.note,r.items,'Six tracks ↗')).join('')+'</nav>'+
-      allCrates+'<section class="sj-browse"><h2>Start with a mood</h2><div class="sj-cloud">'+[...map.values()].filter(x=>x.k==='m').map(x=>small(x)).join('')+'</div>'+
-      '<h2>Find a sound</h2><div class="sj-filters"><div>'+[['g','Genres'],['c','Crates'],['t','Tags'],['p','Playlists']].map(([k,l])=>btn('tab-'+k,l,chosen.tab===k)).join('')+'</div>'+
+      allCrates+'<section class="sj-browse"><h2>Find a sound</h2><div class="sj-filters"><div>'+[['g','Genres'],['c','Crates'],['t','Tags'],['p','Playlists']].map(([k,l])=>btn('tab-'+k,l,chosen.tab===k)).join('')+'</div>'+
       '<input type="search" aria-label="Find a sound" placeholder="Try deep house or Brazilian boogie" value="'+E(chosen.q)+'"></div><div class="sj-results"></div></section>'+
       '<h2>More listening journeys</h2>'+rail(featured.slice(2));
   }
@@ -176,7 +195,7 @@ function wikiSounds(host,s,X){
     const shelf=pools.find(o=>o.key===chosen.shelf)||pools[0];
     const msg=shelf.note;
     const more=neighbouring&&!pools.some(o=>o.key==='credits')?btn('shelf-credits','Find shared credits & songs',false):'';
-    return '<section class="sj-browse sj-catalogue"><h2>'+(yacht?'Explore all '+fmt(collection.total):'Inside and beyond '+E(group.name))+'</h2>'+
+    return '<section class="sj-browse sj-catalogue">'+(mood?refine():'')+'<h2>'+(yacht?'Explore all '+fmt(collection.total):'Inside and beyond '+E(group.name))+'</h2>'+
       '<nav class="sj-tabs" aria-label="Browse selections">'+pools.map(o=>btn('shelf-'+o.key,o.name+' · '+fmt(o.ids.length),o===shelf)).join('')+more+'</nav>'+
       '<div class="sj-filters"><p>'+E(msg)+'</p><input type="search" aria-label="Search these tracks" placeholder="'+(yacht?'Search tracks, artists or connections':'Search track, artist or album')+'" value="'+E(chosen.q)+'"></div>'+
       '<div class="sj-matches"></div></section>';
@@ -192,7 +211,7 @@ function wikiSounds(host,s,X){
       '<ol>'+showing.map((i,n)=>row(i,n,evidence(i))).join('')+'</ol>'+(remainder?btn('expand','Show '+Math.min(24,remainder)+' more'):'');
   }
   function refine(){
-    if(!root)return '';
+    if(!root||mood&&finish)return '';
     if(group.filters?.length&&(group.filters.length>1||filter.k!==(root.k==='m'?'c':'m'))){
       return '<div class="sj-split">'+[root,...filters].map(x=>link(x.key,'All '+x.name+' →')).join('')+'</div>';
     }
@@ -202,9 +221,31 @@ function wikiSounds(host,s,X){
     }
     const options=[...counts].sort((a,b)=>b[1]-a[1]);
     if(!options.length)return '';
-    return '<label class="sj-refine">Choose a '+(kind==='m'?'mood':'crate')+'<select data-sj-refine>'+
+    return '<label class="sj-refine">'+(mood?'Browse one crate':'Choose a '+(kind==='m'?'mood':'crate'))+'<select data-sj-refine>'+
       '<option value="">All · '+fmt(root.ids.length)+'</option>'+
       options.map(([x,n])=>'<option value="'+E(x.key)+'"'+(x===filter?' selected':'')+'>'+E(x.name)+' · '+fmt(n)+'</option>').join('')+'</select></label>';
+  }
+  function moodUrl(destination,deep){
+    const origin=moodSeed>=0?trackRef(DATA[moodSeed],moodSeed):'all';
+    return 'sounds~'+root.key+(destination||deep||moodSeed>=0?'~'+origin:'')+
+      (destination?'~to-'+destination:'')+(deep?'~rare':'');
+  }
+  function moodControls(){
+    const options=lib.moods.filter(x=>x!==root).map(x=>'<option value="'+E(x.name)+'"'+(x===finish?' selected':'')+'>'+E(x.name)+'</option>');
+    return '<div class="sj-directions"><label>Finish in <select data-sj-destination><option value="">Stay with '+E(root.name)+'</option>'+options.join('')+'</select></label>'+
+      btn('rare','Less played',rare)+'<span>'+(rare?
+        (moodSeed>=0?'Opener kept. ':'')+'One to five logged plays per new track.':'Limit new picks to one to five logged plays.')+'</span></div>';
+  }
+  function moodIntro(){
+    const {items,name,note}=sequence;
+    const via=finish&&DATA[items[2]]?.vb;
+    const steps=via?'<nav class="sj-steps" aria-label="Moods along the way">'+[root.name,via,finish.name].map((m,i)=>
+      nav('m-'+m,'<small>0'+(2*i+1)+' - 0'+(2*i+2)+'</small><span>'+E(m)+' ↗</span>',null,'sj-tone-'+moodOrder.indexOf(m))).join('')+'</nav>':'';
+    const prompt=finish&&!items.length?'Try a different mood or browse the tracks below.':via?'Two records in each mood, via '+via+'. Compare each pair to see what connects them.':
+      rare?'Follow the less played records in '+root.name+' across the collection.':
+      moodSeed>=0?'Keep your first record and follow its mood across genres.':'Listen for what stays the same as the genre changes. Branch from any record.';
+    return heading('Mood · '+fmt(root.ids.length)+' in '+root.name,title,prompt,items)+moodControls()+steps+
+      (name?'<div class="sj-caption"><small>Hand-picked journey</small><strong>'+E(name)+'</strong> '+E(note)+'</div>':'');
   }
   function journey(){
     if(group){
@@ -212,7 +253,8 @@ function wikiSounds(host,s,X){
       const omit=new Set(chosen.takes.slice(0,chosen.page).flatMap(o=>o.items));
       if(!chosen.takes[chosen.page]){
         const opener=group===root&&group.k==='c'&&!chosen.page&&seed<0?runs.find(r=>r.crate===group.name)?.items[0]:seed;
-        const take=soundSequence(lib,group,opener,chosen.page,omit);
+        const first=mood&&!finish&&!rare&&!chosen.page&&moodSeed<0&&lib.moodPicks.get(root.name);
+        const take=first|| (mood?moodSequence(lib,root,finish,moodSeed,chosen.page,omit,rare):soundSequence(lib,group,opener,chosen.page,omit));
         if(chosen.page&&(!take.items.length||take.items.every(i=>omit.has(i)))){
           chosen.page--;chosen.finished=true;
         }else chosen.takes.push(take);
@@ -223,22 +265,27 @@ function wikiSounds(host,s,X){
     const count=items.length;
     const note=run?run.note:count<2?'Explore this recording or follow one of its other sounds.':group!==root?'Every song here belongs to each selection. Open a full shelf below to widen the search.':group.k==='m'?'Keep the mood. Follow different artists across the shelves.':'Stay with '+group.name+' and hear how the feel changes from record to record.';
     const used=new Set((chosen.takes||[]).slice(0,chosen.page+1).flatMap(o=>o.items));
-    const canContinue=group&&(!chosen.finished||chosen.page+1<chosen.takes.length)&&group.ids.some(i=>!used.has(i)&&(!DATA[seed]||
+    const canContinue=count&&group&&(!chosen.finished||chosen.page+1<chosen.takes.length)&&group.ids.some(i=>!used.has(i)&&(!DATA[seed]||
       norm(primary(DATA[i]))!==norm(primary(DATA[seed]))&&normTitle(DATA[i].t)!==normTitle(DATA[seed].t)));
-    const next=canContinue?btn('next','Another selection →'):'';
+    const next=canContinue?btn('next',mood?'Another six →':'Another selection →'):'';
     const previous=chosen.page?btn('previous','← Previous'):'';
     const relatedRuns=run?(yachtRuns.some(o=>o.name===run.name)?runs.slice(0,3):runs.slice(3)):runs;
     const pick=group&&group===root&&root.k==='c'&&runs.find(r=>r.crate===root.name);
     const shortcut=pick?nav(pick.key,X.cover(pick.items[0],48)+'<span><small>Hand-picked journey</small><strong>'+E(pick.name)+'</strong> '+E(pick.note)+'</span><span>→</span>',null,'sj-editor'):'';
-    const discover=group?'<div class="sj-jump">'+btn('browse','Browse tracks & credits ↓')+btn('overlap','Explore overlaps ↓')+'</div>':'';
+    const discover=group&&!mood?'<div class="sj-jump">'+btn('browse','Browse tracks & credits ↓')+btn('overlap','Explore overlaps ↓')+'</div>':'';
     const others=run?relatedRuns.filter(r=>r!==run).sort((a,b)=>{
       const shared=r=>r.items.filter(i=>items.some(j=>[...byTrack[j]].some(x=>x.k==='g'&&byTrack[i].has(x)))).length;
       return shared(b)-shared(a);
     }).slice(0,3):[];
-    return heading((run?'Selected by hand':group.type+' · '+fmt(group.ids.length)+' available')+'  /  '+plural(count,'track'),title,note,items)+
-      shortcut+discover+actions(items,previous+next+refine())+'<ol class="sj-route">'+items.map((i,n)=>row(i,n,why[n])).join('')+'</ol>'+
-      (items.length?'<div class="sj-finish">Continue from '+link('from',DATA[items.at(-1)].t+' →',items.at(-1))+'</div>':'')+
-      (items.length?soundExits(lib,X,items,group?.ids||items):'')+
+    const last=items.at(-1);
+    const follow=mood&&items.length?'<div class="sj-finish">'+link('m-'+DATA[last].vb,'Keep going from '+DATA[last].t+' →',last)+
+      ' '+link('from','Change direction ↗',last)+'</div>':items.length?'<div class="sj-finish">Continue from '+link('from',DATA[last].t+' →',last)+'</div>':'';
+    const intro=mood?moodIntro():heading((run?'Selected by hand':group.type+' · '+fmt(group.ids.length)+' available')+'  /  '+plural(count,'track'),title,note,items);
+    const catalogLinks=mood?'<div class="sj-jump">'+btn('browse','Browse '+root.name+' ↓')+btn('overlap','Explore overlaps ↓')+(finish?link(finish.key,'Explore '+finish.name+' →'):'')+'</div>':'';
+    return intro+shortcut+discover+actions(items,previous+next+(mood?'':refine()))+
+      (mood&&(!count||chosen.finished&&chosen.page===chosen.takes.length-1)?'<p role="status">No further six available. Change the destination or explore this mood below.</p>':'')+
+      '<ol class="sj-route">'+items.map((i,n)=>row(i,n,why[n],true)).join('')+'</ol>'+follow+catalogLinks+
+      (items.length?soundExits(lib,X,items,finish?[...new Set([...group.ids,...items])]:group?.ids||items):'')+
       (run?'<h2>Another way in</h2>'+rail(others):bridges()+catalogue());
   }
   function draw(){
@@ -253,6 +300,9 @@ function wikiSounds(host,s,X){
     markPlaying();
   }
   host.onchange=e=>{
+    if(e.target.matches('[data-sj-destination]')){
+      go('browse',moodUrl(e.target.value,rare));return;
+    }
     if(!e.target.matches('[data-sj-refine]'))return;
     const val=e.target.value;
     const keep=DATA[seed]&&(!val||byTrack[seed]?.has(map.get(val)));
@@ -282,6 +332,20 @@ function wikiSounds(host,s,X){
     const button=e.target.closest('[data-sj]');
     if(!button)return;
     const action=button.dataset.sj;
+    if(action==='surprise'||action.startsWith('surprise-')){
+      const choose=xs=>xs[Math.floor(Math.random()*xs.length)];
+      // Choose once and keep both ends in the URL so Back reopens this journey.
+      const i=action==='surprise'?choose(lib.moods.flatMap(x=>x.ids).filter(j=>isSp(DATA[j])&&moodCrate(j))):Number(action.slice(9));
+      const source=map.get('m-'+DATA[i]?.vb);
+      const end=choose(lib.moods.filter(x=>x!==source&&x!==finish));
+      if(source&&end)go('browse',route(source.key,i)+'~to-'+end.name);
+      return;
+    }
+    if(action==='rare'){go('browse',moodUrl(finish?.name,!rare));return}
+    if(action==='crates'||action==='search'){
+      const target=$(action==='crates'?'.sj-main':'.sj-filters input',host);
+      target.tabIndex=action==='crates'?-1:0;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});return;
+    }
     if(action==='browse'||action==='overlap'){
       const target=$(action==='browse'?'.sj-catalogue':'.sj-cross',host)||$('.sj-catalogue',host);
       target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});return;
@@ -300,6 +364,10 @@ function wikiSounds(host,s,X){
     chosen.branch=null;
     draw();
     const replacement=$('[data-sj="'+action+'"]',host);
+    if(mood&&['next','previous'].includes(action)){
+      const head=$('.sj-head',host);
+      head.scrollIntoView({block:'start'});replacement?.focus({preventScroll:true});return;
+    }
     if(replacement){roomBody.scrollTop+=replacement.getBoundingClientRect().top-offset;replacement.focus({preventScroll:true})}
   };
   draw();
