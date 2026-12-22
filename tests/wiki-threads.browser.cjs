@@ -21,7 +21,7 @@ async function check(browser,width){
 
  const tab=async mode=>click(el('[data-nw-mode="'+mode+'"]'));
  const fit=async()=>assert.ok(await el('.wk-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
- await click(el('.gh-web'));await el('.ww-hub').waitFor();
+ await click(el('.fr-ways [data-feat="go:place:people"]'));await click(el('.pl-tools [data-feat="go:web:all"]'));await el('.ww-hub').waitFor();
  await fit();
  assert.match(await el('.ww-lead p').innerText(),/Leon Ware.*Feels So Good.*I Want You/);
  assert.ok(await el('.ww-lead [data-go=web]').count()>=2);

@@ -24,7 +24,7 @@ async function check(browser,width){
    await p.goto(origin+'/index.html?view=records#room=web:'+encodeURIComponent(v),{waitUntil:'domcontentloaded'});
    await el('.nw-main').waitFor();
  };
- await click(el('.gh-web'));await el('.ww-hub').waitFor();
+ await click(el('.fr-ways [data-feat="go:place:people"]'));await click(el('.pl-tools [data-feat="go:web:all"]'));await el('.ww-hub').waitFor();
  const search=el('.nw-search input');
  await search.fill('Sigma Sound');
  const sigma=el('#nw-hits a[data-v="rooms/d264049"]');

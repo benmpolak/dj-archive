@@ -56,6 +56,8 @@ async function check(browser,width) {
     const hit=async loc=>mobile ? loc.tap() : loc.click();
     const chart=period=>page.locator('.gh-rotation[data-period="'+period+'"]');
     const current=chart('recent');
+    const shelfOf=period=>page.locator('.gh-shelf').filter({has:chart(period)});
+    const ranking=period=>shelfOf(period).locator('.gh-ranking');
     const mode=key=>current.locator('[data-gr-mode="'+key+'"]');
     const rows=current.locator('.gr-row');
     const search=current.locator('input[type="search"]');
@@ -82,6 +84,10 @@ async function check(browser,width) {
     }
     for (const period of ['recent','previous']) {
       const group=chart(period), first=group.locator('.gr-row').first(), top=topRecord(period);
+      // The ranking is closed until asked for, so the leading sleeve must say the same thing.
+      assert.equal(await group.isVisible(),false);
+      assert.match(await shelfOf(period).locator('.gh-card-meta').first().innerText(),new RegExp('^No\\. 1 · '+top.plays+' plays?\\b'));
+      await hit(ranking(period));
       await expectRow(first,top.album,top.plays);
       assert.equal(await first.locator('.gr-rank').innerText(),'1');
       assert.equal(await group.locator('[data-gr-mode="records"]').getAttribute('aria-pressed'),'true');
@@ -90,18 +96,16 @@ async function check(browser,width) {
     }
 
     // The long-view sleeves shuffle. The numbers above them must still be ranked.
-    const longview=page.locator('.gh-longview summary');
-    await hit(longview);
     for (const period of ['decade','ever']) {
-      if (period==='ever') await hit(page.locator('.gh-long-tab[data-long="ever"]'));
       const group=chart(period);
+      await hit(ranking(period));
       await group.waitFor({state:'visible'});
       await fit(group);
       const totals=(await group.locator('.gr-count').allInnerTexts()).map(t=>parseInt(t.replace(/,/g,''),10));
-      assert.equal(totals.length,3);
-      assert(totals[0]>=totals[1] && totals[1]>=totals[2] && totals[2]>0,period+' must be ranked');
+      assert(totals.length>3);
+      assert(totals.every((n,i)=>n>0&&(!i||totals[i-1]>=n)),period+' must be ranked');
+      await hit(ranking(period));await group.waitFor({state:'hidden'});
     }
-    await hit(longview);
 
     // Heavy rotation shows the real order, so its sleeves can also be on New in or Just bought.
     for (const period of ['recent','previous']) {
@@ -134,9 +138,8 @@ async function check(browser,width) {
     });
     assert.equal(duplicate,'','Repeated sleeve or duplicate artist on a rack: '+duplicate);
     const first=rows.first();
-    const all=current.locator('[data-gr-all]');
-    assert.equal(await all.getAttribute('aria-expanded'),'false');
-    assert.equal(await rows.count(),3);
+    const all=ranking('recent');
+    assert.equal(await all.getAttribute('aria-expanded'),'true');
     if (mobile) await hit(first);
     else await first.press('Space');
     assert.equal(await first.getAttribute('aria-expanded'),'true');
@@ -149,9 +152,7 @@ async function check(browser,width) {
       assert(await first.evaluate(el=>el===document.activeElement),'Closing a breakdown must return focus to the row');
     }
     assert.equal(await first.getAttribute('aria-expanded'),'false');
-    await hit(all);
     await search.waitFor({state:'visible'});
-    assert.equal(await all.getAttribute('aria-expanded'),'true');
     assert((await search.getAttribute('aria-label'))?.length,'Search must have an accessible name');
     const more=current.locator('[data-gr-more]');
     const before=await rows.count();
@@ -160,8 +161,10 @@ async function check(browser,width) {
     assert((await rows.count())>before,'Show more should reveal further results');
     if (!mobile) assert(await rows.nth(before).evaluate(el=>el===document.activeElement),'Show more must focus the first new row for keyboard users');
     await hit(all);
-    assert.equal(await rows.count(),3);
+    await current.waitFor({state:'hidden'});
+    assert.equal(await all.getAttribute('aria-expanded'),'false');
     await hit(all);
+    assert.equal(await rows.count(),before);
     await fit(current);
     const openSparklmami=async key=>{
       if (key!=='records') await hit(mode(key));

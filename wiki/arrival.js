@@ -111,7 +111,7 @@ function arriveFrom(s,e){
   if(!s&&!d.look)return;
   if(s&&same(s,e)){if(s.arrival)e.arrival=s.arrival;return;}
   const type=s?.t,t=e.t;
-  if(['contents','index','guide','browse','shop','wall','flip','deck','jacket'].includes(t))return;
+  if(['contents','place','playing','index','guide','browse','shop','wall','flip','deck','jacket'].includes(t))return;
   let i=arrivalTrack(s),j=arrivalTrack(e),from=s?stopName(s):'Full archive';
   let kind='',why='',detail='';
   const supply=(k,w,a='')=>{kind=k;why=w;detail=a;};

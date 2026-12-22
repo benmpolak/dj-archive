@@ -23,6 +23,7 @@ async function check(browser,width){
  await click(gig);await p.waitForURL(/gigs\.html/);
  if(width>800){
    await click(p.getByText('Next 30 days',{exact:true}).first());
+   await click(el('#filters-toggle'));
    await click(p.getByText('Jazz',{exact:true}).first());
  }
  await p.goBack();await gig.waitFor();

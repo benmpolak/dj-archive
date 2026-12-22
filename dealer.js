@@ -74,6 +74,7 @@ function avocab(){
 }
 
 /* parse free text into a slice. Longest phrase wins; crate > vibe > mood > genre on ties. */
+window._dlrParse=dlrParse;
 function dlrParse(text){
   var S={crates:[],vibes:[],mood:null,yr:null,vinyl:false,gf:[],artist:null,bpm:null,ignored:[]};
   var s=(text||'').toLowerCase().replace(/[‘’']/g,'');

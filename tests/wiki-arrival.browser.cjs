@@ -30,7 +30,7 @@ async function check(browser,width){
    assert.ok(await why.evaluate(x=>x.scrollWidth<=x.clientWidth+1));
    await fit();
  };
- await click(el('.gh-wiki-door[data-wk-open=dig]'));
+ await click(el('.fr-ways [data-feat="go:place:people"]'));await click(el('.pl-tools [data-feat="go:dig:all"]'));
  await click(el('.db-feature .db-actions [data-go=dig]'));
  await title.filter({hasText:'Feels So Good'}).waitFor();
  assert.match(await label.innerText(),/Leon Ware/);

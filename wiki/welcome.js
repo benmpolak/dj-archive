@@ -139,7 +139,7 @@ function mountDirectory(s){
 // Keep filters and their scroll position in memory, outside the URL.
 var shelfVisits=new Map(),shelfSequence=0;
 function leaveForShelf(key){
-  if(current?.t!=='contents'||!window._ghBackHome)return;
+  if(!['contents','place'].includes(current?.t)||!window._ghBackHome)return;
   rememberBin();
   const id=++shelfSequence;
   const state=history.state||{};
@@ -171,7 +171,7 @@ function shelfReturn(target){
   $('.ax-shelf-back')?.remove();
   const from=shelfVisits?.get(history.state?.fromTools);
   if(!from)return;
-  const b=doc.createElement('button'),g=from.stack[from.pos]?.tools?.cat;
+  const b=doc.createElement('button'),at=from.stack[from.pos],g=at?.t==='place'?PLACES[at.v][0]:at?.tools?.cat;
   b.type='button';b.className='ax-shelf-back';b.textContent='← Back to '+(g&&g!=='All'?g:'All tools');
   b.onclick=()=>history.back();
   if(target.tagName==='DETAILS')$('summary',target)?.after(b);
@@ -184,7 +184,7 @@ window.addEventListener('popstate',e=>{
   });
 });
 function jumpShelf(key){
-  const selector={new:'.gh-shelf-first',style:'.gh-rifle',recent:'.gh-rotation[data-period="recent"]',long:'.gh-longview'}[key];
+  const selector={new:'.gh-shelf-first',style:'.gh-rifle',recent:'.gh-rotation[data-period="recent"]',long:'.gh-long-shelf[data-long=decade]'}[key];
   if(!selector)return;
   leaveForShelf(key);
   if(!body.classList.contains('guest-focus'))$('.music-nav a[href="index.html"]:not(.music-brand)')?.click();
@@ -200,28 +200,6 @@ function jumpShelf(key){
 function discoverMap(){
   const hero=$('#guest-hero'),old=hero&&$('.gh-wiki-nav',hero);
   if(!old||!FEATURES)return;
-  const icon=path=>'<svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
-  const doors=[
-    ['go:browse:mine','My playlists','See what holds a playlist together','<path d="M5 7h24M5 14h16M5 21h10M5 28h7M23 28V16l11-3v12M23 21l11-3"/><ellipse cx="19" cy="29" rx="4" ry="3"/><ellipse cx="30" cy="26" rx="4" ry="3"/>'],
-    ['surf','Follow the music','Go from one tune to the next','<circle cx="7" cy="26" r="3"/><path d="M10 26h4c12 0 3-14 16-14h5m-5-5 5 5-5 5M5 12h5c11 0 7 16 20 16h5m-5-5 5 5-5 5"/>'],
-    ['globe','Spin the globe','Find artists by country or city','<circle cx="20" cy="20" r="16"/><ellipse cx="20" cy="20" rx="7" ry="16"/><path d="M4 20h32M7 11q13 6 26 0M7 29q13-6 26 0"/>'],
-    ['dig','Record Archaeology','Who wrote or played on it?','<circle cx="17" cy="17" r="13"/><circle cx="17" cy="17" r="5"/><path d="M26 26l10 10M8 17q0-8 9-9M17 17h.1"/>'],
-    ['parallel','Parallel Universes','One year in different places','<circle cx="14" cy="20" r="11"/><circle cx="26" cy="20" r="11"/><path d="M17 14h6m-7 4h8m-8 4h8m-7 4h6"/>'],
-    ['studio','Build a set','Choose tracks and try the order','<path d="M8 5v18m0 6v6M20 5v5m0 6v19M32 5v15m0 6v9M4 23h8v6H4zm12-13h8v6h-8zm12 10h8v6h-8z"/>']
-  ];
-  const direct=(kind,label)=>{
-    const a=$('[data-wk-open="'+kind+'"]',old);
-    if(!a)return toolLink('go:'+kind+':all',label);
-    a.innerHTML=label;return a.outerHTML;
-  };
-  const start=doc.createElement('section');start.className='ax-welcome';start.id='rf-contents';
-  start.innerHTML='<div class="ax-top"><h2>Start with the music</h2>'+toolLink('go:contents:all','All tools <span aria-hidden="true">→</span>')+'</div>'+
-    '<nav aria-label="Explore the archive" class="ax-doors">'+doors.map(([kind,title,desc,path])=>{
-      const label=icon(path)+'<span><b>'+title+'</b><small>'+desc+'</small></span>';
-      return kind.startsWith('go:')?toolLink(kind,label):direct(kind,label);
-    }).join('')+'</nav><div class="ax-fast">'+direct('web','The network')+toolLink('go:browse:mine~Trips','Trips')+
-      toolLink('shelf:recent','Heavy rotation')+toolLink('go:browse:sounds','Mood &amp; genre journeys')+
-      toolLink('go:browse:sounds~yacht','Yacht Rock')+direct('guide','Quick guide ↗')+'</div><div id="ax-pins" hidden></div><div class="ax-resume"></div>';
   old.remove();
   // The Discover chips filter recent releases. Carry the same choice into the full collection.
   const rifle=$('.gh-rifle',hero),buttons=$('.gh-rifle-result-actions',hero);
@@ -234,9 +212,7 @@ function discoverMap(){
       open.dataset.feat='go:browse:sounds'+(crate?'~c-'+crate:'')+(mood?(crate?'~all~':'~')+'m-'+mood:'');
     });
   }
-  $('.gh-inputrow',hero).before(start);
-  const field=$('#gh-input',hero);
-  field.placeholder=matchMedia('(max-width:540px)').matches?'Mood or artist…':'Make a mix by mood, place or artist…';
+  frontPage(hero);
   $('.gh-proofline',hero).textContent=fmt(DATA.length)+' tracks';
   drawPins();queueMicrotask(pathHome);
   const hash=location.hash.match(/^#shelf:(new|long|style|recent)$/);

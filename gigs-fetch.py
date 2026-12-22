@@ -1309,7 +1309,7 @@ def render(matches, n_events, n_artists, sources_note, out, public=False, genera
 <script type="speculationrules">{"prerender":[{"source":"list","urls":["index.html","index.html?view=records"],"eagerness":"moderate"}]}</script>
 <meta property="og:title" content="Gig Radar — DJ Archive"><meta property="og:description" content="London shows matched to 14 years of music collected by ear."><meta property="og:type" content="website"><meta property="og:url" content="https://benmpolak.github.io/dj-archive/__PAGE__"><meta property="og:image" content="https://benmpolak.github.io/dj-archive/assets/gig-radar-social.png"><meta name="twitter:card" content="summary_large_image">
 <style>
-/* Gig Radar: September's layout (Top picks, filters out, every show listed) in the archive's
+/* Gig Radar: September's layout (Top picks, filters behind their button, every show listed) in the archive's
    black library look. Green means playing only, and nothing plays on this page, so there is
    none; "on" is white with black text. Mono numerals, covers, dotted-underline links.
    Self-contained: no shared stylesheet. The nav matches the archive and Discover. */
@@ -1332,11 +1332,11 @@ p{margin:0}
 .music-nav a:hover{color:#fff}
 .music-nav a[aria-current]{color:#fff;box-shadow:inset 0 -2px 0 #fff}
 .music-nav a[hidden]{display:none}
-.music-nav a.gig-tools{color:#f0d3a3}
-@media(max-width:545px){.music-nav a[href*="the-dial-listen"]{display:none}.music-nav a:not(.music-brand){padding-inline:7px;font-size:13px}}
-@media(max-width:377px){.music-nav #nav-saved{display:none}.music-nav a:not(.music-brand){padding-inline:5px;font-size:12px}}
 .music-nav .music-brand{color:#fff;font:850 19px Doto,ui-monospace,monospace;letter-spacing:-.05em;padding-left:0;margin-right:auto}
-@media(max-width:768px){:root{--nav-h:56px}.music-nav{height:auto;min-height:56px;padding:6px 8px;gap:2px}.music-nav .music-brand{display:none}.music-nav a{height:42px;font-weight:500}}
+@media(max-width:768px){:root{--nav-h:56px}.music-nav{height:56px;padding:0 10px;gap:0}.music-nav .music-brand{display:none}.music-nav a{height:44px;padding:0 8px}}
+/* phones: the same five items as the archive and the Dial, all in view; Saved joins them only where there is room */
+@media(max-width:439px){.music-nav #nav-saved{display:none}}
+@media(max-width:359px){.music-nav{padding:0 8.5px}.music-nav a{padding:0 5.5px;font-size:12px}}
 @media(min-width:769px) and (max-width:900px){:root{--nav-h:68px}.music-nav{height:auto;min-height:62px;padding:10px 22px}.music-nav a{height:auto;padding:10px 14px;font-size:14px;font-weight:500;line-height:1.4}.music-nav .music-brand{line-height:1.4;padding:10px 14px 10px 0}}
 .gig-radar header.hero{background:#000;padding:24px 0 20px}
 .gig-radar .hero-in{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:48px}
@@ -1363,13 +1363,13 @@ p{margin:0}
 .gig-radar .f-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .gig-radar .f-label{min-width:52px;color:var(--mute);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
 .gig-radar .filter-actions{border-top:1px solid var(--line);padding-top:12px}
-.gig-radar .filter-actions .fc{background:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
-.gig-radar .filter-actions .fc:hover{box-shadow:inset 0 0 0 1px #fff}
+.gig-radar .filter-actions .fc,.gig-radar .filter-summary .fc{background:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+.gig-radar .filter-actions .fc:hover,.gig-radar .filter-summary .fc:hover{box-shadow:inset 0 0 0 1px #fff}
 .gig-radar #filters-close{margin-left:auto}
-.gig-radar .mobile-months{display:none}
+.gig-radar .filter-summary .fc[hidden]{display:none}
 .gig-radar .filter-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:6px 0}
 .gig-radar #result-count{color:var(--sub);font:12px var(--num)}
-@media(min-width:900px){.gig-radar .filter-more.inline{position:static;flex-direction:row;flex-wrap:wrap;align-items:flex-start;column-gap:32px;row-gap:10px;background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;box-shadow:none;padding:16px 0;max-height:none!important}.gig-radar .filter-more.inline .f-line{flex:1 1 100%}.gig-radar .filter-more.inline .f-line.f-venue,.gig-radar .filter-more.inline .f-line.f-type{flex:0 1 auto}.gig-radar .filter-more.inline .f-line.f-crate{flex:1 1 560px}.gig-radar .filter-more.inline .filter-actions{flex:0 0 auto;border:0;padding:0;margin-left:auto}.gig-radar .filter-more.inline .f-venue{flex-wrap:nowrap}.gig-radar .filter-more.inline #venue{flex:0 0 240px;width:240px}.gig-radar .filter-more.inline #filters-close{display:none}.gig-radar .fc,.gig-radar #venue{min-height:34px;padding-top:6px;padding-bottom:6px}}
+@media(min-width:900px){.gig-radar .filter-more.inline{position:static;scroll-margin-top:calc(var(--nav-h) + var(--bar-h));flex-direction:row;flex-wrap:wrap;align-items:flex-start;column-gap:32px;row-gap:10px;background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;box-shadow:none;padding:16px 0;max-height:none!important}.gig-radar .filter-more.inline .f-line{flex:1 1 100%}.gig-radar .filter-more.inline .f-line.f-venue,.gig-radar .filter-more.inline .f-line.f-type{flex:0 1 auto}.gig-radar .filter-more.inline .f-line.f-crate{flex:1 1 560px}.gig-radar .filter-more.inline .filter-actions{flex:0 0 auto;border:0;padding:0;margin-left:auto}.gig-radar .filter-more.inline .f-venue{flex-wrap:nowrap}.gig-radar .filter-more.inline #venue{flex:0 0 240px;width:240px}.gig-radar .filter-more.inline #filters-close{display:none}.gig-radar .fc,.gig-radar #venue{min-height:34px;padding-top:6px;padding-bottom:6px}}
 .gig-radar .eyebrow{margin:22px 0 12px;font-size:22px;font-weight:800;letter-spacing:-.02em}
 .gig-radar .picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .gig-radar .pick{display:flex;flex-direction:column;background:#000;border:1px solid var(--line);border-radius:4px;overflow:hidden;transition:border-color .15s}
@@ -1466,10 +1466,14 @@ p{margin:0}
 .gig-radar #none{display:none;color:var(--sub);font-size:14px;padding:30px 0}
 .gig-radar .foot{color:var(--mute);font-size:12px;line-height:1.7;margin:36px 0 0;padding:18px 0 0;border-top:1px solid var(--rule)}
 .gig-radar .scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.7)}.gig-radar .scrim[hidden]{display:none}
-@media(max-width:899px){.gig-radar .mobile-months{display:block}.gig-radar .mobile-months .f-line{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 0 2px;margin:0 -24px;padding-left:24px;padding-right:24px}.gig-radar .mobile-months .f-line::-webkit-scrollbar{display:none}.gig-radar .picks,.gig-radar .rooms{grid-template-columns:repeat(3,minmax(250px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -24px;padding:0 24px 4px}.gig-radar .picks,.gig-radar .rooms{scroll-padding-inline:24px}.gig-radar .pick,.gig-radar .room{scroll-snap-align:start}.gig-radar .rooms{grid-template-columns:repeat(6,minmax(230px,1fr))}}
+@media(max-width:899px){.gig-radar .picks,.gig-radar .rooms{grid-template-columns:repeat(3,minmax(250px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -24px;padding:0 24px 4px}.gig-radar .picks,.gig-radar .rooms{scroll-padding-inline:24px}.gig-radar .pick,.gig-radar .room{scroll-snap-align:start}.gig-radar .rooms{grid-template-columns:repeat(6,minmax(230px,1fr))}}
 @media(max-width:700px){.gig-radar .hero-in{display:block}.gig-radar h1{margin-bottom:8px}.gig-radar .sub{padding-top:0;text-align:left;line-height:16px}.gig-radar .gig-summary{flex-wrap:wrap;gap:10px 12px}.gig-radar .r-main{flex:1 1 calc(100% - 62px)}.gig-radar .row-actions{width:100%;justify-content:flex-start;padding-left:0}.gig-radar .mini-action,.gig-radar .tix{min-height:36px}.gig-radar .group-save,.gig-radar .pick-save{width:36px}.gig-radar .gig-expanded{margin-left:0}.gig-radar .day{display:block}.gig-radar .dh{position:sticky;top:calc(var(--nav-h) + var(--bar-h));z-index:5;flex-direction:row;align-items:baseline;gap:8px;padding:12px 0 8px;background:#000;border-bottom:1px solid var(--rule)}.gig-radar .dh-day{font-size:20px;margin:0}.gig-radar .dh-rel:not(:empty):after{content:" ·";color:var(--mute)}}
-@media(max-width:560px){:root{--bar-h:57px}.gig-radar .wrap,.gig-radar .f-inner{padding:0 18px}.gig-radar #q{height:48px;font-size:16px}.gig-radar header.hero{padding:20px 0 14px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}.gig-radar .mobile-months .f-line{margin:0 -18px;padding-left:18px;padding-right:18px}.gig-radar .picks,.gig-radar .rooms{display:flex;margin:0 -18px;padding:0 18px 4px;gap:10px;scroll-padding-inline:18px}.gig-radar .pk-stamp{padding:12px 14px 0}.gig-radar .pick{flex:0 0 90%}.gig-radar .room{flex:0 0 76%}.gig-radar .pk-body{padding:12px 14px 14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-main{flex-basis:calc(100% - 56px)}.gig-radar .mh{font-size:20px}}
-@media(max-width:360px){.gig-radar .row-actions{flex-wrap:wrap}.gig-radar .row-actions>*{flex-shrink:0}.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}}
+@media(max-width:560px){:root{--bar-h:57px}.gig-radar .wrap,.gig-radar .f-inner{padding:0 18px}.gig-radar #q{height:48px;font-size:16px}.gig-radar header.hero{padding:20px 0 14px}.gig-radar .mobile-search{display:block;padding-top:4px;padding-bottom:6px}.gig-radar .search-field{min-width:0}.gig-radar .f-primary{gap:6px;min-height:56px}.gig-radar .f-primary .fc{padding-left:10px;padding-right:10px}.gig-radar .picks,.gig-radar .rooms{display:flex;margin:0 -18px;padding:0 18px 4px;gap:10px;scroll-padding-inline:18px}.gig-radar .pk-stamp{padding:12px 14px 0}.gig-radar .pick{flex:0 0 90%}.gig-radar .room{flex:0 0 76%}.gig-radar .pk-body{padding:12px 14px 14px}.gig-radar .pk-actions .mini-action{padding:6px 9px}.gig-radar .pk-actions .pick-save{padding:0}.gig-radar .row.gig-row{margin:0 -8px;padding:10px 8px}.gig-radar .cv-s{width:44px;height:44px}.gig-radar .r-main{flex-basis:calc(100% - 56px)}.gig-radar .mh{font-size:20px}}
+@media(max-width:360px){.gig-radar .row-actions{flex-wrap:wrap}.gig-radar .row-actions>*{flex-shrink:0}}
+/* the short labels also step in when Filters carries its count, so the number is never cut off */
+@media(max-width:380px){.gig-radar .f-primary .full-label{display:none}.gig-radar .f-primary .compact-label{display:inline}}
+@media(max-width:430px){.gig-radar .f-primary.counted .full-label{display:none}.gig-radar .f-primary.counted .compact-label{display:inline}}
+@media(max-width:350px){.gig-radar .f-primary.counted{gap:4px}.gig-radar .f-primary.counted .fc{padding-left:7px;padding-right:7px}}
 </style>
 <script>
 // Image errors do not bubble. Listen before the first poster loads, then
@@ -1486,13 +1490,13 @@ document.addEventListener('error',function(event){
   img.replaceWith(tile);
 },true);
 </script></head><body class="gig-radar">
-<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="index.html?view=records#room=contents:all" class="gig-tools">All tools</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a></nav>
+<nav class="music-nav" aria-label="Music"><a class="music-brand" href="index.html">DJ Archive</a><a href="index.html">Discover</a><a href="index.html?view=records">Full archive</a><a href="index.html?view=records#room=contents:all">All tools</a><a href="gigs.html" aria-current="page">Gigs</a><a href="index.html?view=saved" id="nav-saved" hidden>Saved</a><a href="https://the-dial-listen.benmpolak.workers.dev/">The Dial</a></nav>
 <header class="hero"><div class="wrap hero-in"><h1>Gig Radar</h1><p class="sub">London shows matched to the archive · __NEWCOUNT__ new this week · updated __UPDATED____SHARE__</p></div></header>
 <div class="mobile-search wrap" id="mobile-search"></div>
 <div class="filters"><div class="f-inner"><div class="f-primary"><div class="search-field"><label class="visually-hidden" for="q">Search gigs</label><input id="q" type="search" placeholder="Artist, event, venue…" autocomplete="off"></div><button class="fc fc-range" data-range="weekend" type="button" aria-label="This weekend"><span class="full-label">This weekend</span><span class="compact-label" aria-hidden="true">Weekend</span></button><button class="fc fc-range" data-range="30" type="button" aria-label="Next 30 days"><span class="full-label">Next 30 days</span><span class="compact-label" aria-hidden="true">30 days</span></button><button class="fc" id="fsaved" type="button">Saved</button><button class="fc" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more">Filters</button></div>
 <div class="filter-more" id="filter-more" hidden><div class="f-line f-months"><span class="f-label">Month</span>__MONTHS__</div><div class="f-line f-venue"><label class="f-label" for="venue">Venue</label><select id="venue">__VENUES__</select></div><div class="f-line f-type"><span class="f-label">Type</span><button class="fc fc-t" data-t="gig" type="button">Live gigs</button><button class="fc fc-t" data-t="dj" type="button">DJ nights</button><button class="fc fc-t" data-t="day" type="button">Day parties</button><button class="fc" id="fnew" type="button">New this week</button><button class="fc" id="fstrong" type="button">3+ archive tracks</button></div><div class="f-line f-crate"><span class="f-label">Crate</span>__CRATES__</div><div class="f-line filter-actions"><button class="fc" id="copy-link" type="button">Copy link</button><button class="fc" id="clear" type="button">Clear filters</button><button class="fc" id="filters-close" type="button">Done</button></div></div></div></div>
 <div class="scrim" id="scrim" hidden></div>
-<main class="wrap"><div class="mobile-months" id="mobile-months"></div><div class="venue-view" id="venue-view" hidden><button class="venue-back" id="venue-back" type="button">← All gigs</button><h2 class="venue-name" id="venue-name"></h2><p class="venue-meta" id="venue-meta"></p></div><div class="filter-summary"><span id="result-count" role="status" aria-live="polite"></span></div>__PICKS____ROOMS__<div id="gig-list">__ROWS__</div><p id="none">Nothing matches those filters.</p><div class="foot">Matched from __EVENTS__ London listings against __ARTISTS__ archive artists · updated __UPDATED__.<br>__SOURCES__<br>Chosen by ear. Matched against confirmed performers.</div></main>
+<main class="wrap"><div class="venue-view" id="venue-view" hidden><button class="venue-back" id="venue-back" type="button">← All gigs</button><h2 class="venue-name" id="venue-name"></h2><p class="venue-meta" id="venue-meta"></p></div><div class="filter-summary"><span id="result-count" role="status" aria-live="polite"></span><button class="fc" id="clear-shown" type="button" hidden>Clear filters</button></div>__PICKS____ROOMS__<div id="gig-list">__ROWS__</div><p id="none">Nothing matches those filters.</p><div class="foot">Matched from __EVENTS__ London listings against __ARTISTS__ archive artists · updated __UPDATED__.<br>__SOURCES__<br>Chosen by ear. Matched against confirmed performers.</div></main>
 <script>
 (function(){
 'use strict';
@@ -1544,16 +1548,22 @@ on('.fc-range','click',function(){F.mo=null;toggle('range',this.dataset.range)})
 on('.room','click',function(){openVenue(this.dataset.room,'')});
 on('#fnew','click',function(){F.n=!F.n;apply()});on('#fsaved','click',function(){F.saved=!F.saved;apply()});on('#fstrong','click',function(){F.strong=!F.strong;apply()});
 on('#q','input',function(){F.q=this.value.toLowerCase().trim();apply()});on('#venue','change',function(){F.room=null;F.v=this.value;apply()});
-var panel=document.getElementById('filter-more'),panelHome=panel.parentNode,months=document.querySelector('.f-months');
+var panel=document.getElementById('filter-more'),panelHome=panel.parentNode,toggleBtn=document.getElementById('filters-toggle');
 function sizeDrawer(){if(!panel.hidden&&!panel.classList.contains('inline'))panel.style.maxHeight='min(65vh, '+Math.max(0,innerHeight-panel.getBoundingClientRect().top-12)+'px)'}
-function drawer(open,focus){panel.hidden=!open;document.getElementById('scrim').hidden=!(open&&!wide.matches);document.getElementById('filters-toggle').setAttribute('aria-expanded',String(open));sizeDrawer();if(focus)document.getElementById('filters-toggle').focus()}
+function drawer(open,focus){panel.hidden=!open;document.getElementById('scrim').hidden=!(open&&!wide.matches);toggleBtn.setAttribute('aria-expanded',String(open));sizeDrawer();showClear();if(focus)toggleBtn.focus()}
+// Closed, the count line carries the way out of a filtered list; open, the panel's own Clear filters does.
+function showClear(){document.getElementById('clear-shown').hidden=!(active()&&panel.hidden)}
+// On a wide screen the panel sits at the top of the list, so from further down the page the button goes to it.
+function panelAway(){return wide.matches&&panel.getBoundingClientRect().bottom<=document.querySelector('.filters').getBoundingClientRect().bottom}
 window.addEventListener('scroll',sizeDrawer,{passive:true});window.addEventListener('resize',sizeDrawer);
-function placeFilters(){if(wide.matches){panel.classList.add('inline');panel.insertBefore(months,panel.firstChild);document.querySelector('main.wrap').insertBefore(panel,document.querySelector('.filter-summary'));drawer(true)}else{panel.classList.remove('inline');document.getElementById('mobile-months').appendChild(months);panelHome.appendChild(panel);drawer(false)}}
-on('#filters-toggle','click',function(){drawer(this.getAttribute('aria-expanded')!=='true')});on('#filters-close','click',function(){drawer(false,true)});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')drawer(false,true)});
-document.addEventListener('pointerdown',function(e){if(!wide.matches&&!e.target.closest('.filters'))drawer(false)});
+function placeFilters(){panel.classList.toggle('inline',wide.matches);if(wide.matches)document.querySelector('main.wrap').insertBefore(panel,document.querySelector('.filter-summary'));else panelHome.appendChild(panel);drawer(!panel.hidden)}
+on('#filters-toggle','click',function(){var away=!panel.hidden&&panelAway();drawer(panel.hidden||away);if(!panel.hidden&&(away||panelAway()))panel.scrollIntoView()});on('#filters-close','click',function(){drawer(false,true)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!panel.hidden)drawer(false,true)});
+// The dimmed page closes the drawer on the click, not the press, so the tap can't land on a gig underneath.
+on('#scrim','click',function(){drawer(false)});
+document.addEventListener('pointerdown',function(e){if(!wide.matches&&e.target.id!=='scrim'&&!e.target.closest('.filters'))drawer(false)});
 placeFilters();wide.addEventListener('change',placeFilters);stackBars();
-on('#clear','click',function(){F={q:'',v:'',t:null,mo:null,c:null,n:false,range:null,saved:false,strong:false,room:null};document.getElementById('q').value='';document.getElementById('venue').value='';apply()});
+on('#clear,#clear-shown','click',function(){if(this.id==='clear-shown')toggleBtn.focus();F={q:'',v:'',t:null,mo:null,c:null,n:false,range:null,saved:false,strong:false,room:null};document.getElementById('q').value='';document.getElementById('venue').value='';apply()});
 on('#copy-link','click',function(){var btn=this;function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy link'},1400)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(done).catch(function(){btn.textContent='Could not copy'});else{var ta=document.createElement('textarea');ta.value=location.href;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}});
 function urlFor(){var p=new URLSearchParams();['q','v','t','mo','c','range','room'].forEach(function(k){if(F[k])p.set(k,F[k])});if(F.n)p.set('new','1');if(F.saved)p.set('saved','1');if(F.strong)p.set('strong','1');return location.pathname+(p.toString()?'?'+p:'')+location.hash}
 function syncUrl(){history.replaceState(history.state,'',urlFor())}
@@ -1605,7 +1615,6 @@ function apply(skipUrl){
   el.querySelector('.source-summary').textContent=sources.length===1?sources[0]:sources.length?'Source dates vary · see each date below':'';
   el.querySelector('.gig-summary').setAttribute('aria-label','Details for '+first.artist+' · '+dates+' · '+first.v);
  });
- document.getElementById('result-count').textContent=(active()?'Showing ':'All ')+count+' listing'+(count===1?'':'s')+(total!==count?' · '+total+' dates':'')+(F.strong?' · 3+ archive tracks':'')+(F.room?' · '+F.room:'');
  if(picksWrap)picksWrap.hidden=active();
  document.getElementById('none').style.display=count?'none':'block';
  var vlabel=F.room||F.v,vv=document.getElementById('venue-view'),rw=document.getElementById('rooms-w');vv.hidden=!vlabel;if(rw)rw.hidden=!!vlabel;
@@ -1616,7 +1625,10 @@ function apply(skipUrl){
  document.querySelectorAll('.room').forEach(function(b){pressed(b,F.room===b.dataset.room)});
  [['.fc-t','t'],['.fc-mo','mo'],['.fc-c','c'],['.fc-range','range']].forEach(function(pair){document.querySelectorAll(pair[0]).forEach(function(b){pressed(b,F[pair[1]]===b.dataset[pair[1]])})});
  pressed(document.getElementById('fnew'),F.n);pressed(document.getElementById('fsaved'),F.saved);pressed(document.getElementById('fstrong'),F.strong);
- var filterCount=[F.v,F.t,F.mo,F.c,F.n,F.strong].filter(Boolean).length;document.getElementById('filters-toggle').textContent='Filters'+(filterCount?' · '+filterCount:'');
+ var filterCount=[F.v,F.t,F.mo,F.c,F.n,F.strong].filter(Boolean).length;toggleBtn.textContent='Filters'+(filterCount?' · '+filterCount:'');primary.classList.toggle('counted',filterCount>0);
+ // The panel is usually closed, so the count line names what is on in it.
+ var names=Array.from(panel.querySelectorAll('.fc.on')).map(function(b){return ' · '+b.textContent}).join('');
+ document.getElementById('result-count').textContent=(active()?'Showing ':'All ')+count+' listing'+(count===1?'':'s')+(total!==count?' · '+total+' dates':'')+names+(vlabel?' · '+vlabel:'');showClear();
  refreshSaves();if(!skipUrl)syncUrl();
 }
 function refreshSaves(){rows.forEach(function(row){

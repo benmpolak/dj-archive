@@ -43,7 +43,7 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
 .wk-dialog .wk-pair{padding:9px 0}
 .wk-pitems>.wk-button{margin:0 0 12px}
 .wk-shell :focus-visible,.wk-dialog :focus-visible,.wk-doors :focus-visible{outline:2px solid var(--wk-accent);outline-offset:2px}
-@media(max-width:1150px){body .music-nav a.wk-studio-nav{display:none!important}.wk-bar nav button{padding:9px}.wk-bar{gap:10px}}
+@media(max-width:1150px){.wk-bar nav button{padding:9px}.wk-bar{gap:10px}}
 @media(max-width:1320px){
  .wk-bar{flex-wrap:wrap;gap:6px 10px;padding:9px 0;margin-bottom:18px;position:relative}
  .wk-bar nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(10,auto)}
@@ -68,11 +68,9 @@ body .rf-room.wk-active .rf-room-body{padding:0!important;background:#121210!imp
  .wk-bar .wk-tray{padding:10px}
  .music-nav a[data-wk-open="wiki"]{padding:8px 6px!important}
 }
-@media(max-width:400px){.music-nav a[data-wk-open="wiki"]{font-size:12px!important}}
 span.wk-cover{background:repeating-radial-gradient(circle at center,#393934 0,#383832 17%,#22221f 18%,#181817 19%,#282826 22%,#1c1c1a 23%,#171716 24%);font-weight:600}
 body.rf-room-open:has(.wk-active) .music-nav a[href="?view=records"]{box-shadow:none!important;color:#bbb!important}
 body:has(.ax-directory) .music-nav a[data-wk-index],body:has(.wk-active .wk-studio) .music-nav a[data-wk-open="studio"]{color:#fff!important;border-bottom:2px solid #fff!important}
-@media(max-width:355px){body.guest-focus .music-nav a:not(.music-brand){padding-left:4px!important;padding-right:4px!important}}
 
 /* A long page title should never push Close or Forward beyond the screen. */
 @media(max-width:560px){

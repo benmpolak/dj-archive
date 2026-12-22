@@ -46,7 +46,7 @@ async function check(browser, width) {
     await page.goto(origin + '/index.html', {waitUntil:'domcontentloaded'});
     await click(page.locator('.music-nav [data-wk-index]'));
     for (const [key, kind, query, title] of indexes) {
-      const cat = key === 'walk' ? 'Connections' : 'Browse';
+      const cat = {walk:'People',playlists:'Playlists'}[key] || 'Records';
       const category = directory.locator('[data-ax-cat="' + cat + '"]');
       const tool = directory.locator('.ax-entry [data-feat="go:index:' + key + '"]');
       await toolSearch.fill('');

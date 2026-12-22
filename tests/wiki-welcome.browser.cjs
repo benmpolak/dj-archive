@@ -26,9 +26,12 @@ async function check(browser,width){
  const back=el('.rf-room-bar [data-nav=back]');
  const home=el('.rf-room-bar [data-nav=home]');
  await p.evaluate(()=>{document.querySelector('.music-nav a[href="?view=saved"]').style.display='inline-flex';});
- await inside(el('.rf-launch-search'));await inside(nav);
- assert.equal(await el('.ax-doors a').count(),6);
- await click(el('.ax-doors [data-feat="go:browse:mine"]'));
+ await inside(nav);if(width>=385)await inside(el('.rf-launch-search'));
+ const menu=el('.music-nav a:not(.music-brand):visible');
+ assert.deepEqual((await menu.allInnerTexts()).filter(t=>t!=='Saved'),['Discover','Full archive','All tools','Gigs','The Dial']);
+ for(let i=0;i<await menu.count();i++)await inside(menu.nth(i));
+ assert.deepEqual(await el('.fr-ways a').allInnerTexts(),['Playlists','People','Places','Your years','Sets','Sleeve wall','All tools']);
+ await click(el('.fr-ways [data-feat="go:place:playlists"]'));await click(el('.pl-tools [data-feat="go:browse:mine"]'));
  await el('.ab-items h2').first().waitFor();await fit();
  assert.equal(await el('.db-filters input').getAttribute('placeholder'),'Search playlists');
  assert.equal(await el('.wk-bar nav').isVisible(),false);

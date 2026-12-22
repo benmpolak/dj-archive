@@ -74,7 +74,7 @@ for public in [False,True]:
         return {allRows,allDates,strongRows,strongDates,height:document.documentElement.scrollHeight,overflow:document.documentElement.scrollWidth>innerWidth,rows:rows.length,dates:rows.reduce((n,el)=>n+el.querySelectorAll('.gig-date-detail:not([hidden])').length,0),sticky:document.querySelector('.filters').getBoundingClientRect().height,save:box('.group-save'),tickets:box('.tix'),picks:document.querySelectorAll('#picks-w .pick').length,pickVisible:!!pick&&pick.getClientRects().length>0};
       });
       measurements.push({width,file,...measurement});
-      // September layout (Ben's pick, 28 Nov 2026): every show listed, Top picks above, filters out on a Mac.
+      // September layout (Ben's pick, 28 Nov 2026): every show listed, Top picks above. 22 Dec 2026: filters behind their button at every width.
       expectEqual(measurement.rows,measurement.allRows,'every grouped row listed by default');expectEqual(measurement.dates,measurement.allDates,'every original date listed by default');
       assert(measurement.picks>=1&&measurement.picks<=3&&measurement.pickVisible,'Top picks shown by default');
       assert(!measurement.overflow,'no document horizontal overflow');
@@ -82,16 +82,26 @@ for public in [False,True]:
       expectEqual(await page.locator('.filters').evaluate(e=>getComputedStyle(e).position),'sticky','quick controls really remain pinned');
       if(width<700){assert(measurement.save.width>=36&&measurement.save.height>=36,'phone save target');assert(measurement.tickets.width>=36&&measurement.tickets.height>=36,'phone Tickets target')}
       const wide=width>=900;
-      assert(wide?await page.locator('#filter-more').isVisible():await page.locator('#filter-more').isHidden(),'filters out on a Mac, behind Filters on a phone');
-      for(const selector of ['#q','.fc-range[data-range="weekend"]','.fc-range[data-range="30"]','#fsaved','#filters-toggle','.fc-mo']) {
+      assert(await page.locator('#filter-more').isHidden(),'filters closed by default at every width');
+      expectEqual(await page.locator('#filters-toggle').getAttribute('aria-expanded'),'false');
+      expectEqual(await page.locator('#filters-toggle').getAttribute('aria-controls'),'filter-more');
+      expectEqual(await page.locator('#filters-toggle').textContent(),'Filters','no count while nothing is on');
+      assert(await page.locator('#clear-shown').isHidden(),'nothing to clear on an unfiltered page');
+      assert(await page.evaluate(()=>{const s=document.querySelector('.filter-summary').getBoundingClientRect(),p=document.querySelector('#picks-w').getBoundingClientRect();return p.top-s.bottom<40&&p.top<innerHeight/2}),'Top picks come first');
+      const menu=await page.locator('.music-nav a:not(.music-brand):visible').evaluateAll(a=>a.map(x=>{const r=x.getBoundingClientRect(),c=getComputedStyle(x);return {text:x.textContent,left:r.left,right:r.right,height:r.height,color:c.color,current:x.getAttribute('aria-current')}}));
+      expectEqual(menu.map(x=>x.text),['Discover','Full archive','All tools','Gigs','The Dial'],'one menu, same five items at every width');
+      assert(menu.every(x=>x.left>=0&&x.right<=width),'every menu item on screen');
+      if(!wide)assert(menu.every(x=>x.height>=44),'menu items are full-size tap targets');
+      expectEqual([...new Set(menu.filter(x=>!x.current).map(x=>x.color))].length,1,'no menu item singled out by colour');
+      for(const selector of ['#q','.fc-range[data-range="weekend"]','.fc-range[data-range="30"]','#fsaved','#filters-toggle']) {
         await page.locator(selector).first().scrollIntoViewIfNeeded();
         assert(await page.locator(selector).first().isVisible(),'control available without opening Filters: '+selector);
-        if(width<560&&!['#q','.fc-mo'].includes(selector)){const b=await page.locator(selector).boundingBox();assert(b.x>=0&&b.x+b.width<=width,'phone quick control fully visible: '+selector)}
+        if(width<560&&selector!=='#q'){const b=await page.locator(selector).boundingBox();assert(b.x>=0&&b.x+b.width<=width,'phone quick control fully visible: '+selector)}
       }
       await page.evaluate(()=>window.scrollTo(0,0));
       if(wide){
+        await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible(),'Filters opens the panel');
         await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isHidden(),'Filters folds the open panel');
-        await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible());
       } else {
         await page.locator('#filters-toggle').click();assert(await page.locator('#filter-more').isVisible());
         expectEqual(await page.locator('.filters').evaluate(e=>e.getBoundingClientRect().height),measurement.sticky,'drawer leaves pinned height unchanged');
@@ -100,6 +110,13 @@ for public in [False,True]:
         const initialPanel=await page.locator('#filter-more').boundingBox();assert(initialPanel.y>=0&&initialPanel.y+initialPanel.height<=844,'initial drawer stays within viewport');
         await page.keyboard.press('Escape');assert(await page.locator('#filter-more').isHidden());
       }
+      // by keyboard: Enter opens, Escape closes and hands focus back
+      await page.locator('#filters-toggle').focus();await page.keyboard.press('Enter');
+      assert(await page.locator('#filter-more').isVisible());expectEqual(await page.locator('#filters-toggle').getAttribute('aria-expanded'),'true');
+      for(const selector of ['.fc-mo','#venue','.fc-t','.fc-c','#fnew','#fstrong','#copy-link','#clear'])assert(await page.locator(selector).first().isVisible(),'in the open panel: '+selector);
+      await page.locator('.fc-mo').first().focus();await page.keyboard.press('Escape');
+      assert(await page.locator('#filter-more').isHidden());expectEqual(await page.locator('#filters-toggle').getAttribute('aria-expanded'),'false');
+      expectEqual(await page.evaluate(()=>document.activeElement.id),'filters-toggle');
       assert(!await page.locator('.fc-c[data-c="Uncategorized"]').count());
       await page.evaluate(()=>window.scrollTo(0,2500));
       const navBox=await page.locator('.music-nav').boundingBox();
@@ -111,13 +128,21 @@ for public in [False,True]:
         await page.locator('#filters-toggle').click();
         const scrolledPanel=await page.locator('#filter-more').boundingBox();assert(scrolledPanel.y>=navBox.height+56&&scrolledPanel.y+scrolledPanel.height<=844,'scrolled drawer opens inside viewport below quickbar');
         await page.keyboard.press('Escape');
+      } else {
+        // from down the page the button brings the panel into view, open or not
+        for(const state of ['closed','open above']){
+          await page.evaluate(()=>window.scrollTo(0,2500));await page.locator('#filters-toggle').click();
+          const panel=await page.locator('#filter-more').boundingBox(),bar=await page.locator('.filters').boundingBox();
+          assert(panel.y>=bar.y+bar.height-1&&panel.y+panel.height<=844,'panel in view under the bar from '+state);
+        }
+        await page.keyboard.press('Escape');
       }
       await page.evaluate(()=>window.scrollTo(0,0));
-      if(!wide)await page.locator('#filters-toggle').click();
+      await page.locator('#filters-toggle').click();
       await page.locator('#fstrong').click();expectEqual(await page.locator(visible).count(),measurement.strongRows,'3+ archive tracks rows');
       expectEqual((await dates(page)).length,measurement.strongDates,'3+ archive tracks dates');assert(await page.locator('#picks-w').isHidden(),'Top picks step aside while filtering');
       await page.locator('#fstrong').click();expectEqual(await page.locator(visible).count(),measurement.allRows);
-      if(!wide)await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       const groupData=await page.locator(visible).evaluateAll(rows=>rows.map((el,index)=>({index,key:el.dataset.key,artist:el.dataset.artist,items:JSON.parse(el.dataset.members).filter(x=>x.d>='2026-11-09')})).find(row=>row.items.length>1));
       // Real data may occasionally have no consecutive run; fixed fixtures always do.
       if(groupData){
@@ -158,6 +183,41 @@ for public in [False,True]:
       await page.close();
     }
     for(const file of ['fixture.html','fixture-share.html']) {
+      // a link that arrives with filters on: panel closed, count on the button, the count line says what is on and clears it
+      for(const width of [1405,390,375,320]) {
+        const page=await newPage(width);
+        await page.goto(origin+'/'+file+'?mo=2026-12&t=gig&strong=1');
+        assert(await page.locator('#filter-more').isHidden(),'closed even when a link brings filters');
+        expectEqual(await page.locator('#filters-toggle').textContent(),'Filters · 3');
+        assert(await page.locator('#filters-toggle').evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentNode.getBoundingClientRect();return r.right<=p.right+1&&r.right<=innerWidth}),'the count is not cut off');
+        const said=await page.locator('#result-count').textContent();
+        assert(said.startsWith('Showing ')&&said.endsWith(' · Dec · Live gigs · 3+ archive tracks'),said);
+        await page.locator('#filters-toggle').click();
+        expectEqual(await page.locator('#filter-more .fc[aria-pressed="true"]').allTextContents(),['Dec','Live gigs','3+ archive tracks'],'panel shows what the link turned on');
+        assert(await page.locator('#clear-shown').isHidden(),'one Clear filters at a time');
+        await page.locator('#fstrong').click();expectEqual(await page.locator('#filters-toggle').textContent(),'Filters · 2');
+        await page.locator('#filters-toggle').click();
+        assert(await page.locator('#clear-shown').isVisible());
+        await page.locator('#clear-shown').click();
+        assert((await page.locator('#result-count').textContent()).startsWith('All '));assert(await page.locator('#clear-shown').isHidden());
+        expectEqual(await page.locator('#filters-toggle').textContent(),'Filters');expectEqual(new URL(page.url()).search,'');
+        expectEqual(await page.evaluate(()=>document.activeElement.id),'filters-toggle','focus is not lost with the button');
+        await page.goto(origin+'/'+file+'?v=Other%20Hall');
+        expectEqual(await page.locator('#filters-toggle').textContent(),'Filters · 1');assert((await page.locator('#result-count').textContent()).endsWith(' · Other Hall'));
+        await page.locator('#filters-toggle').click();expectEqual(await page.locator('#venue').inputValue(),'Other Hall');
+        await page.close();
+      }
+      // touch: opens on a tap; a tap on the dimmed page closes it without reaching the gig underneath
+      {
+        const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),page=await context.newPage();
+        await page.clock.setFixedTime(new Date('2026-11-09T12:00:00Z'));page.on('pageerror',e=>errors.push(e.message));
+        await page.goto(origin+'/'+file);await page.locator('#filters-toggle').tap();assert(await page.locator('#filter-more').isVisible());
+        await page.evaluate(()=>{window.landed=[];document.addEventListener('click',e=>window.landed.push(e.target.id),true)});
+        const bottom=await page.locator('#filter-more').evaluate(e=>e.getBoundingClientRect().bottom);assert(bottom<830);
+        await page.touchscreen.tap(195,(bottom+844)/2);
+        assert(await page.locator('#filter-more').isHidden());expectEqual(await page.evaluate(()=>window.landed),['scrim']);
+        await context.close();
+      }
       const page=await newPage();
       await page.goto(origin+'/'+file);
       expectEqual(await label(page,'Today Artist'),'9–10 Nov','past member removed from live date range');
@@ -224,6 +284,6 @@ for public in [False,True]:
       await page.close();
     }
     expectEqual(errors,[],'no browser exceptions');
-    console.log(JSON.stringify({status:'PASS',contexts:8,measurements},null,2));
+    console.log(JSON.stringify({status:'PASS',contexts:18,measurements},null,2));
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

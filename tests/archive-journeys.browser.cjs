@@ -86,7 +86,14 @@ async function check(engine, width) {
     await discover.click();
     const launch = page.locator('.rf-launch-search');
     if (phone) await launch.tap(); else await launch.click();
-    assert(await search.evaluate(el => document.activeElement === el), 'Discover opens the active search field');
+    // Discover has one search box. Its last line carries the words into the full list.
+    const front = page.locator('#gh-input');
+    assert(await front.evaluate(el => document.activeElement === el), 'Discover opens its own search box');
+    await front.fill('whale talking');
+    await page.locator('#guest-hero .rf-suggest .rf-sg-i').filter({hasText:/Fashionable Whale/i}).first().waitFor();
+    const list = page.locator('#guest-hero .rf-sg-f');
+    if (phone) await list.tap(); else await list.click();
+    await page.waitForFunction(() => /Fashionable Whale/i.test(document.querySelector('#tbody tr')?.innerText || ''));
     for (const q of ['whale talking', 'Talking Drums - Fashionable Whale', 'whale, talking drums']) {
       await search.fill(q);
       assert.match(await page.locator('#tbody tr').first().innerText(), /Fashionable Whale/i);
@@ -101,7 +108,7 @@ async function check(engine, width) {
       assert.equal(await page.locator('.sidebar').isVisible(), true);
       await discover.click();
       await page.keyboard.press('/');
-      assert(await search.evaluate(el => document.activeElement === el), 'Slash from Discover');
+      assert(await front.evaluate(el => document.activeElement === el), 'Slash from Discover');
     }
     assert.deepEqual(errors,[]); assert.deepEqual(writes,[]);
     console.log('PASS',engine.name(),width,'deep-list return, search, track, record, trail and artist filtering');

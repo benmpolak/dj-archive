@@ -19,7 +19,7 @@ function stopName(s){
   return label(s);
 }
 function routeKind(s){
-  return ({browse:'Browse',wiki:'Track ideas',track:'Track',record:'Record',person:'Credits',artist:'Artist',playlist:'Playlist',label:'Label',web:'The network',dig:'Record Archaeology',
+  return ({browse:'Browse',place:'Place',wiki:'Track ideas',track:'Track',record:'Record',person:'Credits',artist:'Artist',playlist:'Playlist',label:'Label',web:'The network',dig:'Record Archaeology',
     mine:'My history',ear:'By ear',parallel:'Parallel Universes',links:'Connections',finds:'Finds',surf:'Follow the music',globe:'Globe',studio:'Set studio',
     crate:'Crate',cratepage:'Crate',year:'Release year',lyear:'Listening year',index:'Browse',night:'Build a night',day:'On this day'})[s.t]||'Archive';
 }
@@ -63,7 +63,7 @@ function captureStop(s){
 function rememberStops(){
   if(!current||!room.classList.contains('open'))return;
   rememberBin();
-  const entries=stack.slice(0,pos+1).filter(s=>s&&s.t!=='contents'&&s.t!=='guide'&&!['shop','take','deck','jacket'].includes(s.t));
+  const entries=stack.slice(0,pos+1).filter(s=>s&&s.t!=='contents'&&s.t!=='place'&&s.t!=='playing'&&s.t!=='guide'&&!['shop','take','deck','jacket'].includes(s.t));
   if(!entries.length)return;
   routeRecent=entries.slice(-32);routeOrigin=roomDestination();
   cachePath(routeRecent,routeOrigin);pathHome();
@@ -110,7 +110,7 @@ function mountSectionIndex(s){
   }
   menu(crumbs,false);
   const line=$('.ax-location',room);
-  if(line&&!$('.ap-ribbon',room)){
+  if(line){
     if(pos<1)line.innerHTML='<strong>'+E(stopName(s))+'</strong>';
     menu(line,true);
   }
@@ -130,9 +130,9 @@ function showRoute(last=false,bundle=null,visit=-1){
   const outside=!!bundle||last;
   const landing=bundle?bundle.landing:last?routeOrigin:roomDestination();
   let boundary=0;
-  for(let k=at;k>=0;k--)if(path[k]?.t==='contents'||path[k]?.newStart){boundary=k;break;}
+  for(let k=at;k>=0;k--)if(['contents','place'].includes(path[k]?.t)||path[k]?.newStart){boundary=k;break;}
   const root=path.findIndex((s,j)=>s&&j>=boundary&&j<at&&s.t==='playlist');
-  const start=root>=0?root:path.findIndex((s,j)=>s&&j>=boundary&&j<at&&!['contents','browse','guide'].includes(s.t));
+  const start=root>=0?root:path.findIndex((s,j)=>s&&j>=boundary&&j<at&&!['contents','place','browse','guide'].includes(s.t));
   const sections=outside?[]:routeSections();
   panel.innerHTML='<div class="ax-route-card"><header><div><h2 id="ax-route-title">'+(bundle?E(bundle.name):last?'Last trail':'Your trail')+'</h2>'+
     '<span>From '+E(landing)+' · '+(last?path.length+' stops':'Stop '+(at+1)+' of '+path.length)+'</span></div>'+
@@ -189,7 +189,7 @@ function musicOrigin(){
   // that boundary are still in Trail, but no longer head the current page.
   let boundary=0;
   for(let j=pos;j>=0;j--){
-    if(stack[j]?.t==='contents'||stack[j]?.newStart){boundary=j;break;}
+    if(['contents','place'].includes(stack[j]?.t)||stack[j]?.newStart){boundary=j;break;}
   }
   if(boundary===pos)return pos-1;
   for(const kinds of [['playlist'],['artist','record','globe','parallel','dig','web','track','ear','surf','wiki','mine','links','finds'],['browse','index','year','lyear','cratepage']]){
@@ -215,16 +215,18 @@ function routeBar(){
   let line=$('.ax-location',room);
   if(!line){
     line=doc.createElement('div');line.className='ax-location';
-    $('.rf-room-bar',room).after(line);
+    $('.rf-findbtn',room).before(line);
   }
   const stop=current;
   requestAnimationFrame(()=>mountSectionIndex(stop));
   line.hidden=!prev;
-  if(!prev){line.replaceChildren();return;}
+  if(!prev){line.classList.remove('is-far');line.replaceChildren();return;}
   const from=stopName(prev),here=stopName(current);
   line.innerHTML='<button type="button" title="'+E(from)+'">'+E(from)+'</button><span aria-hidden="true">›</span><strong>'+E(from===here?routeKind(current):here)+'</strong>';
   line.firstChild.setAttribute('aria-label','Return to '+from);
   line.firstChild.dataset.origin=anchor;
+  /* One page on, Back already goes there, so the bar can name this page instead. */
+  line.classList.toggle('is-far',pos-anchor>1);
   line.firstChild.onclick=()=>{if(anchor>=0&&anchor<pos)history.go(anchor-pos);};
   line.lastChild.title=here;
 }

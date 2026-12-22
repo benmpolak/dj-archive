@@ -317,7 +317,7 @@ function wikiDoors(s) {
 }
 function wikiNav(){
   const a=$('.music-nav [href="?view=records"]');
-  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-wk-index href="?view=records#room=contents:all"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>All tools</a><a class="ax-playlists" href="?view=records#room=browse:mine" data-feat="go:browse:mine">Playlists</a><a class="wk-studio-nav" data-wk-open="studio" data-idx="-1" href="?view=records#room=studio:all">Set studio</a>');
+  if(a) a.insertAdjacentHTML('afterend','<a data-wk-open="wiki" data-wk-index href="?view=records#room=contents:all">All tools</a>');
   const set=$('#set-builder .set-actions');
   if(set) set.insertAdjacentHTML('afterbegin','<button type="button" class="wk-draft" data-wk-open="studio" data-idx="-1" data-source="draft">Set studio</button>');
 }

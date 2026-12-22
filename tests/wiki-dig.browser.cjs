@@ -25,7 +25,7 @@ async function check(browser,width){
  const go=async hash=>{
    await p.goto(origin+'/index.html?view=records#room='+hash,{waitUntil:'domcontentloaded'});
  };
- await click(el('.gh-wiki-door[data-wk-open=dig]'));
+ await click(el('.fr-ways [data-feat="go:place:people"]'));await click(el('.pl-tools [data-feat="go:dig:all"]'));
  await el('.db-index').waitFor();await fit();
  assert.match(await el('.db-feature').innerText(),/Leon Ware/);
  await click(el('[data-da-find]'));

@@ -22,7 +22,7 @@ async function check(browser,width){
  const dir=el('.ax-directory');
  const choose=async key=>click(dir.locator('[data-feat="shelf:'+key+'"]'));
  await click(tools);await dir.waitFor();
- for(const [key,group] of [['recent','My history'],['long','My history'],['new','Discover'],['style','Discover']]){
+ for(const [key,group] of [['recent','Your years'],['long','Your years'],['new','Records'],['style','Records']]){
    const cat=dir.locator('[data-ax-cat="'+group+'"]');
    await click(cat);
    await choose(key);
@@ -37,7 +37,7 @@ async function check(browser,width){
      assert.equal(await cat.getAttribute('aria-pressed'),'true');
    }
  }
- await click(dir.locator('[data-ax-cat="Browse"]'));await click(dir.locator('[data-feat=records]'));
+ await click(dir.locator('[data-ax-cat="Records"]'));await click(dir.locator('[data-feat=records]'));
  await dir.waitFor({state:'hidden'});
  const inp=el(width<700?'#mobile-search':'#search');
  await inp.fill("Talking Drums");

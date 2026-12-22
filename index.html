@@ -3687,6 +3687,7 @@ function avocab(){
 }
 
 /* parse free text into a slice. Longest phrase wins; crate > vibe > mood > genre on ties. */
+window._dlrParse=dlrParse;
 function dlrParse(text){
   var S={crates:[],vibes:[],mood:null,yr:null,vinyl:false,gf:[],artist:null,bpm:null,ignored:[]};
   var s=(text||'').toLowerCase().replace(/[‘’']/g,'');
@@ -5622,7 +5623,7 @@ window.addEventListener('hashchange',go);})();
       +' data-sid="'+E(sid)+'" data-did="'+E(g.record?g.record.did:(t.did||''))+'"'
       +' data-artist="'+E(artist)+'" data-album="'+E(title)+'"'
       +' data-crate="'+E((t.c||[])[0]||'')+'" data-crates="'+E((t.c||[]).join('|'))+'" data-vibe="'+E(t.vb||'')+'"'
-      +' data-meta="'+E(metaText)+'">'
+      +' data-meta="'+E(metaText)+'"'+(g.rotation?' data-rank="'+g.rotation.rank+'"':'')+'>'
       +'<div class="gh-card-art"'+(sid?' data-art-sid="'+sid+'"':'')+(useAlbumArt?' data-art-album="1"':'')
       +(g.record?' data-art-did="'+E(g.record.did)+'"':'')
       +' data-art-key="'+E(artKey)+'"'
@@ -6922,6 +6923,7 @@ window.addEventListener('hashchange',go);})();
   }
 
   /* ---------- hero actions ---------- */
+  window._ghMix=runSelector;
   function runSelector(text){
     if(!text.trim()){document.getElementById('gh-input').focus();return}
     if(!window.openDealer)return;
@@ -7412,7 +7414,7 @@ window.addEventListener('hashchange',go);})();
 <script src="music-core.js?v=589f04fe76"></script>
 <script src="music-home.js?v=7a1f509f0d"></script>
 <script>/* Library refresh, 28 Nov 2026. Add ?og to the address to see the OG Full archive without it. */
-if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=0f16bb1154"><script src="refresh.js?v=46a21a97e7"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
+if (!/[?&]og(?:[=&]|$)/.test(String(window._musicIncoming || location.search))) document.write('<link rel="stylesheet" href="refresh.css?v=1b1d9d2833"><script src="refresh.js?v=3cee4faaa5"><\/script><script>document.addEventListener("DOMContentLoaded",function(){document.body.offsetWidth;document.documentElement.classList.remove("rf-boot")})<\/script>');
 else document.documentElement.classList.remove('rf-boot');</script>
 </body>
 </html>

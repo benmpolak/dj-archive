@@ -33,7 +33,7 @@ async function check(engine,width){
  const ids=async()=>sel('.sj-route .sj-row').evaluateAll(rows=>rows.map(r=>DATA[+r.dataset.sjRow].sid));
  const read=async()=>sel('.sj h1').innerText();
  await go('');
- await click('.ax-fast [data-feat="go:browse:sounds"]');
+ await click('.fr-crates [data-feat="go:browse:sounds"]');
  await sel('.sj-cloud').waitFor();await fit();await snap('dir');
  assert.equal(await sel('.sj-cloud a').count(),10);
  await click('.sj-feature[data-v="sounds~yacht"]');
@@ -85,7 +85,7 @@ async function check(engine,width){
  await p.goto(origin+prefix+'?view=records#g=yacht%20rock',{waitUntil:'domcontentloaded'});
  await click('.rf-active .sj-filter');await sel('.sj-tabs').waitFor();
  await go('');
- await click('.gh-rifle summary');await click(sel('.gh-rifle-genre').first());
+ await click('.fr-crates [data-fr=rifle]');await click(sel('.gh-rifle-genre').first());
  await click(sel('.gh-rifle-vibe').first());await click('.sj-rifle');await sel('.sj-route').waitFor();
  console.log('Discover selection',await read());
  assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);

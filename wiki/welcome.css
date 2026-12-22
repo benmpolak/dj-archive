@@ -1,40 +1,25 @@
 /* Keep the way in visible, even with Saved enabled on a small screen. */
-body .music-nav a[data-wk-index]{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:#f0d3a3!important}
 body:has(.rf-room.open .ax-directory) .music-nav a[href="?view=records"]{color:#bbb!important;box-shadow:none!important}
-@media(max-width:1190px){body .music-nav a.ax-playlists{display:none!important}}
-@media(max-width:985px){body .music-nav a[href*="the-dial-listen"]{display:none!important}}
 @media(max-width:655px){
-  body .music-nav a[href="?view=saved"],body .music-nav a[href*="the-dial-listen"]{display:none!important}
+  body .music-nav a[href="?view=saved"]{display:none!important}
   body.guest-focus .music-nav .rf-launch-search{flex-shrink:0;margin-left:auto}
 }
-@media(max-width:420px){body .music-nav a[href="gigs.html"]{display:none!important}}
-@media(max-width:369px){body .music-nav a[data-wk-index] svg{display:none}}
 body.guest-focus #guest-hero :is(.gh-rifle,.gh-longview,.gh-shelf){scroll-margin-top:72px}
 body.guest-focus #guest-hero .gh-wordmark{font-size:clamp(26px,6.9vw,43px)!important;line-height:1.1!important;margin:0!important}
 body.guest-focus #guest-hero .gh-proofline{color:#aaa!important}
 body.guest-focus #guest-hero .gh-proofline:after{display:none!important}
 body.guest-focus #guest-hero .ax-welcome{font-family:var(--rf-sans);margin:14px 0 10px;grid-column:1/-1;min-width:0}
 body.guest-focus #guest-hero .ax-welcome a,.ax-directory a,.ax-more a{color:#edd0a4;font:600 13px/1.35 var(--rf-sans);text-decoration:none}
-.ax-top,.ax-directory header,.ax-find,.ax-fast,#ax-pins:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ax-top h2{font:650 12px/1.3 var(--rf-sans);color:#b7b6b2;text-transform:uppercase;letter-spacing:.11em;margin:0}
-.ax-top a{padding:10px 0}
-.ax-top a span{margin-left:5px}
-.ax-doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-body.guest-focus #guest-hero .ax-doors>a{display:flex;align-items:center;gap:15px;padding:15px 16px;min-height:78px;color:#fff;background:#141414;border:1px solid #2b2a29;border-radius:7px;white-space:normal;box-sizing:border-box;--ink:#ebbb77}
-.ax-doors svg{color:var(--ink);flex:none}
-body.guest-focus #guest-hero .ax-doors>a:nth-child(2),body.guest-focus #guest-hero .ax-doors>a:nth-child(4){--ink:#b4bee8}
-body.guest-focus #guest-hero .ax-doors>a:nth-child(3),body.guest-focus #guest-hero .ax-doors>a:nth-child(5){--ink:#ef9b85}
-body.guest-focus #guest-hero .ax-doors>a:hover,.ax-entry:hover{background:#202020;border-color:#494744}
-.ax-doors b,.ax-doors small,.ax-entry b,.ax-entry small{display:block;text-align:left}
-.ax-doors b{font-size:16px;line-height:1.25;letter-spacing:-.015em}
-.ax-doors small,.ax-entry small{font:400 13px/1.4 var(--rf-sans);color:#b9b9b9;margin-top:3px}
-.ax-fast,#ax-pins{justify-content:flex-start;gap:4px 24px;flex-wrap:wrap;margin-top:5px}
-body.guest-focus #guest-hero .ax-fast a{padding:10px 0;color:#d0d0d0}
-body.guest-focus #guest-hero .ax-fast a:last-child,#ax-pins .ax-edit{margin-left:auto;color:#edd0a4}
+.ax-directory header,.ax-find,#ax-pins:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ax-entry:hover{background:#202020;border-color:#494744}
+.ax-entry b,.ax-entry small{display:block;text-align:left}
+.ax-entry small{font:400 13px/1.4 var(--rf-sans);color:#b9b9b9;margin-top:3px}
+#ax-pins{justify-content:flex-start;gap:4px 24px;flex-wrap:wrap;margin-top:5px}
+#ax-pins .ax-edit{margin-left:auto;color:#edd0a4}
 #ax-pins:not([hidden]){border-top:1px solid #333;padding-top:6px;justify-content:flex-start}
 #ax-pins span{font:600 11px var(--rf-sans);letter-spacing:.08em;text-transform:uppercase;color:#aaa}
 #ax-pins a,#ax-pins button{background:none;border:0;font:600 13px/1.35 var(--rf-sans);color:#edd0a4;padding:9px 0;cursor:pointer}
-.ax-fast a:hover,.ax-top a:hover,.ax-directory header a:hover,#ax-pins a:hover{text-decoration:underline!important}
+.ax-directory header a:hover,#ax-pins a:hover{text-decoration:underline!important}
 .ax-welcome :focus-visible,.ax-directory :focus-visible{outline:2px solid #f9daa8!important;outline-offset:2px}
 body .rf-room-body:has(>.ax-directory),body.rf-room-full .rf-room-body:has(>.ax-directory){display:block!important;background:#101010!important;scroll-padding:24px}
 .ax-directory{max-width:1140px;margin:0 auto;padding-bottom:56px;color:#f7f7f7;font-family:var(--rf-sans)}
@@ -59,32 +44,18 @@ body .rf-room-body:has(>.ax-directory),body.rf-room-full .rf-room-body:has(>.ax-
 .ax-pin[aria-pressed=true] svg{fill:currentColor}
 .ax-empty{font-size:15px;grid-column:1/-1}
 @media(max-width:949px){
-  .ax-doors{grid-template-columns:repeat(2,minmax(0,1fr))}
-  body.guest-focus #guest-hero .ax-doors>a{gap:12px;padding:12px}
-  .ax-fast{gap:5px 16px}
 }
 @media(max-width:650px){
   body.guest-focus #guest-hero .gh-proofline{display:none!important}
   body.guest-focus #guest-hero .ax-welcome{margin:6px 0 0}
-  body.guest-focus #guest-hero .ax-doors>a{display:block;padding:11px 10px;position:relative}
-  .ax-doors{gap:6px}
-  .ax-doors b{font-size:14px}
-  .ax-doors small{font-size:12px;line-height:1.32}
-  .ax-doors svg{display:block;width:24px;height:24px;margin:0 0 7px}
-  .ax-fast,.ax-fast a:last-child{margin-left:0!important}
-  .ax-fast{gap:0 16px;justify-content:space-between}
   .ax-directory h1{font-size:27px}
   .ax-directory p{font-size:14px}
   .ax-cats{gap:5px;margin:12px 0 22px}
   .ax-cats button{padding:9px 11px;font-size:12px}
-  .ax-top h2{font-size:11px}
   .ax-find input[type=search]{padding:13px 10px}
   .ax-find span{max-width:80px;text-align:right}
 }
 @media(max-width:520px){
-  .ax-fast{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
-  body.guest-focus #guest-hero .ax-fast a{font-size:12px}
-  .ax-doors b{font-size:clamp(13px,3.65vw,15px)}
 }
 /* On browse pages the list is the task. Keep only one search in view. */
 .wk-bar.wk-compact{flex-wrap:wrap;position:relative;gap:6px 12px}
@@ -96,8 +67,6 @@ body .rf-room-body:has(>.ax-directory),body.rf-room-full .rf-room-body:has(>.ax-
 .wk-compact nav{order:1;flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
 .wk-bar.wk-compact nav button:nth-child(n){grid-column:auto;font-size:13px}
 .wk-bar.wk-compact nav button:after{content:none}
-body.guest-focus #guest-hero .ax-doors .gh-wiki-door{color:#fff!important;text-decoration:none}
-body.guest-focus #guest-hero .ax-fast .gh-wiki-door:not(:last-child){color:#d0d0d0!important}
 body.rf-room-open .dlr-overlay,body.rf-room-open .stats-dash-overlay{z-index:1440}
 body.rf-room-open .dlr-cardwrap{z-index:1450}
 @media(max-width:479px){
@@ -109,14 +78,11 @@ body.rf-room-open .dlr-cardwrap{z-index:1450}
 .ax-resume:not(:empty){display:flex;border-top:1px solid #333}
 .ax-resume a{padding:11px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ax-resume a span{font:600 11px var(--rf-sans);color:#bbb;text-transform:uppercase;letter-spacing:.08em;margin-right:10px}
-body.guest-focus #guest-hero .ax-top a{min-height:40px;box-sizing:border-box}
-body.guest-focus #guest-hero .ax-doors>a:focus-visible{border-color:#edd0a4}
-.ax-top h2,.ax-doors b,.ax-fast,.ax-directory h1{font-family:var(--rf-sans)}
+.ax-directory h1{font-family:var(--rf-sans)}
 
 /* Only the core destinations share the small header with Search.
    Extra app-specific destinations remain in the full catalogue. */
 @media(max-width:630px){
-  body .music-nav a[data-wk-index]~a:not([href="gigs.html"]){display:none!important}
 }
 /* WebKit can snap back to the last card focused in an expanded shelf
    after returning to the original row. Keep snapping for touch swipes. */

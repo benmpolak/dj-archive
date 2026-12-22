@@ -1,0 +1,88 @@
+/* What's on. It shares the record page's parts. */
+.rf-mp-right .on-open{flex:none;min-height:36px;padding:0 15px;margin-right:10px;border:0;border-radius:2px;background:#fff;color:#000;font:600 13px var(--rf-sans);cursor:pointer;white-space:nowrap}
+.rf-mp-right .on-open:hover{background:#dedede}
+.rf-mp-right .on-open[aria-pressed=true]{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px #fff}
+/* On a phone the choice between the shelf and Flow is on the What's on page. */
+@media(max-width:480px){.rf-mp .rf-mp-tr{flex:none}.rf-mp-right .on-open{padding:0 11px;margin-right:4px}body .rf-mp-right .rf-next-mode{display:none!important}}
+@media(max-width:359px){body:is(.rf,.guest-focus) .rf-mp-tr{gap:0}body:is(.rf,.guest-focus) .rf-mp-tr :is(.mp-skip,.rf-pp){width:32px}.rf-mp-right .on-open{padding:0 8px;margin-right:0;font-size:12px}body:is(.rf,.guest-focus) .rf-mp-right :is(.mp-skip,.mini-player-close){width:25px}}
+.rf-mp-right .on-open:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.rp.on .rp-wash{height:820px}
+.rp-wash img{filter:blur(70px) saturate(1.7) brightness(.6)}
+.on-h{display:grid;grid-template-columns:minmax(0,min(46cqi,500px)) minmax(0,1fr);gap:0 clamp(28px,5cqi,64px);align-items:start;padding-top:26px}
+.on-art{aspect-ratio:1}
+.on-art a{display:block;width:100%;height:100%}
+.on-art .rf-sl{display:block;width:100%!important;height:100%!important;border-radius:2px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.on-k{margin:0 0 8px;font-size:14px;color:#d2d2d2;font-variant-numeric:tabular-nums}
+.on-t h2{margin:0 0 8px;font:800 clamp(32px,4.8cqi,58px)/1.03 var(--rf-sans);letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;outline:none;color:#fff}
+.on-t h2.is-long{font-size:clamp(25px,3.2cqi,38px)}
+.on-t .rp-m{margin-top:8px}
+.on-t .rp-acts{margin-top:8px}
+.on-who h3{margin:16px 0 4px;font:700 16px/1.3 var(--rf-sans);color:#fff}
+.on-who ul{list-style:none;margin:0 0 8px;padding:0}
+.on-who li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 112px;gap:0 14px;align-items:baseline;padding:7px 0;border-top:1px solid #ffffff1f;font-size:14px}
+.on-who li a{font-weight:600;font-size:15px}
+.on-who li span{color:#d2d2d2}.on-who li small{color:#b5b5b5;font-size:13px;text-align:right}
+.rp.on .on-mode{font:600 14px var(--rf-sans);color:#d2d2d2;min-height:32px}
+.rp.on .on-mode:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.rp.on .on-next .rp-c{width:138px;text-align:left}
+.rp.on .on-next p{color:#c4c4c4;margin:0}
+.rp.on.is-empty{padding-top:12vh}
+.on.is-empty h2{font:800 34px/1.1 var(--rf-sans);letter-spacing:-.03em;margin-bottom:8px;color:#fff}
+@container rp (max-width:700px){
+  .on-h{grid-template-columns:minmax(0,1fr);padding-top:16px}
+  .on-art{width:min(100%,46vh);margin:0 auto 20px}
+  .on-who li{grid-template-columns:minmax(0,1fr) auto}
+  .on-who li span{grid-row:2;grid-column:1/-1}
+}
+.rp-fly{position:fixed;z-index:1250;transform-origin:0 0;object-fit:cover;pointer-events:none;border-radius:2px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.rf-room.is-landing{transition:none!important;transform:none!important}
+/* the sleeve that is playing, wherever it sits */
+.gh-card.is-playing .gh-card-a{color:var(--rf-green,#1ed760)}
+.gh-card.is-playing .gh-card-play{background:var(--rf-green,#1ed760);color:#000;opacity:1}
+
+/* One quiet line at the top of every page. */
+.rf-room .rf-room-bar .rf-nav:is(.rf-home,.rf-trailbtn,[data-nav=back]):not(:disabled){background:transparent;border-color:transparent;color:#fff;font:600 13px/1 var(--rf-sans)}
+.rf-room .rf-room-bar .rf-nav:is(.rf-home,.rf-trailbtn,[data-nav=back]):not(:disabled):hover{background:#ffffff17}
+.rf-room .rf-room-bar .rf-nav.rf-trailbtn,.rf-room .rf-room-bar .rf-trailbtn b:not(:empty){color:#c4c4c4}
+.rf-room .ax-section,.rf-room .ax-location button,.rf-room .rf-room-bar .rf-crumbs .ax-origin{color:#fff}
+.rf-room .rf-jump::after{color:#8d8d8d}
+.rf-room .wk-doors{--wk-accent:#fff}
+.rf-room .ax-choose summary,.ax-resume button{color:#fff}
+/* why you are here, without the brown */
+.rf-room .aw-link{color:#eee;border-bottom-color:#ffffff26;background:#ffffff0d}
+.aw-link summary:hover,.aw-link summary:focus-visible{background:#ffffff0f}
+.aw-link :is(.aw-cue,.aw-more),.aw-link summary:after,.aw-link .aw-pair b,.aw-link .aw-body li>span{color:#c4c4c4}
+.rf-room .aw-link button{background:#ffffff14;color:#fff;border-color:#ffffff33}.rf-room .aw-link button:hover{border-color:#ffffff80}
+.aw-link :focus-visible{outline-color:#fff}
+.ap-ribbon{background:#1c1c1c;border-bottom-color:#333}.ap-ribbon button{color:#fff}
+/* What's on says what comes next; this chip named the tune already playing. */
+body.rf #mp-up-next,body.guest-focus #mp-up-next{display:none!important}
+.rf-room .rf-room-bar .rf-crumbs{min-width:0;overflow:hidden}
+/* Side by side the page is narrow: icons, so close is always on screen. */
+body.rf-split .rf-room .rf-room-bar .rf-fullbtn{width:32px;padding:0;justify-content:center}
+body.rf-split .rf-room .rf-room-bar :is(.rf-fullbtn span,.ax-trail-title){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.rf-split .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled){width:34px!important;min-width:34px!important;padding:0!important;font-size:0;justify-content:center}
+body.rf-split .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled)::before{content:'←';font:600 18px/1 var(--rf-sans)}
+body.rf-split .rf-room .rf-room-bar .rf-x{flex:none}
+@media(max-width:768px){
+  .rf-room .rf-room-bar .rf-home::after{content:attr(data-bare)}
+  .rf-room .rf-room-bar [data-nav=back]:disabled+.rf-home::before{content:'←';font:600 18px/1 var(--rf-sans);margin-right:6px}
+  .rf-room .rf-barfind .rf-suggest{min-width:0}
+  .rf-room .rf-room-bar .ax-location:not([hidden]){flex:1;min-width:0;padding:0 2px 0 8px;background:none;border:0;gap:4px;justify-content:center}
+  .rf-room .rf-room-bar .ax-location>span,.rf-room .rf-room-bar .ax-location:not(.is-far)>button,.rf-room .rf-room-bar .ax-location.is-far>strong{display:none}
+  .rf-room .rf-room-bar .ax-location.is-far>button{max-width:none;flex:0 1 auto;padding:14px 0}
+  .rf-room .rf-room-bar .ax-location{position:relative}
+  .rf-room .rf-room-bar .ax-location strong{max-width:none;flex:0 1 auto}
+  /* tap the title to jump down the page */
+  .rf-room .rf-room-bar .ax-location .ax-section{margin-left:0;padding:14px 4px 14px 2px}
+  .rf-room .rf-room-bar .ax-location:not(.is-far) .ax-section{position:static}
+  .rf-room .rf-room-bar .ax-location.is-far .ax-section{padding:14px 10px}
+  .rf-room .rf-room-bar .ax-location .ax-section>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  /* A few pages in: Back is an arrow and Trail its icon, so nothing has to go. */
+  .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled){width:34px!important;min-width:34px!important;padding:0!important;font-size:0;justify-content:center}
+  .rf-room .rf-room-bar .rf-nav[data-nav=back]:not(:disabled)::before{content:'←';font:600 18px/1 var(--rf-sans)}
+  .rf-room .rf-room-bar .rf-nav.rf-trailbtn{min-width:34px;padding:0 7px;justify-content:center}
+  .rf-room .rf-room-bar .rf-trailbtn svg{display:block}
+  .rf-room .rf-room-bar .rf-trailbtn .ax-trail-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .rf-room .rf-room-bar:has(.ax-location:not([hidden])) .rf-findbtn{margin-left:0}
+}

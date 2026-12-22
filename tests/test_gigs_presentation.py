@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -103,7 +104,17 @@ class GigPresentationTests(unittest.TestCase):
     def test_september_layout_with_top_picks_and_shared_navigation(self):
         html = self.render([item('2026-11-11')])
         self.assertIn('id="filter-more" hidden', html)
-        self.assertIn('aria-controls="filter-more"', html)
+        self.assertIn('id="filters-toggle" type="button" aria-expanded="false" aria-controls="filter-more"', html)
+        self.assertIn('id="clear-shown" type="button" hidden>Clear filters', html)
+        self.assertNotIn('mobile-months', html)
+        for public in [False, True]:
+            page = self.render([item('2026-11-11')], public=public)
+            nav = re.search(r'<nav class="music-nav".*?</nav>', page).group(0)
+            shown = re.findall(r'<a (?![^>]*(?:hidden|music-brand))[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav)
+            self.assertEqual(shown, [('index.html', 'Discover'), ('index.html?view=records', 'Full archive'),
+                                     ('index.html?view=records#room=contents:all', 'All tools'), ('gigs.html', 'Gigs'),
+                                     ('https://the-dial-listen.benmpolak.workers.dev/', 'The Dial')])
+            self.assertNotIn('#f0d3a3', page)
         self.assertIn('https://the-dial-listen.benmpolak.workers.dev/', html)
         self.assertIn('Top picks', html)
         self.assertEqual(html.count('class="pick"'), 1)

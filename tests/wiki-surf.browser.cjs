@@ -17,7 +17,7 @@ async function check(browser,width){
 
  const fit=async()=>assert.ok(await el('.wk-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  const checkErrors=()=>assert.deepEqual(errors,[]);
- await click(el('.gh-surf'));await el('.sf-head').waitFor();await fit();
+ await click(el('.fr-crates [data-feat="go:surf:all"]'));await el('.sf-head').waitFor();await fit();
 
  const rows=el('[data-sf-next]');
  assert.ok(await rows.count()>=2);

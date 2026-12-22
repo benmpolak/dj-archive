@@ -20,7 +20,7 @@ async function check(browser,width) {
     const click=el=>phone?el.tap():el.click();
     const gl=name=>page.locator('[data-gl="'+name+'"]');
     await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
-    await click(page.locator('.gh-globe'));
+    await click(page.locator('.fr-ways [data-feat="go:place:places"]'));await click(page.locator('.pl-tools [data-feat="go:globe:all"]'));
     await page.locator('#wg-place').waitFor();
     const net=page.locator('.wg-people');
     const subject=net.locator('h2');

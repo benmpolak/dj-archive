@@ -17,7 +17,7 @@ async function check(browser,width){
 
  const fit=async()=>assert.ok(await el('.wk-shell').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  const checkErrors=()=>assert.deepEqual(errors,[]);
- await click(el('.gh-guide'));
+ await click(el('.fr-ways [data-feat="go:contents:all"]'));await click(el('.ax-directory header [data-feat="go:guide:all"]'));
  await el('.ag-start').waitFor();await fit();
  const sizes=[4,3,3,3,3];
  for(const [w,count] of sizes.entries()){

@@ -111,7 +111,7 @@
       +' data-sid="'+E(sid)+'" data-did="'+E(g.record?g.record.did:(t.did||''))+'"'
       +' data-artist="'+E(artist)+'" data-album="'+E(title)+'"'
       +' data-crate="'+E((t.c||[])[0]||'')+'" data-crates="'+E((t.c||[]).join('|'))+'" data-vibe="'+E(t.vb||'')+'"'
-      +' data-meta="'+E(metaText)+'">'
+      +' data-meta="'+E(metaText)+'"'+(g.rotation?' data-rank="'+g.rotation.rank+'"':'')+'>'
       +'<div class="gh-card-art"'+(sid?' data-art-sid="'+sid+'"':'')+(useAlbumArt?' data-art-album="1"':'')
       +(g.record?' data-art-did="'+E(g.record.did)+'"':'')
       +' data-art-key="'+E(artKey)+'"'
@@ -662,6 +662,7 @@
   }
 
   /* ---------- hero actions ---------- */
+  window._ghMix=runSelector;
   function runSelector(text){
     if(!text.trim()){document.getElementById('gh-input').focus();return}
     if(!window.openDealer)return;

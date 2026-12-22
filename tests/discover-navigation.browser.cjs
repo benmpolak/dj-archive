@@ -22,7 +22,12 @@ async function check(browser,width) {
   const cards = shelf.locator('.gh-card');
   const toggle = shelf.locator('.gh-expand');
   const scroll = () => shelf.locator('.gh-bin').evaluate(b=>b.scrollLeft);
-  await shelf.locator('.gh-shelf-arrow.next').click();
+  // Phones swipe. Anything wider has arrows.
+  const along = async s => {
+    if (width>640) await s.locator('.gh-shelf-arrow.next').click();
+    else { assert.equal(await s.locator('.gh-shelf-arrow.next').isVisible(),false); await s.locator('.gh-bin').evaluate(b=>{b.scrollLeft=b.clientWidth;}); }
+  };
+  await along(shelf);
   assert(await scroll() > 0);
   const position = await scroll();
   await toggle.click();
@@ -62,15 +67,14 @@ async function check(browser,width) {
   await page.waitForFunction(()=>!document.querySelector('.rf-room.open'));
   await page.waitForFunction(()=>document.activeElement?.classList.contains('gh-card'));
   assert(await cards.nth(2).evaluate(c=>document.activeElement===c));
-  await page.locator('.gh-rifle summary').click();
+  await page.locator('[data-fr=rifle]').click();
   await page.locator('.gh-rifle-genre').first().click();
   const results=page.locator('#gh-rifle-results');
-  await results.locator('.gh-shelf-arrow.next').click();
+  await along(results);
   await results.locator('.gh-rifle-clear').click();
   assert(await results.isHidden());
-  await page.locator('.gh-longview summary').click();
-  await page.locator('.gh-long-tab[data-long=ever]').click();
-  await page.locator('.gh-long-shelf[data-long=ever] .gh-expand').click();
+  // Both long shelves are open on the page, each with its own Show all.
+  for (const long of ['decade','ever']) await page.locator('.gh-long-shelf[data-long='+long+'] .gh-expand:not(.gh-ranking)').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
   console.log('Discover navigation passed at '+width+'px');

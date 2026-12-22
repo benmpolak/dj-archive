@@ -22,7 +22,7 @@ async function check(browser,width){
  const testName='Soul / branching <test>';
  const profile=()=>p.evaluate(()=>({draft:djSet.length}));
  const before=await profile();
- await click(el('.ax-doors [data-feat="go:browse:mine"]'));
+ await click(el('.fr-ways [data-feat="go:place:playlists"]'));await click(el('.pl-tools [data-feat="go:browse:mine"]'));
  const menu=el('.db-filters input');
  await menu.fill('Soul & Disco revival');
  await click(el('.ab-items h2 a').filter({hasText:'Soul & Disco revival'}).first());
@@ -33,14 +33,14 @@ async function check(browser,width){
  await click(el('[data-sf-next]').first());await el('.sf-path').waitFor();
  const old=await el('.sf-now h1').innerText();
  await click(el('.sf-small [data-wk-open=dig]'));await el('.da-meta h2').waitFor();
- await click(trail);await panel.waitFor();assert.equal(await panel.locator('li').count(),5);
+ await click(trail);await panel.waitFor();assert.equal(await panel.locator('li').count(),6);
  await click(panel.locator('[data-keep]'));await panel.locator('input').fill(testName);
  await click(panel.locator('[data-path-save]'));assert.match(await panel.locator('.ap-status').innerText(),/Saved/);
- await click(stop(2));await el('.sf-head').waitFor();
+ await click(stop(3));await el('.sf-head').waitFor();
  await click(el('.sf-small [data-wk-open=mine]'));await el('.wm-head').waitFor();
  await click(trail);await click(panel.locator('[data-library=forks]'));
- await click(panel.locator('[data-path-view]').first());assert.equal(await panel.locator('li').count(),5);
- await click(stop(3));await el('.sf-now h1').waitFor();
+ await click(panel.locator('[data-path-view]').first());assert.equal(await panel.locator('li').count(),6);
+ await click(stop(4));await el('.sf-now h1').waitFor();
  assert.equal(await el('.sf-now h1').innerText(),old);
  await click(el('[data-path-dir="1"]'));await el('.da-meta h2').waitFor();
  await click(bar.locator('[data-nav=home]'));await el('[data-kept-home]').waitFor();
