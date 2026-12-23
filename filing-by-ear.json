@@ -312,7 +312,6 @@
 "conf": "inferred",
 "g": "lounge, exotica, chamber pop",
 "guess": [
-"c",
 "tags",
 "vb"
 ],
@@ -1204,6 +1203,23 @@
 "t": "Quick To Forget",
 "vb": "Soulful"
 },
+"2FQ8IcWL9RJXTMwhcl9CQo": {
+"a": "Rockley",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "house",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Journey Man",
+"tags": [
+"Soulful House"
+],
+"vb": "Groover"
+},
 "2GPzE8oxXHv4uxWgVPNqFF": {
 "a": "Jimi Tenor",
 "conf": "known",
@@ -1228,9 +1244,8 @@
 "House"
 ],
 "conf": "inferred",
-"g": "house, nu disco",
+"g": "house",
 "guess": [
-"g",
 "tags",
 "vb"
 ],
@@ -3025,8 +3040,6 @@
 "conf": "inferred",
 "g": "deep house, nu disco",
 "guess": [
-"c",
-"g",
 "tags",
 "vb"
 ],
