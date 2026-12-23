@@ -44,7 +44,10 @@ def main(catalogue_only=False):
             records = ROOT / 'vinyl-records.json'
             source = source.replace('/*__VINYL_RECORDS__*/[]', records.read_text().strip().replace('<', '\\u003c') if records.exists() else '[]')
             if '/*__ROTATION_EVIDENCE__*/{}' in source:
-                import rotation_evidence
+                # Loaded by path: the daily job runs this file with -I, which hides the script's own folder.
+                spec = importlib.util.spec_from_file_location('rotation_evidence', ROOT / 'rotation_evidence.py')
+                rotation_evidence = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(rotation_evidence)
                 notes = json.loads((ROOT / 'sleeve-notes.json').read_text())
                 vinyl = json.loads(records.read_text()) if records.exists() else []
                 joins = rotation_evidence.joins(data, notes, vinyl)
