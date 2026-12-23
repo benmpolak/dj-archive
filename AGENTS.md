@@ -4,7 +4,7 @@ A single-page web app that serves as a personal DJ music archive — 17,325 trac
 
 ## Architecture
 
-The entire app is a single `index.html` file (~6MB). It contains all HTML, CSS, and JavaScript inline, plus a large `const DATA=` array holding every track as a JSON object. There is no build step or backend — it's a fully static, self-contained page.
+The entire app is a single `index.html` file (~6MB). It contains all HTML, CSS, and JavaScript inline, plus a large `const DATA=` array holding every track as a JSON object. There is no backend, but there is a build: `build.py` writes `index.html` from the data and the source files beside it.
 
 ### Track data schema
 Each track object in `DATA`: `{a (artist), t (title), al (album), r (release year), d (danceability 0-1), e (energy 0-1), v (valence 0-1), tp (tempo/BPM), ins (instrumentalness), c (crates array), vb (vibe string), n (playlist count), p (popularity), g (genres string), sid (Spotify ID — 22 chars if matched, or spotify:local:... if unmatched), vy (1=vinyl), era (string), tags (array), did (Discogs release ID), da (YYYYMM date added)}`
@@ -39,7 +39,7 @@ Each track object in `DATA`: `{a (artist), t (title), al (album), r (release yea
 
 ## Development notes
 
-- Editing `index.html` directly is the workflow. The `DATA` array is on line ~649 (single massive line) — avoid reading the whole file. Use grep/search to find specific sections.
+- Don't edit `index.html` by hand: `build.py` writes over it, and the daily play-count job runs `build.py`. Edit the source (`guest.js`, `design-pass.css`, `refresh.js`, `refresh.css`, `wiki/`) and rebuild. The `DATA` array is on line ~649 (single massive line) — avoid reading the whole file. Use grep/search to find specific sections.
 - The `_spArtists` set is built on line ~650, right after DATA.
 - The JavaScript logic (rendering, filtering, sorting, set builder, Spotify integration) follows the DATA array starting around line ~700+.
 - CSS is all in a `<style>` block at the top of the file.
