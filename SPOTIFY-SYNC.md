@@ -40,7 +40,7 @@ Added 19 December 2026 at Ben's request ("1 is fundamental"), after every track 
 `enrich.py` now runs inside the staged import, before `filing.py`, and like it only fills blanks on tracks added from September 2026:
 
 - genre words from the same artist's other tracks;
-- the by-ear list, `filing-by-ear.json`: one entry per Spotify id with any of `vb` (one of the ten moods), `c` (one or two of the twelve crates), `tags` (up to three), `g` (genre words), plus `conf` (`known` when you know the record or the artist's sound, `inferred` when you read it off the genre words or title), and `a` / `t` for reading. An entry outside the archive's vocabulary is skipped and reported, never applied.
+- the by-ear list, `filing-by-ear.json`: one entry per Spotify id with any of `vb` (one of the ten moods), `c` (one or two of the twelve crates), `tags` (up to three), `g` (genre words), plus `conf` (`known` when you know the record or the artist's sound, `inferred` when you read it off the genre words or title), and `a` / `t` for reading. `guess` lists the fields that are a guess with no source describing that track; Ben checks those first. An entry outside the archive's vocabulary is skipped and reported, never applied.
 
 Mood cannot be worked out by rule: tested against 16,684 filed tracks, the best rule was right a third of the time, and the same artist's other tracks agree only three times in four. So mood is filed by ear or left blank; the Full archive's "Needs filing" chip shows what is left for Ben.
 
