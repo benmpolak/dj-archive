@@ -23,6 +23,8 @@ It walks Discover, a search to an artist and back, a record, the Full archive, A
 
 ## What this can't check
 
+Sleeves, when it runs in a cloud project: Spotify's pictures are blocked there and come up as blank squares, which it doesn't count as a fault. Check artwork on Ben's Mac.
+
 Spotify playing for real, and how it feels on an actual iPhone. The `tests/*.browser.cjs` files go deeper into each part, so run the one for whatever you changed.
 
 It reads the built pages, so run `python3 build.py --catalogue-only` first if you changed a source file.
