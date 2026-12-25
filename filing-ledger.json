@@ -87,6 +87,16 @@
 "Soul & Disco"
 ]
 },
+"040NmIFYjP3KG2kZXzWpHX": {
+"by": "ear",
+"c": [
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"New Wave Soul"
+]
+},
 "048xdJ9dhyb9Lh7NAnoPTl": {
 "c": [
 "Soul & R&B"
@@ -171,10 +181,14 @@
 ]
 },
 "08DdQe8ybw5ya8ZMeYXkIu": {
+"by": "ear",
 "c": [
 "Electronic"
 ],
-"on": "2026-11-20"
+"on": "2026-11-20",
+"tags": [
+"Modern Indie"
+]
 },
 "08HeyMd9OhxS1FBmYYOJNZ": {
 "on": "2026-12-19",
@@ -566,6 +580,16 @@
 "Jazz"
 ]
 },
+"0RGH4MhDdAz0hjacv9pzin": {
+"by": "ear",
+"c": [
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"New Jazz"
+]
+},
 "0RigpwCLUoNOKcXDQ1a1Qh": {
 "on": "2026-11-20",
 "tags": [
@@ -827,6 +851,17 @@
 "tags": [
 "New Wave Soul",
 "Modern Hip Hop"
+]
+},
+"0gsnXwN0JR5ey41Um7GwmK": {
+"by": "ear",
+"c": [
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"Classic Soul",
+"Soul & Disco"
 ]
 },
 "0hGQxWXwPKdonfIsjlHi98": {
@@ -1138,10 +1173,14 @@
 ]
 },
 "0yu9kDPOtUc2ZQwOBSbJno": {
+"by": "ear",
 "c": [
 "House"
 ],
-"on": "2026-11-28"
+"on": "2026-11-28",
+"tags": [
+"Lo-Fi & Chill"
+]
 },
 "0zx5dXMAHt82N9nEAgzNlS": {
 "on": "2026-12-19",
@@ -1609,6 +1648,17 @@
 "Soulful House"
 ]
 },
+"1PrEFx9b5biPgfQIcUTW0g": {
+"by": "ear",
+"c": [
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"Yacht Rock & Soul Gliding",
+"Soul & Disco"
+]
+},
 "1Q5se0X4bJpzZeBq6j0Yt2": {
 "on": "2026-12-09",
 "tags": [
@@ -1725,6 +1775,17 @@
 "Soulful House"
 ]
 },
+"1WVVoV001VRVi4xJ8OF0nT": {
+"by": "ear",
+"c": [
+"Funk",
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"New Jazz"
+]
+},
 "1WgmxvCuVhnTFbZfvgBUdn": {
 "on": "2026-12-19",
 "tags": [
@@ -1811,7 +1872,11 @@
 "Disco & Boogie",
 "House"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"Soulful House",
+"Soul & Disco"
+]
 },
 "1amXR53ralJNbkuwKl06S9": {
 "by": "ear",
@@ -1826,7 +1891,10 @@
 "Funk",
 "Jazz"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"New Jazz"
+]
 },
 "1bOnbXldcr1DnseZ7getJp": {
 "c": [
@@ -1961,6 +2029,17 @@
 "tags": [
 "Classic Jazz",
 "Soul & Disco"
+]
+},
+"1klR3ykVvU15y5EyWBQNVR": {
+"by": "ear",
+"c": [
+"Funk",
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"New Jazz"
 ]
 },
 "1lV5Ztgigv2LiMNQBhdBMv": {
@@ -2298,6 +2377,16 @@
 "Soul & Disco"
 ]
 },
+"2FQ8IcWL9RJXTMwhcl9CQo": {
+"by": "ear",
+"c": [
+"House"
+],
+"on": "2026-12-23",
+"tags": [
+"Soulful House"
+]
+},
 "2GBem2du0u8DHoChUMej1L": {
 "c": [
 "Disco & Boogie"
@@ -2349,6 +2438,17 @@
 "on": "2026-12-19",
 "tags": [
 "Afrobeat & African"
+]
+},
+"2J8eYjLNHBjO3MWAKHHiR2": {
+"by": "ear",
+"c": [
+"House"
+],
+"on": "2026-12-23",
+"tags": [
+"Soulful House",
+"Disco"
 ]
 },
 "2JFYIsBeCvHFWNQG69f6wl": {
@@ -2957,6 +3057,18 @@
 "Soul Disco Revival"
 ]
 },
+"2vzMGtwEUObTNDkCkUpDQp": {
+"by": "ear",
+"c": [
+"Disco & Boogie",
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"Soul & Disco",
+"Soul Disco Revival"
+]
+},
 "2w30W8DtzFfUAqakTaeV78": {
 "on": "2026-12-19",
 "tags": [
@@ -3009,7 +3121,11 @@
 "House",
 "Jazz"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"Soulful House",
+"New Jazz"
+]
 },
 "2zVwlOrFLzRWq3nlPRlzrn": {
 "on": "2026-12-19",
@@ -3063,6 +3179,18 @@
 "on": "2026-12-19",
 "tags": [
 "Classic Jazz",
+"New Jazz"
+]
+},
+"33DqDuY7zb0H1BLl9HXbnV": {
+"by": "ear",
+"c": [
+"Jazz",
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"New Wave Soul",
 "New Jazz"
 ]
 },
@@ -3292,6 +3420,17 @@
 "tags": [
 "Classic Jazz",
 "New Jazz"
+]
+},
+"3CTMz34eXafsYmOngdLNcu": {
+"by": "ear",
+"c": [
+"Indie & Rock"
+],
+"on": "2026-12-23",
+"tags": [
+"Modern Indie",
+"Latin"
 ]
 },
 "3Ce4B1AkoljAmCTi1tdE01": {
@@ -3572,6 +3711,19 @@
 "on": "2026-11-28",
 "tags": [
 "Classic Jazz"
+]
+},
+"3YjKz82T6bBt1oNaoZMaF4": {
+"by": "ear",
+"c": [
+"Brazilian",
+"Hip Hop"
+],
+"on": "2026-12-23",
+"tags": [
+"Brazilian",
+"Modern Hip Hop",
+"New Jazz"
 ]
 },
 "3ZYh3iCkucaEd7dXhs4oes": {
@@ -3992,10 +4144,15 @@
 ]
 },
 "3wwO0tOTsGQxvJtaESNxzr": {
+"by": "ear",
 "c": [
 "House"
 ],
-"on": "2026-11-28"
+"on": "2026-11-28",
+"tags": [
+"Soulful House",
+"Balearic"
+]
 },
 "3x7VOtVlyQG7Ym44FvYtks": {
 "on": "2026-12-19",
@@ -4156,6 +4313,16 @@
 "Classic Jazz"
 ]
 },
+"444Ba4G5IZI7Pf2iJxN2vm": {
+"by": "ear",
+"c": [
+"House"
+],
+"on": "2026-12-23",
+"tags": [
+"Soulful House"
+]
+},
 "45L2iwG03IqTumxTNjmpqM": {
 "on": "2026-12-14",
 "tags": [
@@ -4189,6 +4356,16 @@
 "on": "2026-11-20",
 "tags": [
 "Soulful House"
+]
+},
+"46uO58K5XooyodP58d5R9W": {
+"by": "ear",
+"c": [
+"Indie & Rock"
+],
+"on": "2026-12-23",
+"tags": [
+"Modern Indie"
 ]
 },
 "47IljAGwcYnb0RlhqhXu7l": {
@@ -4387,6 +4564,18 @@
 "New Jazz"
 ]
 },
+"4KkkSrtYNp9pcjaye2PG7P": {
+"by": "ear",
+"c": [
+"Hip Hop",
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"Lo-Fi & Chill",
+"New Jazz"
+]
+},
 "4KoXpA59hGJ4W7rpZzdsXm": {
 "on": "2026-12-19",
 "tags": [
@@ -4571,7 +4760,10 @@
 "Funk",
 "Jazz"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"New Jazz"
+]
 },
 "4VdnDl67HNWwpfInY8ZOHu": {
 "on": "2026-12-19",
@@ -4687,6 +4879,10 @@
 ]
 },
 "4cQ2qY2Jx9AcUufgFrtOe1": {
+"by": "ear",
+"c": [
+"Indie & Rock"
+],
 "on": "2026-11-28",
 "tags": [
 "Modern Indie"
@@ -5108,7 +5304,11 @@
 "Afro & World",
 "Electronic"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"Brazilian",
+"Afrobeat & African"
+]
 },
 "52epiXckAFjMMWBDxq2ysW": {
 "on": "2026-12-19",
@@ -5599,7 +5799,21 @@
 "c": [
 "House"
 ],
-"on": "2026-12-19"
+"on": "2026-12-19",
+"tags": [
+"Reggae & Caribbean"
+]
+},
+"5WVI7VaiOrllaA7Kc33x44": {
+"by": "ear",
+"c": [
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"New Jazz",
+"Cosmic & Spiritual"
+]
 },
 "5YLh9TrVY7cfES01XCgsYT": {
 "on": "2026-12-19",
@@ -5673,6 +5887,18 @@
 "on": "2026-12-19",
 "tags": [
 "Lo-Fi & Chill"
+]
+},
+"5eGhfe8r5rWGBNYekfwW73": {
+"by": "ear",
+"c": [
+"Electronic",
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"New Wave Soul",
+"Brazilian"
 ]
 },
 "5edykchexKmpba2pdWs7Q9": {
@@ -5975,6 +6201,18 @@
 "Soul & Disco"
 ]
 },
+"5xpwCccfU3YzwO8uxXhJ5Z": {
+"by": "ear",
+"c": [
+"Disco & Boogie",
+"House"
+],
+"on": "2026-12-23",
+"tags": [
+"Soulful House",
+"Disco"
+]
+},
 "5yKeAoweyKQrSF33LKFLE8": {
 "on": "2026-12-19",
 "tags": [
@@ -6058,10 +6296,14 @@
 ]
 },
 "62b36vQpBVF2eTaDzZr8Jo": {
+"by": "ear",
 "c": [
 "House"
 ],
-"on": "2026-11-28"
+"on": "2026-11-28",
+"tags": [
+"Deep & Techno"
+]
 },
 "633mjNyu561N9Mq88litIb": {
 "on": "2026-12-19",
@@ -6530,6 +6772,16 @@
 "New Jazz"
 ]
 },
+"6a8dInL7KpHA7g5fxGZPgQ": {
+"by": "ear",
+"c": [
+"House"
+],
+"on": "2026-12-23",
+"tags": [
+"Soulful House"
+]
+},
 "6aHqUPK6QvnnJOIokPI8DO": {
 "c": [
 "Jazz"
@@ -6676,6 +6928,16 @@
 "on": "2026-12-19",
 "tags": [
 "Classic Jazz"
+]
+},
+"6j7OQLGstqrvSAHWbDAmEY": {
+"by": "ear",
+"c": [
+"Soul & R&B"
+],
+"on": "2026-12-23",
+"tags": [
+"New Wave Soul"
 ]
 },
 "6jyIZmgGznwNZ8V1PFZgvo": {
@@ -7233,6 +7495,17 @@
 "Soul Disco Revival"
 ]
 },
+"7bDUVbN94errWqNk42Tnm3": {
+"by": "ear",
+"c": [
+"Brazilian"
+],
+"on": "2026-12-23",
+"tags": [
+"Brazilian",
+"Brasil Novo"
+]
+},
 "7bIHolmbqyiJ5lPtfoZfL4": {
 "by": "ear",
 "c": [
@@ -7429,6 +7702,17 @@
 "on": "2026-12-19",
 "tags": [
 "Modern Indie"
+]
+},
+"7lECdN6bVxld5E06zERSrw": {
+"by": "ear",
+"c": [
+"Funk",
+"Jazz"
+],
+"on": "2026-12-23",
+"tags": [
+"New Jazz"
 ]
 },
 "7lOgRAeOyphforOGzwi3aC": {
