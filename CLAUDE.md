@@ -1,54 +1,32 @@
 # DJ Archive
 
-A single-page web app that serves as a personal DJ music archive — 16,544 tracks curated over 14 years. No algorithms; every track was chosen by ear.
+Ben's record collection and listening, live at https://benmpolak.github.io/dj-archive/. The full project notes are in `AGENTS.md`, loaded below. This repository is public: nothing private goes in it.
 
-## Architecture
+## How to work here
 
-The entire app is a single `index.html` file (~6MB). It contains all HTML, CSS, and JavaScript inline, plus a large `const DATA=` array holding every track as a JSON object. There is no build step or backend — it's a fully static, self-contained page.
+- Say in one line what will be true when it's finished, then keep going until it is. Don't stop to ask about things you can settle or test yourself.
+- Before coming back, run `node .claude/skills/verify/look.cjs` and open the pictures it takes. A pass means nothing broke; it doesn't mean the change is good. Look at it as Ben would, on the desktop and on the phone.
+- Come back once: what changed in plain English, what you checked, a picture if it changed how something looks, and at most one question. Pushing to `main` puts it live within minutes, so nothing goes there without his clear yes in that conversation. If he gave it at the start, finish the job and publish once the checks pass. If not, make it the one question at the end.
+- Bugs can be fixed freely. Anything that moves, hides or restyles something is a design change: call it that, show before and after, and wait for his OK.
+- If a job needs a new page, add a walk for it to `.claude/skills/verify/journeys.cjs`.
 
-### Track data schema
-Each track object in `DATA`: `{a (artist), t (title), al (album), r (release year), d (danceability 0-1), e (energy 0-1), v (valence 0-1), tp (tempo/BPM), ins (instrumentalness), c (crates array), vb (vibe string), n (playlist count), p (popularity), g (genres string), sid (Spotify ID — 22 chars if matched, or spotify:local:... if unmatched), vy (1=vinyl), era (string), tags (array), did (Discogs release ID), da (YYYYMM date added)}`
+## Rules that don't bend
 
-### Key stats
-- ~2,380 vinyl tracks (vy=1)
-- ~1,700 tracks still need Spotify matching (have spotify:local placeholder IDs)
-- `_spArtists` JS Set routes known Spotify artists to Spotify search, others to YouTube
+- Lose no feature and no data. He wants pure improvement. Open the live version beside the new one and go control by control and column by column. Something moved a tap deeper counts as lost.
+- Never fold a layout change into a "tidy" or a "simplify".
+- Discover opens on the title, the search box and New in. Nothing big goes above the shelves.
+- Every link says why it's there. No random buttons, no question marks.
+- New features plug into the archive's own pages from the first version: they play, and they open record, artist and credit pages.
+- Useful beats impressive. What it is and what you can do with it come first, effects last.
+- The old site stays reachable at `?og`.
+- The five-link menu (Discover, Full archive, All tools, Gigs, The Dial) is shared with Gig Radar and The Dial. Change all three or none.
+- Every track added is filed in the same go. See Filing in `AGENTS.md`.
+- Play counts are published every day by a job on Ben's Mac. Never hold them back, and leave `main` clean so the job can run.
+- Black, with Spotify green for whatever is playing.
 
-## Key features
+## Checks
 
-- **Filtering & search** — sidebar with genre chips, mood/vibe chips, era chips, crate chips, subgenre chips, BPM zones, tempo range inputs, and free-text search
-- **Sorting** — by date added, artist, title, BPM, year, etc.
-- **Spotify integration** — inline play/preview via Spotify embeds, save filtered results as Spotify playlists, open tracks in Spotify app
-- **Smart play buttons** — green = Spotify (real ID), green search = Spotify search (artist known on Spotify), red = YouTube search (fallback)
-- **Set Builder** — drag-and-drop setlist builder with BPM flow indicators and transition helpers
-- **Dig Deeper** — type an artist to discover related artists in the collection based on shared genres, moods, and crates
-- **Rediscover** — surface random forgotten tracks
-- **Stats dashboard** — collection statistics with bar charts, vinyl collection section (top artists, crate/decade breakdown, Spotify match %, vinyl-only artists)
-- **Quick-edit menu** — inline editing of track metadata (vibes, crates, etc.) via hover pencil icon
-- **Vinyl indicator** — inline SVG vinyl badge, links to Discogs release when did is present
-- **Mini player** — persistent bottom audio player with skip controls
-- **Discogs link** — links to Discogs collection (user: benmpolak)
+- After editing a source file, `python3 build.py --catalogue-only`. Use plain `python3 build.py` only when Gig Radar should change too.
+- `python3 -m unittest discover -s tests -q`, `node --test tests/*.test.cjs`, then the walk above. For the part you touched, also run its `tests/*.browser.cjs`. On Ben's Mac put `caffeinate -d -u` in front, or clicks miss when the screen is off.
 
-## Supporting files
-
-- `spotify-auth.html` — OAuth helper page that grabs a Spotify access token via implicit grant flow (used by the matcher script)
-- `spotify-matcher.py` — Python script that batch-matches `spotify:local:` tracks to real Spotify IDs via the Spotify Search API. Processes ~330 albums per run with checkpointing. Needs a Spotify API token to run.
-- `match-checkpoint.json` — checkpoint state for the matcher (processed albums, match count)
-- `fix-data.py` — script for batch data fixes (dates, duplicates, vinyl crate/vibe assignments)
-- `_old-backup-pre-vinyl.html` / `_old-v2-original.html` — earlier versions of the archive (backups)
-
-## Development notes
-
-- Editing `index.html` directly is the workflow. The `DATA` array is on line ~649 (single massive line) — avoid reading the whole file. Use grep/search to find specific sections.
-- The `_spArtists` set is built on line ~650, right after DATA.
-- The JavaScript logic (rendering, filtering, sorting, set builder, Spotify integration) follows the DATA array starting around line ~700+.
-- CSS is all in a `<style>` block at the top of the file.
-- The app uses a dark theme with CSS custom properties defined in `:root`.
-- YouTube search URLs use simple format: `youtube.com/results?search_query=` + artist (first before semicolon) + title. No quotes, no album.
-
-## Previous session work
-- Fixed 2,005 false vinyl tags
-- Fixed wrong dates on 30 vinyl expansion tracks
-- Removed 23 duplicates (17 more found and removed this session)
-- Assigned proper crates/vibes to 1,861 vinyl tracks
-- Genre-fixed 196 well-known artists across 2,269 tracks
+@AGENTS.md
