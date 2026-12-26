@@ -39,6 +39,22 @@
 "t": "Clean Up Man",
 "vb": "Feel Good"
 },
+"040NmIFYjP3KG2kZXzWpHX": {
+"a": "Amal Zenab",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "contemporary r&b, alternative r&b",
+"guess": [
+"vb"
+],
+"t": "Halle Berry",
+"tags": [
+"New Wave Soul"
+],
+"vb": "Groover"
+},
 "048xdJ9dhyb9Lh7NAnoPTl": {
 "a": "Randy Crawford;Jens Krause",
 "conf": "known",
@@ -62,6 +78,12 @@
 "conf": "inferred",
 "t": "A La Folie - Remode Mix",
 "vb": "Peak Time"
+},
+"050ytDQTWbRH1DaEKMsYaf": {
+"a": "Helena Casella",
+"conf": "inferred",
+"t": "Conclusions",
+"vb": "Groover"
 },
 "06OVowl7RYOH6qgrvmOhNC": {
 "a": "Wynd Chymes",
@@ -87,7 +109,13 @@
 "08DdQe8ybw5ya8ZMeYXkIu": {
 "a": "The Avalanches;Loaded Honey",
 "conf": "known",
+"guess": [
+"tags"
+],
 "t": "I Give Everything I Have 2 U (feat. Loaded Honey)",
+"tags": [
+"Modern Indie"
+],
 "vb": "Feel Good"
 },
 "08J8NKgpLdwfDCR5QuXZzL": {
@@ -128,11 +156,15 @@
 "Indie & Rock"
 ],
 "conf": "known",
+"guess": [
+"vb"
+],
 "t": "PLAY OUT TO FADE",
 "tags": [
 "Balearic",
 "Modern Indie"
-]
+],
+"vb": "Sunshine"
 },
 "0C01vx1HAqZDhigZltN3wG": {
 "a": "Cannonball Adderley;Bill Evans",
@@ -262,13 +294,31 @@
 "t": "Well Done Kid, You Did It",
 "tags": [
 "Modern Indie"
-]
+],
+"vb": "Groover"
 },
 "0RCl5heVm78hSWeyeOpAno": {
 "a": "The Jazz Crusaders",
 "conf": "known",
 "g": "hard bop, soul jazz",
 "t": "Freedom Sound",
+"vb": "Instrumental Journey"
+},
+"0RGH4MhDdAz0hjacv9pzin": {
+"a": "Raphael Meleteas",
+"c": [
+"Jazz"
+],
+"conf": "inferred",
+"g": "lounge, exotica, chamber pop",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Day Off",
+"tags": [
+"New Jazz"
+],
 "vb": "Instrumental Journey"
 },
 "0RigpwCLUoNOKcXDQ1a1Qh": {
@@ -393,6 +443,19 @@
 "Modern Hip Hop"
 ]
 },
+"0gsnXwN0JR5ey41Um7GwmK": {
+"a": "Cinnamon Soulettes",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"t": "I'll Show You How",
+"tags": [
+"Classic Soul",
+"Soul & Disco"
+],
+"vb": "Soulful"
+},
 "0jHDCNxisGjt6o4PxsKwaG": {
 "a": "Cricco Castelli",
 "conf": "known",
@@ -427,10 +490,14 @@
 ],
 "conf": "known",
 "g": "indie rock, indie pop",
+"guess": [
+"vb"
+],
 "t": "Billy Came Back",
 "tags": [
 "Modern Indie"
-]
+],
+"vb": "Feel Good"
 },
 "0ldb6REGn8guDjkpA21tJx": {
 "a": "Peki Momés",
@@ -514,6 +581,15 @@
 "t": "We Three",
 "vb": "Soulful"
 },
+"0wTyATMWhZwXLeSv2COUWz": {
+"a": "Charles Allen",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Winterman",
+"vb": "Groover"
+},
 "0xHfZPosfCrh0yuYaRYQyw": {
 "a": "Jeremy Cunningham;Sen Morimoto;Matt Gold;Makaya McCraven",
 "c": [
@@ -532,6 +608,19 @@
 "g": "deep house, lo-fi house",
 "t": "Daysdays",
 "vb": "Groover"
+},
+"0yu9kDPOtUc2ZQwOBSbJno": {
+"a": "Annawak",
+"conf": "inferred",
+"guess": [
+"tags",
+"vb"
+],
+"t": "autumnal",
+"tags": [
+"Lo-Fi & Chill"
+],
+"vb": "Chill"
 },
 "10NON1fkWC4yJSclOcwoC8": {
 "a": "Rufus;Chaka Khan",
@@ -558,10 +647,14 @@
 "12x2GKuisLOFLZHUeaIo23": {
 "a": "Pu Poo Platter",
 "conf": "known",
+"guess": [
+"vb"
+],
 "t": "地下河 Undercurrent",
 "tags": [
 "Modern Indie"
-]
+],
+"vb": "Dark & Moody"
 },
 "1510fBb9thwIKg6pwPhzTc": {
 "a": "Stan Getz;João Gilberto;Antonio Carlos Jobim",
@@ -580,6 +673,15 @@
 "tags": [
 "Latin"
 ],
+"vb": "Feel Good"
+},
+"15IK5AejNKnKJvv4tVhQES": {
+"a": "MATTERS UNKNOWN;Yesha",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Clouds Lining",
 "vb": "Feel Good"
 },
 "15Nh3P8lsDb94r90cXUODf": {
@@ -740,6 +842,24 @@
 "t": "Hold On - Thomas Redfern Radio Mix",
 "vb": "Feel Good"
 },
+"1PrEFx9b5biPgfQIcUTW0g": {
+"a": "Pam Telgenhoff",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "folk soul, soul, aor",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Follow You",
+"tags": [
+"Yacht Rock & Soul Gliding",
+"Soul & Disco"
+],
+"vb": "Soulful"
+},
 "1Q5se0X4bJpzZeBq6j0Yt2": {
 "a": "La Toya Jackson",
 "conf": "known",
@@ -798,6 +918,23 @@
 "t": "Madrugada",
 "vb": "Groover"
 },
+"1WVVoV001VRVi4xJ8OF0nT": {
+"a": "Premier Contact",
+"c": [
+"Funk",
+"Jazz"
+],
+"conf": "inferred",
+"g": "acid jazz, funk",
+"guess": [
+"vb"
+],
+"t": "Superbe Jade",
+"tags": [
+"New Jazz"
+],
+"vb": "Groover"
+},
 "1XdboUGECxuAp7ruO2LhM3": {
 "a": "Cannon Thrower",
 "conf": "inferred",
@@ -840,7 +977,14 @@
 "House"
 ],
 "conf": "known",
+"guess": [
+"tags"
+],
 "t": "Starting From Zero (feat. Michael McDonald) [From GTAVI: Original Score]",
+"tags": [
+"Soulful House",
+"Soul & Disco"
+],
 "vb": "Feel Good"
 },
 "1amXR53ralJNbkuwKl06S9": {
@@ -858,7 +1002,13 @@
 "Jazz"
 ],
 "conf": "inferred",
+"guess": [
+"tags"
+],
 "t": "Flight of Fancy",
+"tags": [
+"New Jazz"
+],
 "vb": "Instrumental Journey"
 },
 "1bOnbXldcr1DnseZ7getJp": {
@@ -907,6 +1057,19 @@
 "a": "Dego",
 "conf": "known",
 "t": "4 Seasons In A Day",
+"vb": "Groover"
+},
+"1klR3ykVvU15y5EyWBQNVR": {
+"a": "GEMINI",
+"c": [
+"Funk",
+"Jazz"
+],
+"conf": "inferred",
+"t": "Kalavinka",
+"tags": [
+"New Jazz"
+],
 "vb": "Groover"
 },
 "1mopYJFvx9Hg2ZfjC7KRi8": {
@@ -978,6 +1141,15 @@
 ],
 "vb": "Peak Time"
 },
+"223QU1VzVpWjpvFRAma9Ge": {
+"a": "Lynn Williams",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Kisses. Kisses, Kisses",
+"vb": "Soulful"
+},
 "23vCs9GQvquT6DDbUXqqWo": {
 "a": "Stan Getz;João Gilberto;Antonio Carlos Jobim",
 "conf": "known",
@@ -1031,6 +1203,23 @@
 "t": "Quick To Forget",
 "vb": "Soulful"
 },
+"2FQ8IcWL9RJXTMwhcl9CQo": {
+"a": "Rockley",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "house",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Journey Man",
+"tags": [
+"Soulful House"
+],
+"vb": "Groover"
+},
 "2GPzE8oxXHv4uxWgVPNqFF": {
 "a": "Jimi Tenor",
 "conf": "known",
@@ -1049,11 +1238,39 @@
 "t": "Guide My Steps",
 "vb": "Chill"
 },
+"2J8eYjLNHBjO3MWAKHHiR2": {
+"a": "Issam Dahmani",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "house",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Cielo",
+"tags": [
+"Soulful House",
+"Disco"
+],
+"vb": "Sunshine"
+},
 "2JFYIsBeCvHFWNQG69f6wl": {
 "a": "Daniel Dimbas;Palms Trax",
 "conf": "known",
 "t": "La Musique - Palms Trax Edit",
 "vb": "Sunshine"
+},
+"2JJD04XUWTVrBTjmzpKd6p": {
+"a": "Ishola Muhammad",
+"conf": "inferred",
+"g": "soul, disco",
+"guess": [
+"vb"
+],
+"t": "Open Up Your Heart",
+"vb": "Feel Good"
 },
 "2McK0VPdlF0AKEuaJHiUL6": {
 "a": "The Beginning Of The End",
@@ -1155,6 +1372,12 @@
 "New Jazz"
 ],
 "vb": "Ambient"
+},
+"2bj4TAWnz45nsiSoQeJKrp": {
+"a": "A.G. Sully",
+"conf": "inferred",
+"t": "Dive In",
+"vb": "Soulful"
 },
 "2byaRON61phN4DlPkBr9Zu": {
 "a": "Da Vibe Project",
@@ -1293,6 +1516,21 @@
 "t": "If You Want It (You Can Have It)",
 "vb": "Feel Good"
 },
+"2vzMGtwEUObTNDkCkUpDQp": {
+"a": "Ryjel",
+"c": [
+"Disco & Boogie",
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "modern soul, disco",
+"t": "Heart’s On Fire - Edit",
+"tags": [
+"Soul & Disco",
+"Soul Disco Revival"
+],
+"vb": "Feel Good"
+},
 "2ygoWzQcjAtxXJoLMoxAqP": {
 "a": "Spanish Harlem Orchestra",
 "conf": "known",
@@ -1306,7 +1544,14 @@
 "Jazz"
 ],
 "conf": "known",
+"guess": [
+"tags"
+],
 "t": "Savannah - Aroop Roy Rework",
+"tags": [
+"Soulful House",
+"New Jazz"
+],
 "vb": "Groover"
 },
 "2zcKAgKWEW7ylFX5LwPN4W": {
@@ -1324,6 +1569,24 @@
 "Cosmic & Spiritual"
 ],
 "vb": "Instrumental Journey"
+},
+"33DqDuY7zb0H1BLl9HXbnV": {
+"a": "Shamis",
+"c": [
+"Jazz",
+"Soul & R&B"
+],
+"conf": "inferred",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Stop Signs",
+"tags": [
+"New Wave Soul",
+"New Jazz"
+],
+"vb": "Feel Good"
 },
 "33YlsoEQlqmXv7t6IpkRFz": {
 "a": "Moses Boyd;SHANTÉH",
@@ -1421,6 +1684,15 @@
 "t": "The Loser",
 "vb": "Soulful"
 },
+"3AMNrBLaZ5CinnVTMIfjRp": {
+"a": "threetwenty",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "such is life",
+"vb": "Chill"
+},
 "3BpiaGyTIb7VIoAYbvSzTH": {
 "a": "Tim Maia",
 "conf": "known",
@@ -1444,6 +1716,22 @@
 "conf": "known",
 "t": "Sleeping Beauty",
 "vb": "Soulful"
+},
+"3CTMz34eXafsYmOngdLNcu": {
+"a": "Tati Falco;Pedro Mizutani",
+"c": [
+"Indie & Rock"
+],
+"conf": "inferred",
+"guess": [
+"tags"
+],
+"t": "La Lista",
+"tags": [
+"Modern Indie",
+"Latin"
+],
+"vb": "Sunshine"
 },
 "3Ce4B1AkoljAmCTi1tdE01": {
 "a": "Nathaniel Best",
@@ -1473,6 +1761,15 @@
 "conf": "known",
 "t": "Yenyere",
 "vb": "Sunshine"
+},
+"3Gq6qUK8Oo6B2XNPETakBB": {
+"a": "Dani Offline",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Angel",
+"vb": "Soulful"
 },
 "3HhfDArrrWqWQ3IAgEwAEN": {
 "a": "L.A. Boppers",
@@ -1512,6 +1809,34 @@
 "conf": "known",
 "t": "Innerside Artform Vocal Blaze Remix",
 "vb": "Feel Good"
+},
+"3Yc6l3WE7mJvpOpBrMJRoy": {
+"a": "Billy Hare",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Carolles",
+"vb": "Groover"
+},
+"3YjKz82T6bBt1oNaoZMaF4": {
+"a": "Cípri",
+"c": [
+"Brazilian",
+"Hip Hop"
+],
+"conf": "inferred",
+"g": "brazilian hip hop, jazz rap",
+"guess": [
+"vb"
+],
+"t": "shenlong não existe",
+"tags": [
+"Brazilian",
+"Modern Hip Hop",
+"New Jazz"
+],
+"vb": "Groover"
 },
 "3ZYh3iCkucaEd7dXhs4oes": {
 "a": "Two Faith;Ron Trent",
@@ -1557,6 +1882,15 @@
 "conf": "inferred",
 "t": "Walk Alone - Instrumental",
 "vb": "Instrumental Journey"
+},
+"3fcek9ONujbKm7piCwDBMN": {
+"a": "Stevie Wonder",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "My Life Story Of Love",
+"vb": "Soulful"
 },
 "3gEaxCUslQTNaS4aDvtihM": {
 "a": "Syreeta",
@@ -1665,6 +1999,16 @@
 "t": "Colombia Te Canto",
 "vb": "Sunshine"
 },
+"3wwO0tOTsGQxvJtaESNxzr": {
+"a": "Kousto",
+"conf": "inferred",
+"t": "Out of Range",
+"tags": [
+"Soulful House",
+"Balearic"
+],
+"vb": "Sunshine"
+},
 "3xcZ5tTH1PBHzb1miiApl0": {
 "a": "Taeko Onuki",
 "conf": "known",
@@ -1741,6 +2085,22 @@
 "t": "Visions Of Love",
 "vb": "Groover"
 },
+"444Ba4G5IZI7Pf2iJxN2vm": {
+"a": "Reagan Ruler",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "deep house",
+"guess": [
+"vb"
+],
+"t": "In My Life",
+"tags": [
+"Soulful House"
+],
+"vb": "Groover"
+},
 "45L2iwG03IqTumxTNjmpqM": {
 "a": "Gasper Lawal",
 "conf": "known",
@@ -1766,6 +2126,22 @@
 "conf": "inferred",
 "t": "Still Love You",
 "vb": "Peak Time"
+},
+"46uO58K5XooyodP58d5R9W": {
+"a": "Yaunest",
+"c": [
+"Indie & Rock"
+],
+"conf": "inferred",
+"g": "indie folk, baroque pop",
+"guess": [
+"vb"
+],
+"t": "Ja No Sé Cuidar-me",
+"tags": [
+"Modern Indie"
+],
+"vb": "Deep & Mellow"
 },
 "47IljAGwcYnb0RlhqhXu7l": {
 "a": "Orquesta El Sabor De Nacho",
@@ -1850,6 +2226,27 @@
 "t": "For You - Kot Classic Mix",
 "vb": "Feel Good"
 },
+"4KkkSrtYNp9pcjaye2PG7P": {
+"a": "_tarolin",
+"c": [
+"Hip Hop",
+"Jazz"
+],
+"conf": "inferred",
+"g": "instrumental hip hop, jazz beats",
+"guess": [
+"c",
+"g",
+"tags",
+"vb"
+],
+"t": "noir jazz",
+"tags": [
+"Lo-Fi & Chill",
+"New Jazz"
+],
+"vb": "Dark & Moody"
+},
 "4NBySFZAH54FFvhgzlwpRW": {
 "a": "Polyswitch;Steve Spacek",
 "c": [
@@ -1889,7 +2286,13 @@
 "Jazz"
 ],
 "conf": "known",
+"guess": [
+"tags"
+],
 "t": "Californie",
+"tags": [
+"New Jazz"
+],
 "vb": "Groover"
 },
 "4VvsmomHps4li8coo0DzmF": {
@@ -1903,6 +2306,12 @@
 "conf": "known",
 "t": "After the Dance Is Through - Vocal Mix",
 "vb": "Groover"
+},
+"4Z1dvUHk8SEkpb2YL2AboD": {
+"a": "Tyaraju & Dutra",
+"conf": "inferred",
+"t": "Pé De Foguete",
+"vb": "Peak Time"
 },
 "4apuooN0LA5LZXeHog3nvb": {
 "a": "Jeff Buckley",
@@ -1918,6 +2327,18 @@
 "conf": "known",
 "t": "La Pava Congona",
 "vb": "Groover"
+},
+"4cQ2qY2Jx9AcUufgFrtOe1": {
+"a": "ffolliott",
+"c": [
+"Indie & Rock"
+],
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "huma sa",
+"vb": "Deep & Mellow"
 },
 "4crq9ve2tpzI4pt8gkGk7h": {
 "a": "Melé;Marla Kether",
@@ -2016,10 +2437,14 @@
 ],
 "conf": "known",
 "g": "nu jazz",
+"guess": [
+"vb"
+],
 "t": "The Blue Haus",
 "tags": [
 "New Jazz"
-]
+],
+"vb": "Ambient"
 },
 "4mcXJX3248Jwcg6kESLpas": {
 "a": "Les McCann",
@@ -2137,7 +2562,14 @@
 "Electronic"
 ],
 "conf": "known",
+"guess": [
+"tags"
+],
 "t": "Yalode",
+"tags": [
+"Brazilian",
+"Afrobeat & African"
+],
 "vb": "Peak Time"
 },
 "53cOIB8ulu1w9LLhAuITjU": {
@@ -2239,6 +2671,15 @@
 "conf": "known",
 "t": "Corcovado",
 "vb": "Deep & Mellow"
+},
+"5GgJeWFPGDr0MJrE1emmox": {
+"a": "threetwenty",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "you're on your way",
+"vb": "Chill"
 },
 "5IPJWMAzG0NKkV7M4GeAdw": {
 "a": "Myles Sanko",
@@ -2360,7 +2801,33 @@
 "House"
 ],
 "conf": "known",
-"t": "Forest Fire"
+"guess": [
+"tags",
+"vb"
+],
+"t": "Forest Fire",
+"tags": [
+"Reggae & Caribbean"
+],
+"vb": "Peak Time"
+},
+"5WVI7VaiOrllaA7Kc33x44": {
+"a": "Rory Green",
+"c": [
+"Jazz"
+],
+"conf": "inferred",
+"g": "ambient jazz, contemporary jazz",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Moments Brighter Than The Sun",
+"tags": [
+"New Jazz",
+"Cosmic & Spiritual"
+],
+"vb": "Ambient"
 },
 "5aFS8KqblFPqWHz3wNIBmM": {
 "a": "Yuka Mizuhara",
@@ -2395,6 +2862,25 @@
 "Lo-Fi & Chill"
 ],
 "vb": "Chill"
+},
+"5eGhfe8r5rWGBNYekfwW73": {
+"a": "Soulma 23;Nabisi",
+"c": [
+"Electronic",
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "electronic, soul",
+"guess": [
+"tags",
+"vb"
+],
+"t": "O Sol Del Setembro",
+"tags": [
+"New Wave Soul",
+"Brazilian"
+],
+"vb": "Deep & Mellow"
 },
 "5fh4kMPuN4JaKBXkH7t0pn": {
 "a": "A Vision of Panorama;Meora",
@@ -2545,6 +3031,25 @@
 "t": "Imagine",
 "vb": "Soulful"
 },
+"5xpwCccfU3YzwO8uxXhJ5Z": {
+"a": "Tonarunur;Arctander",
+"c": [
+"Disco & Boogie",
+"House"
+],
+"conf": "inferred",
+"g": "deep house, nu disco",
+"guess": [
+"tags",
+"vb"
+],
+"t": "Synthafonk",
+"tags": [
+"Soulful House",
+"Disco"
+],
+"vb": "Groover"
+},
 "5yLjLZGXDXBXaYKr6nbkyU": {
 "a": "Audrey Powne",
 "conf": "inferred",
@@ -2569,6 +3074,18 @@
 "conf": "known",
 "t": "Shirley",
 "vb": "Instrumental Journey"
+},
+"62b36vQpBVF2eTaDzZr8Jo": {
+"a": "Bazaazal",
+"conf": "inferred",
+"guess": [
+"tags"
+],
+"t": "Light and Energy",
+"tags": [
+"Deep & Techno"
+],
+"vb": "Peak Time"
 },
 "63OOBnrQwYNYdk1AyKzIRq": {
 "a": "Paulette Reaves",
@@ -2730,11 +3247,33 @@
 ],
 "vb": "Feel Good"
 },
+"6XLz9eG94OkudHCfwBvO3j": {
+"a": "Stevie Wonder",
+"conf": "inferred",
+"t": "I'm Into Livin'",
+"vb": "Groover"
+},
 "6Z6Va3URopJQuAs6vDzguY": {
 "a": "Henderson & Whitfield",
 "conf": "known",
 "t": "Dancin' To The Beat - Original Vocal Mix",
 "vb": "Feel Good"
+},
+"6a8dInL7KpHA7g5fxGZPgQ": {
+"a": "Cozmic Cat",
+"c": [
+"House"
+],
+"conf": "inferred",
+"guess": [
+"tags",
+"vb"
+],
+"t": "The Revolution",
+"tags": [
+"Soulful House"
+],
+"vb": "Peak Time"
 },
 "6aHqUPK6QvnnJOIokPI8DO": {
 "a": "Jimetta Rose",
@@ -2765,6 +3304,22 @@
 "conf": "known",
 "t": "If You Should Need A Friend - Fire Island Club Mix",
 "vb": "Feel Good"
+},
+"6j7OQLGstqrvSAHWbDAmEY": {
+"a": "Rimera;Jazzy E.T",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"guess": [
+"tags",
+"vb"
+],
+"t": "ALL FOR YOU",
+"tags": [
+"New Wave Soul"
+],
+"vb": "Chill"
 },
 "6kYtjS1HpbXczssthox6zV": {
 "a": "Joyce Moreno;Toninho Horta",
@@ -2936,6 +3491,15 @@
 "t": "Rhythm World - Original Mix",
 "vb": "Groover"
 },
+"7BMFZhfRaU1KOVrdjSRlst": {
+"a": "Billy Hare",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Formerly",
+"vb": "Groover"
+},
 "7CARdlOoUmS3iKB3ydcsj6": {
 "a": "Stan Getz;João Gilberto;Antonio Carlos Jobim",
 "conf": "known",
@@ -2955,10 +3519,23 @@
 "Jazz"
 ],
 "conf": "known",
+"guess": [
+"vb"
+],
 "t": "Golden Crown",
 "tags": [
 "New Jazz"
-]
+],
+"vb": "Feel Good"
+},
+"7KVb9cXaSCy0Gz3C2sLiTi": {
+"a": "Tema IV",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Tema IV",
+"vb": "Instrumental Journey"
 },
 "7akT5ZnpzCD2YP5U9ReYNi": {
 "a": "LEON (Italy);Corrina Joseph;Darryl Baalki",
@@ -2971,6 +3548,20 @@
 "Soulful House"
 ],
 "vb": "Groover"
+},
+"7bDUVbN94errWqNk42Tnm3": {
+"a": "GAÊ",
+"c": [
+"Brazilian"
+],
+"conf": "inferred",
+"g": "mpb",
+"t": "antecipações",
+"tags": [
+"Brazilian",
+"Brasil Novo"
+],
+"vb": "Sunshine"
 },
 "7bIHolmbqyiJ5lPtfoZfL4": {
 "a": "Sparklmami",
@@ -3038,6 +3629,23 @@
 "t": "I'm The One",
 "vb": "Feel Good"
 },
+"7lECdN6bVxld5E06zERSrw": {
+"a": "Dobbö",
+"c": [
+"Funk",
+"Jazz"
+],
+"conf": "inferred",
+"g": "jazz funk, jazz fusion",
+"guess": [
+"vb"
+],
+"t": "Hidden Village",
+"tags": [
+"New Jazz"
+],
+"vb": "Instrumental Journey"
+},
 "7n31kUJoDJMbzPR38rvjgS": {
 "a": "Sam Crowe",
 "conf": "inferred",
@@ -3066,11 +3674,15 @@
 "Indie & Rock"
 ],
 "conf": "known",
+"guess": [
+"vb"
+],
 "t": "CHALET CAFÉ",
 "tags": [
 "Balearic",
 "Modern Indie"
-]
+],
+"vb": "Groover"
 },
 "7s1Sb3aHjhLqA8gNkkEYDz": {
 "a": "Andy Compton;The Rurals",
@@ -3110,6 +3722,15 @@
 "Brasil Novo"
 ],
 "vb": "Sunshine"
+},
+"7w8IIeqtYJBodS0P9zB0El": {
+"a": "Urias",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Vontade De Voar",
+"vb": "Feel Good"
 },
 "7wNTFir6PhH9UecgawtnEJ": {
 "a": "Malik Hendricks;Kai Alce",
@@ -3195,6 +3816,15 @@
 "Soulful House"
 ],
 "vb": "Feel Good"
+},
+"spotify:local:::Kirby Hamilton:I'm Trying": {
+"a": "Kirby Hamilton",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "I'm Trying",
+"vb": "Soulful"
 },
 "spotify:local:::Leon Ware:For The Rainbow (Coflo's Backside Mix)": {
 "a": "Leon Ware",

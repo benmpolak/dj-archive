@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-17",
- "events": 2284,
+ "generated": "2026-12-24",
+ "events": 2248,
  "matching_rule": "explicit-performers-v1",
  "source_counts": {
-  "RA": 1559,
-  "KOKO": 69,
+  "RA": 1521,
+  "KOKO": 68,
   "EartH": 0,
   "Jazz Cafe": 0,
-  "Roundhouse": 21,
-  "Ally Pally": 56,
-  "Barbican": 54,
-  "AMG/Live Nation": 271,
-  "Apollo": 78,
+  "Roundhouse": 24,
+  "Ally Pally": 54,
+  "Barbican": 56,
+  "AMG/Live Nation": 261,
+  "Apollo": 75,
   "Spiritland": 0,
-  "Blue Note": 110,
+  "Blue Note": 108,
   "Ronnie Scott's": 0,
-  "Songkick (Ronnie Scott's)": 59,
-  "The O2": 96,
+  "Songkick (Ronnie Scott's)": 73,
+  "The O2": 94,
   "OVO Arena": 12,
   "Wembley Stadium": 15,
   "Open Air Theatre": 0,
@@ -24,347 +24,8 @@
  },
  "matches": [
   {
-   "date": "2026-12-17",
-   "title": "Rizla presents DJ Mag's Best of British Awards 2026",
-   "venue": "The Steel Yard",
-   "url": "https://ra.co/events/2593655",
-   "source": "RA",
-   "how": "lineup",
-   "score": 60.2,
-   "etype": "dj",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Captain Wallop",
-    "Reeshy",
-    "Eliza Rose",
-    "Gorgon City",
-    "Isaac Carter",
-    "Scarlett O'Malley",
-    "Silva Bumpa"
-   ],
-   "artist": "Scarlett O'Malley",
-   "co": [
-    "Eliza Rose"
-   ]
-  },
-  {
-   "date": "2026-12-18",
-   "title": "PIV: Dam Swindle, Prunk, Jansons, Jaden Thompson, Fabe, Jordan Peak + more",
-   "venue": "fabric",
-   "url": "https://ra.co/events/2573983",
-   "source": "RA",
-   "how": "lineup",
-   "score": 100.1,
-   "etype": "dj",
-   "first_seen": "2026-11-06",
-   "performers": [
-    "AAT (NL)",
-    "Dam Swindle",
-    "Fabe",
-    "Jaden Thompson",
-    "Jansons",
-    "Jordan Peak",
-    "Klaudie",
-    "Midas Field",
-    "Prunk"
-   ],
-   "artist": "Dam Swindle",
-   "co": []
-  },
-  {
-   "date": "2026-12-18",
-   "title": "Dance Yourself Free: DJ Gregory,  Jamz Supernova, Karen Nyame KG, Supa D & More",
-   "venue": "Colour Factory",
-   "url": "https://ra.co/events/2567185",
-   "source": "RA",
-   "how": "lineup",
-   "score": 102.6,
-   "etype": "dj",
-   "first_seen": "2026-11-19",
-   "performers": [
-    "DJ Gregory",
-    "Jamz Supernova",
-    "Karen Nyame KG",
-    "Supa D",
-    "Last Nubian",
-    "Samtheman",
-    "kisa"
-   ],
-   "artist": "Last Nubian",
-   "co": [
-    "DJ Gregory",
-    "Jamz Supernova"
-   ]
-  },
-  {
-   "date": "2026-12-18",
-   "title": "Granville Collective - London with Redshift, Revstreet & Raef, Alisdair and LEN",
-   "venue": "NUMBER 90 LONDON",
-   "url": "https://ra.co/events/2393739",
-   "source": "RA",
-   "how": "lineup",
-   "score": 12.3,
-   "etype": "dj",
-   "first_seen": "2026-10-08",
-   "performers": [
-    "LEN.",
-    "Alisdair",
-    "Redshift (2)",
-    "Revstreet",
-    "Raef."
-   ],
-   "artist": "LEN",
-   "co": []
-  },
-  {
-   "date": "2026-12-18",
-   "title": "I. JORDAN & Friends - Xmas Party (FOLD Steam Room)",
-   "venue": "FOLD",
-   "url": "https://ra.co/events/2571458",
-   "source": "RA",
-   "how": "lineup",
-   "score": 11.9,
-   "etype": "dj",
-   "first_seen": "2026-11-06",
-   "performers": [
-    "I. JORDAN",
-    "Michelle Manetti",
-    "Marie Malarie",
-    "Ivy F"
-   ],
-   "artist": "I. JORDAN",
-   "co": []
-  },
-  {
-   "date": "2026-12-18",
-   "title": "IN THE LOOP XMAS PARTY",
-   "venue": "The BBE Store",
-   "url": "https://ra.co/events/2589174",
-   "source": "RA",
-   "how": "lineup",
-   "score": 92.6,
-   "etype": "dj",
-   "first_seen": "2026-11-19",
-   "performers": [
-    "In The Loop: Millie & Pheebs",
-    "Last Nubian"
-   ],
-   "artist": "Last Nubian",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Todd Terje (All Day Long)",
-   "venue": "Phonox",
-   "url": "https://ra.co/events/2549953",
-   "source": "RA",
-   "how": "lineup",
-   "score": 40.4,
-   "etype": "day",
-   "first_seen": "2026-10-08",
-   "performers": [
-    "Todd Terje"
-   ],
-   "artist": "Todd Terje",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "KOKO Electronic: MoBlack",
-   "venue": "KOKO",
-   "url": "https://ra.co/events/2533509",
-   "source": "RA",
-   "how": "lineup",
-   "score": 12.1,
-   "etype": "dj",
-   "first_seen": "2026-10-01",
-   "performers": [
-    "MoBlack",
-    "Henrik Schwarz",
-    "STOFFELA"
-   ],
-   "artist": "Henrik Schwarz",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Forward Motion Invites Xmas",
-   "venue": "93 Feet East",
-   "url": "https://ra.co/events/2597341",
-   "source": "RA",
-   "how": "lineup",
-   "score": 2.4,
-   "etype": "day",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "No Artificial Colours",
-    "Steven Cee",
-    "Larry Ababio",
-    "Jack Swift",
-    "Jnr Windross",
-    "Artikal",
-    "Ellie Cocks",
-    "Boon (UK)",
-    "Jade Edwards",
-    "David Bailey (UK)",
-    "Brother James"
-   ],
-   "artist": "David Bailey",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Yuksek at Jazz Cafe",
-   "venue": "The Jazz Cafe",
-   "url": "https://ra.co/events/2496633",
-   "source": "RA",
-   "how": "lineup",
-   "score": 17.8,
-   "etype": "dj",
-   "first_seen": "2026-07-30",
-   "performers": [
-    "Yuksek",
-    "Marley Reid"
-   ],
-   "artist": "Yuksek",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "UNLOCKED Electronic & Jive Talk presents: Winter Warmer",
-   "venue": "UNLOCKED",
-   "url": "https://ra.co/events/2588570",
-   "source": "RA",
-   "how": "lineup",
-   "score": 45.7,
-   "etype": "day",
-   "first_seen": "2026-11-19",
-   "performers": [
-    "Jive Talk",
-    "Trixie (UK)",
-    "Daisybelle",
-    "T. Jacques",
-    "Amy Cutter"
-   ],
-   "artist": "Daisybelle",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Skream - Open to Close",
-   "venue": "Village Underground",
-   "url": "https://ra.co/events/2566725",
-   "source": "RA",
-   "how": "lineup",
-   "score": 6.6,
-   "etype": "dj",
-   "first_seen": "2026-11-06",
-   "performers": [
-    "Skream"
-   ],
-   "artist": "Skream",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Club For...Choose Love",
-   "venue": "The Old Nun's Head",
-   "url": "https://ra.co/events/2598244",
-   "source": "RA",
-   "how": "lineup",
-   "score": 11.5,
-   "etype": "dj",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Little Luce",
-    "RAW SILK",
-    "Someone Sunny"
-   ],
-   "artist": "Raw Silk",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Hootananny presents: Wookie",
-   "venue": "Hootananny Brixton",
-   "url": "https://ra.co/events/2609644",
-   "source": "RA",
-   "how": "lineup",
-   "score": 9.1,
-   "etype": "dj",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Wookie"
-   ],
-   "artist": "Wookie",
-   "co": []
-  },
-  {
-   "date": "2026-12-20",
-   "title": "Carl Cox: DRUMSHEDS Season Closing with Jyoty, DJ Stingray 313 b2b Helena Hauff",
-   "venue": "DRUMSHEDS",
-   "url": "https://ra.co/events/2564806",
-   "source": "RA",
-   "how": "lineup",
-   "score": 32.5,
-   "etype": "day",
-   "first_seen": "2026-10-22",
-   "performers": [
-    "Carl Cox",
-    "Nicole Moudaber",
-    "Floorplan",
-    "SG Lewis",
-    "Bellaire",
-    "Storm Mollison",
-    "Sleepy Jean",
-    "DJ Stingray 313",
-    "Helena Hauff",
-    "Jyoty",
-    "Yung Singh",
-    "Anz"
-   ],
-   "artist": "Bellaire",
-   "co": [
-    "SG Lewis",
-    "Floorplan",
-    "Anz"
-   ]
-  },
-  {
-   "date": "2026-12-20",
-   "title": "Horse Meat Disco Christmas Party at Eagle London",
-   "venue": "The Eagle",
-   "url": "https://ra.co/events/2599618",
-   "source": "RA",
-   "how": "lineup",
-   "score": 13.8,
-   "etype": "dj",
-   "first_seen": "2026-12-04",
-   "performers": [
-    "Horse Meat Disco"
-   ],
-   "artist": "Horse Meat Disco",
-   "co": []
-  },
-  {
-   "date": "2026-12-22",
-   "title": "Late Late Show Upstairs with The Bricklayers",
-   "venue": "Ronnie Scott's Bar",
-   "url": "https://ra.co/events/2608647",
-   "source": "RA",
-   "how": "lineup",
-   "score": 35.7,
-   "etype": "dj",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Allysha Joy"
-   ],
-   "artist": "Allysha Joy",
-   "co": []
-  },
-  {
    "date": "2026-12-26",
-   "title": "Boxing Day: Denis Sulta & O'Flynn",
+   "title": "Boxing Day Saturday: Denis Sulta & O'Flynn",
    "venue": "Phonox",
    "url": "https://ra.co/events/2533309",
    "source": "RA",
@@ -409,6 +70,23 @@
     "Mr Roach"
    ],
    "artist": "House Gospel Choir",
+   "co": []
+  },
+  {
+   "date": "2026-12-26",
+   "title": "Late Late Show Upstairs with The Bricklayers",
+   "venue": "Ronnie Scott's Bar",
+   "url": "https://ra.co/events/2614750",
+   "source": "RA",
+   "how": "lineup",
+   "score": 35.7,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Allysha Joy",
+    "Bass"
+   ],
+   "artist": "Allysha Joy",
    "co": []
   },
   {
@@ -458,34 +136,50 @@
    "url": "https://ra.co/events/2331582",
    "source": "RA",
    "how": "lineup",
-   "score": 25.8,
+   "score": 60.1,
    "etype": "day",
-   "first_seen": "2026-11-19",
+   "first_seen": "2026-12-24",
    "performers": [
-    "A For Alpha",
-    "Amaliah",
-    "Andre Zimmer",
-    "Andy Martin",
-    "Lemon D",
-    "DJ SWISHA",
-    "DJ Subaru",
-    "Tam Tam",
-    "Edward",
-    "Gene On Earth",
     "Hunee",
-    "IAMBP",
+    "DJ Subaru",
+    "TamTam",
+    "Big Leg",
+    "Edward",
     "Paquita Gordon",
-    "Jake Reed",
-    "Josh Keit",
-    "Nate Oldfield",
-    "Isaac Carter",
     "Ivan Smagghe",
     "Shonky",
-    "mi-el",
     "Olita (UK)",
+    "Nate Oldfield",
+    "Josh Keit",
+    "Gene On Earth",
+    "Andre Zimmer",
+    "Isaac Carter",
+    "A For Alpha",
+    "Isabelle Koci",
+    "Checketts",
+    "Adam Chapman",
+    "DjRUM",
+    "Lemon D",
     "re:ni",
-    "S.D.S",
+    "Andy Martin",
+    "mi-el",
+    "Amaliah",
+    "DJ SWISHA",
+    "SDS (2)",
     "YDLR",
+    "Bianca",
+    "FEMMI",
+    "JuicyJards",
+    "Jake Reed",
+    "Meg Ward",
+    "IAMBP",
+    "Solak",
+    "Layson",
+    "Marlon Baleci",
+    "DARNS",
+    "Cerpintxt",
+    "Hems",
+    "Deedee Licious",
     "Free Zing",
     "Jos",
     "Izzy",
@@ -496,10 +190,11 @@
     "Darush",
     "Wallace"
    ],
-   "artist": "Wallace",
+   "artist": "TAMTAM",
    "co": [
+    "Hunee",
     "DJ Swisha",
-    "Hunee"
+    "Wallace"
    ]
   },
   {
@@ -612,6 +307,33 @@
   },
   {
    "date": "2026-12-31",
+   "title": "House Passion NYE 12 Hour Special",
+   "venue": "Egg London",
+   "url": "https://ra.co/events/2567690",
+   "source": "RA",
+   "how": "lineup",
+   "score": 18.1,
+   "etype": "dj",
+   "first_seen": "2026-12-17",
+   "performers": [
+    "Shenin Amara",
+    "Beezo",
+    "Ossie",
+    "Mark Radford",
+    "Brian Smith",
+    "JAYDAA",
+    "DJ Majesty",
+    "Jerome Six",
+    "DJ S (UK)",
+    "FATAL (UK)",
+    "Ricky Sahota",
+    "KEMADA"
+   ],
+   "artist": "Ossie",
+   "co": []
+  },
+  {
+   "date": "2026-12-31",
    "title": "Defected New Year's Eve - OVO Arena Wembley",
    "venue": "OVO Arena Wembley",
    "url": "https://ra.co/events/2538865",
@@ -637,29 +359,24 @@
   },
   {
    "date": "2026-12-31",
-   "title": "House Passion NYE 12 Hour Special",
-   "venue": "Egg London",
-   "url": "https://ra.co/events/2567690",
+   "title": "Colour Factory NYE: Batu, Kode9, MUSCLECARS, Manami",
+   "venue": "Colour Factory",
+   "url": "https://ra.co/events/2580394",
    "source": "RA",
    "how": "lineup",
-   "score": 18.1,
+   "score": 157.2,
    "etype": "dj",
-   "first_seen": "2026-12-17",
+   "first_seen": "2026-11-12",
    "performers": [
-    "Shenin Amara",
-    "Beezo",
-    "Ossie",
-    "Mark Radford",
-    "Brian Smith",
-    "JAYDAA",
-    "DJ Majesty",
-    "Jerome Six",
-    "DJ S (UK)",
-    "FATAL (UK)",
-    "Ricky Sahota",
-    "KEMADA"
+    "Batu",
+    "Kode9",
+    "Manami",
+    "Sharnie",
+    "MUSCLECARS",
+    "Bok Bok",
+    "Ikonika"
    ],
-   "artist": "Ossie",
+   "artist": "musclecars",
    "co": []
   },
   {
@@ -704,40 +421,20 @@
   },
   {
    "date": "2026-12-31",
-   "title": "Colour Factory NYE: Batu, Kode9, MUSCLECARS, Manami",
-   "venue": "Colour Factory",
-   "url": "https://ra.co/events/2580394",
+   "title": "SOULFUEL NYE: House, Disco, Funk & Soul",
+   "venue": "NT's Loft",
+   "url": "https://ra.co/events/2529534",
    "source": "RA",
    "how": "lineup",
-   "score": 158.3,
+   "score": 92.6,
    "etype": "dj",
-   "first_seen": "2026-11-12",
+   "first_seen": "2026-12-24",
    "performers": [
-    "Batu",
-    "Kode9",
-    "Manami",
-    "Sharnie",
-    "MUSCLECARS",
-    "Bok Bok",
-    "Ikonika"
+    "Maria Hanlon",
+    "Last Nubian",
+    "Mr. Redley"
    ],
-   "artist": "musclecars",
-   "co": []
-  },
-  {
-   "date": "2026-12-31",
-   "title": "Club Metropolis: New Year's Eve Revival",
-   "venue": "Metropolis",
-   "url": "https://ra.co/events/2571945",
-   "source": "RA",
-   "how": "lineup",
-   "score": 19.1,
-   "etype": "dj",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Lovebirds"
-   ],
-   "artist": "Lovebirds",
+   "artist": "Last Nubian",
    "co": []
   },
   {
@@ -761,6 +458,22 @@
   },
   {
    "date": "2026-12-31",
+   "title": "Lovebirds - New Years Eve Party @ Metropolis",
+   "venue": "Metropolis",
+   "url": "https://ra.co/events/2591771",
+   "source": "RA",
+   "how": "lineup",
+   "score": 19.1,
+   "etype": "dj",
+   "first_seen": "2026-11-26",
+   "performers": [
+    "Lovebirds"
+   ],
+   "artist": "Lovebirds",
+   "co": []
+  },
+  {
+   "date": "2026-12-31",
    "title": "John Talabot - NYE Party at Carousel - {PAIRED}",
    "venue": "Carousel London",
    "url": "https://ra.co/events/2575792",
@@ -777,19 +490,22 @@
   },
   {
    "date": "2026-12-31",
-   "title": "New Year's Eve with Rudimental",
-   "venue": "Mitsu",
-   "url": "https://ra.co/events/2582435",
+   "title": "NYDC",
+   "venue": "Cu",
+   "url": "https://ra.co/events/2593826",
    "source": "RA",
    "how": "lineup",
-   "score": 14.4,
+   "score": 27.6,
    "etype": "dj",
-   "first_seen": "2026-11-12",
+   "first_seen": "2026-12-24",
    "performers": [
-    "Rudimental",
-    "Rufus Besterman"
+    "Foamplate",
+    "Spooky",
+    "Pharma",
+    "Henry Greenleaf",
+    "Soa420"
    ],
-   "artist": "Rudimental",
+   "artist": "Spooky",
    "co": []
   },
   {
@@ -808,9 +524,28 @@
     "AZZA",
     "FedUp",
     "Shervy",
+    "Tear of Joy",
+    "Paris Camille",
     "Peril"
    ],
    "artist": "Sandy Rivera",
+   "co": []
+  },
+  {
+   "date": "2026-12-31",
+   "title": "New Year's Eve with Rudimental",
+   "venue": "Mitsu",
+   "url": "https://ra.co/events/2582435",
+   "source": "RA",
+   "how": "lineup",
+   "score": 14.4,
+   "etype": "dj",
+   "first_seen": "2026-11-12",
+   "performers": [
+    "Rudimental",
+    "Rufus Besterman"
+   ],
+   "artist": "Rudimental",
    "co": []
   },
   {
@@ -889,30 +624,6 @@
   },
   {
    "date": "2027-01-01",
-   "title": "Another NYD Dance: House & Disco All-Dayer",
-   "venue": "40ft Brewery - Blackhorse Road",
-   "url": "https://ra.co/events/2575971",
-   "source": "RA",
-   "how": "lineup",
-   "score": 68.9,
-   "etype": "day",
-   "first_seen": "2026-11-19",
-   "performers": [
-    "Prosumer",
-    "Nadia Ksaiba",
-    "Frank Tope",
-    "Tayo",
-    "Ariane V",
-    "Ben Gomori",
-    "Gaucho (UK)",
-    "SlothBoogie",
-    "Hot Blood"
-   ],
-   "artist": "Ben Gomori",
-   "co": []
-  },
-  {
-   "date": "2027-01-01",
    "title": "NYD Carry On: The Cause x Sundays.... from 8am onwards x",
    "venue": "All My Friends",
    "url": "https://ra.co/events/2587196",
@@ -936,6 +647,30 @@
     "Wallace"
    ],
    "artist": "Wallace",
+   "co": []
+  },
+  {
+   "date": "2027-01-01",
+   "title": "Another NYD Dance: House & Disco All-Dayer",
+   "venue": "40ft Brewery - Blackhorse Road",
+   "url": "https://ra.co/events/2575971",
+   "source": "RA",
+   "how": "lineup",
+   "score": 68.9,
+   "etype": "day",
+   "first_seen": "2026-11-19",
+   "performers": [
+    "Prosumer",
+    "Nadia Ksaiba",
+    "Frank Tope",
+    "Tayo",
+    "Ariane V",
+    "Ben Gomori",
+    "Gaucho (UK)",
+    "SlothBoogie",
+    "Hot Blood"
+   ],
+   "artist": "Ben Gomori",
    "co": []
   },
   {
@@ -1022,7 +757,7 @@
   },
   {
    "date": "2027-01-02",
-   "title": "KOKO Electronic: Kaytranada",
+   "title": "KOKO Electronic: Kaytranada [SOLD OUT]",
    "venue": "KOKO",
    "url": "https://ra.co/events/2609659",
    "source": "RA",
@@ -1113,13 +848,32 @@
    "co": []
   },
   {
+   "date": "2027-01-09",
+   "title": "SOUND CONTROL // Label Launch",
+   "venue": "Planet Wax",
+   "url": "https://ra.co/events/2612337",
+   "source": "RA",
+   "how": "lineup",
+   "score": 60.7,
+   "etype": "day",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Dwarde",
+    "Neffa-T",
+    "Tasha",
+    "Tim Reaper"
+   ],
+   "artist": "Tim Reaper",
+   "co": []
+  },
+  {
    "date": "2027-01-14",
    "title": "ALL RAVER UNITY 001",
    "venue": "M.O.T",
    "url": "https://ra.co/events/2595642",
    "source": "RA",
    "how": "lineup",
-   "score": 49.1,
+   "score": 60.7,
    "etype": "dj",
    "first_seen": "2026-12-04",
    "performers": [
@@ -1153,7 +907,7 @@
    "url": "https://ra.co/events/2598507",
    "source": "RA",
    "how": "lineup",
-   "score": 49.1,
+   "score": 60.7,
    "etype": "dj",
    "first_seen": "2026-12-04",
    "performers": [
@@ -1255,7 +1009,7 @@
    "url": "https://ra.co/events/2578311",
    "source": "RA",
    "how": "lineup",
-   "score": 49.1,
+   "score": 60.7,
    "etype": "dj",
    "first_seen": "2026-11-06",
    "performers": [
@@ -1270,12 +1024,28 @@
   },
   {
    "date": "2027-01-29",
+   "title": "KOKO Electronic: Theo Parrish",
+   "venue": "KOKO",
+   "url": "https://ra.co/events/2615423",
+   "source": "RA",
+   "how": "lineup",
+   "score": 69.6,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Theo Parrish"
+   ],
+   "artist": "Theo Parrish",
+   "co": []
+  },
+  {
+   "date": "2027-01-29",
    "title": "Rave Culture is Folk Culture \u274a Matthew Herbert, K-LONE, Donna Leake, Lovellious",
    "venue": "Colour Factory",
    "url": "https://ra.co/events/2601363",
    "source": "RA",
    "how": "lineup",
-   "score": 49.0,
+   "score": 45.7,
    "etype": "dj",
    "first_seen": "2026-12-10",
    "performers": [
@@ -1353,13 +1123,29 @@
    "url": "https://ra.co/events/2610751",
    "source": "RA",
    "how": "lineup",
-   "score": 153.2,
+   "score": 148.9,
    "etype": "dj",
    "first_seen": "2026-12-17",
    "performers": [
     "Yazmin Lacey"
    ],
    "artist": "Yazmin Lacey",
+   "co": []
+  },
+  {
+   "date": "2027-01-30",
+   "title": "KOKO Electronic: Todd Terje",
+   "venue": "KOKO",
+   "url": "https://ra.co/events/2616611",
+   "source": "RA",
+   "how": "lineup",
+   "score": 40.4,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Todd Terje"
+   ],
+   "artist": "Todd Terje",
    "co": []
   },
   {
@@ -1395,21 +1181,24 @@
    "co": []
   },
   {
-   "date": "2027-02-05",
-   "title": "The Trip & Cinthie",
-   "venue": "Phonox",
-   "url": "https://ra.co/events/2574611",
+   "date": "2027-01-31",
+   "title": "Footsie presents: Original Sounds",
+   "venue": "The Carpet Shop",
+   "url": "https://ra.co/events/2616055",
    "source": "RA",
    "how": "lineup",
-   "score": 95.7,
+   "score": 45.4,
    "etype": "dj",
-   "first_seen": "2026-12-04",
+   "first_seen": "2026-12-24",
    "performers": [
-    "The Trip",
-    "Cinthie"
+    "Footsie",
+    "Joe Armon-Jones",
+    "Maxwell Owin"
    ],
-   "artist": "CINTHIE",
-   "co": []
+   "artist": "Joe Armon-Jones",
+   "co": [
+    "Maxwell Owin"
+   ]
   },
   {
    "date": "2027-02-05",
@@ -1427,6 +1216,23 @@
     "Sophie McAlister"
    ],
    "artist": "Chaos In The CBD",
+   "co": []
+  },
+  {
+   "date": "2027-02-05",
+   "title": "The Trip & Cinthie",
+   "venue": "Phonox",
+   "url": "https://ra.co/events/2574611",
+   "source": "RA",
+   "how": "lineup",
+   "score": 95.7,
+   "etype": "dj",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "The Trip",
+    "Cinthie"
+   ],
+   "artist": "CINTHIE",
    "co": []
   },
   {
@@ -1468,6 +1274,22 @@
   },
   {
    "date": "2027-02-06",
+   "title": "Girls of the Internet",
+   "venue": "Altar",
+   "url": "https://ra.co/events/2611781",
+   "source": "RA",
+   "how": "lineup",
+   "score": 24.2,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Girls of the Internet"
+   ],
+   "artist": "Girls of the Internet",
+   "co": []
+  },
+  {
+   "date": "2027-02-06",
    "title": "Donae'O's Birthday Bash",
    "venue": "Bread & Butter Arch",
    "url": "https://ra.co/events/2587685",
@@ -1499,6 +1321,24 @@
    "co": []
   },
   {
+   "date": "2027-02-12",
+   "title": "KOKO Electronic: Jayda G",
+   "venue": "KOKO",
+   "url": "https://ra.co/events/2587174",
+   "source": "RA",
+   "how": "lineup",
+   "score": 11.5,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Jayda G",
+    "CC:DISCO!",
+    "Natalie Robinson"
+   ],
+   "artist": "Jayda G",
+   "co": []
+  },
+  {
    "date": "2027-02-13",
    "title": "fabric: DJ Seinfeld, Luke Alessi, Gerd Janson, Ludmila Di Pasquale, LOVEFOXY",
    "venue": "fabric",
@@ -1525,7 +1365,7 @@
    "url": "https://ra.co/events/2574615",
    "source": "RA",
    "how": "lineup",
-   "score": 84.6,
+   "score": 81.3,
    "etype": "day",
    "first_seen": "2026-12-04",
    "performers": [
@@ -1533,6 +1373,22 @@
     "Alex Kassian"
    ],
    "artist": "Alex Kassian",
+   "co": []
+  },
+  {
+   "date": "2027-02-13",
+   "title": "77: Dennis Ferrer",
+   "venue": "77",
+   "url": "https://ra.co/events/2613952",
+   "source": "RA",
+   "how": "lineup",
+   "score": 34.2,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Dennis Ferrer"
+   ],
+   "artist": "Dennis Ferrer",
    "co": []
   },
   {
@@ -1558,7 +1414,7 @@
    "url": "https://ra.co/events/2578341",
    "source": "RA",
    "how": "lineup",
-   "score": 49.1,
+   "score": 60.7,
    "etype": "dj",
    "first_seen": "2026-11-06",
    "performers": [
@@ -1566,6 +1422,23 @@
     "Mantra"
    ],
    "artist": "Tim Reaper",
+   "co": []
+  },
+  {
+   "date": "2027-02-20",
+   "title": "Common Ground",
+   "venue": "Electrowerkz",
+   "url": "https://ra.co/events/2615944",
+   "source": "RA",
+   "how": "lineup",
+   "score": 18.8,
+   "etype": "day",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "The Shapeshifters",
+    "Melvo Baptiste"
+   ],
+   "artist": "The Shapeshifters",
    "co": []
   },
   {
@@ -1602,6 +1475,22 @@
     "David Morales"
    ],
    "artist": "David Morales",
+   "co": []
+  },
+  {
+   "date": "2027-02-27",
+   "title": "KOKO Electronic: Joseph Capriati",
+   "venue": "KOKO",
+   "url": "https://ra.co/events/2609867",
+   "source": "RA",
+   "how": "lineup",
+   "score": 9.1,
+   "etype": "dj",
+   "first_seen": "2026-12-17",
+   "performers": [
+    "Joseph Capriati"
+   ],
+   "artist": "Joseph Capriati",
    "co": []
   },
   {
@@ -1644,22 +1533,6 @@
    ]
   },
   {
-   "date": "2027-02-27",
-   "title": "KOKO Electronic: Joseph Capriati",
-   "venue": "KOKO",
-   "url": "https://ra.co/events/2609867",
-   "source": "RA",
-   "how": "lineup",
-   "score": 9.1,
-   "etype": "dj",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Joseph Capriati"
-   ],
-   "artist": "Joseph Capriati",
-   "co": []
-  },
-  {
    "date": "2027-03-05",
    "title": "Crazy P Residency: Crazy P & Special Guest [Every Friday In March]",
    "venue": "Night Tales",
@@ -1673,6 +1546,22 @@
     "Crazy P"
    ],
    "artist": "Crazy P",
+   "co": []
+  },
+  {
+   "date": "2027-03-05",
+   "title": "NT's Loft: Wookie Residency - Every Friday in March",
+   "venue": "NT's Loft",
+   "url": "https://ra.co/events/2604257",
+   "source": "RA",
+   "how": "lineup",
+   "score": 9.1,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Wookie"
+   ],
+   "artist": "Wookie",
    "co": []
   },
   {
@@ -1718,7 +1607,7 @@
   },
   {
    "date": "2027-03-06",
-   "title": "Palais: Danilo Plessow (MCDE) All Day Long",
+   "title": "Palais: Danilo Plessow (MCDE) - All Day Long",
    "venue": "Palais",
    "url": "https://ra.co/events/2609639",
    "source": "RA",
@@ -1803,6 +1692,22 @@
    "co": []
   },
   {
+   "date": "2027-03-12",
+   "title": "NT's Loft: Wookie Residency - Every Friday in March",
+   "venue": "NT's Loft",
+   "url": "https://ra.co/events/2604881",
+   "source": "RA",
+   "how": "lineup",
+   "score": 9.1,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Wookie"
+   ],
+   "artist": "Wookie",
+   "co": []
+  },
+  {
    "date": "2027-03-13",
    "title": "Phonox: Move D (All Night Long)",
    "venue": "Phonox",
@@ -1816,6 +1721,22 @@
     "Move D"
    ],
    "artist": "Move D",
+   "co": []
+  },
+  {
+   "date": "2027-03-13",
+   "title": "I. JORDAN & Friends",
+   "venue": "FOLD",
+   "url": "https://ra.co/events/2609561",
+   "source": "RA",
+   "how": "lineup",
+   "score": 11.9,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "I. JORDAN"
+   ],
+   "artist": "I. JORDAN",
    "co": []
   },
   {
@@ -1855,6 +1776,38 @@
    "co": []
   },
   {
+   "date": "2027-03-19",
+   "title": "NT's Loft: Wookie Residency - Four Fridays in March",
+   "venue": "NT's Loft",
+   "url": "https://ra.co/events/2604907",
+   "source": "RA",
+   "how": "lineup",
+   "score": 9.1,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Wookie"
+   ],
+   "artist": "Wookie",
+   "co": []
+  },
+  {
+   "date": "2027-03-20",
+   "title": "Calibre at FOLD",
+   "venue": "FOLD",
+   "url": "https://ra.co/events/2611713",
+   "source": "RA",
+   "how": "lineup",
+   "score": 41.3,
+   "etype": "day",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Calibre"
+   ],
+   "artist": "Calibre",
+   "co": []
+  },
+  {
    "date": "2027-03-20",
    "title": "NT's Loft: Suze Ij\u00f3 [All Night Long]",
    "venue": "NT's Loft",
@@ -1887,6 +1840,22 @@
    "co": []
   },
   {
+   "date": "2027-03-26",
+   "title": "NT's Loft: Wookie Residency - Every Friday in March",
+   "venue": "NT's Loft",
+   "url": "https://ra.co/events/2604914",
+   "source": "RA",
+   "how": "lineup",
+   "score": 9.1,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Wookie"
+   ],
+   "artist": "Wookie",
+   "co": []
+  },
+  {
    "date": "2027-03-27",
    "title": "25 Years of Genius CRU: MC Fizzy, Zed Bias Mc Neat",
    "venue": "Onyx (E1)",
@@ -1915,7 +1884,7 @@
    "url": "https://ra.co/events/2581060",
    "source": "RA",
    "how": "lineup",
-   "score": 15.8,
+   "score": 20.8,
    "etype": "day",
    "first_seen": "2026-11-12",
    "performers": [
@@ -1924,11 +1893,18 @@
     "Aphrodite",
     "RAZE (USA)",
     "Mark XTC",
+    "Mampi Swift",
     "Slipmatt",
-    "Face"
+    "Face",
+    "Joey G",
+    "DJ Vibes",
+    "Niki Dimensions",
+    "2 Bad Mice"
    ],
    "artist": "The Face",
-   "co": []
+   "co": [
+    "2 Bad Mice"
+   ]
   },
   {
    "date": "2027-03-28",
@@ -2028,12 +2004,28 @@
   },
   {
    "date": "2027-04-23",
+   "title": "Zero 7 (DJ set)",
+   "venue": "The Fox and Firkin",
+   "url": "https://ra.co/events/2614042",
+   "source": "RA",
+   "how": "lineup",
+   "score": 83.6,
+   "etype": "dj",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Zero 7"
+   ],
+   "artist": "Zero 7",
+   "co": []
+  },
+  {
+   "date": "2027-04-23",
    "title": "Brick Lane Jazz Festival 2027: Friday Pass",
    "venue": "Truman Brewery Multiple Venues",
    "url": "https://ra.co/events/2550762",
    "source": "RA",
    "how": "lineup",
-   "score": 147.2,
+   "score": 144.7,
    "etype": "dj",
    "first_seen": "2026-11-12",
    "performers": [
@@ -2657,30 +2649,6 @@
    "co": []
   },
   {
-   "date": "2026-12-18",
-   "title": "Endtroducing at 30..... DJ Shadow & The BBC Symphony Orchestra",
-   "venue": "Barbican",
-   "url": "https://www.barbican.org.uk/whats-on/2026/event/dj-shadow-with-bbc-symphony-orchestra",
-   "source": "Barbican",
-   "how": "lineup",
-   "score": 15.1,
-   "etype": "gig",
-   "first_seen": "2026-11-12",
-   "performers": [
-    "DJ Shadow",
-    "Jules Buckley",
-    "Matt Calvert",
-    "Rob Gentry",
-    "John Calvert",
-    "Adam Betts",
-    "Pete Wareham",
-    "BBC Symphony Orchestra",
-    "BBC Symphony Chorus"
-   ],
-   "artist": "DJ Shadow",
-   "co": []
-  },
-  {
    "date": "2027-01-28",
    "title": "Ronnie Scott's 100th Birthday",
    "venue": "Barbican",
@@ -2729,22 +2697,6 @@
     "Vanessa Haynes",
     "Allexa Nava"
    ]
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Idlewild",
-   "venue": "O2 Shepherd's Bush Empire",
-   "url": "https://www.academymusicgroup.com/o2shepherdsbushempire/events/idlewild-tickets-ae111",
-   "source": "AMG",
-   "how": "lineup",
-   "score": 9.1,
-   "etype": "gig",
-   "first_seen": "2000-01-01",
-   "performers": [
-    "Idlewild"
-   ],
-   "artist": "Idlewild",
-   "co": []
   },
   {
    "date": "2027-01-09",
@@ -2890,7 +2842,7 @@
    "url": "https://www.academymusicgroup.com/o2academybrixton/events/westside-cowboy-tickets-ae1564250",
    "source": "AMG",
    "how": "lineup",
-   "score": 84.4,
+   "score": 88.8,
    "etype": "gig",
    "first_seen": "2026-12-04",
    "performers": [
@@ -3048,150 +3000,6 @@
    "co": []
   },
   {
-   "date": "2026-12-17",
-   "title": "Reuben James",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/reuben-james-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 31.0,
-   "etype": "gig",
-   "first_seen": "2026-10-01",
-   "performers": [
-    "Reuben James"
-   ],
-   "artist": "Reuben James",
-   "co": []
-  },
-  {
-   "date": "2027-01-30",
-   "title": "Another Taste (Live)",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/another-taste-live-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 87.8,
-   "etype": "gig",
-   "first_seen": "2026-11-06",
-   "performers": [
-    "Another Taste"
-   ],
-   "artist": "Another Taste",
-   "co": []
-  },
-  {
-   "date": "2027-03-01",
-   "title": "Lady Blackbird",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird-7/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 10.3,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Lady Blackbird"
-   ],
-   "artist": "Lady Blackbird",
-   "co": []
-  },
-  {
-   "date": "2027-03-02",
-   "title": "Lady Blackbird",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird-7/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 10.3,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Lady Blackbird"
-   ],
-   "artist": "Lady Blackbird",
-   "co": []
-  },
-  {
-   "date": "2027-03-03",
-   "title": "Lady Blackbird",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird-7/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 10.3,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Lady Blackbird"
-   ],
-   "artist": "Lady Blackbird",
-   "co": []
-  },
-  {
-   "date": "2026-12-20",
-   "title": "The Brand New Heavies",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-brand-new-heavies-8/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 72.4,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "The Brand New Heavies"
-   ],
-   "artist": "The Brand New Heavies",
-   "co": []
-  },
-  {
-   "date": "2026-12-21",
-   "title": "The Brand New Heavies",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-brand-new-heavies-8/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 72.4,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "The Brand New Heavies"
-   ],
-   "artist": "The Brand New Heavies",
-   "co": []
-  },
-  {
-   "date": "2026-12-22",
-   "title": "The Brand New Heavies",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-brand-new-heavies-8/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 72.4,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "The Brand New Heavies"
-   ],
-   "artist": "The Brand New Heavies",
-   "co": []
-  },
-  {
-   "date": "2027-01-27",
-   "title": "'Round Midnight: Ife Ogunjobi + Support",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/round-midnight-ife-ogunjobi-band-support-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 15.6,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Ife Ogunjobi"
-   ],
-   "artist": "Ife Ogunjobi",
-   "co": []
-  },
-  {
    "date": "2026-12-31",
    "title": "New Year's Eve with Brand New Heavies",
    "venue": "Blue Note London",
@@ -3237,38 +3045,6 @@
     "Salin"
    ],
    "artist": "Salin",
-   "co": []
-  },
-  {
-   "date": "2026-12-18",
-   "title": "Digable Planets",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/digable-planets-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 27.0,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Digable Planets"
-   ],
-   "artist": "Digable Planets",
-   "co": []
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Digable Planets",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/digable-planets-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 27.0,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Digable Planets"
-   ],
-   "artist": "Digable Planets",
    "co": []
   },
   {
@@ -3320,195 +3096,19 @@
    "co": []
   },
   {
-   "date": "2027-01-06",
-   "title": "Brandee Younger",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/brandee-younger-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 34.5,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Brandee Younger"
-   ],
-   "artist": "Brandee Younger",
-   "co": []
-  },
-  {
-   "date": "2027-01-07",
-   "title": "Brandee Younger",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/brandee-younger-2/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 34.5,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Brandee Younger"
-   ],
-   "artist": "Brandee Younger",
-   "co": []
-  },
-  {
-   "date": "2027-01-19",
-   "title": "Jembaa Groove ft. Kwame Yeboah",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/jembaa-groove/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 62.2,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Jembaa Groove"
-   ],
-   "artist": "Jembaa Groove",
-   "co": []
-  },
-  {
    "date": "2027-05-16",
    "title": "Rog\u00ea",
    "venue": "Blue Note London",
    "url": "https://www.bluenotejazz.com/london/tm-event/roge/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 139.4,
+   "score": 137.3,
    "etype": "gig",
    "first_seen": "2026-12-10",
    "performers": [
     "Roge"
    ],
    "artist": "Rog\u00ea",
-   "co": []
-  },
-  {
-   "date": "2027-02-04",
-   "title": "Galliano",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 50.9,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Galliano"
-   ],
-   "artist": "Galliano",
-   "co": []
-  },
-  {
-   "date": "2027-02-05",
-   "title": "Galliano",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 50.9,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Galliano"
-   ],
-   "artist": "Galliano",
-   "co": []
-  },
-  {
-   "date": "2027-02-06",
-   "title": "Galliano",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 50.9,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Galliano"
-   ],
-   "artist": "Galliano",
-   "co": []
-  },
-  {
-   "date": "2027-02-24",
-   "title": "Gabriels",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 20.0,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Gabriels"
-   ],
-   "artist": "Gabriels",
-   "co": []
-  },
-  {
-   "date": "2027-02-25",
-   "title": "Gabriels",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 20.0,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Gabriels"
-   ],
-   "artist": "Gabriels",
-   "co": []
-  },
-  {
-   "date": "2027-02-26",
-   "title": "Gabriels",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 20.0,
-   "etype": "gig",
-   "first_seen": "2026-12-04",
-   "performers": [
-    "Gabriels"
-   ],
-   "artist": "Gabriels",
-   "co": []
-  },
-  {
-   "date": "2027-02-27",
-   "title": "Keyon Harrold",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/keyon-harrold-4/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 15.1,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Keyon Harrold"
-   ],
-   "artist": "Keyon Harrold",
-   "co": []
-  },
-  {
-   "date": "2027-02-28",
-   "title": "Keyon Harrold",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/keyon-harrold-4/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 15.1,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "Keyon Harrold"
-   ],
-   "artist": "Keyon Harrold",
    "co": []
   },
   {
@@ -3529,99 +3129,52 @@
    "co": []
   },
   {
-   "date": "2027-01-25",
-   "title": "Fatoumata Diawara",
+   "date": "2027-03-08",
+   "title": "Vanessa Haynes Celebrates Aretha Franklin",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/fatoumata-diawara/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 8.5,
-   "etype": "gig",
-   "first_seen": "2026-12-04",
-   "performers": [
-    "Fatoumata Diawara"
-   ],
-   "artist": "Fatoumata Diawara",
-   "co": []
-  },
-  {
-   "date": "2027-01-26",
-   "title": "Fatoumata Diawara",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/fatoumata-diawara/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 8.5,
-   "etype": "gig",
-   "first_seen": "2026-12-04",
-   "performers": [
-    "Fatoumata Diawara"
-   ],
-   "artist": "Fatoumata Diawara",
-   "co": []
-  },
-  {
-   "date": "2027-03-10",
-   "title": "Balimaya Project",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/balimaya-project-4/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/vanessa-haynes-celebrates-aretha-franklin-2/",
    "source": "BlueNote",
    "how": "lineup",
    "score": 17.8,
    "etype": "gig",
-   "first_seen": "2026-11-26",
+   "first_seen": "2026-12-24",
    "performers": [
-    "Balimaya Project"
+    "Vanessa Haynes"
    ],
-   "artist": "Balimaya Project",
+   "artist": "Vanessa Haynes",
    "co": []
   },
   {
-   "date": "2027-03-11",
-   "title": "Balimaya Project",
+   "date": "2027-03-09",
+   "title": "Vanessa Haynes Celebrates Aretha Franklin",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/balimaya-project-4/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/vanessa-haynes-celebrates-aretha-franklin-2/",
    "source": "BlueNote",
    "how": "lineup",
    "score": 17.8,
    "etype": "gig",
-   "first_seen": "2026-11-26",
+   "first_seen": "2026-12-24",
    "performers": [
-    "Balimaya Project"
+    "Vanessa Haynes"
    ],
-   "artist": "Balimaya Project",
+   "artist": "Vanessa Haynes",
    "co": []
   },
   {
-   "date": "2027-04-08",
-   "title": "Omar",
+   "date": "2027-04-10",
+   "title": "Mark Kavuma & The Banger Factory ft. Lucy Anne Daniels",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/omar-4/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mark-kavuma-the-banger-factory-ft-lucy-anne-daniels/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 89.6,
+   "score": 20.4,
    "etype": "gig",
-   "first_seen": "2026-12-10",
+   "first_seen": "2026-12-17",
    "performers": [
-    "Omar"
+    "Mark Kavuma",
+    "Lucy-Anne Daniels"
    ],
-   "artist": "Omar",
-   "co": []
-  },
-  {
-   "date": "2027-04-09",
-   "title": "Omar",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/omar-4/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 89.6,
-   "etype": "gig",
-   "first_seen": "2026-12-10",
-   "performers": [
-    "Omar"
-   ],
-   "artist": "Omar",
+   "artist": "Mark Kavuma",
    "co": []
   },
   {
@@ -3657,59 +3210,138 @@
    "co": []
   },
   {
-   "date": "2027-04-10",
-   "title": "Mark Kavuma & The Banger Factory ft. Lucy Anne Daniels",
+   "date": "2027-04-25",
+   "title": "Meshell Ndegeocello",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mark-kavuma-the-banger-factory-ft-lucy-anne-daniels-2/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello-8/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 20.4,
+   "score": 46.3,
    "etype": "gig",
-   "first_seen": "2026-12-17",
+   "first_seen": "2026-11-26",
    "performers": [
-    "Mark Kavuma",
-    "Lucy-Anne Daniels"
+    "Meshell Ndegeocello"
    ],
-   "artist": "Mark Kavuma",
+   "artist": "Meshell Ndegeocello",
    "co": []
   },
   {
-   "date": "2026-12-23",
-   "title": "Joel Culpepper",
+   "date": "2027-04-26",
+   "title": "Meshell Ndegeocello",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/joel-culpepper/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello-8/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 44.2,
+   "score": 46.3,
    "etype": "gig",
-   "first_seen": "2026-11-28",
+   "first_seen": "2026-11-26",
    "performers": [
-    "Joel Culpepper"
+    "Meshell Ndegeocello"
    ],
-   "artist": "Joel Culpepper",
+   "artist": "Meshell Ndegeocello",
    "co": []
   },
   {
-   "date": "2027-01-08",
-   "title": "Afriquoi",
+   "date": "2027-04-27",
+   "title": "Meshell Ndegeocello",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/afriquoi/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello-8/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 16.5,
+   "score": 46.3,
+   "etype": "gig",
+   "first_seen": "2026-11-26",
+   "performers": [
+    "Meshell Ndegeocello"
+   ],
+   "artist": "Meshell Ndegeocello",
+   "co": []
+  },
+  {
+   "date": "2027-05-19",
+   "title": "New Regency Orchestra",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/new-regency-orchestra-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 88.4,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "New Regency Orchestra"
+   ],
+   "artist": "New Regency Orchestra",
+   "co": []
+  },
+  {
+   "date": "2027-02-23",
+   "title": "Gabriels",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 20.0,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Gabriels"
+   ],
+   "artist": "Gabriels",
+   "co": []
+  },
+  {
+   "date": "2027-02-24",
+   "title": "Gabriels",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 20.0,
    "etype": "gig",
    "first_seen": "2026-11-28",
    "performers": [
-    "Afriquoi"
+    "Gabriels"
    ],
-   "artist": "Afriquoi",
+   "artist": "Gabriels",
+   "co": []
+  },
+  {
+   "date": "2027-02-25",
+   "title": "Gabriels",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 20.0,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Gabriels"
+   ],
+   "artist": "Gabriels",
+   "co": []
+  },
+  {
+   "date": "2027-02-26",
+   "title": "Gabriels",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/gabriels/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 20.0,
+   "etype": "gig",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "Gabriels"
+   ],
+   "artist": "Gabriels",
    "co": []
   },
   {
    "date": "2027-01-11",
    "title": "The Blackbyrds",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds-5/",
    "source": "BlueNote",
    "how": "lineup",
    "score": 17.5,
@@ -3725,7 +3357,7 @@
    "date": "2027-01-12",
    "title": "The Blackbyrds",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds-5/",
    "source": "BlueNote",
    "how": "lineup",
    "score": 17.5,
@@ -3741,7 +3373,7 @@
    "date": "2027-01-13",
    "title": "The Blackbyrds",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/the-blackbyrds-5/",
    "source": "BlueNote",
    "how": "lineup",
    "score": 17.5,
@@ -3751,118 +3383,6 @@
     "The Blackbyrds"
    ],
    "artist": "The Blackbyrds",
-   "co": []
-  },
-  {
-   "date": "2027-01-15",
-   "title": "Jamie Woon",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/jamie-woon-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 96.7,
-   "etype": "gig",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Jamie Woon"
-   ],
-   "artist": "Jamie Woon",
-   "co": []
-  },
-  {
-   "date": "2027-01-16",
-   "title": "Jamie Woon",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/jamie-woon-3/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 96.7,
-   "etype": "gig",
-   "first_seen": "2026-12-10",
-   "performers": [
-    "Jamie Woon"
-   ],
-   "artist": "Jamie Woon",
-   "co": []
-  },
-  {
-   "date": "2027-01-31",
-   "title": "IAMDDB",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/iamddb/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 26.2,
-   "etype": "gig",
-   "first_seen": "2026-11-28",
-   "performers": [
-    "IAMDDB"
-   ],
-   "artist": "IAMDDB",
-   "co": []
-  },
-  {
-   "date": "2027-02-07",
-   "title": "IAMDDB",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/iamddb/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 26.2,
-   "etype": "gig",
-   "first_seen": "2026-12-04",
-   "performers": [
-    "IAMDDB"
-   ],
-   "artist": "IAMDDB",
-   "co": []
-  },
-  {
-   "date": "2027-03-15",
-   "title": "Mario Biondi",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-6/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 22.2,
-   "etype": "gig",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Mario Biondi"
-   ],
-   "artist": "Mario Biondi",
-   "co": []
-  },
-  {
-   "date": "2027-03-16",
-   "title": "Mario Biondi",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-6/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 22.2,
-   "etype": "gig",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Mario Biondi"
-   ],
-   "artist": "Mario Biondi",
-   "co": []
-  },
-  {
-   "date": "2027-03-17",
-   "title": "Mario Biondi",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-6/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 22.2,
-   "etype": "gig",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Mario Biondi"
-   ],
-   "artist": "Mario Biondi",
    "co": []
   },
   {
@@ -3898,6 +3418,182 @@
    "co": []
   },
   {
+   "date": "2027-02-27",
+   "title": "Keyon Harrold",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/keyon-harrold-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 15.1,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Keyon Harrold"
+   ],
+   "artist": "Keyon Harrold",
+   "co": []
+  },
+  {
+   "date": "2027-02-28",
+   "title": "Keyon Harrold",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/keyon-harrold-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 15.1,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Keyon Harrold"
+   ],
+   "artist": "Keyon Harrold",
+   "co": []
+  },
+  {
+   "date": "2027-01-06",
+   "title": "Brandee Younger",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/brandee-younger-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 34.5,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Brandee Younger"
+   ],
+   "artist": "Brandee Younger",
+   "co": []
+  },
+  {
+   "date": "2027-01-07",
+   "title": "Brandee Younger",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/brandee-younger-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 34.5,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Brandee Younger"
+   ],
+   "artist": "Brandee Younger",
+   "co": []
+  },
+  {
+   "date": "2027-02-04",
+   "title": "Galliano",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 42.9,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Galliano"
+   ],
+   "artist": "Galliano",
+   "co": []
+  },
+  {
+   "date": "2027-02-05",
+   "title": "Galliano",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 42.9,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Galliano"
+   ],
+   "artist": "Galliano",
+   "co": []
+  },
+  {
+   "date": "2027-02-06",
+   "title": "Galliano",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/galliano-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 42.9,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Galliano"
+   ],
+   "artist": "Galliano",
+   "co": []
+  },
+  {
+   "date": "2027-04-07",
+   "title": "Omar",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/omar-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 89.6,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Omar"
+   ],
+   "artist": "Omar",
+   "co": []
+  },
+  {
+   "date": "2027-04-08",
+   "title": "Omar",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/omar-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 89.6,
+   "etype": "gig",
+   "first_seen": "2026-12-10",
+   "performers": [
+    "Omar"
+   ],
+   "artist": "Omar",
+   "co": []
+  },
+  {
+   "date": "2027-04-09",
+   "title": "Omar",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/omar-5/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 89.6,
+   "etype": "gig",
+   "first_seen": "2026-12-10",
+   "performers": [
+    "Omar"
+   ],
+   "artist": "Omar",
+   "co": []
+  },
+  {
+   "date": "2027-04-23",
+   "title": "Mamas Gun",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mamas-gun-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 56.0,
+   "etype": "gig",
+   "first_seen": "2026-12-17",
+   "performers": [
+    "Mamas Gun"
+   ],
+   "artist": "Mamas Gun",
+   "co": []
+  },
+  {
    "date": "2027-01-18",
    "title": "Jasmine Myra",
    "venue": "Blue Note London",
@@ -3914,19 +3610,179 @@
    "co": []
   },
   {
-   "date": "2027-02-03",
-   "title": "Joe Armon-Jones",
+   "date": "2027-01-25",
+   "title": "Fatoumata Diawara",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/joe-armon-jones/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/fatoumata-diawara-2/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 40.4,
+   "score": 8.5,
+   "etype": "gig",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "Fatoumata Diawara"
+   ],
+   "artist": "Fatoumata Diawara",
+   "co": []
+  },
+  {
+   "date": "2027-01-26",
+   "title": "Fatoumata Diawara",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/fatoumata-diawara-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 8.5,
+   "etype": "gig",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "Fatoumata Diawara"
+   ],
+   "artist": "Fatoumata Diawara",
+   "co": []
+  },
+  {
+   "date": "2027-01-08",
+   "title": "Afriquoi",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/afriquoi-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 16.5,
    "etype": "gig",
    "first_seen": "2026-11-28",
    "performers": [
-    "Joe Armon-Jones"
+    "Afriquoi"
    ],
-   "artist": "Joe Armon-Jones",
+   "artist": "Afriquoi",
+   "co": []
+  },
+  {
+   "date": "2027-02-17",
+   "title": "MF Robots",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mf-robots-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 47.7,
+   "etype": "gig",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "MF Robots"
+   ],
+   "artist": "MF Robots",
+   "co": []
+  },
+  {
+   "date": "2027-01-31",
+   "title": "IAMDDB",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/iamddb-3/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 26.2,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "IAMDDB"
+   ],
+   "artist": "IAMDDB",
+   "co": []
+  },
+  {
+   "date": "2027-02-07",
+   "title": "IAMDDB",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/iamddb-3/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 26.2,
+   "etype": "gig",
+   "first_seen": "2026-12-04",
+   "performers": [
+    "IAMDDB"
+   ],
+   "artist": "IAMDDB",
+   "co": []
+  },
+  {
+   "date": "2027-03-15",
+   "title": "Mario Biondi",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 22.2,
+   "etype": "gig",
+   "first_seen": "2026-11-26",
+   "performers": [
+    "Mario Biondi"
+   ],
+   "artist": "Mario Biondi",
+   "co": []
+  },
+  {
+   "date": "2027-03-16",
+   "title": "Mario Biondi",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 22.2,
+   "etype": "gig",
+   "first_seen": "2026-11-26",
+   "performers": [
+    "Mario Biondi"
+   ],
+   "artist": "Mario Biondi",
+   "co": []
+  },
+  {
+   "date": "2027-03-17",
+   "title": "Mario Biondi",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/mario-biondi-4/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 22.2,
+   "etype": "gig",
+   "first_seen": "2026-11-26",
+   "performers": [
+    "Mario Biondi"
+   ],
+   "artist": "Mario Biondi",
+   "co": []
+  },
+  {
+   "date": "2027-01-15",
+   "title": "Jamie Woon",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/jamie-woon-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 93.4,
+   "etype": "gig",
+   "first_seen": "2026-12-17",
+   "performers": [
+    "Jamie Woon"
+   ],
+   "artist": "Jamie Woon",
+   "co": []
+  },
+  {
+   "date": "2027-01-16",
+   "title": "Jamie Woon",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/jamie-woon-2/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 93.4,
+   "etype": "gig",
+   "first_seen": "2026-12-10",
+   "performers": [
+    "Jamie Woon"
+   ],
+   "artist": "Jamie Woon",
    "co": []
   },
   {
@@ -3946,83 +3802,147 @@
    "co": []
   },
   {
-   "date": "2027-02-17",
-   "title": "MF Robots",
+   "date": "2027-01-19",
+   "title": "Jembaa Groove ft. Kwame Yeboah",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mf-robots/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/jembaa-groove/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 47.7,
+   "score": 62.2,
    "etype": "gig",
-   "first_seen": "2026-12-04",
+   "first_seen": "2026-11-28",
    "performers": [
-    "MF Robots"
+    "Jembaa Groove"
    ],
-   "artist": "MF Robots",
+   "artist": "Jembaa Groove",
    "co": []
   },
   {
-   "date": "2027-04-23",
-   "title": "Mamas Gun",
+   "date": "2027-01-27",
+   "title": "'Round Midnight: Ife Ogunjobi + Support",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/mamas-gun/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/round-midnight-ife-ogunjobi-band-support/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 56.0,
+   "score": 15.6,
    "etype": "gig",
-   "first_seen": "2026-12-17",
+   "first_seen": "2026-11-28",
    "performers": [
-    "Mamas Gun"
+    "Ife Ogunjobi"
    ],
-   "artist": "Mamas Gun",
+   "artist": "Ife Ogunjobi",
    "co": []
   },
   {
-   "date": "2027-04-25",
-   "title": "Meshell Ndegeocello",
+   "date": "2027-01-30",
+   "title": "Another Taste (Live)",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/another-taste-live/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 46.3,
+   "score": 87.8,
+   "etype": "gig",
+   "first_seen": "2026-11-06",
+   "performers": [
+    "Another Taste"
+   ],
+   "artist": "Another Taste",
+   "co": []
+  },
+  {
+   "date": "2027-02-03",
+   "title": "Joe Armon-Jones",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/joe-armon-jones/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 40.4,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Joe Armon-Jones"
+   ],
+   "artist": "Joe Armon-Jones",
+   "co": []
+  },
+  {
+   "date": "2027-03-01",
+   "title": "Lady Blackbird",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 10.3,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Lady Blackbird"
+   ],
+   "artist": "Lady Blackbird",
+   "co": []
+  },
+  {
+   "date": "2027-03-02",
+   "title": "Lady Blackbird",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 10.3,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Lady Blackbird"
+   ],
+   "artist": "Lady Blackbird",
+   "co": []
+  },
+  {
+   "date": "2027-03-03",
+   "title": "Lady Blackbird",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/lady-blackbird/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 10.3,
+   "etype": "gig",
+   "first_seen": "2026-11-28",
+   "performers": [
+    "Lady Blackbird"
+   ],
+   "artist": "Lady Blackbird",
+   "co": []
+  },
+  {
+   "date": "2027-03-10",
+   "title": "Balimaya Project",
+   "venue": "Blue Note London",
+   "url": "https://www.bluenotejazz.com/london/tm-event/balimaya-project-7/",
+   "source": "BlueNote",
+   "how": "lineup",
+   "score": 17.8,
    "etype": "gig",
    "first_seen": "2026-11-26",
    "performers": [
-    "Meshell Ndegeocello"
+    "Balimaya Project"
    ],
-   "artist": "Meshell Ndegeocello",
+   "artist": "Balimaya Project",
    "co": []
   },
   {
-   "date": "2027-04-26",
-   "title": "Meshell Ndegeocello",
+   "date": "2027-03-11",
+   "title": "Balimaya Project",
    "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello/",
+   "url": "https://www.bluenotejazz.com/london/tm-event/balimaya-project-7/",
    "source": "BlueNote",
    "how": "lineup",
-   "score": 46.3,
+   "score": 17.8,
    "etype": "gig",
    "first_seen": "2026-11-26",
    "performers": [
-    "Meshell Ndegeocello"
+    "Balimaya Project"
    ],
-   "artist": "Meshell Ndegeocello",
-   "co": []
-  },
-  {
-   "date": "2027-04-27",
-   "title": "Meshell Ndegeocello",
-   "venue": "Blue Note London",
-   "url": "https://www.bluenotejazz.com/london/tm-event/meshell-ndegeocello/",
-   "source": "BlueNote",
-   "how": "lineup",
-   "score": 46.3,
-   "etype": "gig",
-   "first_seen": "2026-11-26",
-   "performers": [
-    "Meshell Ndegeocello"
-   ],
-   "artist": "Meshell Ndegeocello",
+   "artist": "Balimaya Project",
    "co": []
   },
   {
@@ -4120,7 +4040,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43372687-incognito-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4153,7 +4073,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43372688-incognito-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4186,7 +4106,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43372689-incognito-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4236,7 +4156,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43459604-incognito-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4269,7 +4189,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43415846-stacey-brothers-big-band-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4302,7 +4222,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43415847-stacey-brothers-big-band-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4335,7 +4255,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43415848-stacey-brothers-big-band-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4368,7 +4288,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43415850-stacey-brothers-big-band-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4401,7 +4321,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43415853-stacey-brothers-big-band-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4433,7 +4353,7 @@
    "retained_from": "2026-10-22",
    "listing_check": {
     "source": "Songkick",
-    "date": "2026-12-17",
+    "date": "2026-12-24",
     "url": "https://www.songkick.com/concerts/43465069-daniel-casimir-at-ronnie-scotts-jazz-club"
    }
   },
@@ -4522,68 +4442,6 @@
    "retained_from": "2026-10-22"
   },
   {
-   "date": "2026-12-17",
-   "title": "Myele Manzanza",
-   "venue": "Ronnie Scott's",
-   "url": "https://www.songkick.com/concerts/43574418-myele-manzanza-at-ronnie-scotts-jazz-club",
-   "source": "RonnieSongkick",
-   "how": "lineup",
-   "score": 29.5,
-   "etype": "gig",
-   "first_seen": "2026-12-17",
-   "performers": [
-    "Myele Manzanza",
-    "Alex Hitchcock",
-    "Kezia Abuoma",
-    "Michelangelo Scandroglio"
-   ],
-   "artist": "Myele Manzanza",
-   "co": [],
-   "checked_at": "2026-12-17"
-  },
-  {
-   "date": "2026-12-18",
-   "title": "Zaimie",
-   "venue": "Ronnie Scott's",
-   "url": "https://www.songkick.com/concerts/43486081-zaimie-at-ronnie-scotts-jazz-club",
-   "source": "RonnieSongkick",
-   "how": "lineup",
-   "score": 15.9,
-   "etype": "gig",
-   "first_seen": "2026-11-12",
-   "performers": [
-    "Zaimie",
-    "Ziggy Funk",
-    "Helena May"
-   ],
-   "artist": "Ziggy Funk",
-   "co": [
-    "Zaimie"
-   ],
-   "checked_at": "2026-12-17"
-  },
-  {
-   "date": "2026-12-19",
-   "title": "Helena May",
-   "venue": "Ronnie Scott's",
-   "url": "https://www.songkick.com/concerts/43525297-helena-may-at-ronnie-scotts-jazz-club",
-   "source": "RonnieSongkick",
-   "how": "lineup",
-   "score": 15.9,
-   "etype": "gig",
-   "first_seen": "2026-11-19",
-   "performers": [
-    "Helena May",
-    "Zaimie",
-    "Ziggy Funk"
-   ],
-   "artist": "Ziggy Funk",
-   "co": [
-    "Zaimie"
-   ],
-   "checked_at": "2026-12-17"
-  },
-  {
    "date": "2027-01-02",
    "title": "Blue Lab Beats",
    "venue": "Ronnie Scott's",
@@ -4598,7 +4456,7 @@
    ],
    "artist": "Blue Lab Beats",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-05",
@@ -4626,27 +4484,7 @@
    ],
    "artist": "George Crowley",
    "co": [],
-   "checked_at": "2026-12-17"
-  },
-  {
-   "date": "2027-01-06",
-   "title": "Danny Keane Cello",
-   "venue": "Ronnie Scott's",
-   "url": "https://www.songkick.com/concerts/43464902-danny-keane-cello-at-ronnie-scotts-jazz-club",
-   "source": "RonnieSongkick",
-   "how": "lineup",
-   "score": 13.4,
-   "etype": "gig",
-   "first_seen": "2026-11-09",
-   "performers": [
-    "Danny Keane Cello",
-    "Byron Wallen",
-    "James Arben",
-    "Liran Donin"
-   ],
-   "artist": "Byron Wallen",
-   "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-06",
@@ -4663,7 +4501,27 @@
    ],
    "artist": "Mark Kavuma",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-06",
+   "title": "Danny Keane Cello",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43464902-danny-keane-cello-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 12.1,
+   "etype": "gig",
+   "first_seen": "2026-11-09",
+   "performers": [
+    "Danny Keane Cello",
+    "Byron Wallen",
+    "James Arben",
+    "Liran Donin"
+   ],
+   "artist": "Byron Wallen",
+   "co": [],
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-07",
@@ -4684,7 +4542,44 @@
    ],
    "artist": "David Mrakpor",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-07",
+   "title": "Jackson Mathod",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43582360-jackson-mathod-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 78.7,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Jackson Mathod"
+   ],
+   "artist": "Jackson Mathod",
+   "co": [],
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-09",
+   "title": "Arjuna Oakes",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43582378-arjuna-oakes-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 89.8,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Arjuna Oakes",
+    "Audrey Powne"
+   ],
+   "artist": "Audrey Powne",
+   "co": [
+    "Arjuna Oakes"
+   ],
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-11",
@@ -4705,7 +4600,27 @@
    "co": [
     "James Copus"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-11",
+   "title": "Loz Garratt",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43591199-loz-garratt-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 84.8,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Loz Garratt",
+    "Audrey Powne",
+    "Chris Eldred",
+    "Brad Webb"
+   ],
+   "artist": "Audrey Powne",
+   "co": [],
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-12",
@@ -4724,7 +4639,24 @@
    ],
    "artist": "L\u00e9on Phal",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-14",
+   "title": "Jemima Whyte",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43582380-jemima-whyte-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 45.7,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Jemima Whyte"
+   ],
+   "artist": "Jemima Whyte",
+   "co": [],
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-19",
@@ -4742,7 +4674,41 @@
    ],
    "artist": "Fred Wesley",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-21",
+   "title": "Myele Manzanza",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43591183-myele-manzanza-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 29.5,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Myele Manzanza"
+   ],
+   "artist": "Myele Manzanza",
+   "co": [],
+   "checked_at": "2026-12-24"
+  },
+  {
+   "date": "2027-01-22",
+   "title": "Chiminyo",
+   "venue": "Ronnie Scott's",
+   "url": "https://www.songkick.com/concerts/43582390-chiminyo-at-ronnie-scotts-jazz-club",
+   "source": "RonnieSongkick",
+   "how": "lineup",
+   "score": 63.8,
+   "etype": "gig",
+   "first_seen": "2026-12-24",
+   "performers": [
+    "Chiminyo"
+   ],
+   "artist": "Chiminyo",
+   "co": [],
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-23",
@@ -4759,7 +4725,7 @@
    ],
    "artist": "Camilla George",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-01-28",
@@ -4777,7 +4743,7 @@
    ],
    "artist": "Tenderlonious",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-02-02",
@@ -4798,7 +4764,7 @@
    ],
    "artist": "Myele Manzanza",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-02-12",
@@ -4815,7 +4781,7 @@
    ],
    "artist": "Jerome Thomas",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-02-20",
@@ -4840,7 +4806,7 @@
    ],
    "artist": "Freddie Gavita",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-03-13",
@@ -4859,7 +4825,7 @@
    ],
    "artist": "Brian Charette",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-04-26",
@@ -4879,7 +4845,7 @@
    ],
    "artist": "Judi Jackson",
    "co": [],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-24"
   },
   {
    "date": "2027-02-12",
