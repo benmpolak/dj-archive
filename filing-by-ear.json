@@ -449,6 +449,7 @@
 "Soul & R&B"
 ],
 "conf": "inferred",
+"g": "soul",
 "t": "I'll Show You How",
 "tags": [
 "Classic Soul",
@@ -611,6 +612,9 @@
 },
 "0yu9kDPOtUc2ZQwOBSbJno": {
 "a": "Annawak",
+"c": [
+"Downtempo"
+],
 "conf": "inferred",
 "guess": [
 "tags",
@@ -1769,6 +1773,9 @@
 "vb"
 ],
 "t": "Angel",
+"tags": [
+"New Jazz"
+],
 "vb": "Soulful"
 },
 "3HhfDArrrWqWQ3IAgEwAEN": {
@@ -1817,6 +1824,9 @@
 "vb"
 ],
 "t": "Carolles",
+"tags": [
+"New Jazz"
+],
 "vb": "Groover"
 },
 "3YjKz82T6bBt1oNaoZMaF4": {
@@ -3510,6 +3520,9 @@
 "vb"
 ],
 "t": "Formerly",
+"tags": [
+"New Jazz"
+],
 "vb": "Groover"
 },
 "7CARdlOoUmS3iKB3ydcsj6": {
