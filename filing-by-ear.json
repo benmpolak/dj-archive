@@ -778,6 +778,15 @@
 "t": "Prisme Latin",
 "vb": "Groover"
 },
+"1H6q2mlbFYDT4ZQUlEPixa": {
+"a": "Dani Offline",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "reasons",
+"vb": "Soulful"
+},
 "1I507fPqtX6mhRFfkhnU6T": {
 "a": "Fouk;LYMA",
 "conf": "known",
@@ -1118,6 +1127,15 @@
 ],
 "vb": "Ambient"
 },
+"1t48XO1LJ5CQnIefchsqMl": {
+"a": "Sio",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Hello",
+"vb": "Groover"
+},
 "1yX6gc7Wm0k8N5EFY0g8Pv": {
 "a": "Kenny Summit;Director's Cut;Frankie Knuckles;Eric Kupper;Yasmeen",
 "conf": "known",
@@ -1397,6 +1415,22 @@
 "conf": "known",
 "t": "Very Early",
 "vb": "Chill"
+},
+"2dGPlMHxFGySgsEdzqZFaX": {
+"a": "Isaac Carter;Biyi",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "deep house, vocal house",
+"guess": [
+"vb"
+],
+"t": "Turn Me Up",
+"tags": [
+"Soulful House"
+],
+"vb": "Groover"
 },
 "2dZLENOguHVllPbubUbVHu": {
 "a": "Flip Nuñez",
@@ -1817,6 +1851,15 @@
 "t": "Innerside Artform Vocal Blaze Remix",
 "vb": "Feel Good"
 },
+"3YTgjGZ58t6K7o9NroTGCD": {
+"a": "Jill Scott;Tierra Whack",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Norf Side (feat. Tierra Whack)",
+"vb": "Groover"
+},
 "3Yc6l3WE7mJvpOpBrMJRoy": {
 "a": "Billy Hare",
 "conf": "inferred",
@@ -1987,6 +2030,22 @@
 "conf": "known",
 "t": "Optimism",
 "vb": "Instrumental Journey"
+},
+"3tFkXS2y0zY4jeryOOjPfk": {
+"a": "Tiwayo",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "retro soul, blues",
+"guess": [
+"vb"
+],
+"t": "I've Got To Travel Alone",
+"tags": [
+"New Wave Soul"
+],
+"vb": "Soulful"
 },
 "3u9d0Qnf3Bje4A6OAilVkd": {
 "a": "Julius Papp",
@@ -2229,6 +2288,16 @@
 "conf": "known",
 "t": "Moonbeamz",
 "vb": "Groover"
+},
+"4HSyEMK5xJhQJAkKEZYfhf": {
+"a": "Palito Ortega",
+"conf": "inferred",
+"g": "latin pop",
+"guess": [
+"vb"
+],
+"t": "Todas las Mañanas Le Agradezco a Dios",
+"vb": "Feel Good"
 },
 "4JMESJ8ZdGrO4kmvudokip": {
 "a": "Jamie Lewis;Michael Watford;Kings Of Tomorrow",
@@ -2544,6 +2613,23 @@
 "conf": "known",
 "t": "Point of no return - 2:00 AM",
 "vb": "Groover"
+},
+"51Bo8W29ULXmGaRndTiRLW": {
+"a": "Ruby Francis;Tall Black Guy",
+"c": [
+"Soul & R&B",
+"Funk"
+],
+"conf": "inferred",
+"g": "neo soul, r&b, funk",
+"guess": [
+"vb"
+],
+"t": "Lanzarote - Tall Black Guy Bonus Funk Remix",
+"tags": [
+"New Wave Soul"
+],
+"vb": "Feel Good"
 },
 "51gKx3WU6Nmid4mV5QPR1X": {
 "a": "musclecars",
@@ -2931,6 +3017,19 @@
 "conf": "inferred",
 "t": "I Know Yo' Game",
 "vb": "Groover"
+},
+"5hQY9v5GIMJDXeKAFTuh3j": {
+"a": "Pandar;Faro;Goldbar",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "house",
+"guess": [
+"c",
+"g"
+],
+"t": "Destination Mystery"
 },
 "5hmwiusWFRLmpGtQg2XYxl": {
 "a": "HNNY",
@@ -3429,6 +3528,19 @@
 "a": "Blue Six",
 "conf": "known",
 "t": "Sweeter Love",
+"vb": "Groover"
+},
+"6ub4g4NT6W6yphWOaDkxuG": {
+"a": "Natebytheway",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "house",
+"guess": [
+"vb"
+],
+"t": "Sorry Sucka - Club",
 "vb": "Groover"
 },
 "6v7hCIRoJkuYShT0wls1gD": {
