@@ -1139,6 +1139,15 @@
 "t": "Hello",
 "vb": "Groover"
 },
+"1x6VNXmL5WXkmpw32hyiDs": {
+"a": "Thandii;Regalado",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Coco Okayo",
+"vb": "Groover"
+},
 "1yX6gc7Wm0k8N5EFY0g8Pv": {
 "a": "Kenny Summit;Director's Cut;Frankie Knuckles;Eric Kupper;Yasmeen",
 "conf": "known",
@@ -1971,6 +1980,16 @@
 "t": "Don't You Want It - Mixed",
 "vb": "Feel Good"
 },
+"3ldjeK9jMXly2YJAsiRKMt": {
+"a": "Spookey",
+"conf": "inferred",
+"g": "disco, soul",
+"guess": [
+"vb"
+],
+"t": "Friends - 12\" Edit",
+"vb": "Feel Good"
+},
 "3mWURKtlAVyXyVSYgbBViN": {
 "a": "Lau Ro",
 "conf": "inferred",
@@ -2071,6 +2090,23 @@
 "t": "Colombia Te Canto",
 "vb": "Sunshine"
 },
+"3wQ18vmqlBrUXzRiRsJoqY": {
+"a": "Summer Pearl",
+"c": [
+"Soul & R&B",
+"Jazz"
+],
+"conf": "inferred",
+"g": "neo soul, jazz",
+"guess": [
+"vb"
+],
+"t": "DAYDREAMING - A New Idea",
+"tags": [
+"New Wave Soul"
+],
+"vb": "Soulful"
+},
 "3wwO0tOTsGQxvJtaESNxzr": {
 "a": "Kousto",
 "conf": "inferred",
@@ -2150,6 +2186,22 @@
 "Soulful House"
 ],
 "vb": "Feel Good"
+},
+"41jyvYh1lmCPxfzqUgbQhn": {
+"a": "Lukamusic;Roxanne Myles",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "soulful house, broken beat",
+"guess": [
+"vb"
+],
+"t": "In The Mood",
+"tags": [
+"Soulful House"
+],
+"vb": "Groover"
 },
 "42JYf2d89L5HBojKPLYS9t": {
 "a": "Tapper Zukie",
@@ -2550,6 +2602,15 @@
 "t": "Yo Se Que Tú",
 "vb": "Sunshine"
 },
+"4mvxDzSmPZehdOmfB8zvE2": {
+"a": "Whodamanny;Sandy Nuni",
+"conf": "inferred",
+"guess": [
+"vb"
+],
+"t": "Volverán",
+"vb": "Sunshine"
+},
 "4sJi4adFamSlrOqGS6tKEQ": {
 "a": "Misha Panfilov",
 "conf": "known",
@@ -2633,6 +2694,22 @@
 "New Wave Soul"
 ],
 "vb": "Feel Good"
+},
+"51Zmeoly6CMVFwqHps8068": {
+"a": "Jonny Nash",
+"c": [
+"Electronic"
+],
+"conf": "inferred",
+"g": "ambient, ambient jazz",
+"guess": [
+"vb"
+],
+"t": "Smoke Rings",
+"tags": [
+"Ambient"
+],
+"vb": "Ambient"
 },
 "51gKx3WU6Nmid4mV5QPR1X": {
 "a": "musclecars",
@@ -2877,6 +2954,22 @@
 "a": "Ron Trent;Ital Foods",
 "conf": "known",
 "t": "Dub Life - Africa Hifi Vocal Mix",
+"vb": "Groover"
+},
+"5UQPo4DofgIrrSZfliJYKR": {
+"a": "Snoh Aalegra",
+"c": [
+"Soul & R&B"
+],
+"conf": "inferred",
+"g": "r&b, synth funk",
+"guess": [
+"vb"
+],
+"t": "Supernova",
+"tags": [
+"New Wave Soul"
+],
 "vb": "Groover"
 },
 "5USdttXIhuLo3hQTxmpwdI": {
@@ -3533,6 +3626,22 @@
 "t": "Sweeter Love",
 "vb": "Groover"
 },
+"6u9hBJjioo7v7BmufPYqGa": {
+"a": "Phil Hooton;Kenny Bobien",
+"c": [
+"House"
+],
+"conf": "inferred",
+"g": "soulful house, gospel house",
+"guess": [
+"vb"
+],
+"t": "Elevation - 12\" Vocal Mix",
+"tags": [
+"Soulful House"
+],
+"vb": "Feel Good"
+},
 "6ub4g4NT6W6yphWOaDkxuG": {
 "a": "Natebytheway",
 "c": [
@@ -3615,6 +3724,16 @@
 "conf": "known",
 "t": "Jamajama",
 "vb": "Groover"
+},
+"78Y7erTshsueJcPbGIW9hR": {
+"a": "The Duncans",
+"conf": "inferred",
+"g": "boogie, soul",
+"guess": [
+"vb"
+],
+"t": "Too Damn Hot",
+"vb": "Feel Good"
 },
 "78dvqNVy5bkaN8XeXMb6Pc": {
 "a": "Chez Damier",
